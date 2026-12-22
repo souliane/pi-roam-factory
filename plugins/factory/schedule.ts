@@ -55,10 +55,13 @@ export type Starts = {
 	}[];
 };
 
-/** `full`: the factories whose machine is, with why in words; `held`: the repositories whose setup failed (`placeKey`). */
+/**
+ * `full`: the factories whose machine is, with why in words; `held`: the repositories whose setup failed (`placeKey`), each with the keys of the work that repairs it, which starts
+ * all the same.
+ */
 export type Circumstances = {
 	readonly full: ReadonlyMap<string, string>;
-	readonly held: ReadonlySet<string>;
+	readonly held: ReadonlyMap<string, ReadonlySet<string>>;
 	readonly now: EpochMs;
 };
 
@@ -84,7 +87,7 @@ export function startable(
 	const later: Starts["later"][number][] = [];
 	const waitsFor = (row: SessionLine): WaitsFor | undefined => {
 		if (!row.byHand && !on.has(`${row.factory} ${row.task}`)) return "off";
-		if (held.has(placeKey(row))) return "setup";
+		if (held.get(placeKey(row))?.has(row.key) === false) return "setup";
 		const isRoom = working + chosen.length < (limits.get(row.factory) ?? 0);
 		if (!isRoom) return "place";
 		return full.has(row.factory) ? "busy" : undefined;
@@ -98,8 +101,11 @@ export function startable(
 	return { now: chosen, later };
 }
 
-/** How often a repository with something to put right is checked. */
+/** How long after its last check a repository with something to put right is checked again. */
 const RECHECK_MS = 5 * MINUTE;
+
+/** The same where trying again may be all it needs, such as a machine that isn't up yet. */
+const RETRY_MS = MINUTE;
 
 /** Whether a repository's last check found something, and is old enough to look whether that is still so. */
 export function wantsAnotherCheck(
@@ -107,7 +113,8 @@ export function wantsAnotherCheck(
 	now: EpochMs,
 ): boolean {
 	const isWell = failure === null && (warnings.check ?? []).length === 0;
-	return !(isWell || checking) && checkedAt + RECHECK_MS <= now;
+	const pause = failure?.retry === true ? RETRY_MS : RECHECK_MS;
+	return !(isWell || checking) && checkedAt + pause <= now;
 }
 
 /** When a loop runs next after it ended at `now`; `failures` in a row that trying again may help: sooner, then slower. */

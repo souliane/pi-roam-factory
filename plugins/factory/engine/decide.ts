@@ -257,8 +257,8 @@ export class Decision {
 
 	#ownPullOf(item: Item): Case["ownPull"] {
 		if (item.kind === "pull") return "none";
-		const solvesIt = ({ trusted, branch, closes }: Pull) =>
-			trusted && (branch === item.branch || (item.number !== null && closes.includes(item.number)));
+		const solvesIt = ({ trusted, isOwnBranch, branch, closes }: Pull) =>
+			trusted && ((isOwnBranch && branch === item.branch) || (item.number !== null && closes.includes(item.number)));
 		return this.#seen.pulls.some(solvesIt) ? "open" : (this.#seen.ownPullEndings.get(item.key) ?? "none");
 	}
 
@@ -337,7 +337,7 @@ function newItem(key: string, thing: Issue | Pull, now: string): Item {
 		url: thing.url,
 		state: "found",
 		head: isPull(thing) ? thing.head : null,
-		branch: isPull(thing) ? thing.branch : branchFor(thing),
+		branch: branchOf(thing),
 		tries: 0,
 		rounds: 0,
 		shown: null,
@@ -353,9 +353,15 @@ function newItem(key: string, thing: Issue | Pull, now: string): Item {
 	};
 }
 
+/** Its branch in this repository; `null`: a pull request out of a fork has none here, whatever it is called. */
+function branchOf(thing: Issue | Pull): string | null {
+	if (!isPull(thing)) return branchFor(thing);
+	return thing.isOwnBranch ? thing.branch : null;
+}
+
 /** What GitHub or the ticket says now. The plugin writes a new ticket's line itself, and leaves the branch to us. */
 function asSeen(item: Item, thing: Issue | Pull): Item {
-	const branch = item.branch ?? (isPull(thing) ? thing.branch : branchFor(thing));
+	const branch = isPull(thing) ? branchOf(thing) : (item.branch ?? branchOf(thing));
 	return { ...item, title: titleForAgents(thing), url: thing.url, branch };
 }
 

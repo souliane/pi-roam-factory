@@ -124,15 +124,21 @@ class Watch {
 
 	/** It has no model: gives it one once there is one, which is no try. One that doesn't take it waits like any other. */
 	async #goOnWithModel(conversation: ConversationKey): Promise<Ended | undefined> {
-		const { session, run } = this.#watched;
+		const { session } = this.#watched;
 		if (this.#desk.model === undefined || this.#gotModel) return this.#goOnLater({ conversation, why: "no model" });
 		const model = await this.#desk.model(this.#ctx);
 		if (model === undefined) return "stopped";
 		this.#gotModel = true;
 		await giveModel(session, { conversation, model }, this.#ctx);
-		await tell(session, "You have a model now. Go on where you were.", `${run}:model`, this.#ctx);
+		await this.#tellToGoOn("You have a model now.");
 		this.#quiet = 0;
 		return undefined;
+	}
+
+	/** Says `why` it can go on. Pi takes each id once, and a session may have several outages: so the id has the time. */
+	async #tellToGoOn(why: string): Promise<void> {
+		const { session, run } = this.#watched;
+		await tell(session, `${why} Go on where you were.`, `${run}:${epochNow()}`, this.#ctx);
 	}
 
 	/** Whether the session goes on without the factory's word: somebody woke it, or it has ended well. */
@@ -141,12 +147,12 @@ class Watch {
 	}
 
 	/** Goes on with another model than the one that `failed`, if a person chose one meanwhile; answers whether. */
-	async #takesAnother({ conversation }: Unreachable, failed: ModelChoice | null, time: number): Promise<boolean> {
-		const { session, run } = this.#watched;
+	async #takesAnother({ conversation }: Unreachable, failed: ModelChoice | null): Promise<boolean> {
+		const { session } = this.#watched;
 		const model = await this.#desk.chosen?.(this.#ctx);
 		if (model === undefined || isSame(model, failed)) return false;
 		await giveModel(session, { conversation, model }, this.#ctx);
-		await tell(session, "You have another model now. Go on where you were.", `${run}:other:${time}`, this.#ctx);
+		await this.#tellToGoOn("You have another model now.");
 		return true;
 	}
 
@@ -155,7 +161,7 @@ class Watch {
 	 * ends early when the session goes on by itself, or with another model.
 	 */
 	async #goOnLater(now: Unreachable): Promise<Ended | undefined> {
-		const { session, run } = this.#watched;
+		const { session } = this.#watched;
 		const failed = await modelIn(session, this.#ctx);
 		const { times, until: goesOn } = await this.#desk.unreachable(now.why, this.#ctx);
 		this.#wasUnreachable = true;
@@ -163,13 +169,13 @@ class Watch {
 		this.#quiet = 0;
 		while (epochNow() < goesOn) {
 			if (await this.#desk.halted(this.#ctx)) return "stopped";
-			if ((await this.#goesOnItself()) || (await this.#takesAnother(now, failed, times))) {
+			if ((await this.#goesOnItself()) || (await this.#takesAnother(now, failed))) {
 				await this.#desk.reached(this.#ctx);
 				return undefined;
 			}
 			await sleep(Math.min(PAUSE_LOOK_MS, Math.max(1, goesOn - epochNow())), this.#ctx);
 		}
-		await tell(session, "Your model could not be reached. Go on where you were.", `${run}:again:${times}`, this.#ctx);
+		await this.#tellToGoOn("Your model could not be reached.");
 		return undefined;
 	}
 }

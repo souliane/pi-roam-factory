@@ -5,6 +5,7 @@
 import { type Ctx, epochNow, epochPlus, NO_TIME, type PiRoamPrincipal, type Tx } from "@earendil-works/pi-roam/v1";
 import { cleanUp, recheck } from "./end-jobs.ts";
 import { machineOf } from "./engine-call.ts";
+import { repairKeys } from "./folder-setup.ts";
 import { type Full, Patience } from "./room.ts";
 import { dueLoops, placeKey, startable } from "./schedule.ts";
 import { checkAgain } from "./store-acts.ts";
@@ -50,7 +51,8 @@ async function startTicks({ rows, jobs }: Parts, tx: Tx): Promise<void> {
 }
 
 /** Starts the waiting sessions that find a place, and says of every other what it waits for. */
-async function startSessions({ rows, jobs }: Parts, tx: Tx, full: ReadonlyMap<string, string>): Promise<void> {
+async function startSessions(parts: Parts, tx: Tx, full: ReadonlyMap<string, string>): Promise<void> {
+	const { rows, jobs } = parts;
 	const waiting = await rows.sessionsThat(tx, "waiting");
 	if (waiting.length === 0) return;
 	const busy = [...(await rows.sessionsThat(tx, "working")), ...(await rows.sessionsThat(tx, "halting"))];
@@ -58,7 +60,8 @@ async function startSessions({ rows, jobs }: Parts, tx: Tx, full: ReadonlyMap<st
 	const factories = await rows.everyFactory(tx);
 	const now = epochNow();
 	const failing = (await rows.everyRepository(tx)).filter(({ setupUntil }) => setupUntil > now);
-	const held = new Set(failing.map(placeKey));
+	const held = new Map<string, ReadonlySet<string>>();
+	for (const each of failing) held.set(placeKey(each), await repairKeys(parts, tx, each));
 	const starts = startable(waiting, working, factories, await rows.everyLoop(tx), { full, held, now });
 	for (const { run, factory, name, key } of starts.now) {
 		tx.update(rows.sessions, { run }, { status: "working" });

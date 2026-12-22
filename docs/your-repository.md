@@ -56,9 +56,22 @@ session's shell too:
 - **They get a clean environment:** besides the names above only what a shell needs, such as `HOME`, `PATH` and `LANG`,
   and `DOCKER_HOST` where the machine sets it. No key of Pi Roam's server is in it.
 - **Time:** setup may take twenty minutes, teardown two.
-- **When setup fails,** nothing starts in this repository, no try is counted, and one card shows its last words, with
-  "Try again" and "Start without it". It is tried again by itself after half an hour, and the card goes once it works.
-  If the branch itself changed `.factory/`, its session starts all the same, since it can repair that.
+- **When setup fails,** nothing starts in this repository, no try is counted, and one card asks. Its first line is the
+  last one your program printed, so let that say what is wrong. The choices:
+  - **Let an agent repair it:** the factory writes a ticket with the output, and one agent starts without the setup. Its
+    pull request goes the usual way. The rest waits, and tries the setup again once that is over.
+  - **Try again:** once you have put something right. If it fails again, the card says so first, and whether anything had
+    changed in the repository.
+  - **Start without it:** all agents work without it, until it works again.
+
+  Before each try a new branch is brought to the newest default branch; one with work in it, or on GitHub, stays. What a
+  failed setup changed is taken away again, so write nothing by hand into a folder while its setup runs. It is tried again by
+  itself after half an hour, and the card goes once it works. If the branch itself changed
+  `.factory/`, its session starts all the same, since it can repair that.
+- **Git hooks:** let setup install them, with `pre-commit install`, `prek install --scope repo`, husky or a script of your
+  own. They go into the clone, so they hold for all its folders. The factory's own hook, which refuses a push to any other
+  branch, runs first and then calls yours; no session can install over it. To delete a clone by hand, first
+  `chmod -R u+w` its `.git` folder.
 - **A change to `.factory/`** passes the review only with a reason, like every change to a check.
 - **For a stranger's pull request** neither runs.
 - **The names** come from the folder, so two side by side hardly ever share one. That is likely, not certain.

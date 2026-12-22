@@ -405,6 +405,24 @@ describe("a ticket", () => {
 		t.assert.snapshot(shop.shown({ actions, items }));
 	});
 
+	it("is nobody else's: a fork may have a branch of the same name", async (t) => {
+		const shop = new Shop(t);
+		shop.tickets = [BUMP];
+		await shop.tick("code");
+		const { branch } = shop.item(BUMP.key);
+		assert.ok(branch);
+		const fork = { isCrossRepository: true, headRepositoryOwner: { login: OUTSIDER } };
+		shop.addPull({ ...by(OUTSIDER), ...fork, number: 20, headRefName: branch });
+
+		await shop.tick("review");
+		const { actions } = await shop.answer("review", 20, "outsider", "Yes, go ahead");
+
+		const [review] = actions;
+		assert.ok(review?.type === "start");
+		assert.equal(review.facts.ticket, null);
+		assert.equal(shop.item(20).branch, null);
+	});
+
 	it("is built from the line that the plugin writes for it, which has no branch yet", async (t) => {
 		const shop = new Shop(t);
 		shop.tickets = [BUMP];

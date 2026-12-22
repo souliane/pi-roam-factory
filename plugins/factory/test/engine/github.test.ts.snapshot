@@ -9,6 +9,7 @@ exports[`an open pull request > is read whole 1`] = `
     "author": "dana",
     "trusted": true,
     "ours": true,
+    "isOwnBranch": true,
     "isUpdate": false,
     "handedOver": false,
     "draft": false,

@@ -19,6 +19,7 @@ const PULL: Omit<Pull, "number" | "title" | "url"> = {
 	author: "ada",
 	trusted: true,
 	ours: true,
+	isOwnBranch: true,
 	isUpdate: false,
 	handedOver: false,
 	draft: false,

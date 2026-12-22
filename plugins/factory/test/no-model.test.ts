@@ -141,6 +141,29 @@ it("a session whose model gives no answer goes on with another one as soon as a 
 	assert.equal(await world.with(factory, (held, ctx) => until(held.pause!, () => true, ctx)), null);
 });
 
+it("a session is told of each new model, also of one after a second outage", async () => {
+	const factory = await world.factory([NO_ANSWER]);
+	const [begin] = wantsWork();
+	world.says(begin!, { answer: { ...begin!.answer, actions: [] } });
+	await world.only(factory, "code");
+	const pauses = (isPaused: boolean) =>
+		world.with(factory, (held, ctx) =>
+			until(held.pause!, (now) => isPaused !== (now === null), within("the pause or its end", ctx)),
+		);
+	const choose = async (script: string) => {
+		await pauses(true);
+		const model = await world.model([script]);
+		await world.with(factory, (held, ctx) => held.changeSettings!({ model }, ctx));
+		await pauses(false);
+	};
+	await choose(NO_ANSWER);
+	await choose("Done.");
+	assert.deepEqual(await firstEnd(), ["finished"]);
+	const [line] = await world.board(factory, "its session", ([row]) => row !== undefined && row.building !== null);
+	const said = JSON.stringify(await world.transcript(line!.building!, "its words", () => true));
+	assert.equal(said.split("You have another model now").length - 1, 2);
+});
+
 it("a session that somebody gave another model by hand is taken up at once, and keeps it", async () => {
 	const model = await world.model(["Done."]);
 	const factory = await world.factory([NO_ANSWER]);

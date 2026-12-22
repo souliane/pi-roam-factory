@@ -98,7 +98,7 @@ type Options = {
 	/** The rest of the page's start, such as who opens it. */
 	readonly start?: Pick<
 		PageStandInsOptions,
-		"as" | "defaultApp" | "storage" | "viewport" | "kinds" | "workspaceKinds"
+		"as" | "components" | "defaultApp" | "storage" | "viewport" | "kinds" | "workspaceKinds"
 	>;
 	/** Whether the factories live in a place of the factory's own, `PLACE`, the sessions too. */
 	readonly ownPlace?: boolean;

@@ -174,6 +174,8 @@ export class PlayedGitHub {
 	}
 
 	remove(): void {
+		// The guard lets nobody write where it is.
+		spawnSync("chmod", ["-R", "u+w", this.folder]);
 		rmSync(this.folder, { recursive: true, force: true });
 	}
 

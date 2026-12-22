@@ -1,8 +1,10 @@
 // What a session can't push, with real git and the real hook.
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it, type TestContext } from "node:test";
+import { setUp } from "../../engine/provision.ts";
 import { git, openOrigin, pushBranch } from "./played-git.ts";
 import { Shop } from "./shop.ts";
 
@@ -26,6 +28,12 @@ function commit(folder: string, text: string, message = "Gift card"): void {
 	writeFileSync(join(folder, "gift.py"), text);
 	git(folder, "add", ".");
 	git(folder, "commit", "--quiet", "-m", message);
+}
+
+function writeSetup(folder: string, lines: string): void {
+	mkdirSync(join(folder, ".factory"), { recursive: true });
+	writeFileSync(join(folder, ".factory", "setup"), `#!/bin/sh\n${lines}\n`);
+	chmodSync(join(folder, ".factory", "setup"), 0o755);
 }
 
 function push(folder: string, ...to: readonly string[]): string {
@@ -175,6 +183,17 @@ describe("a session", () => {
 	});
 });
 
+describe("a clone whose own hooks folder is the guard's", () => {
+	it("calls no hook of its own again and again", async (t) => {
+		const { folder } = await building(t);
+		git(folder, "config", "core.hooksPath", git(folder, "config", "--worktree", "--get", "core.hooksPath"));
+
+		commit(folder, "one");
+		push(folder);
+		assert.throws(() => push(folder, "origin", "HEAD:main"), refused(/only to its own branch/));
+	});
+});
+
 describe("the guard", () => {
 	it("lets the session of a review push nothing", async (t) => {
 		const shop = new Shop(t, { realGit: true });
@@ -218,6 +237,73 @@ describe("the guard", () => {
 		commit(folder, "Initech");
 
 		assert.throws(() => push(folder), refused(/Initech/));
+	});
+
+	/** What each tool does to put its hooks in, and where its hook for a push is then. */
+	const TOOLS = [
+		// It refuses while anybody set `core.hooksPath`.
+		[
+			"pre-commit install",
+			'[ -z "$(git config core.hooksPath)" ] || exit 9; hook=$(git rev-parse --git-common-dir)/hooks/pre-push',
+		],
+		// It puts what it finds there aside.
+		[
+			"prek install --scope repo",
+			'hook=$(git rev-parse --git-path hooks)/pre-push; mkdir -p "$(dirname "$hook")"; [ ! -e "$hook" ] || mv "$hook" "$hook.legacy"',
+		],
+		// It sets `core.hooksPath` itself.
+		["husky", "git config core.hooksPath .husky/_; mkdir -p .husky/_; hook=.husky/_/pre-push"],
+	] as const;
+	const install = (find: string) =>
+		`set -e\n${find}\nprintf '#!/bin/sh\\necho theirs >> ran\\n' > "$hook"\nchmod +x "$hook"`;
+
+	for (const [tool, find] of TOOLS) {
+		it(`stays when the repository's setup runs ${tool}, whose hook then runs too`, async (t) => {
+			const { shop, folder } = await building(t);
+			writeSetup(folder, install(find));
+			const done = await setUp(shop.run, folder);
+			assert.equal(done.kind, "ready", JSON.stringify(done));
+			commit(folder, "one");
+
+			assert.throws(() => push(folder, "origin", "HEAD:main"), refused(/only to its own branch/));
+			assert.equal(existsSync(join(folder, "ran")), false);
+			push(folder);
+			assert.equal(readFileSync(join(folder, "ran"), "utf8"), "theirs\n");
+		});
+
+		it(`stays when a session runs ${tool} itself`, async (t) => {
+			const { folder } = await building(t);
+			spawnSync("sh", ["-c", install(find)], { cwd: folder });
+			commit(folder, "one");
+			assert.throws(() => push(folder, "origin", "HEAD:main"), refused(/only to its own branch/));
+		});
+	}
+
+	it("is set again when the setup fails, and after one that was cut off", async (t) => {
+		const { shop, folder } = await building(t);
+		git(folder, "config", "--worktree", "--unset-all", "core.hooksPath");
+		writeSetup(folder, "exit 1");
+		assert.equal((await setUp(shop.run, folder)).kind, "failed");
+		commit(folder, "one");
+		assert.throws(() => push(folder, "origin", "HEAD:main"), refused(/only to its own branch/));
+	});
+
+	it("is written anew at the next look when somebody changed it all the same", async (t) => {
+		const { shop, folder } = await building(t);
+		const hook = join(shop.clone, ".git", "factory-hooks", "work", "pre-push");
+		chmodSync(hook, 0o700);
+		writeFileSync(hook, "#!/bin/sh\nexit 0\n");
+		await shop.finish("code", 7);
+		commit(folder, "one");
+		assert.throws(() => push(folder, "origin", "HEAD:main"), refused(/only to its own branch/));
+	});
+
+	it("is closed for writing at each look", async (t) => {
+		const { shop } = await building(t);
+		const hooks = join(shop.clone, ".git", "factory-hooks", "work");
+		chmodSync(hooks, 0o700);
+		await shop.finish("code", 7);
+		assert.equal((statSync(hooks).mode % 0o1000).toString(8), "500");
 	});
 
 	it("is only for the factory's folders, not for a person in the clone", async (t) => {

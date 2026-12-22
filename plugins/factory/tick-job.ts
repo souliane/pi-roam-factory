@@ -13,10 +13,12 @@ import type { Task, TickInput, TickOutput } from "./engine/shapes.ts";
 import { askEngine, cloneOf, engineSettings } from "./engine-call.ts";
 import { type EngineFailure, shownWarning, tickAnswer } from "./engine-kept.ts";
 import { engineRun } from "./engine-run.ts";
+import { repairOver } from "./folder-setup.ts";
 import { Tick } from "./jobs.ts";
 import { crashed } from "./rows.ts";
 import { isTask, nextRun } from "./schedule.ts";
 import { noteScore } from "./score-note.ts";
+import { printedIn } from "./setup-card.ts";
 import { forgetItem, halt, haltedRow, NONE, putQuestion, retire, takeBack } from "./store-acts.ts";
 import type { At, Parts } from "./store-parts.ts";
 import type { FactoryLine, ItemLine, LoopLine, LoopRunLine, RepositoryLine, TakenStepLine } from "./tables.ts";
@@ -96,7 +98,12 @@ async function toTell(
 			now: new Date(epochNow()).toISOString(),
 			settings: engineSettings(factory, repository),
 			items: (await rows.itemsAt(tx, at)).map(({ item }) => item),
-			tickets: tickets.map(({ ticket, title, text }) => ({ key: `ticket:${ticket}`, title, text })),
+			tickets: tickets.map(({ ticket, title, text }) => ({
+				key: `ticket:${ticket}`,
+				title,
+				text,
+				...(ticket === repository.setupRepair ? { unquotable: printedIn(text) } : {}),
+			})),
 			answers: answers.map(({ key, card, answer }) => ({ key, card, answer })),
 			runs: ended.map(engineRun),
 		},
@@ -139,6 +146,7 @@ async function answered(parts: Parts, tx: Tx, ending: Ending, answer: TickOutput
 	await retire(parts, tx, [...later, ...after.starts], after.items);
 	for (const key of after.gone) forgetItem(parts, tx, { ...at, key });
 	for (const item of after.items) tx.put(rows.items, item);
+	await repairOver(parts, tx, at);
 	for (const step of stepLines(at, answer.steps, after.items, now)) tx.put(rows.takenSteps, step);
 	for (const row of after.halted) halt(parts, tx, row);
 	for (const row of after.starts) tx.put(rows.sessions, row);

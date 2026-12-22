@@ -8,10 +8,11 @@ import { NEW_IN_ITEMS } from "./tables.ts";
 const Warning = obj({ text: str(), url: union([str(), nul()]) });
 const Warnings = arr(Warning);
 
-/** A check's answer; `machine` left out: one that version 1 kept. */
+/** A check's answer; `machine` and `isPublic` left out: one that an earlier version kept. */
 export const KeptCheck = obj({
 	warnings: Warnings,
 	machine: opt(union([obj({ text: str(), details: arr(str()) }), nul()])),
+	isPublic: opt(bool()),
 });
 
 /** The repositories there are. */
@@ -41,8 +42,9 @@ const SINCE_THE_FIRST = { weakened: [], secret: null, told: null, leftovers: nul
 const NEW_IN_STARTS = { env: {} };
 
 /** A check's answer to keep. */
-export function keptCheck({ warnings, machine }: CheckOutput): Static<typeof KeptCheck> {
+export function keptCheck({ warnings, machine, isPublic }: CheckOutput): Static<typeof KeptCheck> {
 	return {
+		isPublic,
 		warnings: warnings.map((warning) => ({ ...warning })),
 		machine: machine === null ? null : { ...machine, details: [...machine.details] },
 	};

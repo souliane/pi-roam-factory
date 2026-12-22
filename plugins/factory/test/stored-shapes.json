@@ -1,6 +1,7 @@
 {
 	"job souliane.factory.archive 1": "633bf80d1b335ee6",
 	"job souliane.factory.check 2": "5c40a217b2633000",
+	"job souliane.factory.check 3": "d64c9db043515fdf",
 	"job souliane.factory.find 1": "ec1a3e2176e41b04",
 	"job souliane.factory.forget-pictures 1": "b6b1d8d457928af5",
 	"job souliane.factory.own-news 1": "be3e36629ceba53b",
@@ -38,6 +39,7 @@
 	"table souliane.factory.repositories 1": "7643b643792c30a6",
 	"table souliane.factory.repositories 2": "6014cac76321810c",
 	"table souliane.factory.repositories 3": "c9709b907334bff5",
+	"table souliane.factory.repositories 4": "287783d18c39cba8",
 	"table souliane.factory.scores 1": "67fc9ae32aab9014",
 	"table souliane.factory.sessions 1": "f6e5051d489b6654",
 	"table souliane.factory.sessions 2": "756cd563cdb55392",
