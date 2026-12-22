@@ -13,11 +13,14 @@ const UPLOAD_SECONDS = 180;
 
 const GH_NOT_SIGNED_IN = 4;
 
+/** How git asks gh for the sign-in, where gh is on the search path. */
+export const BARE_SIGN_IN = "!gh auth git-credential";
+
 const SIGN_IN_WITH_GH = [
 	"-c",
 	"credential.https://github.com.helper=",
 	"-c",
-	"credential.https://github.com.helper=!gh auth git-credential",
+	`credential.https://github.com.helper=${BARE_SIGN_IN}`,
 ];
 
 /** What a repository brings along runs for its sessions, never for the engine. */
@@ -91,12 +94,33 @@ export async function git(run: RunProgram, folder: string, ...args: readonly str
 	return finished(run, gitIn(folder, args));
 }
 
+/**
+ * Whether nothing in `folder` would be lost with it but what git ignores: no change and no new file that isn't committed,
+ * in a submodule either. A person's settings can have git keep quiet about those, so each is asked for by name.
+ */
+export async function isClean(run: RunProgram, folder: string): Promise<boolean> {
+	const all = ["--untracked-files=normal", "--ignore-submodules=none"];
+	return (await git(run, folder, "status", "--porcelain", ...all)).trim() === "";
+}
+
 function gitIn(folder: string, args: readonly string[]): Program {
 	return {
 		program: "git",
 		args: ["-C", folder, ...NO_HOOKS, ...SIGN_IN_WITH_GH, ...args],
 		timeoutMs: WRITE_SECONDS * 1000,
 	};
+}
+
+/** How git asks gh for the sign-in, whatever search path git is started with: a session's shell may know no gh. */
+export async function signInWithGh(run: RunProgram): Promise<string> {
+	const { code, stdout } = await run({
+		program: "sh",
+		args: ["-c", "command -v gh"],
+		timeoutMs: READ_SECONDS * 1000,
+	});
+	const path = stdout.trimEnd();
+	if (code !== 0 || !path.startsWith("/")) return BARE_SIGN_IN;
+	return `!'${path.replaceAll("'", "'\\''")}' auth git-credential`;
 }
 
 /** Where `path` really lies, after every link. It has to be there. */
@@ -138,9 +162,9 @@ export async function canUploadFiles(run: RunProgram): Promise<boolean> {
 	return (await gh(run, ["pr", "comment", "--help"])).includes("--attach");
 }
 
-/** Only its owner can read it, and run it. */
+/** Only its owner can read it and run it, and nobody can change it. */
 export async function writeProgram(run: RunProgram, path: string, text: string): Promise<void> {
-	const args = ["-m", "700", "/dev/stdin", path];
+	const args = ["-m", "500", "/dev/stdin", path];
 	await finished(run, { program: "install", args, stdin: text, timeoutMs: WRITE_SECONDS * 1000 });
 }
 

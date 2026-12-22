@@ -116,6 +116,13 @@ describe("finished work", () => {
 		["commits nobody pushed", (folder: string) => void commit(folder, "Never pushed")],
 		["changes nobody committed", (folder: string) => writeFileSync(join(folder, "more.py"), "half done")],
 		[
+			"a new file nobody committed, where git is told to show none",
+			(folder: string) => {
+				git(folder, "config", "status.showUntrackedFiles", "no");
+				writeFileSync(join(folder, "more.py"), "half done");
+			},
+		],
+		[
 			"commits on no branch",
 			(folder: string) => {
 				git(folder, "switch", "--quiet", "--detach");

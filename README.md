@@ -4,7 +4,7 @@
 
 # Factory
 
-**Alpha: version 0.0.1.** Start where a mistake is cheap. Factory is a plugin for [Pi Roam](https://pi.dev/roam), which
+**Alpha: version 0.0.2.** Start where a mistake is cheap. Factory is a plugin for [Pi Roam](https://pi.dev/roam), which
 calls itself [experimental](https://github.com/earendil-works/pi/blob/main/apps/roam/docs/pi-roam.md) and changes often.
 So expect breaking changes, from there and from here. This version was made for and tested with Pi Roam 1.11.0. An
 update can ask for a restart; [save your settings as files](docs/settings.md#as-files) before one.
@@ -33,7 +33,7 @@ You need a [Pi Roam](https://pi.dev/roam) of your own, a machine its agents work
 In a terminal on the machine Pi Roam runs on:
 
 ```sh
-pi-roam plugin install git:github.com/souliane/pi-roam-factory@v0.0.1
+pi-roam plugin install git:github.com/souliane/pi-roam-factory@v0.0.2
 ```
 
 To get to Factory in a new Pi, press Ctrl K (⌘K on a Mac), choose **Switch app…**, then **Factory**, and press **Make a

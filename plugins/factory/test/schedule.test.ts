@@ -66,7 +66,7 @@ describe("the loops that are due", () => {
 
 describe("the sessions that find a place", () => {
 	const limits = [{ factory, agents: 2, pausedUntil: NO_TIME }];
-	const free = { full: new Map<string, string>(), held: new Set<string>(), now: NOW };
+	const free = { full: new Map<string, string>(), held: new Map<string, ReadonlySet<string>>(), now: NOW };
 	const on = [{ factory, loop: "code", on: true }];
 	const off = [{ factory, loop: "code", on: false }];
 	type Args = Parameters<typeof startable>;
@@ -95,7 +95,11 @@ describe("the order and the reasons of what waits", () => {
 		waiting({ run: "r4", task: "ship" }),
 	];
 	const all = (of = limits, full = new Map<string, string>()) => {
-		const { now, later } = startable(rows, 0, of, loops, { full, held: new Set<string>(), now: NOW });
+		const { now, later } = startable(rows, 0, of, loops, {
+			full,
+			held: new Map<string, ReadonlySet<string>>(),
+			now: NOW,
+		});
 		return [now.map((row) => row.run), later.map(({ row, waits }) => `${row.run} ${waits}`)];
 	};
 
@@ -104,7 +108,7 @@ describe("the order and the reasons of what waits", () => {
 	});
 
 	it("says that a repository's setup fails, and holds up no other", () => {
-		const held = new Set([placeKey(rows[0]!)]);
+		const held = new Map([[placeKey(rows[0]!), new Set<string>()]]);
 		const other = waiting({ run: "r5", name: "acme/books" });
 		const { now, later } = startable([...rows, other], 0, limits, loops, { full: new Map(), held, now: NOW });
 		assert.deepEqual(
@@ -145,6 +149,22 @@ describe("a repository's next check", () => {
 		[
 			"isn't needed for what a loop said, which says it anew itself",
 			{ warnings: { ship: warned.warnings.check }, checkedAt: old },
+			false,
+		],
+		[
+			"comes after a minute where trying again may be enough",
+			{
+				failure: { text: "The machine can't be reached.", at: epochPlus(at, -60_000), retry: true },
+				checkedAt: epochPlus(at, -60_000),
+			},
+			true,
+		],
+		[
+			"isn't due before that minute is over",
+			{
+				failure: { text: "The machine can't be reached.", at: epochPlus(at, -59_000), retry: true },
+				checkedAt: epochPlus(at, -59_000),
+			},
 			false,
 		],
 		["waits five minutes", { ...warned, checkedAt: epochPlus(at, -4 * 60_000) }, false],

@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.0.2]
+
+### Added
+
+- A repository's own git hooks: its `.factory/setup` can install them, and they run after the factory's.
+- "Let an agent repair it" on the card about a setup that fails. The card says first what is wrong, and after another try
+  whether it was the same.
+
+### Fixed
+
+- A setup that failed is tried again with the newest state of the default branch.
+- Work in a folder that isn't committed is seen whatever a person's git is set to keep quiet about, and so it is kept.
+- A session whose model fails a second time goes on again after the pause.
+- A repository whose machine couldn't be reached is checked again after a minute.
+- git finds `gh` by its path, whatever search path a session has.
+- A branch in a fork is never taken for the one of a piece of work that has the same name.
+- A repository is known to be private or public once it was checked: the settings show rightly whether a review's pictures
+  go onto the pull request, and a ticket for all public repositories finds them.
+
 ## [0.0.1]
 
 The first version, an alpha.

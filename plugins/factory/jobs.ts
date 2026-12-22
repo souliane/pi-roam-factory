@@ -52,15 +52,26 @@ export const Tick = factoryPlugin.job("tick", {
 
 type At = { readonly factory: FactoryId; readonly name: string };
 type FirstChecked = { kind: "answered"; answer: { warnings: { text: string; url: string | null }[] } } | EngineFailure;
+type SecondChecked =
+	| {
+			kind: "answered";
+			answer: {
+				warnings: { text: string; url: string | null }[];
+				machine?: { text: string; details: string[] } | null;
+			};
+	  }
+	| EngineFailure;
 
 /** One check of a repository's setup. */
 export const Check = factoryPlugin.job("check", {
-	version: 2,
+	version: 3,
 	args: obj(Place),
 	result: union([obj({ kind: lit("answered"), answer: KeptCheck }), EngineFailure]),
 	accepts: {
 		// Version 1 said what it found of the machine among the other warnings.
 		1: { args: (old: At) => old, result: (old: FirstChecked) => old },
+		// Version 2 didn't say whether the repository is public.
+		2: { args: (old: At) => old, result: (old: SecondChecked) => old },
 	},
 	persist: { resume: "rerun" },
 });

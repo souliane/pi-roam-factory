@@ -62,7 +62,14 @@ const { pause: _pause, pausedUntil: _until, ...factoryV1 } = factoryLine();
 
 const { waits: _waits, ...ownLoopV1 } = ownLoopLine();
 const { session: _session, request: _request, ...questionV1 } = questionLine();
-const { setupUntil: _setup, withoutSetup: _without, ...repositoryV1 } = repositoryLine();
+const { setupUntil: _setup, withoutSetup: _without, ...repositoryV3 } = repositoryLine();
+const {
+	setupCause: _cause,
+	setupFailedAt: _failed,
+	setupBase: _base,
+	setupRepair: _repair,
+	...repositoryV1
+} = repositoryV3;
 const { archivedAt: _at, left: _left, ...ownRunV1 } = ownRunLine();
 
 const old = defineFacet((host) => {

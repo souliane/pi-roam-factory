@@ -1,7 +1,7 @@
 // The whole factory with its real engine, a played GitHub and real git: a labelled issue goes all the way to a merged pull
 // request, with a scripted model doing what an agent would.
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
 import { BACKGROUND_CONTEXT, type JsonObject, until } from "@earendil-works/pi-roam/v1";
@@ -22,7 +22,10 @@ let github: PlayedGitHub;
 /** Where the tests commit and push from. */
 let work: string;
 let factory: FactoryId | undefined;
+/** Whether the repository's own setup runs. */
+let setsUp = false;
 beforeEach(async () => {
+	setsUp = false;
 	world = await World.open();
 	github = new PlayedGitHub();
 	work = openOrigin(github);
@@ -32,7 +35,7 @@ beforeEach(async () => {
 		check: (_run, given) => ENGINE.check(github.run, { ...given, folder: github.clone }),
 		repositories: async () => ({ repositories: [] }),
 		fullness: async () => undefined,
-		setUp: async () => ({ kind: "none" }),
+		setUp: async (_run, folder) => (setsUp ? ENGINE.setUp(github.run, folder) : { kind: "none" }),
 	});
 });
 afterEach(async (t) => {
@@ -201,3 +204,51 @@ function pullOf(number: number) {
 	assert.ok(pull !== undefined);
 	return pull;
 }
+
+/** An issue whose session waits, since the gate that the setup calls is broken; answers the card about it. */
+async function waitingForItsSetup() {
+	const bring = (gate: string) => {
+		mkdirSync(join(work, ".factory"), { recursive: true });
+		writeFileSync(join(work, ".factory", "setup"), "#!/bin/sh\nsh gate.sh\n");
+		chmodSync(join(work, ".factory", "setup"), 0o755);
+		writeFileSync(join(work, "gate.sh"), gate);
+		git(work, "add", ".");
+		git(work, "commit", "--quiet", "-m", "The gate");
+		git(work, "push", "--quiet", "origin", "HEAD:main");
+	};
+	bring("echo 'The gate is not installed.' >&2; exit 1\n");
+	setsUp = true;
+	github.addIssue();
+	const made = await world.factory(["Done."]);
+	factory = made;
+	await world.only(made, "code");
+	await world.board(made, "its wait for the setup", ([row]) => row?.waits === "setup");
+	const [card] = await world.cards(1);
+	return { made, card: card!, repair: () => bring("exit 0\n") };
+}
+
+const begins = (made: FactoryId) =>
+	world.board(made, "its session", (rows) =>
+		rows.some(({ key, building }) => key === "acme/shop#7" && building !== null),
+	);
+
+it("starts what waited for its setup, once that was repaired on main and somebody says Try again", async () => {
+	const { made, card, repair } = await waitingForItsSetup();
+	repair();
+	await world.settle(card.request, "Try again");
+	await begins(made);
+	await world.cards(0);
+});
+
+it("starts it, too, once the ticket is over by which an agent was to repair it", async () => {
+	const { made, card, repair } = await waitingForItsSetup();
+	await world.settle(card.request, "Let an agent repair it");
+	const [ticket] = await world.with(made, async (held, ctx) => {
+		const { rows } = await until(held.tickets!, (now) => now.rows.length > 0, ctx);
+		return rows;
+	});
+	repair();
+	await world.with(made, (held, ctx) => held.closeTicket!({ ticket: ticket!.ticket }, ctx));
+	const rows = await begins(made);
+	assert.ok(rows.every(({ waits }) => waits !== "setup"));
+});

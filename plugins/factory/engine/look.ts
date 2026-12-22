@@ -64,7 +64,7 @@ function missingFrom(
 }
 
 function withoutOpenPull(pulls: readonly Pull[], { items }: TickInput): readonly Item[] {
-	const open = new Set(pulls.map((pull) => pull.branch));
+	const open = new Set(pulls.filter(({ isOwnBranch }) => isOwnBranch).map(({ branch }) => branch));
 	return items.filter(
 		({ kind, state, branch }) =>
 			KINDS.code.includes(kind) && ["building", "proposed"].includes(state) && branch !== null && !open.has(branch),

@@ -11,6 +11,7 @@ import type { MachineId } from "@earendil-works/pi-roam/v1/environments";
 import { ids } from "@earendil-works/pi-roam/v1/testing";
 import { FactoryKind, type TicketId } from "../contract.ts";
 import type { Item } from "../engine/shapes.ts";
+import { none } from "../none.ts";
 import type { OwnLoopLine, OwnRunLine } from "../own-loop-tables.ts";
 import type { OwnLoopId } from "../own-loops.ts";
 import type { FactoryLine, ItemLine, QuestionLine, RepositoryLine, SessionLine } from "../tables.ts";
@@ -151,6 +152,10 @@ export function repositoryLine(change: Partial<RepositoryLine> = {}): Repository
 		warnings: {},
 		setupUntil: NO_TIME,
 		withoutSetup: false,
+		setupCause: "",
+		setupFailedAt: NO_TIME,
+		setupBase: "",
+		setupRepair: none<TicketId>(),
 		...change,
 	};
 }

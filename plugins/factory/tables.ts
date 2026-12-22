@@ -132,7 +132,21 @@ export const RepositoriesWithSetup = evolveTable(FirstRepositories, (t) =>
 );
 
 /** Version 3: whether a review's pictures go onto its pull request, too; left out: nobody chose. */
-export const Repositories = evolveTable(RepositoriesWithSetup, (t) => t.add("picturesOnGitHub", opt(bool())));
+export const RepositoriesWithPictures = evolveTable(RepositoriesWithSetup, (t) =>
+	t.add("picturesOnGitHub", opt(bool())),
+);
+
+/**
+ * Version 4, about the last failure of its setup: why, when (0: it works) and at which commit of the default branch; and
+ * the ticket by which an agent repairs it (`""`: none does).
+ */
+export const Repositories = evolveTable(RepositoriesWithPictures, (t) =>
+	t
+		.add("setupCause", str({ default: "" }))
+		.add("setupFailedAt", int<EpochMs>({ default: NO_TIME }))
+		.add("setupBase", str({ default: "" }))
+		.add("setupRepair", str<TicketId>({ default: none() })),
+);
 
 /** A repository's row. */
 export type RepositoryLine = RowOf<ColumnsOf<typeof Repositories>>;

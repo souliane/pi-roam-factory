@@ -9,12 +9,14 @@ import {
 	NO_WORKSPACE,
 	type SessionId,
 	type Tx,
+	uuidv7,
 } from "@earendil-works/pi-roam/v1";
-import type { FactoryId } from "./contract.ts";
+import type { FactoryId, TicketId } from "./contract.ts";
 import { overIn, placeOf } from "./endings.ts";
 import { none } from "./none.ts";
+import { newTicketLine } from "./rows.ts";
 import type { At, Parts } from "./store-parts.ts";
-import type { ItemLine, LoopLine, QuestionLine, SessionLine } from "./tables.ts";
+import type { ItemLine, LoopLine, QuestionLine, RepositoryLine, SessionLine, TicketLine } from "./tables.ts";
 import { NO_REQUEST } from "./ticks.ts";
 
 /** No session. */
@@ -29,6 +31,10 @@ export const NEW_REPOSITORY = {
 	warnings: {},
 	setupUntil: NO_TIME,
 	withoutSetup: false,
+	setupCause: "",
+	setupFailedAt: NO_TIME,
+	setupBase: "",
+	setupRepair: none<TicketId>(),
 };
 
 /** The longest a factory stands still before it looks again, in minutes. */
@@ -106,6 +112,31 @@ export async function takeBack({ rows, jobs }: Parts, tx: Tx, row: QuestionLine)
 	tx.delete(rows.questions, { question });
 	if (answer === "" && request !== NO_REQUEST && person !== undefined)
 		tx.start(jobs.withdraw, { request, person }, { key: request });
+}
+
+/** A ticket to write, for the repositories `chosen`. */
+type NewTicketRow = Pick<TicketLine, "factory" | "title" | "text" | "by"> & {
+	readonly chosen: readonly Pick<RepositoryLine, "name" | "repository">[];
+};
+
+/** Writes a ticket with a line on the Board in each of its repositories. */
+export async function writeTicket(
+	{ rows }: Parts,
+	tx: Tx,
+	{ factory, title, text, by, chosen }: NewTicketRow,
+): Promise<TicketId> {
+	const now = epochNow();
+	// biome-ignore lint/nursery/noUnsafeTypeAssertion: this makes the ticket's id.
+	const ticket = uuidv7() as TicketId;
+	const repositories = chosen.map(({ repository }) => repository);
+	tx.put(rows.tickets, { factory, ticket, title, text, createdAt: now, by, repositories });
+	const isOn = (await tx.get(rows.loops, { factory, loop: "code" }))?.on;
+	for (const { name, repository } of chosen) {
+		tx.put(rows.items, newTicketLine({ factory, name, repository, ticket, title, now }));
+		// Off, it waits: the loop's next run finds it.
+		if (isOn) tx.update(rows.loopRuns, { factory, name, loop: "code" }, { nextRunAt: now });
+	}
+	return ticket;
 }
 
 /** Checks a repository's setup once more. */

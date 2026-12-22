@@ -39,6 +39,9 @@ export class PlayedAnswers implements Engine {
 	machine: MachineWarning | null = null;
 	/** Every check answers once this was allowed. */
 	checkWaitsFor: string | undefined;
+
+	/** Whether a check finds the repository to be public. */
+	isPublic = false;
 	listed: RepositoriesOutput = { repositories: [] };
 	readonly #allowed = new Set<string>();
 	#says: readonly Say[] = [];
@@ -81,7 +84,7 @@ export class PlayedAnswers implements Engine {
 		this.checked.push(input);
 		await this.#isAllowed(this.checkWaitsFor);
 		if (this.warnings instanceof Trouble) throw this.warnings;
-		return { warnings: this.warnings, machine: this.machine };
+		return { isPublic: this.isPublic, warnings: this.warnings, machine: this.machine };
 	};
 
 	/** Why the machine is full; `undefined`: it has room. */

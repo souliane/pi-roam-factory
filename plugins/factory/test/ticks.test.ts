@@ -1,13 +1,14 @@
 // What a tick's answer does to the rows.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { epochOf, NO_TIME, type RequestId } from "@earendil-works/pi-roam/v1";
+import { epochOf, type RequestId } from "@earendil-works/pi-roam/v1";
 import { ids } from "@earendil-works/pi-roam/v1/testing";
 import { FactoryKind } from "../contract.ts";
 import type { TickOutput } from "../engine/shapes.ts";
 import type { QuestionLine } from "../tables.ts";
 import { applied, type Before } from "../ticks.ts";
 import { SHOP, issue as written } from "./kit.ts";
+import { repositoryLine } from "./rows.ts";
 
 const factory = ids.thing("t1", FactoryKind);
 /** An issue as a job keeps it. */
@@ -18,19 +19,7 @@ const issue = (change: Parameters<typeof written>[0] = {}) => {
 const NOW = epochOf(Date.parse("2026-12-22T10:05:00Z"));
 const none = { sessions: [], questions: [] };
 const before: Before = {
-	repository: {
-		factory,
-		name: SHOP,
-		repository: SHOP,
-		folder: "",
-		public: true,
-		checking: false,
-		checkedAt: NO_TIME,
-		failure: null,
-		warnings: {},
-		setupUntil: NO_TIME,
-		withoutSetup: false,
-	},
+	repository: repositoryLine({ factory, name: SHOP, repository: SHOP, public: true }),
 	loop: "code",
 	byHand: false,
 	items: [],

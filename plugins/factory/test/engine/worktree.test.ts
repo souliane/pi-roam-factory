@@ -53,6 +53,31 @@ function inSession(folder: string, ...args: readonly string[]): string {
 	return stdout.trim();
 }
 
+const HELPER = "credential.https://github.com.helper";
+
+/** A folder with a gh that signs in with the folder's name as its password. */
+function bringGh(name: string): string {
+	const folder = join(github.folder, name);
+	mkdirSync(folder);
+	const says = 'echo "username=dana"; echo "password=$(basename "$(dirname "$0")")"';
+	writeFileSync(join(folder, "gh"), `#!/bin/sh\n[ "$*" = "auth git-credential get" ] && { ${says}; }\n`, {
+		mode: 0o755,
+	});
+	return folder;
+}
+
+/** What git signs in to GitHub with in `folder`. */
+function signInOf(folder: string): string {
+	const env = {
+		...process.env,
+		GIT_CONFIG_GLOBAL: join(github.folder, "gitconfig"),
+		GIT_CONFIG_NOSYSTEM: "1",
+		GIT_TERMINAL_PROMPT: "0",
+	};
+	const input = "protocol=https\nhost=github.com\n\n";
+	return spawnSync("git", ["credential", "fill"], { cwd: folder, env, input, encoding: "utf8" }).stdout;
+}
+
 function commit(folder: string, text: string): string {
 	writeFileSync(join(folder, "gift.py"), text);
 	git(folder, "add", ".");
@@ -77,10 +102,82 @@ describe("the folder of a code session", () => {
 		inSession(folder, "push", "origin", `HEAD:${BRANCH}`);
 
 		assert.equal(inSession(folder, "log", "-1", "--format=%an <%ae>"), "Dana <42+dana@users.noreply.github.com>");
-		assert.equal(
-			git(folder, "config", "--get-all", "credential.https://github.com.helper"),
-			"!gh auth git-credential",
-		);
+	});
+
+	it("signs in with gh where the session's own search path has none, also after gh moved", async (t) => {
+		const before = process.env.PATH;
+		t.after(() => {
+			process.env.PATH = before;
+		});
+		// A name a shell would take apart.
+		for (const name of ["Dana's tools", "new tools"]) {
+			process.env.PATH = `${bringGh(name)}:${before}`;
+			const { folder } = await start("code");
+			process.env.PATH = before;
+			assert.match(signInOf(folder), new RegExp(`^password=${name}$`, "m"));
+			assert.equal(git(folder, "config", "--local", "--get-all", HELPER).split("\n").length, 1);
+		}
+	});
+
+	it("still knows its own line when it stopped before it noted what it wrote", async (t) => {
+		const before = process.env.PATH;
+		t.after(() => {
+			process.env.PATH = before;
+		});
+		for (const name of ["old", "new"]) {
+			process.env.PATH = `${bringGh(name)}:${before}`;
+			await start("code");
+			git(github.clone, "config", "--local", "factory.signin", "what stood there before");
+			const { folder } = await start("code");
+			process.env.PATH = before;
+			assert.match(signInOf(folder), new RegExp(`^password=${name}$`, "m"));
+		}
+	});
+
+	it("writes the path of gh over the bare name that stood there", async (t) => {
+		const before = process.env.PATH;
+		t.after(() => {
+			process.env.PATH = before;
+		});
+		await clone.makeReady();
+		git(github.clone, "config", "--local", "--replace-all", HELPER, "!gh auth git-credential");
+		process.env.PATH = `${bringGh("tools")}:${before}`;
+		const { folder } = await start("code");
+		process.env.PATH = before;
+		assert.match(signInOf(folder), /^password=tools$/m);
+	});
+
+	for (const own of [
+		"store",
+		"!GH_CONFIG_DIR=/srv/factory-gh gh auth git-credential",
+		"!/srv/factory/gh auth git-credential",
+	])
+		it(`keeps a person's own way to sign in: ${own}`, async () => {
+			await clone.makeReady();
+			git(github.clone, "config", "--local", "--replace-all", HELPER, own);
+			const { folder } = await start("code");
+			assert.equal(git(folder, "config", "--local", "--get-all", HELPER), own);
+		});
+
+	it("keeps the empty line that tells git to forget the helpers of the person's settings", async (t) => {
+		const before = process.env.PATH;
+		t.after(() => {
+			process.env.PATH = before;
+		});
+		await clone.makeReady();
+		for (const [name, lines] of [
+			["first", [""]],
+			["second", ["", "!gh auth git-credential"]],
+		] as const) {
+			git(github.clone, "config", "--local", "--unset-all", HELPER);
+			for (const line of lines) git(github.clone, "config", "--local", "--add", HELPER, line);
+			const gh = bringGh(name);
+			process.env.PATH = `${gh}:${before}`;
+			const { folder } = await start("code");
+			process.env.PATH = before;
+			const all = spawnSync("git", ["config", "--local", "--get-all", HELPER], { cwd: folder, encoding: "utf8" });
+			assert.equal(all.stdout, `\n!'${gh}/gh' auth git-credential\n`);
+		}
 	});
 
 	it("keeps a name git knows already", async () => {

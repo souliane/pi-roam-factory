@@ -74,8 +74,9 @@ function asWholeWords(words: readonly string[], letters: string): string {
 function quotes(text: string, ticket: Ticket): boolean {
 	const said = ` ${plainWords(text).join(" ")} `;
 	const holds = (passage: readonly string[]) => said.includes(` ${passage.join(" ")} `);
-	const words = plainWords(ticket.text);
-	const isWhole = [plainWords(ticket.title), words].some((all) => all.length >= SHORTEST_WHOLE && holds(all));
+	const words = plainWords(ticket.unquotable ?? ticket.text);
+	const title = ticket.unquotable === undefined ? plainWords(ticket.title) : [];
+	const isWhole = [title, words].some((all) => all.length >= SHORTEST_WHOLE && holds(all));
 	return (
 		isWhole ||
 		words.some((_, start) => {

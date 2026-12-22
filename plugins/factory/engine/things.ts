@@ -76,6 +76,8 @@ export type Pull = {
 	readonly draft: boolean;
 	readonly head: string;
 	readonly branch: string;
+	/** The branch is in the repository itself. A fork may have one of any name. */
+	readonly isOwnBranch: boolean;
 	readonly base: string;
 	readonly checks: Checks;
 	readonly redChecks: readonly string[];

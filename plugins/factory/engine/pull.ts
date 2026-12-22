@@ -77,15 +77,15 @@ export async function pullIn(
 	};
 }
 
-type Whose = Pick<Pull, "author" | "trusted" | "ours" | "isUpdate" | "handedOver">;
+type Whose = Pick<Pull, "author" | "trusted" | "ours" | "isOwnBranch" | "isUpdate" | "handedOver">;
 
 async function whoseItIs(node: Answer, repository: Repository, label: string, people: People): Promise<Whose> {
 	const branch = node.at("headRefName").text;
 	const author = loginIn(node.at("author"));
-	const ownBranch = !node.at("isCrossRepository").flag;
+	const isOwnBranch = !node.at("isCrossRepository").flag;
 	// The owner of a fork can push to it whoever opened the pull request.
-	const headIsTheAuthors = ownBranch || loginIn(node.at("headRepositoryOwner")) === author;
-	const isUpdate = ownBranch && branch.startsWith("dependabot/") && isGitHubsUpdateBot(node.at("author"));
+	const headIsTheAuthors = isOwnBranch || loginIn(node.at("headRepositoryOwner")) === author;
+	const isUpdate = isOwnBranch && branch.startsWith("dependabot/") && isGitHubsUpdateBot(node.at("author"));
 	const trusted = isUpdate || ((await people.wrote(node)) && headIsTheAuthors);
 	const handedOver = hasLabel(node.at("labels", "nodes"), label);
 	const openedByFactory = author === repository.viewer && branch.startsWith(BRANCH_PREFIX);
@@ -93,7 +93,8 @@ async function whoseItIs(node: Answer, repository: Repository, label: string, pe
 	return {
 		author: author ?? "ghost",
 		trusted,
-		ours: trusted && ownBranch && branch !== repository.defaultBranch && isForUs,
+		ours: trusted && isOwnBranch && branch !== repository.defaultBranch && isForUs,
+		isOwnBranch,
 		isUpdate,
 		handedOver,
 	};

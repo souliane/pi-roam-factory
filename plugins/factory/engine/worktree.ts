@@ -4,9 +4,9 @@
 
 import { createHash } from "node:crypto";
 import { posix } from "node:path";
-import { clone, exists, git, holdsSomething, makeFolder, removeFolder, writeProgram } from "./gh.ts";
+import { BARE_SIGN_IN, clone, exists, git, holdsSomething, isClean, removeFolder, signInWithGh } from "./gh.ts";
+import { guard, writeGuard } from "./guard.ts";
 import { tearDown } from "./provision.ts";
-import { hookFiles, OWN_BRANCH } from "./push-guard.ts";
 import type { RunProgram } from "./run.ts";
 import type { Item, Start, Task } from "./shapes.ts";
 import type { Pull, PullBehind, Repository } from "./things.ts";
@@ -64,7 +64,10 @@ export class Clone {
 		await this.mustBeTheRepository();
 		await this.#letSessionsCommitAndPush();
 		await this.#nameTheDefaultBranch();
-		await this.#writeHooks();
+		await writeGuard(this.#run, this.folder, {
+			defaultBranch: this.#github.defaultBranch,
+			privateWords: this.#privateWords,
+		});
 	}
 
 	/** What git itself says; GitHub's other answers are a moment late after a push. */
@@ -76,11 +79,11 @@ export class Clone {
 		const folder = this.folderOf(work, task);
 		if (task === "review") {
 			await this.#checkOutHead(folder, work.number, head ?? "");
-			await this.#guard(folder, null);
+			await guard(this.#run, folder, null);
 			return { folder, note: null };
 		}
 		const note = await this.#checkOutBranch(folder, work.branch ?? "");
-		await this.#guard(folder, work.branch);
+		await guard(this.#run, folder, work.branch);
 		return { folder, note };
 	}
 
@@ -137,7 +140,7 @@ export class Clone {
 
 	/** Whether GitHub has all of it: what the folder holds and what the branch does. */
 	async #isSaved({ folder, branch }: Leftovers, pull: PullBehind | null): Promise<boolean> {
-		if (folder !== null && !(await this.#isClean(folder))) return false;
+		if (folder !== null && !(await isClean(this.#run, folder))) return false;
 		const tips = folder === null ? [] : [await this.#commitIn(folder)];
 		return this.#isOnGitHub(branch === null ? tips : [...tips, branch], pull);
 	}
@@ -167,44 +170,30 @@ export class Clone {
 			if ((await this.#git("config", "--default", "", "--get", name)).trim() === "")
 				await this.#git("config", "--local", name, value);
 
+		await this.#letSessionsSignIn();
+	}
+
+	/** Over what the factory wrote itself, since gh may lie elsewhere by now. Any other way to sign in is a person's. */
+	async #letSessionsSignIn(): Promise<void> {
 		const helper = "credential.https://github.com.helper";
-		if ((await this.#git("config", "--local", "--default", "", "--get", helper)).trim() === "")
-			await this.#git("config", "--local", helper, "!gh auth git-credential");
+		const set = (name: string) => this.#git("config", "--local", "--default", "", "--get", name);
+		const now = (await set(helper)).trimEnd();
+		const written = (await set(SIGN_IN_WRITTEN)).trimEnd();
+		const signIn = await signInWithGh(this.#run);
+		// The last: a stop between the two writes below left it.
+		if (!["", BARE_SIGN_IN, written, signIn].includes(now)) return;
+
+		// An empty line is no line that is missing: it tells git to forget the helpers of the person's own settings.
+		if (now === "") await this.#git("config", "--local", "--add", helper, signIn);
+		else if (now !== signIn)
+			await this.#git("config", "--local", "--fixed-value", "--replace-all", helper, signIn, now);
+		if (written !== signIn) await this.#git("config", "--local", SIGN_IN_WRITTEN, signIn);
 	}
 
 	/** As `git clone` does it: a clone a person made in another way, or before the branch was renamed, says it wrongly. */
 	async #nameTheDefaultBranch(): Promise<void> {
 		const { defaultBranch } = this.#github;
 		await this.#git("symbolic-ref", "refs/remotes/origin/HEAD", `refs/remotes/origin/${defaultBranch}`);
-	}
-
-	#hooks(): Promise<string> {
-		return this.#git("rev-parse", "--path-format=absolute", "--git-common-dir").then(
-			(git) => `${git.trim()}/factory-hooks`,
-		);
-	}
-
-	/** Only when they changed. The note comes last, so hooks that were written in part are written again. */
-	async #writeHooks(): Promise<void> {
-		const files = hookFiles({ defaultBranch: this.#github.defaultBranch, privateWords: this.#privateWords });
-		const now = createHash("sha256")
-			.update(JSON.stringify([...files]))
-			.digest("hex");
-		const hooks = await this.#hooks();
-		const written = (await this.#git("config", "--local", "--default", "", "--get", HOOKS_WRITTEN)).trim();
-		if (written === now && (await exists(this.#run, `${hooks}/work/pre-push`))) return;
-
-		for (const kind of ["work", "review"]) await makeFolder(this.#run, `${hooks}/${kind}`);
-		for (const [name, text] of files) await writeProgram(this.#run, `${hooks}/${name}`, text);
-		await this.#git("config", "--local", "extensions.worktreeConfig", "true");
-		await this.#git("config", "--local", HOOKS_WRITTEN, now);
-	}
-
-	/** In the folder's own settings: they win over the clone's, where a repository's tools may set hooks of their own. */
-	async #guard(folder: string, branch: string | null): Promise<void> {
-		const hooks = `${await this.#hooks()}/${branch === null ? "review" : "work"}`;
-		await git(this.#run, folder, "config", "--worktree", "core.hooksPath", hooks);
-		if (branch !== null) await git(this.#run, folder, "config", "--worktree", OWN_BRANCH, branch);
 	}
 
 	async #checkOutHead(folder: string, number: number | null, head: string): Promise<void> {
@@ -251,7 +240,8 @@ export class Clone {
 
 	/** Whether `folder` now holds `newest`. If not, an earlier session left work there. */
 	async #catchUp(folder: string, newest: string): Promise<boolean> {
-		return worked(git(this.#run, folder, "merge", "--ff-only", newest));
+		// What isn't committed stays where it is, whatever a person set.
+		return worked(git(this.#run, folder, "-c", "merge.autoStash=false", "merge", "--ff-only", newest));
 	}
 
 	/** A review changes nothing, but a person may have committed a repair there: that stays, on a ref of its own. */
@@ -318,16 +308,13 @@ export class Clone {
 		return (await this.#git("rev-list", "--max-count=1", ...tips, "--not", ...known)).trim() === "";
 	}
 
-	async #isClean(folder: string): Promise<boolean> {
-		return (await git(this.#run, folder, "status", "--porcelain")).trim() === "";
-	}
-
 	#git(...args: readonly string[]): Promise<string> {
 		return git(this.#run, this.folder, ...args);
 	}
 }
 
-const HOOKS_WRITTEN = "factory.hooks";
+/** What the factory wrote for git to sign in with, in the clone's own settings. */
+const SIGN_IN_WRITTEN = "factory.signin";
 
 /** Git forgets it together with the branch. */
 function madeByUs(branch: string): string {
