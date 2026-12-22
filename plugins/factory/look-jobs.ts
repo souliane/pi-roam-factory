@@ -1,26 +1,32 @@
 // The two looks at the outside that no loop needs: a repository's setup, and which repositories there are.
 
 import { readFile } from "node:fs/promises";
-import { type Ctx, epochNow, type PiRoamPrincipal } from "@earendil-works/pi-roam/v1";
+import { type Ctx, epochNow, type PiRoamPrincipal, type Static } from "@earendil-works/pi-roam/v1";
 import { ThisDevice } from "@earendil-works/pi-roam/v1/environments";
 import { OneThing } from "@earendil-works/pi-roam/v1/server";
 import type { PiUser } from "./engine/agents-user.ts";
 import { askEngine, cloneOf, engineSettings } from "./engine-call.ts";
-import { keptCheck, keptRepositories, shownWarning } from "./engine-kept.ts";
+import { type EngineFailure, type KeptCheck, keptCheck, keptRepositories, shownWarning } from "./engine-kept.ts";
 import { Check, Find } from "./jobs.ts";
 import { modelOf } from "./no-session.ts";
 import { crashed, MACHINE, machineLines } from "./rows.ts";
+import { placeKey } from "./schedule.ts";
+import { checkAgain } from "./store-acts.ts";
 import type { Parts } from "./store-parts.ts";
-import type { FactoryLine } from "./tables.ts";
+import type { FactoryLine, RepositoryLine } from "./tables.ts";
 
-/** The job that checks a repository's setup. */
-export function checkJob({ self, rows, reach, tx }: Parts) {
+/** The job that checks a repository's setup, once more when what it goes by changed meanwhile. */
+export function checkJob(parts: Parts) {
+	const { self, rows, reach, tx } = parts;
+	/** What each check under way goes by. */
+	const goesBy = new Map<string, string>();
 	return self.job(Check, {
 		run: async (at, ctx) => {
 			const factory = await tx((own) => own.get(rows.factories, { factory: at.factory }), ctx);
 			const repository = await tx((own) => own.get(rows.repositories, at), ctx);
 			if (factory === undefined || repository === undefined)
 				return { kind: "failed", text: "This repository is gone.", retry: false } as const;
+			goesBy.set(placeKey(at), basisOf(factory));
 			const input = {
 				repository: repository.repository,
 				folder: cloneOf(factory, repository),
@@ -38,19 +44,34 @@ export function checkJob({ self, rows, reach, tx }: Parts) {
 		finish: async (outcome, own) => {
 			const at = outcome.args;
 			const row = await own.get(rows.repositories, at);
+			const basis = goesBy.get(placeKey(at));
+			goesBy.delete(placeKey(at));
 			if (row === undefined) return;
-			const checkedAt = epochNow();
 			const said = outcome.kind === "done" ? outcome.result : crashed(outcome.error);
-			if (said.kind === "failed") {
-				const failure = { text: said.text, at: checkedAt, retry: false };
-				own.update(rows.repositories, at, { checking: false, checkedAt, failure });
-				return;
-			}
-			const { warnings: found, machine } = said.answer;
-			const warnings = { ...row.warnings, check: found.map(shownWarning), [MACHINE]: machineLines(machine ?? null) };
-			own.update(rows.repositories, at, { checking: false, checkedAt, failure: null, warnings });
+			own.update(rows.repositories, at, { checking: false, checkedAt: epochNow(), ...found(row, said) });
+			const factory = await own.get(rows.factories, { factory: at.factory });
+			// Asked for while this one ran, a check was taken for this one: one runs at a time.
+			if (basis !== undefined && factory !== undefined && basis !== basisOf(factory)) checkAgain(parts, own, at);
 		},
 	});
+}
+
+/** The settings a check goes by: a change of one of them asks for a new check. */
+function basisOf({ location, model, label }: FactoryLine): string {
+	return JSON.stringify([location, model, label]);
+}
+
+/** What a check changes in the row of its repository. */
+function found(
+	{ warnings }: RepositoryLine,
+	said: { readonly kind: "answered"; readonly answer: Static<typeof KeptCheck> } | EngineFailure,
+): Pick<RepositoryLine, "failure"> & Partial<Pick<RepositoryLine, "warnings">> {
+	if (said.kind === "failed") return { failure: { text: said.text, at: epochNow(), retry: false } };
+	const { warnings: news, machine } = said.answer;
+	return {
+		failure: null,
+		warnings: { ...warnings, check: news.map(shownWarning), [MACHINE]: machineLines(machine ?? null) },
+	};
 }
 
 /** Who runs Pi, and on which machine; `null` where the system knows no users by number. */
