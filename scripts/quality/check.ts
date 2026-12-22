@@ -14,6 +14,7 @@ const CHECKS: Readonly<Record<string, readonly string[]>> = {
 	"nothing unused (knip)": ["knip", "--no-progress"],
 	"who imports whom (dependency-cruiser)": ["depcruise", "plugins", "scripts"],
 	"nothing copied (jscpd)": ["jscpd", "plugins", "scripts"],
+	"one Node version": ["node", "scripts/quality/node-version.ts"],
 	"links, pictures and the menu of the site": ["node", "scripts/site/site.ts", "check"],
 	...Object.fromEntries(
 		(await pluginFolders()).map((folder) => [`${folder} (Pi Roam)`, ["pi-roam", "plugin", "check", folder]]),

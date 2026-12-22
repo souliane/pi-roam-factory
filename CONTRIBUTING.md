@@ -17,7 +17,8 @@ All of it is TypeScript.
 
 ## Set it up
 
-You need Node 26.15.1 or newer. Pi Roam itself comes from npm, for the types and the tests:
+You need Node 26.15.1 or newer. The version stands in `.node-version`, and `npm run check` holds whatever else names it
+to that file. Pi Roam itself comes from npm, for the types and the tests:
 
 ```sh
 npm ci --ignore-scripts   # at the top; no package runs a script of its own on your machine
