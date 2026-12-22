@@ -227,6 +227,15 @@ describe("a setup that fails", () => {
 		assert.match(failed.why, /git update-index --chmod=\+x \.factory\/setup/);
 	});
 
+	it("is told all the same while GitHub is away and the clone doesn't know its default branch", async () => {
+		bring(one, "setup", "exit 1");
+		git(one, "symbolic-ref", "--delete", "refs/remotes/origin/HEAD");
+		git(one, "remote", "set-url", "origin", join(work, "nowhere"));
+		const failed = await setUp(github.run, one);
+		assert.ok(failed.kind === "failed");
+		assert.deepEqual([failed.base, failed.isOwn], ["", false]);
+	});
+
 	it("is the branch's own when that changed it, else the repository's", async () => {
 		bring(one, "setup", "exit 1");
 		git(one, "add", ".");

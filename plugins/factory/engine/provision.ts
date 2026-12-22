@@ -85,7 +85,7 @@ async function runSetUp(run: RunProgram, folder: string): Promise<SetUp> {
 	const isOwn = await changesItsSetup(run, folder);
 	await tearDown(run, folder);
 	if (wasClean) await throwChangesAway(run, folder);
-	return { kind: "failed", ...failure, log: files.log, isOwn, base: await commitOf(run, folder, DEFAULT_BRANCH) };
+	return { kind: "failed", ...failure, log: files.log, isOwn, base: await newestDefault(run, folder) };
 }
 
 const DEFAULT_BRANCH = "refs/remotes/origin/HEAD";
@@ -114,13 +114,9 @@ async function throwChangesAway(run: RunProgram, folder: string): Promise<void> 
 	await git(run, folder, "clean", "--force", "-d", "--quiet");
 }
 
-async function commitOf(run: RunProgram, folder: string, name: string): Promise<string> {
-	try {
-		return (await git(run, folder, "rev-parse", "--verify", "--quiet", `${name}^{commit}`)).trim();
-	} catch (error) {
-		if (error instanceof Trouble) return "";
-		throw error;
-	}
+/** The commit of the default branch as the clone knows it; `""`: it knows none. */
+async function newestDefault(run: RunProgram, folder: string): Promise<string> {
+	return (await git(run, folder, "for-each-ref", "--format=%(objectname)", DEFAULT_BRANCH)).trim();
 }
 
 type Failure = { readonly why: string; readonly cause: string };
