@@ -14,14 +14,15 @@ let run: RunProgram;
 let shell: string | undefined;
 
 before(async () => {
-	// A `gh` of our own, found only through the search path of a login shell that also talks.
+	// A `gh` of our own, found only through the search path of a login shell that also talks. Nothing else is on that path:
+	// the machine may have a real one.
 	const gh = join(folder, "gh");
 	writeFileSync(
 		gh,
-		'#!/bin/sh\ncase "$1" in wait) exec sleep 30;; fail) echo no >&2; exit 4;; *) printf "%s|" "$@"; cat;; esac\n',
+		'#!/bin/sh\ncase "$1" in wait) exec /bin/sleep 30;; fail) echo no >&2; exit 4;; *) printf "%s|" "$@"; /bin/cat;; esac\n',
 	);
 	const talking = join(folder, "shell");
-	writeFileSync(talking, `#!/bin/sh\necho "Now using node v26"\nPATH=${folder}:$PATH exec /bin/sh -c "$2"\n`);
+	writeFileSync(talking, `#!/bin/sh\necho "Now using node v26"\nPATH=${folder} exec /bin/sh -c "$2"\n`);
 	for (const file of [gh, talking]) chmodSync(file, 0o755);
 	shell = process.env.SHELL;
 	process.env.SHELL = talking;
