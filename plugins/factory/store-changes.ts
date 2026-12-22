@@ -1,22 +1,24 @@
 // What people change in a factory: its making and its end, its loops, its repositories, its tickets and its settings. Each is
 // one transaction, after which the routine looks at once.
 
-import {
-	type Context,
-	epochNow,
-	type Implementation,
-	invalid,
-	NO_TIME,
-	type Tx,
-	uuidv7,
-} from "@earendil-works/pi-roam/v1";
-import { type FactoryId, LOOPS, type Settings, type TicketId } from "./contract.ts";
+import { type Context, epochNow, type Implementation, invalid, NO_TIME, type Tx } from "@earendil-works/pi-roam/v1";
+import { type FactoryId, LOOPS, type Settings } from "./contract.ts";
 import type { FactoryStore } from "./own.server.ts";
-import { chosenOf, loopsOn, newTicketLine, notListed, refusal, settingsOf } from "./rows.ts";
+import { chosenOf, loopsOn, notListed, refusal, settingsOf } from "./rows.ts";
 import { nextRun } from "./schedule.ts";
 import { forgetScores } from "./score-note.ts";
 import { SHIPPED, SHIPPED_MINUTES } from "./shipped.ts";
-import { checkAgain, findAgain, forgetItem, goOn, list, NEW_REPOSITORY, tellSoon, unlist } from "./store-acts.ts";
+import {
+	checkAgain,
+	findAgain,
+	forgetItem,
+	goOn,
+	list,
+	NEW_REPOSITORY,
+	tellSoon,
+	unlist,
+	writeTicket,
+} from "./store-acts.ts";
 import type { At, Parts } from "./store-parts.ts";
 import type { FactoryLine, LoopLine, LoopRunLine, RepositoryLine } from "./tables.ts";
 import { ticketKey } from "./ticks.ts";
@@ -297,18 +299,14 @@ export function ticketChanges(parts: Parts): Pick<Members, "createTicket" | "clo
 				factory,
 				async (tx) => {
 					const chosen = chosenOf(await rows.repositoriesOf(tx, factory), written);
-					const now = epochNow();
-					// biome-ignore lint/nursery/noUnsafeTypeAssertion: this makes the ticket's id.
-					const ticket = uuidv7() as TicketId;
-					const { title, text } = written;
+					const ticket = await writeTicket(parts, tx, {
+						factory,
+						by,
+						chosen,
+						title: written.title,
+						text: written.text,
+					});
 					const repositories = chosen.map(({ repository }) => repository);
-					tx.put(rows.tickets, { factory, ticket, title, text, createdAt: now, by, repositories });
-					const isOn = (await tx.get(rows.loops, { factory, loop: "code" }))?.on;
-					for (const { name, repository } of chosen) {
-						tx.put(rows.items, newTicketLine({ factory, name, repository, ticket, title, now }));
-						// Off, it waits: the loop's next run finds it.
-						if (isOn) tx.update(rows.loopRuns, { factory, name, loop: "code" }, { nextRunAt: now });
-					}
 					return { ticket, repositories };
 				},
 				ctx,

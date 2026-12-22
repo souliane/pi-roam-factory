@@ -13,9 +13,11 @@ let github: PlayedGitHub;
 /** Two folders of sessions, side by side. */
 let one: string;
 let two: string;
+/** Where a colleague works. */
+let work: string;
 beforeEach(() => {
 	github = new PlayedGitHub();
-	const work = openOrigin(github);
+	work = openOrigin(github);
 	git(github.folder, "clone", "--quiet", github.origin, github.clone);
 	git(github.clone, "config", "extensions.worktreeConfig", "true");
 	[one, two] = ["one", "two"].map((name) => {
@@ -23,7 +25,6 @@ beforeEach(() => {
 		git(github.clone, "worktree", "add", "--quiet", "-b", name, folder);
 		return folder;
 	}) as [string, string];
-	void work;
 });
 afterEach(() => github.remove());
 
@@ -33,6 +34,12 @@ function bring(folder: string, name: "setup" | "teardown", lines: string, mode =
 	const path = join(folder, ".factory", name);
 	writeFileSync(path, `#!/bin/sh\n${lines}\n`);
 	chmodSync(path, mode);
+}
+
+function commitAndPush(message: string): void {
+	git(work, "add", ".");
+	git(work, "commit", "--quiet", "-m", message);
+	git(work, "push", "--quiet", "origin", "HEAD:main");
 }
 
 const read = (folder: string, name: string) => readFileSync(join(folder, name), "utf8");
@@ -130,9 +137,40 @@ describe("a setup that fails", () => {
 
 		assert.ok(failed.kind === "failed");
 		assert.equal(failed.why, ".factory/setup ended with code 3.\n\nPostgreSQL isn't here.");
+		assert.equal(failed.cause, "PostgreSQL isn't here.");
+		assert.equal(failed.base, git(one, "rev-parse", "refs/remotes/origin/HEAD").trim());
 		assert.equal(read(one, "undone"), "1\n");
 		await setUp(github.run, one);
 		assert.equal(read(one, "undone"), "1\n1\n");
+	});
+
+	it("names as its cause the last line somebody can read", async () => {
+		for (const [lines, cause] of [
+			["echo first; printf '\\033[31mNo room.\\033[0m\\n\\n---\\n'; exit 1", "No room."],
+			["exit 4", ".factory/setup ended with code 4."],
+		] as const) {
+			bring(one, "setup", lines);
+			const failed = await setUp(github.run, one);
+			assert.ok(failed.kind === "failed");
+			assert.equal(failed.cause, cause);
+		}
+	});
+
+	it("runs once more in a folder nobody worked in, when the default branch has a newer one", async () => {
+		bring(work, "setup", "exit 1");
+		commitAndPush("Bring a setup");
+		git(github.clone, "fetch", "--quiet", "origin");
+		for (const folder of [one, two]) git(folder, "merge", "--ff-only", "--quiet", "refs/remotes/origin/HEAD");
+		git(two, "commit", "--quiet", "--allow-empty", "-m", "Work of its own");
+		assert.equal((await setUp(github.run, one)).kind, "failed");
+
+		bring(work, "setup", "echo repaired > said");
+		commitAndPush("Repair the setup");
+		assert.equal((await setUp(github.run, one)).kind, "ready");
+		assert.equal(read(one, "said"), "repaired\n");
+		const kept = git(two, "rev-parse", "HEAD");
+		assert.equal((await setUp(github.run, two)).kind, "failed");
+		assert.equal(git(two, "rev-parse", "HEAD"), kept, "a branch with work stays as it is");
 	});
 
 	it("tells what to do when it isn't executable", async () => {

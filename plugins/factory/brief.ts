@@ -129,7 +129,12 @@ function rulesFor(work: Work): string[] {
 function setupRules(work: Work): string[] {
 	const { setup } = factsOf(work);
 	if (typeof setup !== "object" || setup === null || Array.isArray(setup)) return [];
-	const { log, failed } = setup;
+	const { log, failed, isTask } = setup;
+	if (typeof failed === "string" && isTask === true)
+		return [
+			`\`.factory/setup\` ran in your folder and failed: nothing it makes is there. Its output is in \`${log}\`. ` +
+				"This work is to repair it, so it isn't done while that fails.",
+		];
 	if (typeof failed === "string")
 		return [
 			`\`.factory/setup\` ran in your folder and failed: nothing it makes is there. Its output is in \`${log}\`. ` +

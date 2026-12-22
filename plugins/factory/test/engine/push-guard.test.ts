@@ -183,6 +183,17 @@ describe("a session", () => {
 	});
 });
 
+describe("a clone whose own hooks folder is the guard's", () => {
+	it("calls no hook of its own again and again", async (t) => {
+		const { folder } = await building(t);
+		git(folder, "config", "core.hooksPath", git(folder, "config", "--worktree", "--get", "core.hooksPath"));
+
+		commit(folder, "one");
+		push(folder);
+		assert.throws(() => push(folder, "origin", "HEAD:main"), refused(/only to its own branch/));
+	});
+});
+
 describe("the guard", () => {
 	it("lets the session of a review push nothing", async (t) => {
 		const shop = new Shop(t, { realGit: true });

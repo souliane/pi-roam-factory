@@ -42,12 +42,17 @@ const NO_PUSH = `echo 'The factory refuses this push: the session of a review pu
 exit 1
 `;
 
-/** The repository's own hook, wherever it keeps them. */
-function theirs(name: string): string {
+/** Finds the repository's own hook, wherever it keeps them, or ends. The factory's own folder is no such place: it would call itself. */
+function find(name: string): string {
 	return `theirs=$(git config --type=path --local --get core.hooksPath) ||
 	theirs=$(git rev-parse --path-format=absolute --git-common-dir)/hooks
 [ -x "$theirs/${name}" ] || exit 0
-exec "$theirs/${name}" "$@"
+[ ! "$theirs/${name}" -ef "$0" ] || exit 0
+`;
+}
+
+function theirs(name: string): string {
+	return `${find(name)}exec "$theirs/${name}" "$@"
 `;
 }
 
@@ -100,10 +105,7 @@ while read -r _ commit to old; do
 	fi
 done < "$pushed" || exit 1
 
-theirs=$(git config --type=path --local --get core.hooksPath) ||
-	theirs=$(git rev-parse --path-format=absolute --git-common-dir)/hooks
-[ -x "$theirs/pre-push" ] || exit 0
-"$theirs/pre-push" "$@" < "$pushed"
+${find("pre-push")}"$theirs/pre-push" "$@" < "$pushed"
 `;
 }
 

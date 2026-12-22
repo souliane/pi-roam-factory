@@ -4,6 +4,7 @@
 //
 // What they say and set is kept in the folder's git directory, where it is no part of the repository.
 
+import { stripVTControlCharacters } from "node:util";
 import { exists, git } from "./gh.ts";
 import { unguarded } from "./guard.ts";
 import { endWhatRuns, ownNames } from "./own-names.ts";
@@ -18,6 +19,7 @@ const SECOND = 1000;
 /** The most that is read of what the setup sets, and that is told of what it printed. */
 const SET_MAX = 65_536;
 const TOLD_MAX = 1500;
+const CAUSE_MAX = 300;
 
 /** In the folder's own git settings: which setup ran there last, or `begun` while it isn't known how that ended. */
 const RAN = "factory.setup";
@@ -43,7 +45,16 @@ export type SetUp =
 	/** `set`: what it wants in the session's environment. `log`: where its output is. */
 	| { readonly kind: "ready"; readonly set: Readonly<Record<string, string>>; readonly log: string }
 	/** `isOwn`: this branch changed `.factory/`, so it may be to blame, and its session can repair it. */
-	| { readonly kind: "failed"; readonly why: string; readonly log: string; readonly isOwn: boolean };
+	| {
+			readonly kind: "failed";
+			readonly why: string;
+			/** The line of it that says most: the last one it printed. */
+			readonly cause: string;
+			readonly log: string;
+			readonly isOwn: boolean;
+			/** The newest commit of the default branch known here; `""`: none. */
+			readonly base: string;
+	  };
 
 /**
  * Runs the setup of `folder`, before each session: since the last one its server may have ended, or its packages may have
@@ -67,12 +78,47 @@ async function runSetUp(run: RunProgram, folder: string): Promise<SetUp> {
 		failure = await setUpOnce(run, folder, files, now);
 	}
 	if (failure === null) return { kind: "ready", set: await whatItSet(run, files), log: files.log };
+	if (await catchesUp(run, folder)) {
+		await tearDown(run, folder);
+		return setUp(run, folder);
+	}
 	const isOwn = await changesItsSetup(run, folder);
 	await tearDown(run, folder);
-	return { kind: "failed", why: failure, log: files.log, isOwn };
+	return { kind: "failed", ...failure, log: files.log, isOwn, base: await commitOf(run, folder, DEFAULT_BRANCH) };
 }
 
-async function setUpOnce(run: RunProgram, folder: string, files: Files, id: string): Promise<string | null> {
+const DEFAULT_BRANCH = "refs/remotes/origin/HEAD";
+
+/**
+ * Brings a branch on which nobody worked yet to the default branch as it is now: the setup may have been repaired there
+ * while the folder waited. Answers whether anything came.
+ */
+async function catchesUp(run: RunProgram, folder: string): Promise<boolean> {
+	const before = await commitOf(run, folder, "HEAD");
+	try {
+		await git(run, folder, "symbolic-ref", "--quiet", "HEAD");
+		await git(run, folder, "fetch", "--quiet", "origin");
+		await git(run, folder, "merge", "--ff-only", "--quiet", DEFAULT_BRANCH);
+	} catch (error) {
+		// A review's folder, a branch with work of its own, or GitHub is away: it stays as it is.
+		if (error instanceof Trouble) return false;
+		throw error;
+	}
+	return (await commitOf(run, folder, "HEAD")) !== before;
+}
+
+async function commitOf(run: RunProgram, folder: string, name: string): Promise<string> {
+	try {
+		return (await git(run, folder, "rev-parse", "--verify", "--quiet", `${name}^{commit}`)).trim();
+	} catch (error) {
+		if (error instanceof Trouble) return "";
+		throw error;
+	}
+}
+
+type Failure = { readonly why: string; readonly cause: string };
+
+async function setUpOnce(run: RunProgram, folder: string, files: Files, id: string): Promise<Failure | null> {
 	await git(run, folder, "config", "--worktree", RAN, "begun");
 	const failure = await start(run, folder, "setup", files, SETUP_MS);
 	if (failure === null) await git(run, folder, "config", "--worktree", RAN, id);
@@ -82,7 +128,7 @@ async function setUpOnce(run: RunProgram, folder: string, files: Files, id: stri
 /** Undoes the setup of `folder`, if one ever began there, and ends what still runs. Answers what went wrong; `null`: nothing. */
 export async function tearDown(run: RunProgram, folder: string): Promise<string | null> {
 	const began = (await settingOf(run, folder)) !== "";
-	let failure: string | null = null;
+	let failure: Failure | null = null;
 	if (began && (await exists(run, `${folder}/.factory/teardown`))) {
 		const { set, log } = await filesOf(run, folder);
 		failure = await start(
@@ -95,7 +141,7 @@ export async function tearDown(run: RunProgram, folder: string): Promise<string 
 	}
 	await endWhatRuns(run, folder);
 	if (began) await git(run, folder, "config", "--worktree", "--unset-all", RAN);
-	return failure;
+	return failure?.why ?? null;
 }
 
 type Files = { readonly log: string; readonly set: string };
@@ -112,7 +158,7 @@ async function start(
 	name: "setup" | "teardown",
 	{ log, set }: Files,
 	timeoutMs: number,
-): Promise<string | null> {
+): Promise<Failure | null> {
 	const program = `.factory/${name}`;
 	const known = name === "setup" ? {} : await whatItSet(run, { log, set });
 	if (name === "setup") await run({ program: "rm", args: ["-f", "--", set], timeoutMs: 40 * SECOND });
@@ -122,7 +168,19 @@ async function start(
 	const args = ["-c", PROGRAM, "sh", folder, log, program, ...names];
 	const { code } = await run({ program: "sh", args, timeoutMs });
 	if (code === 0) return null;
-	return [howItEnded(program, code, timeoutMs), await lastWords(run, log)].filter((each) => each !== "").join("\n\n");
+	const ended = howItEnded(program, code, timeoutMs);
+	const words = await lastWords(run, log);
+	const isItsOwnEnd = code !== TOOK_TOO_LONG && code !== 126;
+	return {
+		why: [ended, words].filter((each) => each !== "").join("\n\n"),
+		cause: (isItsOwnEnd && lastLine(words)) || ended,
+	};
+}
+
+/** The last line somebody can read, without colours. */
+function lastLine(words: string): string {
+	const lines = stripVTControlCharacters(words).split("\n");
+	return (lines.findLast((line) => /[\p{L}\p{N}]/u.test(line)) ?? "").trim().slice(0, CAUSE_MAX);
 }
 
 function howItEnded(program: string, code: number, timeoutMs: number): string {
@@ -163,7 +221,7 @@ async function settingOf(run: RunProgram, folder: string): Promise<string> {
 /** Whether `.factory/` here is another one than on the default branch. */
 async function changesItsSetup(run: RunProgram, folder: string): Promise<boolean> {
 	try {
-		const changed = await git(run, folder, "diff", "--name-only", "refs/remotes/origin/HEAD", "--", ".factory");
+		const changed = await git(run, folder, "diff", "--name-only", DEFAULT_BRANCH, "--", ".factory");
 		return changed.trim() !== "";
 	} catch (error) {
 		// Not known here: why the setup failed is what a person has to read, not this.

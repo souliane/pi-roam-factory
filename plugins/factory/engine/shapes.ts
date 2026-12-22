@@ -86,7 +86,13 @@ export type Settings = {
 	readonly privateWords: readonly string[];
 };
 
-export type Ticket = { readonly key: string; readonly title: string; readonly text: string };
+export type Ticket = {
+	readonly key: string;
+	readonly title: string;
+	readonly text: string;
+	/** What of it nobody may quote. Left out: all of it, as people write tickets; the factory's own say little of anybody. */
+	readonly unquotable?: string;
+};
 
 /** What a person answered on a card: the text of the choice, or their own words. */
 export type CardAnswer = { readonly key: string; readonly card: Card; readonly answer: string };

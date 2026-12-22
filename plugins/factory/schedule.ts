@@ -55,10 +55,13 @@ export type Starts = {
 	}[];
 };
 
-/** `full`: the factories whose machine is, with why in words; `held`: the repositories whose setup failed (`placeKey`). */
+/**
+ * `full`: the factories whose machine is, with why in words; `held`: the repositories whose setup failed (`placeKey`), each with the keys of the work that repairs it, which starts
+ * all the same.
+ */
 export type Circumstances = {
 	readonly full: ReadonlyMap<string, string>;
-	readonly held: ReadonlySet<string>;
+	readonly held: ReadonlyMap<string, ReadonlySet<string>>;
 	readonly now: EpochMs;
 };
 
@@ -84,7 +87,7 @@ export function startable(
 	const later: Starts["later"][number][] = [];
 	const waitsFor = (row: SessionLine): WaitsFor | undefined => {
 		if (!row.byHand && !on.has(`${row.factory} ${row.task}`)) return "off";
-		if (held.has(placeKey(row))) return "setup";
+		if (held.get(placeKey(row))?.has(row.key) === false) return "setup";
 		const isRoom = working + chosen.length < (limits.get(row.factory) ?? 0);
 		if (!isRoom) return "place";
 		return full.has(row.factory) ? "busy" : undefined;

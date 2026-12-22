@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { tellsAWeakness, whatIsPrivateIn } from "../../engine/privacy.ts";
+import { printedIn, repairTicket } from "../../setup-card.ts";
 import { by, COLLEAGUE, HEAD_2, OWNER } from "./played-github.ts";
 import { CHANGES, kinds, PASS, Shop } from "./shop.ts";
 
@@ -287,6 +288,16 @@ describe("what is private", () => {
 	it("is no title of a few words, which anybody would write", () => {
 		const short = { ...ticket, title: "Move to Python 3.14" };
 		assert.equal(whatIsPrivateIn("Move to Python 3.14", { words: [], tickets: [short] }), null);
+	});
+
+	it("is of the factory's own ticket only what the setup printed", () => {
+		const { title, text } = repairTicket("acme/shop", {
+			why: "Peter's price list for Initech is not in the folder data.",
+		});
+		const own = { key: "ticket:k2", title, text, unquotable: printedIn(text) };
+		const isPrivate = (said: string) => whatIsPrivateIn(said, { words: [], tickets: [own] }) !== null;
+		assert.equal(isPrivate(`${title}\n\nIt is done when the script ends with 0 in a fresh worktree, twice.`), false);
+		assert.equal(isPrivate("Peter's price list for Initech is not in the folder data."), true);
 	});
 
 	const words = ["Globex", "C++ Ltd.", " "];
