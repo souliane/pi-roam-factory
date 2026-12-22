@@ -16,7 +16,7 @@ export default {
 	},
 	tsconfigFile: "none", // it would be rewritten with a part of TypeScript that version 7 no longer has
 	coverageAnalysis: "perTest",
-	ignorePatterns: ["evals", "docs", "coverage", "plugins/dictate", "plugins/inbox"],
+	ignorePatterns: ["evals", "docs/pictures", "coverage", "plugins/dictate", "plugins/inbox"],
 	reporters: ["clear-text", "progress-append-only"],
 	thresholds: { high: 95, low: 90, break: 85 },
 	concurrency: 6,
