@@ -8,7 +8,7 @@ import { within } from "@earendil-works/pi-roam/v1/testing";
 import { codeOf } from "../code.ts";
 import { keyOf } from "../code-change.ts";
 import { backToShipped } from "../code-difference.ts";
-import type { Repository } from "../contract.ts";
+import type { FactoryId, Repository } from "../contract.ts";
 import { Trouble } from "../engine/trouble.ts";
 import { issue, nothing, SHOP, World } from "./kit.ts";
 
@@ -149,9 +149,24 @@ describe("a repository's setup", () => {
 		);
 	});
 
+	it("made with its factory is known to be private or public once it was checked, and its pictures follow that", async () => {
+		const seen = (factory: FactoryId, isPublic: boolean) =>
+			world.with(factory, async (held, ctx) => {
+				const isKnown = ([row]: readonly Repository[]) => row?.checking === false && row.public === isPublic;
+				const [row] = await until(held.repositories!, isKnown, within("what the check saw", ctx));
+				return row!.picturesOnGitHub;
+			});
+		const factory = await world.factory([]);
+		assert.equal(await seen(factory, false), true);
+		world.engine.isPublic = true;
+		await world.with(factory, (held, ctx) => held.checkRepository!({ repository: SHOP }, ctx));
+		assert.equal(await seen(factory, true), false);
+	});
+
 	it("is checked when it is added and when the machine changes; a failure and warnings show", async () => {
 		const warning = { text: "main is not protected.", url: `https://github.com/${SHOP}/settings/branches` };
 		world.engine.warnings = [warning];
+		world.engine.isPublic = true;
 		world.engine.machine = { text: "The agents work as you on this machine.", details: ["They can become root."] };
 		world.engine.listed = {
 			repositories: [{ repository: "Acme/Shop", url: "https://x", public: true, archived: false, fork: false }],

@@ -41,6 +41,7 @@ export async function check(
 			url: "https://github.com/cli/cli#installation",
 		});
 	return {
+		isPublic: repository.isPublic,
 		warnings: [...warnings, ...(await protectionWarnings(run, repository))],
 		machine: await agentsUserWarning(run, pi),
 	};

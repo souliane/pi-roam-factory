@@ -186,6 +186,8 @@ export type CheckInput = Pick<TickInput, "repository" | "folder" | "settings"> &
 export type MachineWarning = { readonly text: string; readonly details: readonly string[] };
 
 export type CheckOutput = {
+	/** Whether everybody on GitHub can read the repository. */
+	readonly isPublic: boolean;
 	readonly warnings: readonly Warn[];
 	/** `null`: the agents' user is shut in. */
 	readonly machine: MachineWarning | null;

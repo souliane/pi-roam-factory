@@ -65,11 +65,12 @@ function basisOf({ location, model, label }: FactoryLine): string {
 function found(
 	{ warnings }: RepositoryLine,
 	said: { readonly kind: "answered"; readonly answer: Static<typeof KeptCheck> } | EngineFailure,
-): Pick<RepositoryLine, "failure"> & Partial<Pick<RepositoryLine, "warnings">> {
+): Pick<RepositoryLine, "failure"> & Partial<Pick<RepositoryLine, "warnings" | "public">> {
 	if (said.kind === "failed") return { failure: { text: said.text, at: epochNow(), retry: said.retry } };
-	const { warnings: news, machine } = said.answer;
+	const { warnings: news, machine, isPublic } = said.answer;
 	return {
 		failure: null,
+		...(isPublic === undefined ? {} : { public: isPublic }),
 		warnings: { ...warnings, check: news.map(shownWarning), [MACHINE]: machineLines(machine ?? null) },
 	};
 }
