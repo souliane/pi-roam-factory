@@ -1,0 +1,11 @@
+// An error nobody looks at: a `catch` that doesn't take it, or a `.catch` whose function doesn't.
+language js
+
+or {
+	`try { $_ } catch { $_ }`,
+	`$_.catch(() => $_)`,
+	`$_.catch(async () => $_)`
+} as $silent where {
+	$filename <: not r".*/test/.*",
+	register_diagnostic(span=$silent, message="This error is thrown away. Take it and say it, or give the reason: // biome-ignore lint/plugin: <why nothing is lost>")
+}

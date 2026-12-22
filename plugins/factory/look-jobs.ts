@@ -1,0 +1,92 @@
+// The two looks at the outside that no loop needs: a repository's setup, and which repositories there are.
+
+import { readFile } from "node:fs/promises";
+import { type Ctx, epochNow, type PiRoamPrincipal } from "@earendil-works/pi-roam/v1";
+import { ThisDevice } from "@earendil-works/pi-roam/v1/environments";
+import { OneThing } from "@earendil-works/pi-roam/v1/server";
+import type { PiUser } from "./engine/agents-user.ts";
+import { askEngine, cloneOf, engineSettings } from "./engine-call.ts";
+import { keptCheck, keptRepositories, shownWarning } from "./engine-kept.ts";
+import { Check, Find } from "./jobs.ts";
+import { modelOf } from "./no-session.ts";
+import { crashed, MACHINE, machineLines } from "./rows.ts";
+import type { Parts } from "./store-parts.ts";
+import type { FactoryLine } from "./tables.ts";
+
+/** The job that checks a repository's setup. */
+export function checkJob({ self, rows, reach, tx }: Parts) {
+	return self.job(Check, {
+		run: async (at, ctx) => {
+			const factory = await tx((own) => own.get(rows.factories, { factory: at.factory }), ctx);
+			const repository = await tx((own) => own.get(rows.repositories, at), ctx);
+			if (factory === undefined || repository === undefined)
+				return { kind: "failed", text: "This repository is gone.", retry: false } as const;
+			const input = {
+				repository: repository.repository,
+				folder: cloneOf(factory, repository),
+				settings: engineSettings(factory, repository),
+				pi: await piUser(factory, ctx),
+			};
+			const said = await askEngine(reach, factory, async (use, run) => keptCheck(await use.check(run, input)), ctx);
+			const model = await modelOf(factory, ctx);
+			if (said.kind === "failed" || model.kind === "ready") return said;
+			return {
+				...said,
+				answer: { ...said.answer, warnings: [{ text: model.why, url: null }, ...said.answer.warnings] },
+			};
+		},
+		finish: async (outcome, own) => {
+			const at = outcome.args;
+			const row = await own.get(rows.repositories, at);
+			if (row === undefined) return;
+			const checkedAt = epochNow();
+			const said = outcome.kind === "done" ? outcome.result : crashed(outcome.error);
+			if (said.kind === "failed") {
+				const failure = { text: said.text, at: checkedAt, retry: false };
+				own.update(rows.repositories, at, { checking: false, checkedAt, failure });
+				return;
+			}
+			const { warnings: found, machine } = said.answer;
+			const warnings = { ...row.warnings, check: found.map(shownWarning), [MACHINE]: machineLines(machine ?? null) };
+			own.update(rows.repositories, at, { checking: false, checkedAt, failure: null, warnings });
+		},
+	});
+}
+
+/** Who runs Pi, and on which machine; `null` where the system knows no users by number. */
+async function piUser({ location }: FactoryLine, ctx: Ctx<PiRoamPrincipal>): Promise<PiUser | null> {
+	const uid = process.getuid?.();
+	if (uid === undefined) return null;
+	// biome-ignore lint/plugin: only Linux has the file; without it the machine is known by what Pi says of it.
+	const machine = await readFile("/etc/machine-id", "utf8").catch(() => "");
+	const here = (await ctx.get(OneThing, { kind: ThisDevice.name })).thing.value;
+	return { uid: String(uid), machine: machine.trim(), isHere: location?.machine === here };
+}
+
+/** The job that reads which repositories there are. */
+export function findJob({ self, rows, reach, tx }: Parts) {
+	return self.job(Find, {
+		run: async ({ factory }, ctx) => {
+			const row = await tx((own) => own.get(rows.factories, { factory }), ctx);
+			if (row === undefined) return { kind: "failed", text: "This factory is gone.", retry: false } as const;
+			return askEngine(reach, row, async (use, run) => keptRepositories(await use.repositories(run)), ctx);
+		},
+		finish: async (outcome, own) => {
+			const { factory } = outcome.args;
+			const readAt = epochNow();
+			const said = outcome.kind === "done" ? outcome.result : crashed(outcome.error);
+			if (said.kind === "failed") {
+				const readFailure = { text: said.text, at: readAt, retry: false };
+				own.update(rows.factories, { factory }, { reading: false, readAt, readFailure });
+				return;
+			}
+			const found = said.answer.repositories;
+			own.update(rows.factories, { factory }, { reading: false, readAt, readFailure: null, found });
+			const seen = new Map(found.map((each) => [each.repository.toLowerCase(), each.public]));
+			for (const { name } of await rows.repositoriesOf(own, factory)) {
+				const shown = seen.get(name);
+				if (shown !== undefined) own.update(rows.repositories, { factory, name }, { public: shown });
+			}
+		},
+	});
+}

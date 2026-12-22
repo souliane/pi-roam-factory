@@ -1,0 +1,52 @@
+{
+	"name": "pi-roam-factory",
+	"private": true,
+	"description": "Factory and two smaller plugins for Pi Roam, one folder each under plugins/ (docs/plugins.md)",
+	"license": "MIT",
+	"workspaces": [
+		"plugins/*"
+	],
+	"chord": {
+		"plugins": [
+			"plugins/*"
+		]
+	},
+	"type": "module",
+	"engines": {
+		"node": ">=26.15.1"
+	},
+	"scripts": {
+		"format": "biome check --write .",
+		"lint:shorten": "node scripts/quality/lint.ts --shorten",
+		"check": "node scripts/quality/check.ts",
+		"quality": "prek run --all-files",
+		"quality:install": "prek install",
+		"gate": "node scripts/quality/gate.ts",
+		"gate:install": "node scripts/quality/gate.ts install",
+		"coverage": "node scripts/quality/coverage.ts",
+		"mutation": "stryker run",
+		"packages": "npm audit && npm audit signatures && node scripts/quality/packages.ts",
+		"lock": "node scripts/quality/make-lock.ts",
+		"test:scripts": "node --test \"scripts/*/test/*.test.ts\"",
+		"site": "node scripts/site/site.ts"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.6.11",
+		"@jridgewell/sourcemap-codec": "1.6.0",
+		"@j178/prek": "0.6.1",
+		"@stryker-mutator/core": "10.1.1",
+		"@stryker-mutator/tap-runner": "10.1.1",
+		"@types/node": "22.19.19",
+		"c8": "12.0.0",
+		"dependency-cruiser": "18.9.1",
+		"jscpd": "5.4.3",
+		"knip": "6.56.0",
+		"typescript": "7.1.1-rc"
+	},
+	"overrides": {
+		"minimatch": "11.0.13",
+		"glob": "14.0.9",
+		"qs": "6.17.2",
+		"semver@7": "7.8.6"
+	}
+}

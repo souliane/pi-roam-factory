@@ -1,0 +1,7 @@
+exports[`says what is wrong without ids 1`] = `
+[
+  "The model chosen for the agents can't be used: its connection is gone, or it isn't offered here any more. Choose another one in the factory's settings.",
+  "No session could be started: machine is not available to the caller here (noUse).",
+  "No session could be started: The person the factory works for here is gone: choose the machine again in the settings."
+]
+`;

@@ -1,0 +1,156 @@
+// What is read from GitHub, and the plain questions about it. Times are ISO texts, as GitHub sends them.
+
+import { createHash } from "node:crypto";
+import { isAnswer } from "./marks.ts";
+
+export const BRANCH_PREFIX = "factory/";
+export const TICKET_BRANCH_PREFIX = "factory/ticket-";
+export const REPAIR_BRANCH_PREFIX = "factory/red-";
+
+export type Checks = "green" | "red" | "running" | "none";
+export type MergeState = "clean" | "conflict" | "behind" | "blocked" | "unknown";
+export type Ending = "merged" | "closed";
+
+export type Repository = {
+	readonly name: string;
+	readonly url: string;
+	readonly defaultBranch: string;
+	/** The person signed in to gh. */
+	readonly viewer: string;
+	readonly viewerName: string;
+	readonly viewerEmail: string;
+	readonly mayWrite: boolean;
+	readonly isPublic: boolean;
+	readonly mergeMethod: string;
+	/** The newest commit of the default branch. */
+	readonly newest: Pick<Pull, "head" | "checks" | "redChecks">;
+};
+
+export type Comment = {
+	readonly author: string;
+	/** Its author may write to the repository. */
+	readonly trusted: boolean;
+	readonly text: string;
+};
+
+/** A reviewer's text that asks for changes. An answer to it is a comment on the pull request. */
+export type Remark = { readonly author: string; readonly text: string; readonly answered: boolean };
+
+/** Comments on one place of the change. */
+export type Thread = {
+	readonly id: string;
+	readonly path: string;
+	readonly line: number | null;
+	readonly resolved: boolean;
+	readonly byFactory: boolean;
+	readonly comments: readonly Comment[];
+};
+
+/** Something to build: an issue on GitHub, or a ticket written in the factory (no number, no page). */
+export type Issue = {
+	readonly kind: "issue";
+	readonly key: string;
+	readonly number: number | null;
+	readonly title: string;
+	readonly url: string | null;
+	readonly body: string;
+	readonly author: string | null;
+	readonly trusted: boolean;
+	readonly editedAt: string | null;
+	readonly reopenedAt: string | null;
+};
+
+export type Pull = {
+	readonly kind: "pull";
+	readonly number: number;
+	readonly title: string;
+	readonly url: string;
+	readonly body: string;
+	readonly author: string;
+	readonly trusted: boolean;
+	readonly ours: boolean;
+	/** GitHub's own bot keeps packages up to date with it. Its text is made of other projects' release notes. */
+	readonly isUpdate: boolean;
+	/** It carries the label. */
+	readonly handedOver: boolean;
+	readonly draft: boolean;
+	readonly head: string;
+	readonly branch: string;
+	readonly base: string;
+	readonly checks: Checks;
+	readonly redChecks: readonly string[];
+	readonly mergeState: MergeState;
+	readonly needsApproval: boolean;
+	readonly changesRequested: boolean;
+	/** The issues of this repository that its merge closes. */
+	readonly closes: readonly number[];
+	readonly threads: readonly Thread[];
+	readonly remarks: readonly Remark[];
+	readonly answers: readonly Comment[];
+	readonly editedAt: string | null;
+	/** Why the factory leaves it alone. */
+	readonly leftAlone: string | null;
+};
+
+/** `head`: null when GitHub has the pull request no longer. */
+export type PullNow = { readonly ending: Ending | null; readonly head: string | null };
+
+/** The pull request that work on a branch became. */
+export type PullBehind = {
+	readonly number: number;
+	readonly author: string | null;
+	readonly head: string;
+	readonly wasMerged: boolean;
+	/** The branch is in the repository itself, not in a fork. */
+	readonly isOwnBranch: boolean;
+};
+
+export function isPull(thing: Issue | Pull): thing is Pull {
+	return thing.kind === "pull";
+}
+
+/** Changes with every change of the text or the head, also with one that was taken back. */
+export function fingerprintOf(thing: Issue | Pull): string {
+	const head = isPull(thing) ? [thing.head] : [];
+	const texts = [...head, thing.title, thing.body, thing.editedAt ?? ""];
+	return createHash("sha256").update(JSON.stringify(texts)).digest("hex");
+}
+
+export function isFromATicket(pull: Pull): boolean {
+	return pull.branch.startsWith(TICKET_BRANCH_PREFIX);
+}
+
+export function openThreads(pull: Pull): readonly Thread[] {
+	return pull.threads.filter((thread) => !thread.resolved);
+}
+
+export function trustedComments(thread: Thread): readonly Comment[] {
+	return thread.comments.filter((comment) => comment.trusted);
+}
+
+function isAnswered(thread: Thread): boolean {
+	const last = trustedComments(thread).at(-1);
+	return last !== undefined && isAnswer(last.text);
+}
+
+export function threadNeedsWork(thread: Thread): boolean {
+	return !thread.resolved && !isAnswered(thread) && trustedComments(thread).length > 0;
+}
+
+/** What is wrong with the head itself, whatever a review says. */
+export function problemsOf(pull: Pull): readonly string[] {
+	const problems = pull.checks === "red" ? pull.redChecks.map((check) => `This check fails: ${check}`) : [];
+	if (pull.checks === "red" && problems.length === 0) problems.push("The checks fail.");
+	if (pull.mergeState === "conflict") problems.push(`It conflicts with ${pull.base}.`);
+	if (pull.mergeState === "behind")
+		problems.push(`It is behind ${pull.base}, and the repository wants it up to date.`);
+	return problems;
+}
+
+export function needsWork(pull: Pull): boolean {
+	return (
+		problemsOf(pull).length > 0 ||
+		pull.remarks.some((remark) => !remark.answered) ||
+		pull.threads.some(threadNeedsWork)
+	);
+}

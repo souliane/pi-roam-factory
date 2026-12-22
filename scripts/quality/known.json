@@ -1,0 +1,79 @@
+{
+	"plugins/factory/code-difference.ts": {
+		"lint/nursery/noUnsafeTypeAssertion": 1
+	},
+	"plugins/factory/code-differences.tsx": {
+		"lint/style/noNestedTernary": 1
+	},
+	"plugins/factory/code-import-sheet.tsx": {
+		"lint/style/noJsxLiterals": 1
+	},
+	"plugins/factory/code-read.ts": {
+		"lint/correctness/noUnusedInstantiation": 1,
+		"lint/nursery/noUnsafeTypeAssertion": 1,
+		"lint/style/noNonNullAssertion": 2,
+		"plugin": 1
+	},
+	"plugins/factory/code-rows.tsx": {
+		"lint/complexity/noExcessiveCognitiveComplexity": 1,
+		"plugin": 1
+	},
+	"plugins/factory/code-words.tsx": {
+		"lint/style/noJsxLiterals": 1
+	},
+	"plugins/factory/json-lines.ts": {
+		"lint/complexity/noExcessiveCognitiveComplexity": 1,
+		"lint/nursery/noUnsafeTypeAssertion": 1
+	},
+	"plugins/factory/own-loop-draft.ts": {
+		"plugin": 1
+	},
+	"plugins/factory/own-loop-form.tsx": {
+		"lint/complexity/noExcessiveLinesPerFunction": 1
+	},
+	"plugins/factory/own-loop-run.ts": {
+		"lint/nursery/noUnsafeTypeAssertion": 2
+	},
+	"plugins/factory/own-loop-section.tsx": {
+		"lint/suspicious/noLeakedRender": 1
+	},
+	"plugins/factory/own-loop-store.ts": {
+		"lint/complexity/noExcessiveCognitiveComplexity": 6,
+		"lint/complexity/noExcessiveLinesPerFunction": 2,
+		"lint/nursery/noUnsafeTypeAssertion": 8
+	},
+	"plugins/factory/own-loop-tidy.ts": {
+		"lint/complexity/noExcessiveCognitiveComplexity": 1,
+		"lint/nursery/noUnsafeTypeAssertion": 3,
+		"lint/style/noNonNullAssertion": 1
+	},
+	"plugins/factory/own-loop-times.ts": {
+		"lint/correctness/noUnusedInstantiation": 1,
+		"lint/style/noNonNullAssertion": 1,
+		"lint/style/useErrorCause": 1,
+		"plugin": 1
+	},
+	"plugins/factory/own-loop-worker.ts": {
+		"lint/style/noNonNullAssertion": 1
+	},
+	"plugins/factory/session-end.ts": {
+		"lint/complexity/noExcessiveCognitiveComplexity": 1,
+		"lint/style/noNonNullAssertion": 1
+	},
+	"plugins/factory/session-watch.ts": {
+		"lint/nursery/noUnsafeTypeAssertion": 1
+	},
+	"plugins/factory/test/own-loops-page.test.tsx": {
+		"lint/suspicious/noSkippedTests": 2
+	},
+	"plugins/factory/test/stored-shapes.ts": {
+		"lint/suspicious/useArraySortCompare": 1
+	},
+	"plugins/factory/text-difference.ts": {
+		"lint/style/noNonNullAssertion": 14
+	},
+	"plugins/factory/zip.ts": {
+		"lint/suspicious/noBitwiseOperators": 6,
+		"plugin": 1
+	}
+}

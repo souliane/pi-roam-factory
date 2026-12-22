@@ -1,0 +1,20 @@
+exports[`a red default branch > is asked about once, and nothing is merged until it is green 1`] = `
+[
+  {
+    "type": "ask",
+    "key": "acme/shop#red-bbbbbbb",
+    "card": "stuck",
+    "text": "main is red in acme/shop. Nothing is merged into it until its checks are green again. Shall an agent repair it?",
+    "choices": [
+      "Let an agent repair it",
+      "Leave it"
+    ],
+    "links": [
+      {
+        "label": "acme/shop “main is red”",
+        "url": "https://github.com/acme/shop/commits/main"
+      }
+    ]
+  }
+]
+`;

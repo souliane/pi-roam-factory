@@ -1,0 +1,84 @@
+// What makes one factory's code say what another's says. What the other says nothing about stays; nothing is taken
+// away. Pure.
+
+import { equal } from "@earendil-works/pi-roam/v1";
+import { type Code, type LoopCode, type LoopName, type OwnLoopCode, SHIPPED_CODE, sameText, sameWhen } from "./code.ts";
+import type { Change, SettingName } from "./code-change.ts";
+import { LOOPS } from "./contract.ts";
+
+/** In the order the settings show them. */
+const SETTINGS = [
+	"model",
+	"agents",
+	"tries",
+	"label",
+	"keepDays",
+	"privateWords",
+	"merge",
+] as const satisfies readonly SettingName[];
+
+/** The changes that take `from` to what `to` says. */
+export function difference(from: Code, to: Code): Change[] {
+	const listed = new Set((from.repositories ?? []).map((name) => name.toLowerCase()));
+	return [
+		...SETTINGS.flatMap((name) => settingChange(name, from, to)),
+		...LOOPS.flatMap((loop) => loopChanges(loop, from.loops[loop] ?? {}, to.loops[loop] ?? {})),
+		...(to.ownLoops ?? []).flatMap((loop) =>
+			ownChanges(
+				from.ownLoops?.find(({ name }) => name === loop.name),
+				loop,
+			),
+		),
+		...(to.repositories ?? [])
+			.filter((name) => !listed.has(name.toLowerCase()))
+			.map((repository): Change => ({ kind: "new-repository", repository })),
+	];
+}
+
+/** The changes that take `code` back to what is shipped. */
+export function backToShipped(code: Code): Change[] {
+	return difference(code, SHIPPED_CODE);
+}
+
+/** The names two of `loops` have: which one is meant can't be told. */
+export function namesTwice(loops: readonly OwnLoopCode[]): string[] {
+	const names = loops.map(({ name }) => name);
+	return [...new Set(names.filter((name, index) => names.indexOf(name) !== index))];
+}
+
+function settingChange(name: SettingName, { settings: before }: Code, { settings: after }: Code): Change[] {
+	const [from, to] = [before[name], after[name]];
+	// Cast: TypeScript doesn't tie `name` to its own member of the union.
+	return from === undefined || to === undefined || equal(from, to)
+		? []
+		: [{ kind: "setting", name, from, to } as Change];
+}
+
+function loopChanges(loop: LoopName, from: LoopCode, to: LoopCode): Change[] {
+	const changes: Change[] = [];
+	if (from.on !== undefined && to.on !== undefined && from.on !== to.on)
+		changes.push({ kind: "loop", loop, field: "on", from: from.on, to: to.on });
+	if (from.everyMinutes !== undefined && to.everyMinutes !== undefined && from.everyMinutes !== to.everyMinutes)
+		changes.push({ kind: "loop", loop, field: "everyMinutes", from: from.everyMinutes, to: to.everyMinutes });
+	if (from.text !== undefined && to.text !== undefined && !sameOrBothShipped(from.text, to.text))
+		changes.push({ kind: "loop", loop, field: "text", from: from.text, to: to.text });
+	return changes;
+}
+
+function sameOrBothShipped(a: string | null, b: string | null): boolean {
+	return a === null || b === null ? a === b : sameText(a, b);
+}
+
+function ownChanges(from: OwnLoopCode | undefined, to: OwnLoopCode): Change[] {
+	if (from === undefined) return [{ kind: "new-own", made: to }];
+	const { name } = to;
+	const changes: Change[] = [];
+	const wasOn = from.on ?? false;
+	if (to.on !== undefined && wasOn !== to.on) changes.push({ kind: "own", name, field: "on", from: wasOn, to: to.on });
+	if (!sameWhen(from.when, to.when)) changes.push({ kind: "own", name, field: "when", from: from.when, to: to.when });
+	const model = from.model ?? null;
+	if (to.model !== undefined && !equal(model, to.model))
+		changes.push({ kind: "own", name, field: "model", from: model, to: to.model });
+	if (!sameText(from.text, to.text)) changes.push({ kind: "own", name, field: "text", from: from.text, to: to.text });
+	return changes;
+}

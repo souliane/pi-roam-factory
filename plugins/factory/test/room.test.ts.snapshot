@@ -1,0 +1,28 @@
+exports[`a machine is full when its memory, its disk or its processors are, and never when it says nothing 1`] = `
+{
+  "room": null,
+  "exactly at the limit": null,
+  "processors": {
+    "of": "processors",
+    "text": "short of processors 80 % of the time"
+  },
+  "short of memory": {
+    "of": "memory",
+    "text": "short of memory 30 % of the time"
+  },
+  "memory": {
+    "of": "memory",
+    "text": "0.9 GB of memory free"
+  },
+  "disk": {
+    "of": "disk",
+    "text": "2.0 GB of disk free"
+  },
+  "disk before processors": {
+    "of": "disk",
+    "text": "2.0 GB of disk free"
+  },
+  "a Mac, which tells its disk only": null,
+  "nothing": null
+}
+`;

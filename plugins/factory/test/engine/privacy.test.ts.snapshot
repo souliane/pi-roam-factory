@@ -1,0 +1,28 @@
+exports[`a weakness that a review found > goes to the owner on a card, and the posted review only says that there is something 1`] = `
+{
+  "text": "The review of #12 “Add a gift card” found something that isn't on GitHub, since it may be a weakness. Shall an agent repair it?\\n\\nsrc/cart.py:12: The form takes any price from the browser.",
+  "choices": [
+    "Let an agent repair it",
+    "Leave it"
+  ]
+}
+`;
+
+exports[`a weakness that a review found > goes to the owner on a card, and the posted review only says that there is something 2`] = `
+[
+  {
+    "path": "repos/acme/shop/pulls/12/reviews",
+    "commit_id": "1111111111111111111111111111111111111111",
+    "event": "COMMENT",
+    "body": "**The factory reviewed 1111111: 1 to change.**\\n\\nThe owner was told something about it in private.\\n\\nWorth a look, holds nothing up:\\n\\n- \`src/cart.py\`: “total” would be a clearer name.\\n\\n<!-- factory:review head=1111111111111111111111111111111111111111 verdict=changes begun=2026-12-22T10:10:00.000Z -->",
+    "comments": [
+      {
+        "path": "src/cart.py",
+        "line": 12,
+        "side": "RIGHT",
+        "body": "An empty cart costs €-5.00.\\n\\n<!-- factory:finding begun=2026-12-22T10:10:00.000Z -->"
+      }
+    ]
+  }
+]
+`;

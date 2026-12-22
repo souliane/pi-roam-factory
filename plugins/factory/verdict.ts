@@ -1,0 +1,51 @@
+// A review's report on the server, where no worker and no agent can go round the rule (`engine/pass.ts`). The refusal says
+// what is missing, so the agent goes on.
+
+import { forbidden, invalid } from "@earendil-works/pi-roam/v1";
+import { type Judged, type Lack, lackOf } from "./engine/pass.ts";
+import type { ReviewReport } from "./reports.ts";
+
+const MISSING: Readonly<Record<Lack["what"], (about: Lack["about"]) => string>> = {
+	"a finding that blocks": () => "a verdict of `changes` needs a finding that is `blocking`: say what must change.",
+	"the verdict changes": () => "a finding is `blocking`: the verdict is `changes`.",
+	"what was asked for": () => "`asked` is empty: list each thing the issue, the ticket or the description asks for.",
+	"something asked for": (about) =>
+		`not everything asked for is done (${about.join("; ")}): the verdict is \`changes\`.`,
+	"a reason for a weaker check": (about) =>
+		`the change weakens its own checks; say in \`weakened\` why that is right for each: ${about.join(", ")}.`,
+	"what a test holds": (about) =>
+		`these tests pass without the change, too: say in \`guards\` what each holds (${about.join("; ")}).`,
+	"the end of the change": () =>
+		"you haven't read the whole change: look at it without a `path`, and go on from `next` until that is null.",
+	"what can't be shown": (about) =>
+		`nobody could read these files, since they are no text (${about.join("; ")}): the verdict is \`changes\`, with a ` +
+		"`blocking` finding that a person has to look at them.",
+	"a finding only a person can settle": (about) =>
+		`what only a person can do on GitHub never blocks: "${about.join('", "')}" is \`for_person\` and not \`blocking\`.`,
+	"a look at the pages": () =>
+		"people see something of this change: say in `seen` how each page looks before and after, or in `not_seen` why " +
+		"there is nothing to see.",
+	"a proof": () =>
+		"no test in `proof` fails without the change: run the change's tests on the code without it and list what you " +
+		"see. If none fails there, a behaviour asked for has no test, and the verdict is `changes`; or say in " +
+		"`no_proof` why no test is possible.",
+};
+
+/** What is missing for `report` to be taken; `undefined`: nothing. */
+export function missingIn(report: ReviewReport, change: Judged): string | undefined {
+	const lack = lackOf(report, change);
+	return lack === null ? undefined : MISSING[lack.what](lack.about);
+}
+
+/** The refusal of a report that `missing` says is not complete. */
+export function incomplete(missing: string) {
+	return invalid("args", `The report was not taken: ${missing}`);
+}
+
+/** The refusal of a proof for a change nothing of which may be run. */
+export function ranOutsiders() {
+	return forbidden(
+		"The report was not taken: nothing of this change may be run, since someone without write access wrote it. " +
+			"Leave `proof` out.",
+	);
+}

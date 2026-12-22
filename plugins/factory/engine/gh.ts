@@ -1,0 +1,207 @@
+// The one place that starts gh and git. Every call has a time limit and says in plain words what went wrong.
+
+import { randomUUID } from "node:crypto";
+import { posix } from "node:path";
+import { Answer } from "./answer.ts";
+import { NOT_STARTED, type Program, type Ran, type RunProgram, SAID_TOO_MUCH, TOOK_TOO_LONG } from "./run.ts";
+import { says, Trouble } from "./trouble.ts";
+
+const READ_SECONDS = 40;
+const WRITE_SECONDS = 60;
+const CLONE_SECONDS = 240;
+const UPLOAD_SECONDS = 180;
+
+const GH_NOT_SIGNED_IN = 4;
+
+const SIGN_IN_WITH_GH = [
+	"-c",
+	"credential.https://github.com.helper=",
+	"-c",
+	"credential.https://github.com.helper=!gh auth git-credential",
+];
+
+/** What a repository brings along runs for its sessions, never for the engine. */
+const NO_HOOKS = ["-c", "core.hooksPath=/dev/null"];
+
+const WORTH_ANOTHER_TRY = new RegExp(
+	[
+		"HTTP 5\\d\\d|HTTP 429|rate limit|error connecting|i/o timeout|TLS handshake timeout|context deadline exceeded",
+		"returned error: (5\\d\\d|429)|could not (resolve host|connect to server)|couldn't connect to server",
+		"connection (reset|refused|timed out)|operation timed out|early EOF|RPC failed|remote end hung up",
+		"cannot lock ref|index\\.lock|config\\.lock",
+	].join("|"),
+	"i",
+);
+
+export async function askRest(run: RunProgram, path: string): Promise<Answer> {
+	return answerIn(await gh(run, ["api", path]));
+}
+
+/** Null: GitHub has it no longer, or never had it. It also hides what belongs to an account it suspended. */
+export async function askIfThere(run: RunProgram, path: string): Promise<Answer | null> {
+	try {
+		return await askRest(run, path);
+	} catch (error) {
+		if (says(error, "HTTP 404", "HTTP 410")) return null;
+		throw error;
+	}
+}
+
+/** The entries of every page. */
+export async function askRestPages(run: RunProgram, path: string): Promise<readonly Answer[]> {
+	const pages = answerIn(await gh(run, ["api", "--paginate", "--slurp", path]));
+	return pages.list.flatMap((page) => page.list);
+}
+
+export async function askGraphql(
+	run: RunProgram,
+	query: string,
+	variables: Readonly<Record<string, string | null>>,
+): Promise<Answer> {
+	const given = Object.entries(variables).flatMap(([name, value]) =>
+		value === null ? [] : ["-f", `${name}=${value}`],
+	);
+	return answerIn(await gh(run, ["api", "graphql", "-f", `query=${query}`, ...given])).at("data");
+}
+
+export async function sendRest(
+	run: RunProgram,
+	method: "POST" | "PUT",
+	path: string,
+	body: Readonly<Record<string, unknown>>,
+): Promise<Answer> {
+	const args = ["api", "--method", method, path, "--input", "-"];
+	return answerIn(await gh(run, args, { stdin: JSON.stringify(body), seconds: WRITE_SECONDS }));
+}
+
+/** Half a clone never stands at `folder`: it is made beside it and then moved. */
+export async function clone(run: RunProgram, repository: string, folder: string): Promise<void> {
+	const { dir, base } = posix.parse(folder);
+	const beside = `${dir}/.${base}-${randomUUID().slice(0, 8)}`;
+	await onDisk(run, "mkdir", "-p", "--", beside);
+	try {
+		await gh(run, ["repo", "clone", repository, `${beside}/${base}`], { seconds: CLONE_SECONDS });
+		await onDisk(run, "mv", "--", `${beside}/${base}`, `${dir}/`);
+	} finally {
+		await removeFolder(run, beside);
+	}
+}
+
+export async function git(run: RunProgram, folder: string, ...args: readonly string[]): Promise<string> {
+	return finished(run, gitIn(folder, args));
+}
+
+function gitIn(folder: string, args: readonly string[]): Program {
+	return {
+		program: "git",
+		args: ["-C", folder, ...NO_HOOKS, ...SIGN_IN_WITH_GH, ...args],
+		timeoutMs: WRITE_SECONDS * 1000,
+	};
+}
+
+/** Where `path` really lies, after every link. It has to be there. */
+export async function realPath(run: RunProgram, path: string): Promise<string> {
+	const program: Program = { program: "realpath", args: ["--", path], timeoutMs: READ_SECONDS * 1000 };
+	return (await finished(run, program)).trimEnd();
+}
+
+export function exists(run: RunProgram, path: string): Promise<boolean> {
+	return test(run, "-e", path);
+}
+
+/** Whether there is a file at `path` with anything in it. */
+export function holdsSomething(run: RunProgram, path: string): Promise<boolean> {
+	return test(run, "-s", path);
+}
+
+async function test(run: RunProgram, question: "-e" | "-s", path: string): Promise<boolean> {
+	const program: Program = { program: "test", args: [question, path], timeoutMs: READ_SECONDS * 1000 };
+	const ran = await run(program);
+	if (ran.code > 1) throw explained(program, ran);
+	return ran.code === 0;
+}
+
+/** gh uploads `files`. Where the text names one, relative to where `textFile` lies, it puts its address on GitHub. */
+export async function commentWithFiles(
+	run: RunProgram,
+	repository: string,
+	number: number,
+	textFile: string,
+	files: readonly string[],
+): Promise<void> {
+	const attached = files.flatMap((file) => ["--attach", file]);
+	const args = ["pr", "comment", String(number), "--repo", repository, "--body-file", textFile, ...attached];
+	await gh(run, args, { seconds: UPLOAD_SECONDS });
+}
+
+export async function canUploadFiles(run: RunProgram): Promise<boolean> {
+	return (await gh(run, ["pr", "comment", "--help"])).includes("--attach");
+}
+
+/** Only its owner can read it, and run it. */
+export async function writeProgram(run: RunProgram, path: string, text: string): Promise<void> {
+	const args = ["-m", "700", "/dev/stdin", path];
+	await finished(run, { program: "install", args, stdin: text, timeoutMs: WRITE_SECONDS * 1000 });
+}
+
+export async function makeFolder(run: RunProgram, path: string): Promise<void> {
+	await onDisk(run, "mkdir", "-p", "--", path);
+}
+
+/** Whether gitleaks is there, in a version that reads what it is given. */
+export async function knowsGitleaks(run: RunProgram): Promise<boolean> {
+	const args = ["stdin", "--no-banner"];
+	return (await run({ program: "gitleaks", args, stdin: "nothing", timeoutMs: READ_SECONDS * 1000 })).code === 0;
+}
+
+/** A folder or a file. What can't be removed stays: a leftover stops nothing. */
+export async function removeFolder(run: RunProgram, path: string): Promise<void> {
+	await run({ program: "rm", args: ["-rf", "--", path], timeoutMs: WRITE_SECONDS * 1000 });
+}
+
+async function onDisk(run: RunProgram, program: "mkdir" | "mv", ...args: readonly string[]): Promise<void> {
+	await finished(run, { program, args, timeoutMs: WRITE_SECONDS * 1000 });
+}
+
+async function gh(
+	run: RunProgram,
+	args: readonly string[],
+	{ stdin, seconds = READ_SECONDS }: { readonly stdin?: string; readonly seconds?: number } = {},
+): Promise<string> {
+	const input = stdin === undefined ? {} : { stdin };
+	return finished(run, { program: "gh", args, ...input, timeoutMs: seconds * 1000 });
+}
+
+async function finished(run: RunProgram, program: Program): Promise<string> {
+	const ran = await run(program);
+	if (ran.code === 0) return ran.stdout;
+	throw explained(program, ran);
+}
+
+function explained({ program, timeoutMs }: Program, { code, stderr }: Ran): Trouble {
+	if (code === TOOK_TOO_LONG)
+		return new Trouble(`${program} did not answer within ${timeoutMs / 1000} seconds.`, { retry: true });
+	if (code === SAID_TOO_MUCH) return new Trouble(`${program} said more than can be read.`);
+	if (code === NOT_STARTED) return notStarted(program, stderr);
+	if (program === "gh" && (code === GH_NOT_SIGNED_IN || stderr.includes("HTTP 401")))
+		return new Trouble("Nobody is signed in to GitHub on this machine. Run “gh auth login” there.");
+
+	const said = stderr.trim().replace(/\s+/g, " ").slice(-300) || `exit code ${code}`;
+	return new Trouble(`${program === "gh" ? "GitHub" : program} said: ${said}`, {
+		retry: WORTH_ANOTHER_TRY.test(stderr),
+	});
+}
+
+function notStarted(program: string, reason: string): Trouble {
+	if (reason === "" || /ENOENT|not found|no such file/i.test(reason))
+		return new Trouble(`The program “${program}” is not installed on this machine.`);
+	return new Trouble(`${program} could not be started: ${reason}`, { retry: true });
+}
+
+function answerIn(text: string): Answer {
+	try {
+		return new Answer(JSON.parse(text));
+	} catch (error) {
+		throw new Trouble("GitHub's answer is not JSON.", { retry: true, cause: error });
+	}
+}

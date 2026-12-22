@@ -1,0 +1,241 @@
+// The question card: the choices as radio buttons and always a text box for any other answer, in the transcript and the
+// Inbox (the same component, `compact` or not); with no choices, the text box alone. The answer is one text: the choice
+// picked, or what was typed. Picking a choice clears the box and typing clears the pick, so the person always sees
+// which one will be sent. A card its agent closed because the person answered in the chat says so, with the words the
+// agent took down: they are no answer given on the card.
+
+import {
+	Button,
+	Field,
+	Fieldset,
+	Form,
+	Link,
+	Notice,
+	Radio,
+	SelectionControlAndLabel,
+	Separator,
+	Stack,
+	Text,
+	TextArea,
+} from "@earendil-works/elanor-react";
+import type { Static } from "@earendil-works/pi-roam/v1";
+import { type RequestFormProps, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { useId, useState } from "react";
+import { ANSWER_MAX, type ChoiceQuestion } from "./contract.ts";
+import { opens } from "./links.ts";
+import { messages } from "./messages.ts";
+import { ChatAnswer } from "./own.ts";
+
+type Props = RequestFormProps<Static<typeof ChoiceQuestion.input>, Static<typeof ChoiceQuestion.answer>>;
+
+/** The text to send for what is picked and typed: the typed text when there is some, else the pick. */
+function answerText(picked: string, typed: string): string {
+	return typed.trim() === "" ? picked : typed;
+}
+
+/** Whether `text` can be sent: something, within the answer's limit. */
+function sendable(text: string): boolean {
+	return text.trim() !== "" && text.length <= ANSWER_MAX;
+}
+
+/** The card: the question's links, always, and what its status leaves to do. */
+export function ChoiceForm(props: Props) {
+	const links = (props.input.links ?? []).filter(({ url }) => opens(url));
+	if (links.length === 0) return <Answering {...props} />;
+	return (
+		<Stack align="stretch" gap={props.compact ? "small" : "medium"}>
+			<Stack direction="row" gap="small" wrap="wrap">
+				{links.map(({ label, url }) => (
+					<Link key={url} href={url} rel="noopener noreferrer" target="_blank" title={url}>
+						{label}
+					</Link>
+				))}
+			</Stack>
+			<Answering {...props} />
+		</Stack>
+	);
+}
+
+/** What the card shows below its links: the form, or how the question was settled. */
+function Answering(props: Props) {
+	const { t } = useMessages(messages);
+	const { request, compact, status, mine, canAnswer, refreshing } = props;
+	if (!compact && !refreshing && status === "resolved" && mine)
+		return <Answered label={t("answerLabel")} text={mine.text} />;
+	if (status === "closed") return <AnsweredInChat request={request} />;
+	// While it refreshes only the person's own draft stays; its actions wait for a fresh read.
+	return canAnswer || refreshing ? <AnswerForm {...props} /> : null;
+}
+
+/** What is picked or typed, of which one stands: a pick clears the box, typing clears the pick. */
+function useAnswer({ input, draft, setDraft }: Pick<Props, "input" | "draft" | "setDraft">) {
+	const choices = [...new Set(input.choices ?? [])];
+	const drafted = draft?.text ?? "";
+	// A resumed draft is a choice when it is exactly one, else typed text.
+	const [picked, setPicked] = useState(() => (choices.includes(drafted) ? drafted : ""));
+	const [typed, setTyped] = useState(() => (choices.includes(drafted) ? "" : drafted));
+	return {
+		choices,
+		picked,
+		typed,
+		text: answerText(picked, typed),
+		pick: (choice: string) => {
+			setPicked(choice);
+			setTyped("");
+			setDraft({ text: choice });
+		},
+		type: (value: string) => {
+			setTyped(value);
+			setPicked("");
+			setDraft({ text: value });
+		},
+	};
+}
+
+type AnswerState = ReturnType<typeof useAnswer>;
+
+function AnswerForm(props: Props) {
+	const { t } = useMessages(messages);
+	const { compact, canAnswer, answer, pending, failed } = props;
+	const errorId = useId();
+	const [invalid, setInvalid] = useState(false);
+	const given = useAnswer(props);
+	const { text } = given;
+	const isRefused = invalid || text.length > ANSWER_MAX;
+	const describedBy = canAnswer && (isRefused || failed) ? errorId : undefined;
+	const fields = { ...given, compact, pending, invalid, isRefused, describedBy, onChange: () => setInvalid(false) };
+	const submit = () => {
+		if (!canAnswer || pending) return;
+		if (sendable(text)) void answer({ text });
+		else setInvalid(true);
+	};
+	return (
+		<Form onFormSubmit={submit}>
+			<Stack align="stretch" gap={compact ? "small" : "medium"}>
+				{given.choices.length > 0 ? <Choices {...fields} /> : null}
+				<OtherAnswer {...fields} />
+				{describedBy === undefined ? null : (
+					<Notice.Root live={false} semantic="negative">
+						<Notice.Icon />
+						<Notice.Title role="alert">
+							<span id={describedBy}>{t(isRefused ? "invalid" : "failed")}</span>
+						</Notice.Title>
+					</Notice.Root>
+				)}
+				<Actions {...props} text={text} />
+			</Stack>
+		</Form>
+	);
+}
+
+type FieldProps = AnswerState & {
+	readonly compact: boolean;
+	readonly pending: boolean;
+	/** The answer was sent and is none. */
+	readonly invalid: boolean;
+	/** It can't be sent as it is. */
+	readonly isRefused: boolean;
+	/** The notice that says what is wrong. */
+	readonly describedBy: string | undefined;
+	/** The person changes the answer: what was wrong with it is past. */
+	readonly onChange: () => void;
+};
+
+/** The offered choices as radio buttons. */
+function Choices({ choices, picked, pick, compact, pending, invalid, describedBy, onChange }: FieldProps) {
+	const { t } = useMessages(messages);
+	const change = (choice: string) => {
+		onChange();
+		pick(choice);
+	};
+	return (
+		<Fieldset.Root
+			disabled={pending}
+			render={
+				<Radio.Group
+					aria-label={t("answerLabel")}
+					aria-describedby={describedBy}
+					aria-invalid={invalid}
+					onValueChange={change}
+					value={picked}
+				/>
+			}
+		>
+			<Stack align="stretch" gap={compact ? "xxSmall" : "small"}>
+				{choices.map((choice) => (
+					<SelectionControlAndLabel
+						key={choice}
+						control={
+							<Radio.Root data-choice-option={choice} value={choice}>
+								<Radio.Indicator />
+							</Radio.Root>
+						}
+					>
+						{choice}
+					</SelectionControlAndLabel>
+				))}
+			</Stack>
+		</Fieldset.Root>
+	);
+}
+
+/** The text box for any other answer. */
+function OtherAnswer({ typed, type, compact, pending, isRefused, describedBy, onChange }: FieldProps) {
+	const { t } = useMessages(messages);
+	const change = (value: string) => {
+		onChange();
+		type(value);
+	};
+	return (
+		<Field.Root invalid={isRefused}>
+			<TextArea
+				data-choice-other
+				aria-describedby={describedBy}
+				aria-label={t("otherLabel")}
+				placeholder={t("otherLabel")}
+				disabled={pending}
+				onValueChange={change}
+				rows={compact ? 2 : 3}
+				value={typed}
+			/>
+		</Field.Root>
+	);
+}
+
+function Actions({ compact, canAnswer, decline, pending, text }: Props & { readonly text: string }) {
+	const { t } = useMessages(messages);
+	const isUnsendable = text.length > ANSWER_MAX || (compact && !sendable(text));
+	return (
+		<Stack align="end">
+			<Stack align="center" direction="row" gap="small" wrap="wrap">
+				<Button type="button" disabled={pending || !canAnswer} hierarchy="tertiary" onClick={() => void decline()}>
+					{t("decline")}
+				</Button>
+				<Button disabled={!canAnswer || isUnsendable} pending={pending} type="submit">
+					{t(pending ? "submitting" : "submit")}
+				</Button>
+			</Stack>
+		</Stack>
+	);
+}
+
+/** The words of the chat's answer on a card its agent closed with them; nothing on one closed for another reason. */
+function AnsweredInChat({ request }: Pick<Props, "request">) {
+	const { t } = useMessages(messages);
+	const hold = useHeld(ChatAnswer, { request }, CHAT);
+	const chat = hold.kind === "ready" ? hold.held.data.chat : null;
+	return chat === null ? null : <Answered label={t("chatAnswer")} text={chat.text} />;
+}
+
+const CHAT = ["chat"] as const;
+
+/** A settled card's answer under its question: where it came from, and its words. */
+function Answered({ label, text }: { readonly label: string; readonly text: string }) {
+	return (
+		<Stack align="stretch" gap="small">
+			<Separator />
+			<Text>{label}</Text>
+			<Text>{text}</Text>
+		</Stack>
+	);
+}

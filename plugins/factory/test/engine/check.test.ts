@@ -1,0 +1,131 @@
+// The setup of a repository, and which ones there are.
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import { afterEach, beforeEach, describe, it } from "node:test";
+import { check } from "../../engine/check.ts";
+import { repositories } from "../../engine/repositories.ts";
+import type { RunProgram } from "../../engine/run.ts";
+import { PlayedGitHub } from "./played-github.ts";
+
+let github: PlayedGitHub;
+beforeEach(() => {
+	github = new PlayedGitHub();
+});
+afterEach(() => github.remove());
+
+function checkShop() {
+	const settings = {
+		merge: "ask",
+		label: "factory",
+		agents: 2,
+		tries: 2,
+		picturesOnGitHub: true,
+		keepDays: 3,
+		privateWords: [],
+	} as const;
+	// What the agents' user may do is the machine's own (`agents-user.test.ts`): here it is shut in.
+	const run: RunProgram = (program) =>
+		program.program === "sh" ? Promise.resolve({ code: 0, stdout: "uid 1004\n", stderr: "" }) : github.run(program);
+	return check(run, { repository: "acme/shop", folder: github.clone, settings, pi: null });
+}
+
+describe("the check", () => {
+	it("says when gh can't upload pictures", async () => {
+		github.uploads = false;
+		assert.match(String((await checkShop()).warnings[0]?.text), /too old to put the pictures/);
+	});
+
+	it("says nothing when all is well", async () => {
+		assert.deepEqual((await checkShop()).warnings, []);
+	});
+
+	it("says what is missing", async () => {
+		github.repository.viewerPermission = "READ";
+		github.rest["branches/main"] = { protected: false };
+		github.refusals = {
+			"labels/factory": { stderr: "gh: Not Found (HTTP 404)" },
+			"rules/branches": { stderr: "gh: Resource not accessible (HTTP 403)" },
+		};
+
+		assert.deepEqual((await checkShop()).warnings, [
+			{
+				text: "@dana may only read acme/shop, so the factory can't push or merge there.",
+				url: "https://github.com/acme/shop",
+			},
+			{
+				text: "acme/shop has no label “factory”, and the factory can't make it: @dana may only read there. An issue is handed to the factory with it.",
+				url: "https://github.com/acme/shop/labels",
+			},
+			{
+				text: "The branch main of acme/shop is not protected on GitHub: anybody who may write can push to it without a review.",
+				url: "https://github.com/acme/shop/settings/branches",
+			},
+		]);
+	});
+
+	it("makes the label where it is missing, and says nothing of it", async () => {
+		github.refusals = { "labels/factory": { stderr: "gh: Not Found (HTTP 404)" } };
+
+		assert.deepEqual((await checkShop()).warnings, []);
+		const label = { name: "factory", color: "1d76db", description: "Handed to the factory" };
+		assert.deepEqual(github.writes, [{ path: "repos/acme/shop/labels", ...label }]);
+	});
+
+	it("says why it can't make the label", async () => {
+		github.refusals = {
+			"labels/factory": { stderr: "gh: Not Found (HTTP 404)" },
+			"POST repos/acme/shop/labels": { stderr: "gh: Repository was archived so is read-only. (HTTP 403)" },
+		};
+		assert.match((await checkShop()).warnings[0]?.text ?? "", /can't make it: .*archived/);
+	});
+
+	it("asks for no protection where GitHub offers none", async () => {
+		github.rest["branches/main"] = { protected: false };
+		const words = "gh: Upgrade to GitHub Pro or make this repository public to enable this feature. (HTTP 403)";
+		github.refusals = { "rules/branches": { stderr: words } };
+		assert.deepEqual((await checkShop()).warnings, []);
+	});
+
+	it("takes a ruleset as protection too, if it guards the branch", async () => {
+		github.rest["branches/main"] = { protected: false };
+		github.rest["rules/branches/main"] = [[{ type: "deletion" }], [{ type: "pull_request" }]];
+		assert.deepEqual((await checkShop()).warnings, []);
+
+		github.rest["rules/branches/main"] = [[{ type: "deletion" }]];
+		assert.equal((await checkShop()).warnings.length, 1);
+	});
+
+	it("is an error when GitHub has no time for the question about the rules", async () => {
+		github.rest["branches/main"] = { protected: false };
+		github.refusals = { "rules/branches": { stderr: "gh: API rate limit exceeded (HTTP 403)" } };
+		await assert.rejects(checkShop(), { name: "Trouble", retry: true });
+	});
+
+	it("is an error when the folder is no clone", async () => {
+		mkdirSync(github.clone);
+		await assert.rejects(checkShop(), { name: "Trouble", retry: false });
+	});
+});
+
+it("the repositories are those the person may write to", async () => {
+	const entry = (name: string, { push = true, private: isPrivate = false } = {}) => ({
+		full_name: name,
+		html_url: `https://github.com/${name}`,
+		private: isPrivate,
+		archived: false,
+		fork: false,
+		permissions: { push },
+	});
+	github.rest["user/repos?affiliation=owner,collaborator,organization_member&per_page=100"] = [
+		[entry("acme/shop")],
+		[entry("acme/books", { private: true }), entry("other/tool", { push: false })],
+	];
+	const rest = { archived: false, fork: false };
+
+	assert.deepEqual(await repositories(github.run), {
+		repositories: [
+			{ repository: "acme/shop", url: "https://github.com/acme/shop", public: true, ...rest },
+			{ repository: "acme/books", url: "https://github.com/acme/books", public: false, ...rest },
+		],
+	});
+});

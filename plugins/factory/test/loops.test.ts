@@ -1,0 +1,165 @@
+// The loops on a real server without any session: presets and switches, a failure that shows, two wishes at once, and the
+// checks of a repository's setup.
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it } from "node:test";
+import { setTimeout as pause } from "node:timers/promises";
+import { until } from "@earendil-works/pi-roam/v1";
+import { within } from "@earendil-works/pi-roam/v1/testing";
+import { codeOf } from "../code.ts";
+import { keyOf } from "../code-change.ts";
+import { backToShipped } from "../code-difference.ts";
+import { Trouble } from "../engine/trouble.ts";
+import { issue, nothing, SHOP, World } from "./kit.ts";
+
+let world: World;
+beforeEach(async () => {
+	world = await World.open();
+});
+afterEach(async () => {
+	assert.deepEqual(world?.server.errors, []);
+	await world?.close();
+});
+
+describe("a new factory", () => {
+	it("is what is shipped: only the model differs, which these tests choose", async () => {
+		const factory = await world.factory([]);
+		await world.with(factory, async (held, ctx) => {
+			const [settings, loops] = [
+				await until(held.settings!, () => true, ctx),
+				await until(held.loops!, () => true, ctx),
+			];
+			const back = backToShipped(codeOf({ settings, loops, ownLoops: [], repositories: [] }));
+			assert.deepEqual(back.map(keyOf), ["settings.model"]);
+			assert.equal(loops.length, 3);
+		});
+	});
+});
+
+describe("the loops", () => {
+	it("follow the preset, and a new factory runs none", async () => {
+		const factory = await world.factory([]);
+		const seen = () =>
+			world.with(factory, async (held, ctx) => ({
+				preset: await until(held.preset!, () => true, ctx),
+				on: (await until(held.loops!, () => true, ctx)).filter(({ on }) => on).map(({ loop }) => loop),
+				next: (await until(held.runs!, () => true, ctx)).filter(({ nextRunAt }) => nextRunAt !== null).length,
+			}));
+		assert.deepEqual(await seen(), { preset: "off", on: [], next: 0 });
+		await world.with(factory, (held, ctx) => held.choosePreset!({ preset: "working" }, ctx));
+		assert.deepEqual(await seen(), { preset: "working", on: ["code", "review", "ship"], next: 3 });
+		await world.with(factory, (held, ctx) => held.switchLoop!({ loop: "ship", on: false }, ctx));
+		assert.deepEqual(await seen(), { preset: null, on: ["code", "review"], next: 2 });
+		await world.with(factory, (held, ctx) => held.choosePreset!({ preset: "reviews" }, ctx));
+		assert.deepEqual(await seen(), { preset: "reviews", on: ["review"], next: 1 });
+		await world.with(factory, (held, ctx) => held.choosePreset!({ preset: "off" }, ctx));
+		assert.deepEqual(await seen(), { preset: "off", on: [], next: 0 });
+		await assert.rejects(
+			world.with(factory, (held, ctx) => held.choosePreset!({ preset: "party" }, ctx)),
+			/no such preset/,
+		);
+	});
+
+	it("show a failure in words, keep the board, and forget the failure after a good run", async () => {
+		const factory = await world.factory([]);
+		world.says(
+			{ answer: { ...nothing, items: [issue({ state: "proposed" })], log: ["Found #7."] } },
+			{ trouble: { text: "GitHub did not answer.", retry: true } },
+			{ fault: "head is undefined" },
+			{ trouble: { text: "Sign in with gh auth login.", retry: false } },
+			{ answer: { ...nothing, items: [issue({ state: "proposed" })] } },
+		);
+		await world.only(factory, "code");
+		const good = await world.run(factory, "code", "the first run", ({ lastRunAt }) => lastRunAt !== null);
+		assert.deepEqual([good.did, good.failure], [["Found #7."], null]);
+		const minutes = ({ nextRunAt, lastRunAt }: typeof good) => Math.round((nextRunAt! - lastRunAt!) / 60_000);
+		assert.equal(minutes(good), 5);
+		const first = await world.ran(factory, "code");
+		assert.deepEqual(
+			[first.failure!.text, first.failure!.retry, minutes(first)],
+			["GitHub did not answer.", true, 1],
+		);
+		assert.deepEqual(first.did, ["Found #7."], "what the last good run did stays");
+		const second = await world.ran(factory, "code");
+		assert.equal(second.failure!.text, "head is undefined");
+		assert.equal(minutes(second), 2);
+		const third = await world.ran(factory, "code");
+		assert.deepEqual(
+			[third.failure!.text, third.failure!.retry, minutes(third)],
+			["Sign in with gh auth login.", false, 5],
+		);
+		assert.equal((await world.board(factory, "the board", () => true)).length, 1);
+		assert.deepEqual((await world.ran(factory, "code")).failure, null);
+	});
+
+	it("run once at a time in a repository, and once more for a wish made meanwhile, across a restart", async () => {
+		const factory = await world.factory([]);
+		world.says({ waitFor: "go" });
+		const wish = (loop: string) => world.with(factory, (held, ctx) => held.runNow!({ loop }, ctx));
+		await wish("code");
+		await world.run(factory, "code", "its start", ({ running }) => running);
+		await Promise.all([wish("code"), wish("code"), wish("review")]);
+		await world.restart();
+		await world.run(factory, "code", "its start again", ({ running }) => running);
+		world.engine.allow("go");
+		await world.run(factory, "review", "the review loop", ({ lastRunAt }) => lastRunAt !== null);
+		await world.run(factory, "code", "the end", ({ running, lastRunAt }) => !running && lastRunAt !== null);
+		let under = 0;
+		const calls = world.asked().filter(({ turn }) => turn > 1);
+		for (const { at } of calls) {
+			under += at === "start" ? 1 : -1;
+			assert.ok(under <= 1, "two at once");
+		}
+	});
+});
+
+describe("a ticket written while the coding loop looks", () => {
+	it("stays on the Board, and the next look comes at once", async () => {
+		const factory = await world.factory([]);
+		world.says({ waitFor: "go", answer: nothing }, { answer: nothing });
+		await world.only(factory, "code");
+		await world.run(factory, "code", "its start", ({ running }) => running);
+		const ticket = { title: "Python 3.14", text: "Raise it.", repositories: "all" } as const;
+		await world.with(factory, (held, ctx) => held.createTicket!(ticket, ctx));
+		world.engine.allow("go");
+
+		while (world.asked().filter(({ at }) => at === "start").length < 2) await pause(50);
+		const { input } = world.asked().findLast(({ at }) => at === "start")!;
+		assert.deepEqual(
+			input.items.map(({ title, state }) => [title, state]),
+			[["Python 3.14", "found"]],
+		);
+	});
+});
+
+describe("a repository's setup", () => {
+	it("is checked when it is added and when the machine changes; a failure and warnings show", async () => {
+		const warning = { text: "main is not protected.", url: `https://github.com/${SHOP}/settings/branches` };
+		world.engine.warnings = [warning];
+		world.engine.machine = { text: "The agents work as you on this machine.", details: ["They can become root."] };
+		world.engine.listed = {
+			repositories: [{ repository: "Acme/Shop", url: "https://x", public: true, archived: false, fork: false }],
+		};
+		const factory = await world.factory([]);
+		const checked = (what: string, failed: boolean) =>
+			world.with(factory, async (held, ctx) => {
+				const done = ([row]: readonly { checking: boolean; failure: unknown; public: boolean | null }[]) => {
+					const hasFailed = row?.failure !== null;
+					return row?.checking === false && hasFailed === failed && row.public !== null;
+				};
+				return (await until(held.repositories!, done, within(what, ctx)))[0]!;
+			});
+		const first = await checked("the first check", false);
+		assert.deepEqual([first.repository, first.public, first.warnings], [SHOP, true, [warning]]);
+		assert.deepEqual(first.machine, world.engine.machine);
+		assert.equal(world.engine.checked[0]!.folder, `${world.clones}/shop`);
+		world.engine.warnings = new Trouble("gh is not signed in.");
+		await world.with(factory, (held, ctx) => held.checkRepository!({ repository: SHOP }, ctx));
+		const second = await checked("the second check", true);
+		assert.equal(second.failure!.text, "gh is not signed in.");
+		assert.deepEqual(second.warnings, [warning], "the last known warnings stay");
+		await assert.rejects(
+			world.with(factory, (held, ctx) => held.addRepository!({ repository: "ACME/shop" }, ctx)),
+			/on the list already/,
+		);
+	});
+});

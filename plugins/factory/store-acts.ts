@@ -1,0 +1,175 @@
+// What more than one of the store's jobs and methods does to its rows, each inside the caller's transaction.
+
+import {
+	and,
+	epochNow,
+	epochPlus,
+	eq,
+	NO_TIME,
+	NO_WORKSPACE,
+	type SessionId,
+	type Tx,
+} from "@earendil-works/pi-roam/v1";
+import type { FactoryId } from "./contract.ts";
+import { overIn, placeOf } from "./endings.ts";
+import { none } from "./none.ts";
+import type { At, Parts } from "./store-parts.ts";
+import type { ItemLine, LoopLine, QuestionLine, SessionLine } from "./tables.ts";
+import { NO_REQUEST } from "./ticks.ts";
+
+/** No session. */
+export const NONE = none<SessionId>();
+
+/** A repository nobody checked yet. */
+export const NEW_REPOSITORY = {
+	public: null,
+	checking: false,
+	checkedAt: NO_TIME,
+	failure: null,
+	warnings: {},
+	setupUntil: NO_TIME,
+	withoutSetup: false,
+};
+
+/** The longest a factory stands still before it looks again, in minutes. */
+const HOLD_MAX = 60;
+
+/**
+ * Lets nothing new start in a factory, for `pause`: its model can't be reached, or no session can be made. No try is used
+ * up and nobody is asked. A minute the first time (`times` 1), then twice that. Answers until when.
+ */
+export function hold({ rows }: Parts, tx: Tx, factory: FactoryId, pause: string, times: number) {
+	const until = epochPlus(epochNow(), Math.min(HOLD_MAX, 2 ** (Math.min(times, 7) - 1)) * 60_000);
+	tx.update(rows.factories, { factory }, { pause, pausedUntil: until });
+	return until;
+}
+
+/** Ends a pause. */
+export function goOn({ rows }: Parts, tx: Tx, factory: FactoryId): void {
+	tx.update(rows.factories, { factory }, { pause: "", pausedUntil: NO_TIME });
+}
+
+/** Why everything stands still while the agents' model gives no answer, which its provider explains as `why`. */
+export function unreachable(why: string): string {
+	return `The agents' model can't be reached, or its allowance is used up (${why.slice(0, 300)}).`;
+}
+
+/** Has `loop` run in one repository as soon as it can: there is something to tell the engine. */
+export async function tellSoon({ rows, pulse }: Parts, tx: Tx, at: At, loop: string): Promise<void> {
+	const run = await tx.get(rows.loopRuns, { ...at, loop });
+	if (run?.wanted === "") tx.update(rows.loopRuns, { ...at, loop }, { wanted: "told" });
+	pulse.beat();
+}
+
+/** `row` once its work is no longer wanted: one that waits never starts, one that works is stopped. */
+export function haltedRow(row: SessionLine): SessionLine {
+	return { ...row, status: row.status === "working" || row.status === "halting" ? "halting" : "told" };
+}
+
+/** Ends a session whose work is no longer wanted. */
+export function halt({ rows }: Parts, tx: Tx, row: SessionLine): void {
+	tx.update(rows.sessions, { run: row.run }, { status: haltedRow(row).status });
+}
+
+/**
+ * Notes which of a repository's sessions have done their work, as its rows will be: these leave the lists now and are
+ * deleted after the days people chose. One whose work began again (an issue opened anew) is kept.
+ */
+export async function retire(
+	{ rows, jobs }: Parts,
+	tx: Tx,
+	sessions: readonly SessionLine[],
+	left: readonly ItemLine[],
+): Promise<void> {
+	const over = new Set(overIn(sessions, left).map(({ run }) => run));
+	for (const row of sessions) {
+		const { run, session } = row;
+		if (over.has(run) === (row.over !== NO_TIME)) continue;
+		const at = placeOf(row, await tx.get(rows.factories, { factory: row.factory }));
+		tx.update(rows.sessions, { run }, { ...at, over: over.has(run) ? epochNow() : NO_TIME });
+		if (over.has(run) && session !== NO_WORKSPACE) tx.start(jobs.archive, { session }, { key: session });
+	}
+}
+
+/** Asks `row`'s question, on a card of its own. */
+export function putQuestion({ rows, jobs }: Parts, tx: Tx, row: QuestionLine): void {
+	tx.put(rows.questions, row);
+	tx.start(jobs.question, { question: row.question }, { key: row.question });
+}
+
+/** Takes a question back: its row now, its card in a job; one without a card yet is seen by its own job. */
+export async function takeBack({ rows, jobs }: Parts, tx: Tx, row: QuestionLine): Promise<void> {
+	const { question, factory, name, key, answer } = row;
+	// The second for a card from before the question itself knew it.
+	const request = row.request || ((await tx.get(rows.items, { factory, name, key }))?.request ?? NO_REQUEST);
+	const person = (await tx.get(rows.factories, { factory }))?.person;
+	tx.delete(rows.questions, { question });
+	if (answer === "" && request !== NO_REQUEST && person !== undefined)
+		tx.start(jobs.withdraw, { request, person }, { key: request });
+}
+
+/** Checks a repository's setup once more. */
+export function checkAgain({ rows, jobs }: Parts, tx: Tx, { factory, name }: At): void {
+	tx.update(rows.repositories, { factory, name }, { checking: true });
+	tx.start(jobs.check, { factory, name }, { key: `${factory} ${name}` });
+}
+
+/** Reads once more which repositories there are. */
+export function findAgain({ rows, jobs }: Parts, tx: Tx, factory: FactoryId): void {
+	tx.update(rows.factories, { factory }, { reading: true });
+	tx.start(jobs.find, { factory }, { key: factory });
+}
+
+/** A repository to put on the list. */
+export type Listed = {
+	readonly factory: FactoryId;
+	readonly repository: string;
+	/** Its clone, as `Repositories.folder` has it. */
+	readonly folder: string;
+	readonly shown: boolean | null;
+};
+
+/** Puts a repository on the list, its loops due at once where they are on, and checks its setup once a machine is chosen. */
+export function list(
+	parts: Parts,
+	tx: Tx,
+	{ factory, repository, folder, shown }: Listed,
+	{ loops, located }: { readonly loops: readonly Pick<LoopLine, "loop" | "on">[]; readonly located: boolean },
+): void {
+	const name = repository.toLowerCase();
+	tx.put(parts.rows.repositories, { ...NEW_REPOSITORY, factory, name, repository, folder, public: shown });
+	for (const { loop, on } of loops)
+		tx.put(parts.rows.loopRuns, {
+			factory,
+			name,
+			loop,
+			repository,
+			running: false,
+			wanted: "",
+			nextRunAt: on ? epochNow() : NO_TIME,
+			lastRunAt: NO_TIME,
+			failures: 0,
+			did: [],
+			failure: null,
+		});
+	if (located) checkAgain(parts, tx, { factory, name });
+}
+
+/** Takes a piece of work off the Board, with its history and its pictures. */
+export function forgetItem({ rows, jobs }: Parts, tx: Tx, { factory, name, key }: At & { readonly key: string }): void {
+	tx.delete(rows.items, { factory, name, key });
+	tx.deleteWhere(rows.takenSteps, (row) => and(eq(row.factory, factory), eq(row.name, name), eq(row.key, key)));
+	tx.start(jobs.forgetPictures, { factory, name, key }, { key: `${factory} ${name} ${key}` });
+}
+
+/** Takes a repository off the list, with all that is kept of it. */
+export async function unlist(parts: Parts, tx: Tx, at: At): Promise<void> {
+	const { rows } = parts;
+	for (const row of await rows.questionsAt(tx, at)) await takeBack(parts, tx, row);
+	const sessions = await rows.sessionsAt(tx, at);
+	for (const row of sessions) if (row.status !== "told") halt(parts, tx, row);
+	await retire(parts, tx, sessions.map(haltedRow), []);
+	for (const { loop } of await rows.loopsOf(tx, at.factory)) tx.delete(rows.loopRuns, { ...at, loop });
+	for (const { key } of await rows.itemsAt(tx, at)) forgetItem(parts, tx, { ...at, key });
+	tx.delete(rows.repositories, at);
+}

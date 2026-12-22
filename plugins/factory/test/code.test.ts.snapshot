@@ -1,0 +1,130 @@
+exports[`compared with what is shipped > each thing that differs is one way back 1`] = `
+[
+  {
+    "kind": "setting",
+    "name": "model",
+    "from": {
+      "provider": "p1",
+      "model": "clever-1",
+      "thinking": "high"
+    },
+    "to": null
+  },
+  {
+    "kind": "setting",
+    "name": "agents",
+    "from": 4,
+    "to": 2
+  },
+  {
+    "kind": "setting",
+    "name": "tries",
+    "from": 3,
+    "to": 2
+  },
+  {
+    "kind": "setting",
+    "name": "label",
+    "from": "robot",
+    "to": "factory"
+  },
+  {
+    "kind": "setting",
+    "name": "keepDays",
+    "from": 0,
+    "to": 3
+  },
+  {
+    "kind": "setting",
+    "name": "merge",
+    "from": "by-itself",
+    "to": "ask"
+  },
+  {
+    "kind": "loop",
+    "loop": "review",
+    "field": "everyMinutes",
+    "from": 60,
+    "to": 5
+  },
+  {
+    "kind": "loop",
+    "loop": "ship",
+    "field": "text",
+    "from": "Bring it to the merge.\\nBe quick.",
+    "to": null
+  }
+]
+`;
+
+exports[`reading files > names parts that aren't what they should be 1`] = `
+[
+  "{\\"file\\":\\"factory.json\\",\\"line\\":4,\\"where\\":\\"settings\\",\\"what\\":{\\"kind\\":\\"wrong\\",\\"wanted\\":{\\"is\\":\\"fields\\"}}}",
+  "{\\"file\\":\\"factory.json\\",\\"line\\":5,\\"where\\":\\"loops\\",\\"what\\":{\\"kind\\":\\"wrong\\",\\"wanted\\":{\\"is\\":\\"fields\\"}}}",
+  "{\\"file\\":\\"factory.json\\",\\"line\\":6,\\"where\\":\\"ownLoops\\",\\"what\\":{\\"kind\\":\\"wrong\\",\\"wanted\\":{\\"is\\":\\"list\\",\\"min\\":0,\\"max\\":200}}}",
+  "{\\"file\\":\\"factory.json\\",\\"line\\":7,\\"where\\":\\"repositories\\",\\"what\\":{\\"kind\\":\\"wrong\\",\\"wanted\\":{\\"is\\":\\"list\\",\\"min\\":0,\\"max\\":1000}}}"
+]
+`;
+
+exports[`reading files > names what it doesn't know or can't take, with its line, and takes the rest 1`] = `
+{
+  "settings": {
+    "tries": 4
+  },
+  "loops": {
+    "code": {
+      "on": true
+    }
+  },
+  "ownLoops": [
+    {
+      "name": "Good",
+      "text": "Read.\\nTell.",
+      "when": {
+        "kind": "every",
+        "minutes": 60
+      }
+    }
+  ],
+  "repositories": [
+    "acme/shop",
+    "acme/emails"
+  ]
+}
+`;
+
+exports[`reading files > names what it doesn't know or can't take, with its line, and takes the rest 2`] = `
+[
+  "{\\"file\\":\\"factory.json\\",\\"line\\":4,\\"where\\":\\"colour\\",\\"what\\":{\\"kind\\":\\"unknown\\"}}",
+  "{\\"file\\":\\"factory.json\\",\\"line\\":6,\\"where\\":\\"settings.agents\\",\\"what\\":{\\"kind\\":\\"wrong\\",\\"wanted\\":{\\"is\\":\\"number\\",\\"min\\":1,\\"max\\":10}}}",
+  "{\\"file\\":\\"factory.json\\",\\"line\\":8,\\"where\\":\\"settings.agnets\\",\\"what\\":{\\"kind\\":\\"unknown\\"}}",
+  "{\\"file\\":\\"factory.json\\",\\"line\\":9,\\"where\\":\\"settings.label\\",\\"what\\":{\\"kind\\":\\"wrong\\",\\"wanted\\":{\\"is\\":\\"text\\",\\"min\\":1,\\"max\\":50}}}",
+  "{\\"file\\":\\"factory.json\\",\\"line\\":10,\\"where\\":\\"settings.location\\",\\"what\\":{\\"kind\\":\\"unknown\\"}}",
+  "{\\"file\\":\\"factory.json\\",\\"line\\":17,\\"where\\":\\"loops.code.everyMinutes\\",\\"what\\":{\\"kind\\":\\"wrong\\",\\"wanted\\":{\\"is\\":\\"number\\",\\"min\\":1,\\"max\\":1440}}}",
+  "{\\"file\\":\\"factory.json\\",\\"line\\":21,\\"where\\":\\"loops.deploy\\",\\"what\\":{\\"kind\\":\\"unknown\\"}}",
+  "{\\"file\\":\\"factory.json\\",\\"line\\":26,\\"where\\":\\"ownLoops.1\\",\\"what\\":{\\"kind\\":\\"missing\\",\\"field\\":\\"when\\"}}",
+  "{\\"file\\":\\"factory.json\\",\\"line\\":37,\\"where\\":\\"ownLoops.2.when.days.2\\",\\"what\\":{\\"kind\\":\\"wrong\\",\\"wanted\\":{\\"is\\":\\"one\\",\\"values\\":[\\"mon\\",\\"tue\\",\\"wed\\",\\"thu\\",\\"fri\\",\\"sat\\",\\"sun\\"]}}}",
+  "{\\"file\\":\\"factory.json\\",\\"line\\":39,\\"where\\":\\"ownLoops.2.when.at\\",\\"what\\":{\\"kind\\":\\"wrong\\",\\"wanted\\":{\\"is\\":\\"text\\",\\"min\\":5,\\"max\\":5}}}",
+  "{\\"file\\":\\"factory.json\\",\\"line\\":59,\\"where\\":\\"ownLoops.4.when.kind\\",\\"what\\":{\\"kind\\":\\"wrong\\",\\"wanted\\":{\\"is\\":\\"one\\",\\"values\\":[\\"every\\",\\"days\\"]}}}",
+  "{\\"file\\":\\"factory.json\\",\\"line\\":69,\\"where\\":\\"ownLoops.5.on\\",\\"what\\":{\\"kind\\":\\"wrong\\",\\"wanted\\":{\\"is\\":\\"yes-or-no\\"}}}",
+  "{\\"file\\":\\"factory.json\\",\\"line\\":98,\\"where\\":\\"repositories.2\\",\\"what\\":{\\"kind\\":\\"wrong\\",\\"wanted\\":{\\"is\\":\\"form\\"}}}",
+  "{\\"file\\":\\"factory.json\\",\\"line\\":19,\\"where\\":\\"loops.code.text\\",\\"what\\":{\\"kind\\":\\"no-text\\"}}",
+  "{\\"file\\":\\"factory.json\\",\\"line\\":46,\\"where\\":\\"ownLoops.3.when\\",\\"what\\":{\\"kind\\":\\"no-zone\\"}}",
+  "{\\"file\\":\\"factory.json\\",\\"line\\":73,\\"where\\":\\"ownLoops.6.text\\",\\"what\\":{\\"kind\\":\\"wrong\\",\\"wanted\\":{\\"is\\":\\"text\\",\\"min\\":1,\\"max\\":20000}}}",
+  "{\\"file\\":\\"factory.json\\",\\"line\\":80,\\"where\\":\\"ownLoops.7.name\\",\\"what\\":{\\"kind\\":\\"twice\\"}}",
+  "{\\"file\\":\\"factory.json\\",\\"line\\":88,\\"where\\":\\"ownLoops.8.name\\",\\"what\\":{\\"kind\\":\\"twice\\"}}",
+  "{\\"file\\":\\"loops/nobody.md\\",\\"line\\":null,\\"where\\":\\"\\",\\"what\\":{\\"kind\\":\\"unused\\"}}"
+]
+`;
+
+exports[`the files > are factory.json and one for each text that isn't shipped 1`] = `
+"factory.json\\n{\\n\\t\\"format\\": \\"souliane.factory\\",\\n\\t\\"version\\": 1,\\n\\t\\"settings\\": {\\n\\t\\t\\"model\\": {\\n\\t\\t\\t\\"provider\\": \\"p1\\",\\n\\t\\t\\t\\"model\\": \\"clever-1\\",\\n\\t\\t\\t\\"thinking\\": \\"high\\"\\n\\t\\t},\\n\\t\\t\\"agents\\": 4,\\n\\t\\t\\"tries\\": 3,\\n\\t\\t\\"merge\\": \\"by-itself\\",\\n\\t\\t\\"label\\": \\"robot\\",\\n\\t\\t\\"keepDays\\": 0,\\n\\t\\t\\"privateWords\\": [\\n\\t\\t\\t\\"Initech\\"\\n\\t\\t]\\n\\t},\\n\\t\\"loops\\": {\\n\\t\\t\\"code\\": {\\n\\t\\t\\t\\"on\\": true,\\n\\t\\t\\t\\"everyMinutes\\": 5,\\n\\t\\t\\t\\"text\\": null\\n\\t\\t},\\n\\t\\t\\"review\\": {\\n\\t\\t\\t\\"on\\": false,\\n\\t\\t\\t\\"everyMinutes\\": 60,\\n\\t\\t\\t\\"text\\": null\\n\\t\\t},\\n\\t\\t\\"ship\\": {\\n\\t\\t\\t\\"on\\": false,\\n\\t\\t\\t\\"everyMinutes\\": 5,\\n\\t\\t\\t\\"text\\": \\"loops/shipping.md\\"\\n\\t\\t}\\n\\t},\\n\\t\\"ownLoops\\": [\\n\\t\\t{\\n\\t\\t\\t\\"name\\": \\"Press review\\",\\n\\t\\t\\t\\"on\\": true,\\n\\t\\t\\t\\"when\\": {\\n\\t\\t\\t\\t\\"kind\\": \\"days\\",\\n\\t\\t\\t\\t\\"days\\": [\\n\\t\\t\\t\\t\\t\\"mon\\",\\n\\t\\t\\t\\t\\t\\"fri\\"\\n\\t\\t\\t\\t],\\n\\t\\t\\t\\t\\"at\\": \\"07:00\\",\\n\\t\\t\\t\\t\\"zone\\": \\"Europe/Vienna\\"\\n\\t\\t\\t},\\n\\t\\t\\t\\"model\\": {\\n\\t\\t\\t\\t\\"provider\\": \\"p1\\",\\n\\t\\t\\t\\t\\"model\\": \\"clever-1\\",\\n\\t\\t\\t\\t\\"thinking\\": \\"high\\"\\n\\t\\t\\t},\\n\\t\\t\\t\\"text\\": \\"loops/press-review.md\\"\\n\\t\\t}\\n\\t],\\n\\t\\"repositories\\": [\\n\\t\\t\\"acme/shop\\",\\n\\t\\t\\"acme/search\\"\\n\\t]\\n}\\n"
+`;
+
+exports[`the files > are factory.json and one for each text that isn't shipped 2`] = `
+"loops/shipping.md\\nBring it to the merge.\\nBe quick.\\n"
+`;
+
+exports[`the files > are factory.json and one for each text that isn't shipped 3`] = `
+"loops/press-review.md\\nRead the news about web shops.\\n"
+`;

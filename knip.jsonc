@@ -1,0 +1,21 @@
+{
+	"$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+	"workspaces": {
+		".": {
+			"entry": ["scripts/quality/*.ts", "scripts/*/test/*.test.ts"],
+			"project": ["scripts/**/*.ts"],
+			// check.ts and coverage.ts start these by name; the settings at the top take Pi Roam's as their base.
+			"ignoreDependencies": ["c8", "dependency-cruiser", "jscpd", "@earendil-works/pi-roam"],
+			"ignoreBinaries": ["uvx"] // comes with uv, not with npm
+		},
+		"plugins/*": {
+			// What Pi Roam loads by its name, what other plugins import, and the tests.
+			"entry": ["{plugin,contract,server,web,worker}.{ts,tsx}", "test/**/*.test.{ts,tsx}"],
+			"project": ["**/*.{ts,tsx}"],
+			// Pi Roam brings these along for its plugins.
+			"ignoreDependencies": ["react", "marked", "@earendil-works/.+"]
+		}
+	},
+	"ignoreUnresolved": ["../src/.+"], // the evals' later tests run inside the shop, not here
+	"ignoreExportsUsedInFile": { "type": true }
+}

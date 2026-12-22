@@ -1,0 +1,203 @@
+// The whole factory with its real engine, a played GitHub and real git: a labelled issue goes all the way to a merged pull
+// request, with a scripted model doing what an agent would.
+import assert from "node:assert/strict";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, beforeEach, it } from "node:test";
+import { BACKGROUND_CONTEXT, type JsonObject, until } from "@earendil-works/pi-roam/v1";
+import { NodeExecutionEnv } from "@earendil-works/pi-roam/v1/server";
+import type { FactoryId } from "../contract.ts";
+import { tick } from "../engine/tick.ts";
+import { ENGINE } from "../engine-call.ts";
+import { lookAt } from "../look-at-change.ts";
+import type { Look } from "../stranger-review.ts";
+import { git, openOrigin, pushBranch } from "./engine/played-git.ts";
+import { by, OUTSIDER, PlayedGitHub } from "./engine/played-github.ts";
+import { resultsOf, type Step, World } from "./kit.ts";
+
+const BRANCH = "factory/7-add-a-gift-card";
+
+let world: World;
+let github: PlayedGitHub;
+/** Where the tests commit and push from. */
+let work: string;
+let factory: FactoryId | undefined;
+beforeEach(async () => {
+	world = await World.open();
+	github = new PlayedGitHub();
+	work = openOrigin(github);
+	// The shipped engine, its gh played; git and the folders are real. It waits for nobody: this GitHub is never behind.
+	world.play({
+		tick: (_run, given) => tick(github.run, { ...given, folder: github.clone }, async () => {}),
+		check: (_run, given) => ENGINE.check(github.run, { ...given, folder: github.clone }),
+		repositories: async () => ({ repositories: [] }),
+		fullness: async () => undefined,
+		setUp: async () => ({ kind: "none" }),
+	});
+});
+afterEach(async (t) => {
+	if (!(t as unknown as { passed: boolean }).passed && factory !== undefined) await sayWhatHappened(factory);
+	assert.deepEqual(world?.server.errors, []);
+	await world?.close();
+	github?.remove();
+});
+
+/** A wait that timed out says little: what the loops and the agents said last says why. */
+async function sayWhatHappened(factory: FactoryId): Promise<void> {
+	const seen = await world.with(factory, async (held, ctx) => ({
+		runs: await until(held.runs!, () => true, ctx),
+		board: await until(held.board!, () => true, ctx),
+	}));
+	console.error(JSON.stringify(seen, null, 1));
+	const sessions = seen.board.rows.flatMap(({ building, review }) => [building, review]);
+	for (const session of sessions.filter((each) => each !== null))
+		console.error(resultsOf(await world.transcript(session, "what it saw", () => true)));
+}
+
+it("takes a labelled issue to a merged pull request, with a yes before the merge", async () => {
+	github.addIssue();
+	const build: Step = {
+		tool: "bash",
+		input: {
+			command:
+				"printf 'gift card\\n' > gift.txt && git add . && " +
+				"git -c user.name=Dana -c user.email=dana@acme.example commit -qm 'Add a gift card' && git push -q origin HEAD",
+		},
+	};
+	const words = { title: "Add a gift card", text: "A gift card, as asked for in #7." };
+	factory = await world.factory([build, { tool: "souliane__factory__code__pull_request", input: words }, "Pushed."]);
+	const made = factory;
+	await world.only(made, "code");
+	const proposed = await world.board(made, "the pull request", (rows) =>
+		rows.some(({ state }) => state === "proposed"),
+	);
+	const [number, pull] = [...github.pulls][0]!;
+	assert.deepEqual([pull.title, pull.headRefName, pull.ended], [words.title, BRANCH, null]);
+	assert.match(pull.body, /Closes #7/);
+	const { building } = proposed.find(({ state }) => state === "proposed")!;
+	const head = git(github.origin, "rev-parse", BRANCH);
+	git(github.origin, "update-ref", `refs/pull/${number}/head`, head);
+	pull.headRefOid = head;
+	github.setChecks(pull, "SUCCESS");
+
+	const report = {
+		verdict: "pass",
+		summary: "Adds the gift card.",
+		findings: [{ text: "A shorter name would do.", blocking: false }],
+		asked: [{ what: "A gift card", done: true, how: "gift.txt is there" }],
+		no_proof: "Only a text was added.",
+	};
+	const model = await world.model([{ tool: "souliane__factory__review__report", input: report }, "Reviewed."]);
+	await world.with(made, (held, ctx) => held.changeSettings!({ model }, ctx));
+	await world.only(made, "review");
+	const lines = await world.board(made, "the review", (rows) =>
+		rows.some((row) => row.number === number && row.state === "ready"),
+	);
+	const line = lines.find((row) => row.number === number)!;
+	assert.notEqual(line.review, building, "a session that wrote none of it");
+	assert.equal(pull.own.nodes.length, 1);
+
+	await world.only(made, "ship");
+	const [card] = await world.cards(1);
+	assert.equal(pull.ended, null, "nothing is merged before the yes");
+	await world.settle(card!.request, (card!.input as { choices: string[] }).choices[0]);
+	await world.board(made, "the merge", (rows) => rows.some((row) => row.number === number && row.state === "merged"));
+	assert.equal(pull.ended, "merged");
+	assert.ok(readFileSync(join(github.clone, "README.md"), "utf8").length > 0, "the clone stays");
+});
+
+const LOOK = { tool: "souliane__factory__stranger_review__look", input: {} } as const;
+const verdict = (report: JsonObject): Step => ({ tool: "souliane__factory__stranger_review__report", input: report });
+const READ_ONLY = {
+	verdict: "pass",
+	summary: "Read only, nothing was run.",
+	findings: [],
+	asked: [{ what: "A gift card", done: true, how: "README.md, line 1" }],
+};
+
+/** Has a stranger's pull request reviewed, after a yes; answers what its agent was told at each call. */
+async function reviewed(head: string, steps: readonly Step[]): Promise<readonly string[]> {
+	git(github.origin, "update-ref", "refs/pull/12/head", head);
+	github.addPull({
+		...by(OUTSIDER, "Adds a gift card."),
+		headRefOid: head,
+		headRefName: "theirs",
+		isCrossRepository: true,
+		headRepositoryOwner: { login: OUTSIDER },
+	});
+	const made = await world.factory([...steps, "Reviewed."]);
+	factory = made;
+	await world.only(made, "review");
+	const [card] = await world.cards(1);
+	assert.equal(await world.sessions(), 0, "nobody reads it before the yes");
+	await world.settle(card!.request, (card!.input as { choices: string[] }).choices[0]);
+	const [line] = await world.board(made, "its review on GitHub", () => pullOf(12).own.nodes.length === 1);
+	return resultsOf(
+		await world.transcript(line!.review!, "every call", (now) => resultsOf(now).length >= steps.length),
+	);
+}
+
+it("reviews a stranger's pull request once the whole of it was read, and never merges it", async () => {
+	const head = pushBranch(work, "theirs", "Gift cards for everybody");
+	const [early, seen] = await reviewed(head, [verdict(READ_ONLY), LOOK, verdict(READ_ONLY)]);
+	assert.match(early!, /you haven't read the whole change/);
+	assert.match(seen!, /-# Shop.*\+Gift cards for everybody/);
+	assert.match(pullOf(12).own.nodes[0]!.body, /nothing was run/);
+
+	await world.only(factory!, "ship");
+	await world.ran(factory!, "ship");
+	assert.equal(pullOf(12).ended, null);
+});
+
+it("shows the agent all of a stranger's long change before it may pass", async () => {
+	const line = "// a harmless line of some length, again and again\n";
+	const text = `${line.repeat(2000)}const a = "\0";\nIN-THE-MIDDLE();\n${line.repeat(1000)}AT-THE-END();\n`;
+	writeFileSync(join(work, "cart.js"), text);
+	git(work, "add", ".");
+	const head = pushBranch(work, "theirs", "Gift cards for everybody");
+	const looks = await looksThrough(`${git(work, "diff", "origin/main...HEAD")}\n`);
+	assert.ok(looks.length > 3);
+
+	const [last] = looks.slice(-1);
+	const said = await reviewed(head, [...looks.slice(0, -1), verdict(READ_ONLY), last!, verdict(READ_ONLY)]);
+	assert.match(said.at(-3)!, /you haven't read the whole change/);
+	const seen = said.join("\n");
+	for (const mark of ["IN-THE-MIDDLE", "AT-THE-END", "+Gift cards for everybody"])
+		assert.ok(seen.includes(mark), mark);
+	assert.equal(seen.split("a harmless line").length - 1, 3000);
+	assert.equal(pullOf(12).own.nodes.length, 1);
+});
+
+/** The calls that show `change` from its beginning to its end. */
+async function looksThrough(change: string): Promise<readonly Step[]> {
+	const file = join(github.folder, "expected.diff");
+	writeFileSync(file, change);
+	const env = new NodeExecutionEnv({ cwd: github.folder });
+	const looks: Step[] = [];
+	for (let from: Look["from"] | null; from !== null; ) {
+		looks.push(from === undefined ? LOOK : { ...LOOK, input: { from } });
+		const asked = from === undefined ? {} : { from };
+		from = (await lookAt(env, { folder: work, diff: file }, asked, BACKGROUND_CONTEXT)).next;
+	}
+	return looks;
+}
+
+it("lets no stranger's pull request pass with a file in it that nobody could read", async () => {
+	writeFileSync(join(work, "logo.png"), Buffer.from([137, 80, 0, 1]));
+	git(work, "add", ".");
+	const head = pushBranch(work, "theirs", "Gift cards for everybody");
+	const finding = { text: "Nobody read logo.png, which is no text: a person has to look at it.", blocking: true };
+	const [, refused] = await reviewed(head, [
+		LOOK,
+		verdict(READ_ONLY),
+		verdict({ ...READ_ONLY, verdict: "changes", findings: [finding] }),
+	]);
+	assert.match(refused!, /nobody could read these files, since they are no text \([^)]*logo\.png/);
+	assert.match(pullOf(12).own.nodes[0]!.body, /a person has to look at it/);
+});
+
+function pullOf(number: number) {
+	const pull = github.pulls.get(number);
+	assert.ok(pull !== undefined);
+	return pull;
+}

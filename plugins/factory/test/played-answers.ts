@@ -1,0 +1,98 @@
+// An engine that says what a test wrote down, in turn, and remembers what it was asked. `played-engine/` puts it in the
+// place of the shipped one.
+
+import { setTimeout as pause } from "node:timers/promises";
+import type { SetUp } from "../engine/provision.ts";
+import type {
+	CheckInput,
+	CheckOutput,
+	MachineWarning,
+	RepositoriesOutput,
+	TickInput,
+	TickOutput,
+	Warn,
+} from "../engine/shapes.ts";
+import { Trouble } from "../engine/trouble.ts";
+import type { Engine } from "../engine-call.ts";
+import type { Full } from "../room.ts";
+
+/** What it says at one tick. */
+export type Say = {
+	readonly answer?: TickOutput;
+	/** It fails in its own words. */
+	readonly trouble?: { readonly text: string; readonly retry: boolean };
+	/** It has a fault. */
+	readonly fault?: string;
+	/** It answers once this was allowed. */
+	readonly waitFor?: string;
+};
+
+/** A tick it was asked for. `at`: whether it began or ended. */
+export type Asked = { readonly input: TickInput; readonly at: "start" | "end"; readonly turn: number };
+
+export class PlayedAnswers implements Engine {
+	/** The ticks so far. */
+	readonly asked: Asked[] = [];
+	readonly checked: CheckInput[] = [];
+	/** What every check says from now on. */
+	warnings: readonly Warn[] | Trouble = [];
+	machine: MachineWarning | null = null;
+	listed: RepositoriesOutput = { repositories: [] };
+	readonly #allowed = new Set<string>();
+	#says: readonly Say[] = [];
+	#turn = 0;
+	#over = false;
+
+	/** Its answers from now on, in turn; the last one repeats. */
+	says(...answers: readonly Say[]): void {
+		this.#says = answers;
+		this.#turn = 0;
+	}
+
+	/** Lets every answer that waits go: nothing may wait on after its test. */
+	end(): void {
+		this.#over = true;
+	}
+
+	/** Lets an answer with `waitFor: name` go. */
+	allow(name: string): void {
+		this.#allowed.add(name);
+	}
+
+	readonly tick = async (_run: unknown, input: TickInput): Promise<TickOutput> => {
+		const say = this.#says[Math.min(this.#turn, this.#says.length - 1)] ?? {};
+		this.#turn += 1;
+		const turn = this.#turn;
+		this.asked.push({ input, at: "start", turn });
+		while (say.waitFor !== undefined && !this.#allowed.has(say.waitFor) && !this.#over) await pause(20);
+		this.asked.push({ input, at: "end", turn });
+		if (say.trouble !== undefined) throw new Trouble(say.trouble.text, say.trouble);
+		if (say.fault !== undefined) throw new TypeError(say.fault);
+		return say.answer ?? NOTHING;
+	};
+
+	readonly check = async (_run: unknown, input: CheckInput): Promise<CheckOutput> => {
+		this.checked.push(input);
+		if (this.warnings instanceof Trouble) throw this.warnings;
+		return { warnings: this.warnings, machine: this.machine };
+	};
+
+	/** Why the machine is full; `undefined`: it has room. */
+	full: Full | undefined;
+
+	readonly fullness = async (): Promise<Full | undefined> => this.full;
+
+	/** How getting a folder ready ends, for every folder or by its path, and the folders that were. */
+	setup: SetUp | ((folder: string) => Promise<SetUp>) = { kind: "none" };
+	readonly prepared: string[] = [];
+
+	readonly setUp = async (_run: unknown, folder: string): Promise<SetUp> => {
+		this.prepared.push(folder);
+		return typeof this.setup === "function" ? this.setup(folder) : this.setup;
+	};
+
+	readonly repositories = async (): Promise<RepositoriesOutput> => this.listed;
+}
+
+/** An answer with no work. */
+export const NOTHING: TickOutput = { items: [], steps: [], actions: [], log: [], warnings: [] };

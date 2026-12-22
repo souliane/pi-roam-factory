@@ -1,0 +1,221 @@
+/* biome-ignore-all lint/style/noHexColors: the one place that names colours; everything else takes them from here */
+/* The factory's own look, in one place: the colours of its tree as values for Elanor's tokens, inside our own root
+   (`.look`), light and dark. Every text pair has a contrast of 4.5 to 1 or more, every dot 3 to 1 (`test/look.test.ts`).
+   Shapes and sizes stay Elanor's. */
+
+.look {
+	--factory-canvas: light-dark(#f6f7f4, #10140f);
+	--factory-surface: light-dark(#ffffff, #171c15);
+	--factory-soft: light-dark(#eef1ea, #1e2419);
+	--factory-line: light-dark(#dde3d7, #2a3226);
+	--factory-edge: light-dark(#c3cdb9, #3d4837);
+	--factory-ink: light-dark(#23281f, #e7eae2);
+	--factory-quiet: light-dark(#616b58, #98a390);
+	/* What can be pressed. */
+	--factory-accent: light-dark(#0f5c66, #63c1c4);
+	--factory-accent-near: light-dark(#0b4850, #7fd0d2);
+	--factory-on-accent: light-dark(#ffffff, #10140f);
+	/* What is counted. */
+	--factory-leaf: light-dark(#38782f, #84c054);
+	/* States, always beside their word. */
+	--factory-you: var(--factory-accent);
+	--factory-waiting: light-dark(#6b756c, #8a948b);
+	--factory-working: light-dark(#2f6da8, #6ba3d6);
+	--factory-reviewing: light-dark(#6b51a8, #a48fd0);
+	--factory-stuck: light-dark(#a83a30, #ea8379);
+	--factory-done: light-dark(#2e7047, #58a56e);
+
+	--semantic-color-background-canvas: var(--factory-canvas);
+	--semantic-color-background-surface: var(--factory-surface);
+	--semantic-color-background-fill-secondary: var(--factory-soft);
+	--semantic-color-background-fill-primary: var(--factory-accent);
+	--semantic-color-background-fill-primary-hover: var(--factory-accent-near);
+	--semantic-color-background-fill-primary-active: var(--factory-accent-near);
+	--semantic-color-background-fill-selected: var(--factory-accent);
+	--semantic-color-background-radio-selected: var(--factory-accent);
+	--semantic-color-background-checkbox-selected: var(--factory-accent);
+	--semantic-color-background-switch-selected: var(--factory-accent);
+	--semantic-color-text-primary: var(--factory-ink);
+	--semantic-color-text-secondary: var(--factory-quiet);
+	--semantic-color-text-link: var(--factory-accent);
+	--semantic-color-text-information: var(--factory-accent);
+	--semantic-color-text-on-primary-fill: var(--factory-on-accent);
+	--semantic-color-text-on-secondary-fill: var(--factory-ink);
+	--semantic-color-text-on-secondary-fill-information: var(--factory-accent);
+	--semantic-color-icon-primary: var(--factory-ink);
+	--semantic-color-icon-secondary: var(--factory-quiet);
+	--semantic-color-icon-information: var(--factory-accent);
+	--semantic-color-icon-on-primary-fill: var(--factory-on-accent);
+	--semantic-color-icon-on-secondary-fill-information: var(--factory-accent);
+	--semantic-color-border-secondary: var(--factory-line);
+	--semantic-color-border-primary: var(--factory-edge);
+	--semantic-color-border-edge: var(--factory-edge);
+	--semantic-color-border-information: var(--factory-accent);
+	--semantic-color-focus-ring: var(--factory-accent);
+
+	color: var(--factory-ink);
+}
+
+/* The app: the look reaches the edges of the page. */
+.ground {
+	box-sizing: border-box;
+	min-block-size: 100%;
+	background: var(--factory-canvas);
+}
+
+.head {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-medium);
+}
+
+.mark {
+	flex: none;
+	inline-size: 2.75rem;
+	block-size: 2.75rem;
+	background: url("./mark.png") center / contain no-repeat;
+}
+
+/* A group's name: small spaced capitals. */
+.name {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	margin: 0;
+	color: var(--factory-quiet);
+	font: 600 0.8125rem / 1.4 var(--semantic-font-family-ui);
+	letter-spacing: 0.09em;
+	text-transform: uppercase;
+}
+
+.count {
+	color: var(--factory-leaf);
+	font-family: var(--semantic-font-family-code);
+	letter-spacing: 0;
+}
+
+.dot {
+	flex: none;
+	inline-size: 0.625rem;
+	block-size: 0.625rem;
+	border-radius: 50%;
+	background: var(--tone);
+}
+
+/* A repository and its number, a commit. */
+.code {
+	font-family: var(--semantic-font-family-code);
+	font-size: 0.8125rem;
+}
+
+.card {
+	padding: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-medium);
+	border: var(--semantic-dimension-border-width-small) solid var(--factory-line);
+	border-radius: 0.5rem;
+	background: var(--factory-surface);
+}
+
+/* The way of a piece of work as five places, the present one a ring. */
+.way {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	column-gap: var(--semantic-dimension-space-gap-small);
+	color: var(--factory-quiet);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.places {
+	display: flex;
+	align-items: center;
+}
+
+.place {
+	box-sizing: border-box;
+	flex: none;
+	inline-size: 0.5625rem;
+	block-size: 0.5625rem;
+	border: 1.5px solid var(--factory-waiting);
+	border-radius: 50%;
+}
+
+.place + .place {
+	margin-inline-start: 1.125rem;
+	position: relative;
+}
+
+.place + .place::before {
+	content: "";
+	position: absolute;
+	inset-inline-end: calc(100% + 0.25rem);
+	inset-block-start: calc(50% - 0.5px);
+	inline-size: 0.75rem;
+	block-size: 1px;
+	background: var(--factory-edge);
+}
+
+.place[data-is="past"] {
+	border-color: var(--tone);
+	background: var(--tone);
+}
+
+.place[data-is="now"] {
+	inline-size: 0.8125rem;
+	block-size: 0.8125rem;
+	border: 3px solid var(--tone);
+}
+
+.now {
+	color: var(--factory-ink);
+	font-weight: 600;
+}
+
+:is(.dot, .way, .station)[data-tone="you"] {
+	--tone: var(--factory-you);
+}
+
+:is(.dot, .way, .station)[data-tone="waiting"] {
+	--tone: var(--factory-waiting);
+}
+
+:is(.dot, .way, .station)[data-tone="working"] {
+	--tone: var(--factory-working);
+}
+
+:is(.dot, .way, .station)[data-tone="reviewing"] {
+	--tone: var(--factory-reviewing);
+}
+
+:is(.dot, .way, .station)[data-tone="stuck"] {
+	--tone: var(--factory-stuck);
+}
+
+:is(.dot, .way, .station)[data-tone="done"] {
+	--tone: var(--factory-done);
+}
+
+/* A step on "How it works": a dot in the colour of its state, a line to the next where they follow each other. */
+.station {
+	position: relative;
+	margin-inline-start: 1.625rem;
+}
+
+.station::before {
+	content: "";
+	position: absolute;
+	inset-inline-start: -1.5625rem;
+	inset-block-start: 1rem;
+	inline-size: 0.75rem;
+	block-size: 0.75rem;
+	border-radius: 50%;
+	background: var(--tone);
+}
+
+ol > .station:not(:last-child)::after {
+	content: "";
+	position: absolute;
+	inset-inline-start: -1.25rem;
+	inset-block: 2rem -1.25rem;
+	inline-size: 2px;
+	background: var(--factory-edge);
+}

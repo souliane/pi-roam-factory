@@ -1,0 +1,131 @@
+{
+	// Every stable rule of Biome is an error. What is off stands below with its reason; what Biome is still trying out
+	// (nursery) is on by name.
+	"root": true,
+	"extends": ["@earendil-works/pi-roam/biome.plugin.json"],
+	"vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+	// The shop is the evals' patient: agents are judged by what they do to it.
+	// Texts and workflows are laid out by hand.
+	"files": {
+		"includes": ["**", "!evals", "!**/package-lock.json", "!**/*.snapshot", "!**/*.md", "!**/*.yml", "!**/*.yaml"]
+	},
+	"linter": {
+		"domains": { "react": "all", "project": "all", "types": "all" },
+		"rules": {
+			"a11y": "error",
+			"complexity": "error",
+			"correctness": "error",
+			"performance": "error",
+			"security": "error",
+			"style": "error",
+			"suspicious": "error",
+			"nursery": {
+				"noChainedComparison": "error",
+				"noFloatingPromises": "error",
+				"noMisusedPromises": "error",
+				"noUnsafeTypeAssertion": "error",
+				"useExhaustiveSwitchCases": "error"
+			}
+		}
+	},
+	"plugins": [
+		"./scripts/quality/as-pi-writes.grit",
+		"./scripts/quality/no-silent-catch.grit",
+		"./scripts/quality/pure-decisions.grit",
+		"./scripts/quality/test-asserts.grit"
+	],
+	"overrides": [
+		{
+			"includes": ["**"],
+			"linter": {
+				"rules": {
+					"complexity": {
+						"noExcessiveCognitiveComplexity": { "level": "error", "options": { "maxAllowedComplexity": 10 } },
+						"noExcessiveLinesPerFunction": {
+							"level": "error",
+							"options": { "maxLines": 50, "skipBlankLines": true, "skipIifes": true }
+						},
+						"useMaxParams": { "level": "error", "options": { "max": 5 } },
+						"noUselessUndefined": "off", // TypeScript's noImplicitReturns asks for the `return undefined` it takes away
+						"noVoid": "off", // `void` marks a promise nobody waits for; noFloatingPromises asks for it
+						"useSimplifiedLogicExpression": "off" // its shorter form often hides what is meant
+					},
+					"correctness": {
+						"noNodejsModules": "off", // most of it runs on Node; .dependency-cruiser.mjs keeps it out of the pages
+						"noProcessGlobal": "off",
+						"noReactNativeRawText": "off", // there is no React Native, Solid or Qwik here
+						"noSolidDestructuredProps": "off",
+						"useQwikValidLexicalScope": "off",
+						"noUndeclaredDependencies": "off", // Pi Roam gives a plugin React and its own parts; knip checks the rest
+						"noUnresolvedImports": "off" // TypeScript does it, and knows CSS modules
+					},
+					"performance": {
+						"noAwaitInLoops": "off", // GitHub, git and the store are asked one after the other on purpose
+						"noBarrelFile": "off", // contract.ts is what other plugins import
+						"noDelete": "off",
+						"noJsxPropsBind": "off", // it makes pages longer, and nothing was ever slow by it
+						"noNamespaceImport": "off",
+						"useSolidForComponent": "off",
+						"useTopLevelRegex": "off" // no code here is hot, and a pattern reads best where it is used
+					},
+					"security": { "noSecrets": "off" }, // gitleaks does it, without taking long names for secrets
+					"style": {
+						"noExcessiveLinesPerFile": { "level": "error", "options": { "maxLines": 500 } },
+						"useConsistentTypeDefinitions": { "level": "error", "options": { "style": "type" } },
+						"noNonNullAssertion": "error",
+						"noContinue": "off",
+						"noDefaultExport": "off", // Pi Roam loads a facet by its default export
+						"noDoneCallback": "off", // it takes the test's context for a callback
+						"noIncrementDecrement": "off",
+						"noImplicitBoolean": "off",
+						"noMagicNumbers": "off", // it counts 1, 2 and 100 too
+						"noNegationElse": "off",
+						"noProcessEnv": "off",
+						"noTernary": "off", // only nested ones are hard to read: noNestedTernary
+						"useBlockStatements": "off", // short guards stay without braces, as in Pi Roam
+						"useComponentExportOnlyModules": "off", // there is no hot reload
+						"useDefaultSwitchClause": "off", // useExhaustiveSwitchCases is stricter
+						"useDestructuring": "off",
+						"useExportsLast": "off", // what a file is for stands first
+						"useNamedCaptureGroup": "off",
+						"useNamingConvention": "off", // GitHub, headers and stored rows bring names of their own
+						"useThisInClassMethods": "off",
+						"useUnicodeRegex": "off" // the patterns look for ASCII marks
+					},
+					"suspicious": {
+						"noMisplacedAssertion": "off", // helpers of the tests assert too
+						"noReactSpecificProps": "off", // this is React
+						"noShadow": "off", // it takes a named component for a mistake
+						"noUnnecessaryConditions": "off", // it says "always true" of what an `await` or a callback changed
+						"noUntrustedLicenses": "off", // Pi Roam's package names no licence
+						"useAwait": "off", // an async function that only passes a promise on still throws as a promise
+						"useExpect": "off" // it knows `expect` alone; test-asserts.grit looks for node:assert
+					}
+				}
+			}
+		},
+		{
+			"includes": ["**/*.generated.ts"],
+			"linter": { "rules": { "style": { "noExcessiveLinesPerFile": "off" } } } // nobody reads or edits it
+		},
+		{
+			"includes": ["**/test/**"],
+			"linter": {
+				"rules": {
+					"complexity": {
+						"noExcessiveLinesPerFunction": "off" // a describe holds its tests, and a scenario is told in one piece
+					},
+					"correctness": { "noComponentHookFactories": "off" },
+					"nursery": { "noUnsafeTypeAssertion": "off" }, // a stand-in is only as much of the thing as the test needs
+					"style": { "noNonNullAssertion": "off" }, // if it isn't there, the test fails right here
+					"suspicious": {
+						"noConsole": "off",
+						"noEmptyBlockStatements": "off",
+						"noLoopFunc": "off" // a table of cases makes its tests in a loop
+					}
+				}
+			}
+		},
+		{ "includes": ["scripts/**"], "linter": { "rules": { "suspicious": { "noConsole": "off" } } } } // they speak to a terminal
+	]
+}

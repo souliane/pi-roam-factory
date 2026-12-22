@@ -1,0 +1,192 @@
+// A Pi that has models and no default for new sessions, as a new one is: nothing starts in vain, everything says what is
+// missing, and it goes on by itself once a person chose a model.
+
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it } from "node:test";
+import { setTimeout as pause } from "node:timers/promises";
+import {
+	BACKGROUND_CONTEXT as context,
+	idOf,
+	sessionOf,
+	ThingsList,
+	type TypedPath,
+	until,
+	Workspace,
+} from "@earendil-works/pi-roam/v1";
+import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
+import { AgentKind, SessionDefaultsKind, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import { within } from "@earendil-works/pi-roam/v1/testing";
+import { type FactoryId, FactoryKind } from "../contract.ts";
+import { followed, type WatchDesk } from "../session-watch.ts";
+import { issue, nothing, SHOP, start, World } from "./kit.ts";
+
+let world: World;
+beforeEach(async () => {
+	world = await World.open();
+});
+afterEach(async () => {
+	assert.deepEqual(world?.server.errors, []);
+	await world?.close();
+});
+
+/** A script entry pi-ai can't read: the model's request fails. */
+const NO_ANSWER = "\u0001call nothing {";
+const NONE = "No model is chosen for the agents. Choose one in the factory's settings.";
+const FIRST = /Choose a model first, in the settings/;
+
+const input = () => ({
+	location: { machine: world.machine, folder: world.clones as TypedPath },
+	repositories: [SHOP],
+	preset: "working",
+});
+
+function make(given: object): Promise<FactoryId> {
+	return world.as(async (ctx) => {
+		const pi = await ctx.get(Workspace, { workspace: world.pi });
+		await until(pi.state, () => pi.makeThing !== undefined, within("Make in Pi", ctx));
+		return (await pi.makeThing!({ kind: FactoryKind.name, name: "Factory", input: given }, ctx)).thing as FactoryId;
+	});
+}
+
+/** Chooses Pi's default for new sessions, as a person does in Pi's settings. */
+function choosePisDefault(model: ModelChoice): Promise<unknown> {
+	return world.as(async (ctx) => {
+		const { list } = await ctx.get(ThingsList, { workspace: world.pi, kind: SessionDefaultsKind.name, from: "" });
+		const { rows } = await until(list, (now) => now.rows.length > 0, within("the defaults", ctx));
+		const held = await ctx.get(SessionDefaultsKind.contract, { workspace: world.pi, thing: rows[0]!.thing as never });
+		await until(held.state, () => held.setFields !== undefined, within("their change", ctx));
+		return held.setFields!({ model }, ctx);
+	});
+}
+
+/** The engine wants an issue built, and proposes a merge once it was. */
+function wantsWork() {
+	const item = issue();
+	return [
+		{ answer: { ...nothing, items: [item], actions: [start(item, { folder: world.clones })] } },
+		{ answer: { ...nothing, items: [{ ...item, state: "proposed" as const }] } },
+	];
+}
+
+/** How the first session ended, once the engine is told. */
+async function firstEnd(): Promise<readonly string[]> {
+	const ended = () =>
+		world
+			.asked()
+			.filter(({ at }) => at === "start")
+			.flatMap(({ input: { runs } }) => runs.map((run) => run.ended));
+	while (ended().length === 0) await pause(100);
+	return ended();
+}
+
+describe("a Pi without a default model", () => {
+	it("gets a factory that works from its making, with the model chosen there", async () => {
+		const model = await world.model(["Done."]);
+		await assert.rejects(make(input()), FIRST);
+		const [begin] = wantsWork();
+		world.says(begin!, { answer: { ...begin!.answer, actions: [] } });
+		const factory = await make({ ...input(), model });
+		await world.board(factory, "its session", ([row]) => row !== undefined && row.building !== null);
+		assert.deepEqual(await firstEnd(), ["finished"]);
+	});
+
+	it("lets no loop be switched on, and warns", async () => {
+		const factory = await make({ ...input(), preset: "off" });
+		await world.with(factory, async (held, ctx) => {
+			for (const preset of ["working", "reviews"]) await assert.rejects(held.choosePreset!({ preset }, ctx), FIRST);
+			await assert.rejects(held.switchLoop!({ loop: "code", on: true }, ctx), FIRST);
+			await held.choosePreset!({ preset: "off" }, ctx);
+			const warned = ([row]: readonly { readonly warnings: readonly { readonly text: string }[] }[]) =>
+				row?.warnings.some(({ text }) => text === NONE) === true;
+			await until(held.repositories!, warned, within("the warning", ctx));
+		});
+	});
+
+	it("has work wait without a session and without a try, until Pi has a default", async () => {
+		const factory = await world.factory(["Done."]);
+		const good = await world.with(factory, async (held, ctx) => (await until(held.settings!, () => true, ctx)).model);
+		world.says({ answer: nothing });
+		await world.only(factory, "code");
+		await world.ran(factory, "code");
+		await world.with(factory, (held, ctx) => held.changeSettings!({ model: null }, ctx));
+		world.says(...wantsWork());
+		await world.with(factory, (held, ctx) => held.runNow!({ loop: "code" }, ctx));
+		const why = await world.with(factory, (held, ctx) =>
+			until(held.pause!, (now) => now !== null, within("the pause", ctx)),
+		);
+		assert.deepEqual(why, { text: NONE, until: null });
+		const [waiting] = await world.board(factory, "its line", (rows) => rows.length > 0);
+		assert.equal(waiting!.building, null);
+		assert.deepEqual(
+			world.asked().flatMap(({ input: { runs } }) => runs),
+			[],
+			"no try is told",
+		);
+
+		await choosePisDefault(good!);
+		await world.board(factory, "the proposal", ([row]) => row?.state === "proposed");
+		assert.equal(await world.with(factory, (held, ctx) => until(held.pause!, () => true, ctx)), null);
+	});
+});
+
+it("a session whose model gives no answer goes on with another one as soon as a person chose it", async () => {
+	const factory = await world.factory([NO_ANSWER]);
+	const [begin] = wantsWork();
+	world.says(begin!, { answer: { ...begin!.answer, actions: [] } });
+	await world.only(factory, "code");
+	await world.with(factory, (held, ctx) => until(held.pause!, (now) => now !== null, within("the pause", ctx)));
+	const model = await world.model(["Done."]);
+	await world.with(factory, (held, ctx) => held.changeSettings!({ model }, ctx));
+	assert.deepEqual(await firstEnd(), ["finished"]);
+	assert.equal(await world.with(factory, (held, ctx) => until(held.pause!, () => true, ctx)), null);
+});
+
+it("a session that somebody gave another model by hand is taken up at once, and keeps it", async () => {
+	const model = await world.model(["Done."]);
+	const factory = await world.factory([NO_ANSWER]);
+	const [begin] = wantsWork();
+	world.says(begin!, { answer: { ...begin!.answer, actions: [] } });
+	await world.only(factory, "code");
+	await world.with(factory, (held, ctx) => until(held.pause!, (now) => now !== null, within("the pause", ctx)));
+	const [line] = await world.board(factory, "its session", ([row]) => row !== undefined && row.building !== null);
+	const session = line!.building!;
+	await world.as(async (ctx) => {
+		const { list } = await ctx.get(ThingsList, { workspace: session, kind: AgentKind.name, from: "" });
+		const { rows } = await until(list, (now) => now.rows.length > 0, within("the agent", ctx));
+		const agent = await ctx.get(AgentKind.contract, { workspace: session, thing: idOf(AgentKind, rows[0]!)! });
+		const conversation = await until(agent.main, (main) => main !== null, within("its conversation", ctx));
+		await agent.setModel!({ conversation: conversation!, model }, ctx);
+	});
+	// Longer than the factory takes between two looks in a pause.
+	await pause(12_000);
+	await world.say(session, "Go on.");
+	assert.deepEqual(await firstEnd(), ["finished"]);
+	assert.equal(await world.with(factory, (held, ctx) => until(held.pause!, () => true, ctx)), null);
+});
+
+it("a session that lost its model gets the one there is now, and goes on", async () => {
+	const model = await world.model(["Done."]);
+	const session = await world.as(async (ctx) => {
+		const pi = await ctx.get(Workspace, { workspace: world.pi });
+		await until(pi.state, () => pi.makeWorkspace !== undefined, within("Make in Pi", ctx));
+		const { location } = input();
+		const given = { model: null, location: { kind: "folder", location } };
+		const made = await pi.makeWorkspace!({ kind: SessionWorkspace.name, name: "Lost", input: given }, ctx);
+		return sessionOf(made.workspace);
+	});
+	await world.say(session, "Go.");
+	let asked = 0;
+	const desk: WatchDesk = {
+		halted: async () => false,
+		asks: async () => null,
+		reached: async () => null,
+		unreachable: () => assert.fail("it isn't said to be out of reach"),
+		model: async () => {
+			asked += 1;
+			return model;
+		},
+	};
+	const { host } = world.server;
+	const ended = await host.root((ctx) => followed(host, desk, { session, run: "r1", minutes: 5 }, ctx), context);
+	assert.deepEqual([ended, asked], ["finished", 1]);
+});

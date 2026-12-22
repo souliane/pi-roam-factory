@@ -1,0 +1,17 @@
+exports[`the page > shows at a press what can happen at a step, in the table's words 1`] = `
+[
+  "Merged on GitHub → Merged",
+  "Closed or taken back → Closed",
+  "The session ended, and the head moved → Found (count from zero)",
+  "The session ended, and a person stopped it → Stuck (ask a person)",
+  "The session ended, and the review found a weakness → Stuck (post the review, ask a person)",
+  "The session ended, and the review tells of others work → Stuck (post the review, ask a person)",
+  "The session ended, and the review passed → Ready (post the review)",
+  "The session ended, and the review found something → Findings (post the review)",
+  "The session ended, and tries are left → Found (count a try)",
+  "The session ended → Stuck (count a try, ask a person)",
+  "GitHub isn't ready for it yet, and tries are left → Found (count a try)",
+  "GitHub isn't ready for it yet → Stuck (count a try, ask a person)",
+  "GitHub or git refused → Stuck (ask a person)"
+]
+`;

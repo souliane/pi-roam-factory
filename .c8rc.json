@@ -1,0 +1,19 @@
+{
+	"tempDirectory": "coverage/raw",
+	"reportsDirectory": "coverage",
+	"reporter": ["text", "lcovonly"],
+	"all": true,
+	"include": ["plugins/**/*.ts", "plugins/**/*.tsx", "scripts/**/*.ts"],
+	"exclude": [
+		"**/test/**",
+		"**/node_modules/**",
+		"scripts/quality/{all-typed,bundles,check,coverage,gate,keep-bundles,packages,lint,make-lock,repository,turn}.ts",
+		"scripts/site/site.ts"
+	],
+	"excludeAfterRemap": true,
+	"skipFull": true,
+	"checkCoverage": true,
+	"lines": 93,
+	"branches": 93,
+	"statements": 93
+}

@@ -1,0 +1,35 @@
+exports[`the text > says what waits, what failed and what goes on, with links 1`] = `
+[
+  "On: Coding, Reviewing, Shipping, Press review.",
+  "",
+  "**Waiting for you (1)**",
+  "- [acme/shop #48](https://github.com/acme/shop/pull/48) Remember the delivery address at checkout: Reviewed and ready: may it be merged?",
+  "",
+  "**Failed**",
+  "- Shipping in acme/labels: Nobody is signed in to GitHub on this machine.",
+  "",
+  "**To look at**",
+  "- [acme/emails](https://github.com/acme/emails/settings/branches): main of acme/emails isn't protected on GitHub.",
+  "- [acme/search](https://github.com/acme/search/settings/branches): main of acme/search isn't protected on GitHub.",
+  "",
+  "**Working (2)**",
+  "- [acme/shop #49](https://github.com/acme/shop/pull/49) Show the price with tax in the basket: An agent reviews it.",
+  "- acme/search Move to Python 3.14: An agent builds it.",
+  "",
+  "**Waiting for GitHub (2)**",
+  "- [acme/shop #51](https://github.com/acme/shop/issues/51) The search forgets the filter after going back: Waits for a free agent.",
+  "- [acme/emails #17](https://github.com/acme/emails/pull/17) Move to Python 3.14: Its pull request is open.",
+  "",
+  "**Done (3)**",
+  "- [acme/shop #47](https://github.com/acme/shop/pull/47) Move to Python 3.14: Merged.",
+  "- [acme/shop #44](https://github.com/acme/shop/pull/44) Sort orders by date: Merged.",
+  "- [acme/emails #12](https://github.com/acme/emails/pull/12) Send the receipt as text too: Merged."
+]
+`;
+
+exports[`the text > says why everything stands still, and that nothing is there yet 1`] = `
+[
+  "Every loop is off, so nothing new starts.\\n\\nNo repository is on the list yet: add one, so that the loops have something to work on.\\n\\nNothing needs you.",
+  "On: Coding, Reviewing, Shipping, Press review. Everything stands still: The allowance is used up. It goes on at 2026-12-22T18:00:00.000Z.\\n\\nNo repository is on the list yet: add one, so that the loops have something to work on.\\n\\nNothing needs you."
+]
+`;

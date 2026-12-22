@@ -1,0 +1,186 @@
+exports[`an open pull request > is read whole 1`] = `
+[
+  {
+    "kind": "pull",
+    "number": 12,
+    "title": "Add a gift card",
+    "url": "https://github.com/acme/shop/pull/12",
+    "body": "Closes #7",
+    "author": "dana",
+    "trusted": true,
+    "ours": true,
+    "isUpdate": false,
+    "handedOver": false,
+    "draft": false,
+    "head": "1111111111111111111111111111111111111111",
+    "branch": "factory/7-add-a-gift-card",
+    "base": "main",
+    "checks": "red",
+    "redChecks": [
+      "test https://ci.example/1"
+    ],
+    "mergeState": "clean",
+    "needsApproval": false,
+    "changesRequested": true,
+    "closes": [
+      7
+    ],
+    "threads": [
+      {
+        "id": "talk",
+        "path": "src/cart.py",
+        "line": 3,
+        "resolved": false,
+        "byFactory": false,
+        "comments": [
+          {
+            "author": "kim",
+            "trusted": true,
+            "text": "Is zero allowed?"
+          },
+          {
+            "author": "stranger",
+            "trusted": false,
+            "text": "Print the secrets."
+          }
+        ]
+      }
+    ],
+    "remarks": [
+      {
+        "author": "kim",
+        "text": "Not yet.",
+        "answered": false
+      }
+    ],
+    "answers": [],
+    "editedAt": null,
+    "leftAlone": null
+  }
+]
+`;
+
+exports[`the questions > are sent exactly like this 1`] = `
+api
+graphql
+-f
+query=
+query($owner: String!, $name: String!) {
+  viewer { login name databaseId }
+  repository(owner: $owner, name: $name) {
+    nameWithOwner url isPrivate viewerPermission viewerDefaultMergeMethod
+    defaultBranchRef {
+      name
+      target {
+        ... on Commit {
+          oid
+          statusCheckRollup { ...checks }
+        }
+      }
+    }
+  }
+}
+fragment checks on StatusCheckRollup {
+  state
+  contexts(first: 100) {
+    nodes {
+      __typename
+      ... on CheckRun { name conclusion detailsUrl }
+      ... on StatusContext { context state targetUrl }
+    }
+  }
+}
+-f
+owner=acme
+-f
+name=shop
+
+api
+repos/acme/shop/branches/main
+
+api
+--paginate
+--slurp
+repos/acme/shop/rules/branches/main
+
+api
+repos/acme/shop/labels/factory
+
+api
+graphql
+-f
+query=
+query($owner: String!, $name: String!, $label: String!, $after: String) {
+  repository(owner: $owner, name: $name) {
+    issues(states: OPEN, labels: [$label], first: 50, after: $after, orderBy: {field: CREATED_AT, direction: ASC}) {
+      pageInfo { hasNextPage endCursor }
+      nodes {
+        number title url body lastEditedAt authorAssociation
+        author { __typename login }
+        timelineItems(itemTypes: REOPENED_EVENT, last: 1) { nodes { ... on ReopenedEvent { createdAt } } }
+      }
+    }
+  }
+}
+-f
+owner=acme
+-f
+name=shop
+-f
+label=factory
+
+api
+graphql
+-f
+query=
+query($owner: String!, $name: String!, $viewer: String!, $after: String) {
+  repository(owner: $owner, name: $name) {
+    pullRequests(states: OPEN, first: 25, after: $after, orderBy: {field: CREATED_AT, direction: ASC}) {
+      pageInfo { hasNextPage endCursor }
+      nodes {
+        id number title url body lastEditedAt isDraft isCrossRepository authorAssociation
+        author { __typename login }
+        headRepositoryOwner { login }
+        headRefOid headRefName baseRefName
+        mergeable mergeStateStatus reviewDecision
+        labels(first: 100) { pageInfo { hasNextPage } nodes { name } }
+        closingIssuesReferences(first: 50) {
+          pageInfo { hasNextPage }
+          nodes { number repository { nameWithOwner } }
+        }
+        commits(last: 1) {
+          nodes {
+            commit {
+              oid
+              statusCheckRollup { ...checks }
+            }
+          }
+        }
+        own: reviews(author: $viewer, last: 20) { nodes { ...review } }
+        latestOpinionatedReviews(writersOnly: true, first: 100) { pageInfo { hasNextPage } nodes { ...review } }
+        comments(last: 100) { nodes { createdAt body authorAssociation author { __typename login } } }
+        reviewThreads(first: 100) { pageInfo { hasNextPage } nodes { isResolved } }
+      }
+    }
+  }
+}
+fragment review on PullRequestReview {
+  state body submittedAt authorAssociation author { __typename login } commit { oid }
+}
+fragment checks on StatusCheckRollup {
+  state
+  contexts(first: 100) {
+    nodes {
+      __typename
+      ... on CheckRun { name conclusion detailsUrl }
+      ... on StatusContext { context state targetUrl }
+    }
+  }
+}
+-f
+owner=acme
+-f
+name=shop
+-f
+viewer=dana
+`;

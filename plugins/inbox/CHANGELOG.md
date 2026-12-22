@@ -1,0 +1,13 @@
+# Changelog
+
+## [0.0.1]
+
+The first version, an alpha.
+
+### Added
+
+- A question card in the Inbox: the choices as radio buttons and always a box for any other answer, or the box alone.
+- Links in the question, its reason and its choices are listed on the card, to open with a press.
+- Asking holds no agent up: the answer comes later, as a message in the conversation that asked.
+- An answer given in the chat closes the card; the agent notes the words it took.
+- A rule that has the agents ask every question this way.

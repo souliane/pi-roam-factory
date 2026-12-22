@@ -1,0 +1,42 @@
+// When a session's work is done, so that the session can go: pure functions over the rows as they are.
+
+import { type EpochMs, NO_TIME, NO_WORKSPACE } from "@earendil-works/pi-roam/v1";
+import { DONE } from "./engine/shapes.ts";
+import { DAY } from "./engine/time.ts";
+import type { FactoryLine, ItemLine, SessionLine } from "./tables.ts";
+
+/** Whether `item` is over: nobody works on it any more. */
+export function isDone({ item }: Pick<ItemLine, "item">): boolean {
+	return DONE.includes(item.state);
+}
+
+/**
+ * The sessions of a repository whose work is done: the engine knows how they ended, and all they worked on is over, the
+ * issue and its pull request on the same branch alike. An item that is no longer listed is over too.
+ */
+export function overIn(sessions: readonly SessionLine[], items: readonly ItemLine[]): SessionLine[] {
+	const open = items.filter((row) => !isDone(row));
+	const keys = new Set(open.map(({ key }) => key));
+	const branches = new Set(open.flatMap(({ item }) => (item.branch === null ? [] : [item.branch])));
+	const at = (row: SessionLine) => keys.has(row.key) || (row.branch !== null && branches.has(row.branch));
+	const busy = new Set(sessions.filter((row) => row.status !== "told" || at(row)).map(({ session }) => session));
+	return sessions.filter((row) => row.status === "told" && !at(row) && !busy.has(row.session));
+}
+
+/** Whether a session whose work is over since `over` is to be deleted now; `keepDays` `undefined`: its factory is gone. */
+export function isDue({ over, session }: SessionLine, keepDays: number | undefined, now: EpochMs): boolean {
+	return over !== NO_TIME && session !== NO_WORKSPACE && over + (keepDays ?? 0) * DAY <= now;
+}
+
+/** Where a session was made and for whom, which its deletion needs: sessions of the first version have it from their factory. */
+export function placeOf(
+	{ person, workspace, machine }: SessionLine,
+	factory: FactoryLine | undefined,
+): Pick<SessionLine, "person" | "workspace" | "machine"> {
+	if (person !== "" || factory === undefined) return { person, workspace, machine };
+	return {
+		person: factory.person,
+		workspace: factory.workspace,
+		machine: factory.location?.machine ?? machine,
+	};
+}

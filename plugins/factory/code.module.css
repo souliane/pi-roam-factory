@@ -1,0 +1,80 @@
+/* Comparing the settings, and a file of them. Elanor's tokens only. */
+
+.changes,
+.lines {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.change {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	padding-block: var(--semantic-dimension-space-padding-small);
+	border-block-end: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+.changes > :last-child {
+	border-block-end: 0;
+}
+
+.head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.what {
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-primary);
+	overflow-wrap: anywhere;
+}
+
+.quiet {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	overflow-wrap: anywhere;
+}
+
+/* A long text scrolls in its place. */
+.lines {
+	max-block-size: 40dvh;
+	overflow-y: auto;
+}
+
+.line {
+	padding-block: var(--semantic-dimension-space-gap-xx-small);
+	font: var(--semantic-typography-ui-secondary);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.line :is(del, ins) {
+	text-decoration: none;
+}
+
+.line del {
+	color: var(--semantic-color-text-secondary);
+	text-decoration: line-through;
+}
+
+.mark {
+	color: var(--semantic-color-text-secondary);
+}
+
+/* The act of a long sheet stays in view while its list scrolls. */
+.foot {
+	position: sticky;
+	inset-block-end: 0;
+	display: flex;
+	justify-content: flex-end;
+	padding-block: var(--semantic-dimension-space-padding-small);
+	background: var(--semantic-color-background-canvas);
+}
+
+.hidden {
+	display: none;
+}
