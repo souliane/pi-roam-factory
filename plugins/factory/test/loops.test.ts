@@ -8,6 +8,7 @@ import { within } from "@earendil-works/pi-roam/v1/testing";
 import { codeOf } from "../code.ts";
 import { keyOf } from "../code-change.ts";
 import { backToShipped } from "../code-difference.ts";
+import type { Repository } from "../contract.ts";
 import { Trouble } from "../engine/trouble.ts";
 import { issue, nothing, SHOP, World } from "./kit.ts";
 
@@ -171,8 +172,15 @@ describe("a repository's setup", () => {
 		world.engine.warnings = new Trouble("gh is not signed in.");
 		await world.with(factory, (held, ctx) => held.checkRepository!({ repository: SHOP }, ctx));
 		const second = await checked("the second check", true);
-		assert.equal(second.failure!.text, "gh is not signed in.");
+		assert.deepEqual([second.failure!.text, second.failure!.retry], ["gh is not signed in.", false]);
 		assert.deepEqual(second.warnings, [warning], "the last known warnings stay");
+		world.engine.warnings = new Trouble("GitHub gave no answer.", { retry: true });
+		await world.with(factory, (held, ctx) => held.checkRepository!({ repository: SHOP }, ctx));
+		const answered = ([row]: readonly Repository[]) => row?.failure?.text === "GitHub gave no answer.";
+		const [third] = await world.with(factory, (held, ctx) =>
+			until(held.repositories!, answered, within("the third check", ctx)),
+		);
+		assert.equal(third!.failure!.retry, true, "it is looked at again soon");
 		await assert.rejects(
 			world.with(factory, (held, ctx) => held.addRepository!({ repository: "ACME/shop" }, ctx)),
 			/on the list already/,

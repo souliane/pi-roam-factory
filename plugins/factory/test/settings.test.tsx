@@ -28,6 +28,13 @@ afterEach(async () => {
 	making = undefined;
 });
 
+/** A model picker that picks Opus. */
+const PICKER = componentOf(ModelPicker, ({ value, onChange }) => (
+	<button onClick={() => onChange?.(OPUS)} type="button">
+		{value?.model ?? "none"}
+	</button>
+));
+
 const settings = () => document.querySelector<HTMLElement>("[data-factory-settings]");
 
 async function open(now: State = state(), options: Parameters<typeof shown>[1] = {}): Promise<Shown> {
@@ -57,6 +64,18 @@ describe("the settings", () => {
 				["changeLoop", { loop: "review", everyMinutes: 60 }],
 			]),
 		);
+	});
+
+	it("have a row for the model, which says what holds while none is chosen", async () => {
+		const { serve } = withModels({ offered: [SONNET, OPUS], byDefault: null });
+		const { page, sent } = await open(state({ settings: { ...SETTINGS, model: null } }), {
+			serve,
+			start: { components: [PICKER] },
+		});
+		const row = part("model", "");
+		assert.match(row.textContent, /No model chosen: the agents take Pi's default/);
+		await page.user.click(within(row).getByRole("button"));
+		await waitFor(() => assert.deepEqual(sent(), [["changeSettings", { model: OPUS }]]));
 	});
 
 	it("name the repositories with a warning beside merging by itself", async () => {
@@ -299,11 +318,7 @@ describe("the making step", () => {
 				serve: [...serve],
 				builtIns: ["things", "transcript", "mentions", "preferences"],
 				components: [
-					componentOf(ModelPicker, ({ value, onChange }) => (
-						<button onClick={() => onChange?.(OPUS)} type="button">
-							{value?.model}
-						</button>
-					)),
+					PICKER,
 					componentOf(LocationPicker, ({ onChange }) => (
 						<button onClick={() => onChange?.(place as never)} type="button">
 							{CHOOSE}

@@ -98,8 +98,11 @@ export function startable(
 	return { now: chosen, later };
 }
 
-/** How often a repository with something to put right is checked. */
+/** How long after its last check a repository with something to put right is checked again. */
 const RECHECK_MS = 5 * MINUTE;
+
+/** The same where trying again may be all it needs, such as a machine that isn't up yet. */
+const RETRY_MS = MINUTE;
 
 /** Whether a repository's last check found something, and is old enough to look whether that is still so. */
 export function wantsAnotherCheck(
@@ -107,7 +110,8 @@ export function wantsAnotherCheck(
 	now: EpochMs,
 ): boolean {
 	const isWell = failure === null && (warnings.check ?? []).length === 0;
-	return !(isWell || checking) && checkedAt + RECHECK_MS <= now;
+	const pause = failure?.retry === true ? RETRY_MS : RECHECK_MS;
+	return !(isWell || checking) && checkedAt + pause <= now;
 }
 
 /** When a loop runs next after it ended at `now`; `failures` in a row that trying again may help: sooner, then slower. */

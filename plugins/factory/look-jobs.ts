@@ -66,7 +66,7 @@ function found(
 	{ warnings }: RepositoryLine,
 	said: { readonly kind: "answered"; readonly answer: Static<typeof KeptCheck> } | EngineFailure,
 ): Pick<RepositoryLine, "failure"> & Partial<Pick<RepositoryLine, "warnings">> {
-	if (said.kind === "failed") return { failure: { text: said.text, at: epochNow(), retry: false } };
+	if (said.kind === "failed") return { failure: { text: said.text, at: epochNow(), retry: said.retry } };
 	const { warnings: news, machine } = said.answer;
 	return {
 		failure: null,

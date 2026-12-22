@@ -147,6 +147,22 @@ describe("a repository's next check", () => {
 			{ warnings: { ship: warned.warnings.check }, checkedAt: old },
 			false,
 		],
+		[
+			"comes after a minute where trying again may be enough",
+			{
+				failure: { text: "The machine can't be reached.", at: epochPlus(at, -60_000), retry: true },
+				checkedAt: epochPlus(at, -60_000),
+			},
+			true,
+		],
+		[
+			"isn't due before that minute is over",
+			{
+				failure: { text: "The machine can't be reached.", at: epochPlus(at, -59_000), retry: true },
+				checkedAt: epochPlus(at, -59_000),
+			},
+			false,
+		],
 		["waits five minutes", { ...warned, checkedAt: epochPlus(at, -4 * 60_000) }, false],
 		["waits for the one that runs", { ...warned, checkedAt: old, checking: true }, false],
 	] as const)
