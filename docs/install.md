@@ -17,7 +17,7 @@
 In a terminal on the machine Pi Roam runs on:
 
 ```sh
-pi-roam plugin install git:github.com/souliane/pi-roam-factory@v0.0.1
+pi-roam plugin install git:github.com/souliane/pi-roam-factory@v0.0.2
 ```
 
 It shows what it found and asks first. Or press **Add plugin** on the Plugins page, and paste the part from `git:` on.
