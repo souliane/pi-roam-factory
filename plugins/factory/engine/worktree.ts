@@ -4,7 +4,7 @@
 
 import { createHash } from "node:crypto";
 import { posix } from "node:path";
-import { clone, exists, git, holdsSomething, removeFolder } from "./gh.ts";
+import { BARE_SIGN_IN, clone, exists, git, holdsSomething, removeFolder, signInWithGh } from "./gh.ts";
 import { guard, writeGuard } from "./guard.ts";
 import { tearDown } from "./provision.ts";
 import type { RunProgram } from "./run.ts";
@@ -170,9 +170,24 @@ export class Clone {
 			if ((await this.#git("config", "--default", "", "--get", name)).trim() === "")
 				await this.#git("config", "--local", name, value);
 
+		await this.#letSessionsSignIn();
+	}
+
+	/** Over what the factory wrote itself, since gh may lie elsewhere by now. Any other way to sign in is a person's. */
+	async #letSessionsSignIn(): Promise<void> {
 		const helper = "credential.https://github.com.helper";
-		if ((await this.#git("config", "--local", "--default", "", "--get", helper)).trim() === "")
-			await this.#git("config", "--local", helper, "!gh auth git-credential");
+		const set = (name: string) => this.#git("config", "--local", "--default", "", "--get", name);
+		const now = (await set(helper)).trimEnd();
+		const written = (await set(SIGN_IN_WRITTEN)).trimEnd();
+		const signIn = await signInWithGh(this.#run);
+		// The last: a stop between the two writes below left it.
+		if (!["", BARE_SIGN_IN, written, signIn].includes(now)) return;
+
+		// An empty line is no line that is missing: it tells git to forget the helpers of the person's own settings.
+		if (now === "") await this.#git("config", "--local", "--add", helper, signIn);
+		else if (now !== signIn)
+			await this.#git("config", "--local", "--fixed-value", "--replace-all", helper, signIn, now);
+		if (written !== signIn) await this.#git("config", "--local", SIGN_IN_WRITTEN, signIn);
 	}
 
 	/** As `git clone` does it: a clone a person made in another way, or before the branch was renamed, says it wrongly. */
@@ -300,6 +315,9 @@ export class Clone {
 		return git(this.#run, this.folder, ...args);
 	}
 }
+
+/** What the factory wrote for git to sign in with, in the clone's own settings. */
+const SIGN_IN_WRITTEN = "factory.signin";
 
 /** Git forgets it together with the branch. */
 function madeByUs(branch: string): string {

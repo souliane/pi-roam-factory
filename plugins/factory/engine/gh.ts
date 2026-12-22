@@ -13,11 +13,14 @@ const UPLOAD_SECONDS = 180;
 
 const GH_NOT_SIGNED_IN = 4;
 
+/** How git asks gh for the sign-in, where gh is on the search path. */
+export const BARE_SIGN_IN = "!gh auth git-credential";
+
 const SIGN_IN_WITH_GH = [
 	"-c",
 	"credential.https://github.com.helper=",
 	"-c",
-	"credential.https://github.com.helper=!gh auth git-credential",
+	`credential.https://github.com.helper=${BARE_SIGN_IN}`,
 ];
 
 /** What a repository brings along runs for its sessions, never for the engine. */
@@ -97,6 +100,18 @@ function gitIn(folder: string, args: readonly string[]): Program {
 		args: ["-C", folder, ...NO_HOOKS, ...SIGN_IN_WITH_GH, ...args],
 		timeoutMs: WRITE_SECONDS * 1000,
 	};
+}
+
+/** How git asks gh for the sign-in, whatever search path git is started with: a session's shell may know no gh. */
+export async function signInWithGh(run: RunProgram): Promise<string> {
+	const { code, stdout } = await run({
+		program: "sh",
+		args: ["-c", "command -v gh"],
+		timeoutMs: READ_SECONDS * 1000,
+	});
+	const path = stdout.trimEnd();
+	if (code !== 0 || !path.startsWith("/")) return BARE_SIGN_IN;
+	return `!'${path.replaceAll("'", "'\\''")}' auth git-credential`;
 }
 
 /** Where `path` really lies, after every link. It has to be there. */
