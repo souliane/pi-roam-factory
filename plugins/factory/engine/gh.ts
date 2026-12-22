@@ -94,6 +94,15 @@ export async function git(run: RunProgram, folder: string, ...args: readonly str
 	return finished(run, gitIn(folder, args));
 }
 
+/**
+ * Whether nothing in `folder` would be lost with it but what git ignores: no change and no new file that isn't committed,
+ * in a submodule either. A person's settings can have git keep quiet about those, so each is asked for by name.
+ */
+export async function isClean(run: RunProgram, folder: string): Promise<boolean> {
+	const all = ["--untracked-files=normal", "--ignore-submodules=none"];
+	return (await git(run, folder, "status", "--porcelain", ...all)).trim() === "";
+}
+
 function gitIn(folder: string, args: readonly string[]): Program {
 	return {
 		program: "git",

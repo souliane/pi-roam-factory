@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
+import { isClean } from "../../engine/gh.ts";
 import { ownNames } from "../../engine/own-names.ts";
 import { setUp, tearDown } from "../../engine/provision.ts";
 import { type Program, TOOK_TOO_LONG } from "../../engine/run.ts";
@@ -129,6 +130,18 @@ describe("a setup", () => {
 	});
 });
 
+it("a folder isn't clean while a submodule of it holds something unsaved, whatever a person set", async () => {
+	git(work, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", github.origin, "part");
+	git(work, "config", "--file", ".gitmodules", "submodule.part.ignore", "all");
+	git(work, "add", ".");
+	git(work, "commit", "--quiet", "-m", "A part");
+	git(work, "config", "submodule.part.ignore", "all");
+	assert.equal(await isClean(github.run, work), true);
+	writeFileSync(join(work, "part", "README.md"), "half done\n");
+	assert.equal(git(work, "status", "--porcelain"), "", "git keeps quiet about it");
+	assert.equal(await isClean(github.run, work), false);
+});
+
 describe("a setup that fails", () => {
 	it("says how, with its last words, and is undone, so that it can run again", async () => {
 		bring(one, "setup", 'echo "A=1" >> "$FACTORY_ENV"; echo "PostgreSQL isn\'t here." >&2; exit 3');
@@ -156,21 +169,55 @@ describe("a setup that fails", () => {
 		}
 	});
 
-	it("runs once more in a folder nobody worked in, when the default branch has a newer one", async () => {
-		bring(work, "setup", "exit 1");
+	it("takes what was repaired on the default branch into a folder nobody worked in, before each try", async () => {
+		writeFileSync(join(work, "gate.sh"), "exit 1\n");
+		writeFileSync(join(work, "lock"), "old\n");
+		bring(work, "setup", "echo try >> ../tries; echo half > lock; echo half > new; sh gate.sh");
 		commitAndPush("Bring a setup");
 		git(github.clone, "fetch", "--quiet", "origin");
 		for (const folder of [one, two]) git(folder, "merge", "--ff-only", "--quiet", "refs/remotes/origin/HEAD");
 		git(two, "commit", "--quiet", "--allow-empty", "-m", "Work of its own");
 		assert.equal((await setUp(github.run, one)).kind, "failed");
+		assert.equal(git(one, "status", "--porcelain"), "", "what the failed one changed is gone");
 
-		bring(work, "setup", "echo repaired > said");
-		commitAndPush("Repair the setup");
-		assert.equal((await setUp(github.run, one)).kind, "ready");
-		assert.equal(read(one, "said"), "repaired\n");
+		// Not the program itself is repaired but what it calls, and what it had changed is changed there too.
+		writeFileSync(join(work, "gate.sh"), "exit 0\n");
+		writeFileSync(join(work, "lock"), "newer\n");
+		commitAndPush("Repair the gate");
+		const again = await setUp(github.run, one);
+		assert.equal(again.kind, "ready");
+		assert.equal(read(join(one, ".."), "tries"), "try\ntry\n", "the broken one didn't run again");
+
 		const kept = git(two, "rev-parse", "HEAD");
 		assert.equal((await setUp(github.run, two)).kind, "failed");
 		assert.equal(git(two, "rev-parse", "HEAD"), kept, "a branch with work stays as it is");
+	});
+
+	for (const setting of ["normal", "no"])
+		it(`keeps what a session left in the folder without a commit, with status.showUntrackedFiles=${setting}`, async () => {
+			git(github.clone, "config", "status.showUntrackedFiles", setting);
+			bring(work, "setup", "exit 1");
+			commitAndPush("Bring a setup");
+			git(one, "fetch", "--quiet", "origin");
+			git(one, "merge", "--ff-only", "--quiet", "refs/remotes/origin/HEAD");
+			mkdirSync(join(one, "new"));
+			for (const file of ["half.py", "new/other.py"]) writeFileSync(join(one, file), "half done\n");
+			assert.equal((await setUp(github.run, one)).kind, "failed");
+			for (const file of ["half.py", "new/other.py"]) assert.equal(read(one, file), "half done\n");
+		});
+
+	it("leaves a branch where it is that is on GitHub, also without a commit of its own", async () => {
+		bring(work, "setup", "true");
+		commitAndPush("Bring a setup");
+		git(work, "push", "--quiet", "origin", "HEAD:release/1.2");
+		const cut = git(work, "rev-parse", "HEAD");
+		writeFileSync(join(work, "later.py"), "not for 1.2\n");
+		commitAndPush("Not for this release");
+		git(github.clone, "fetch", "--quiet", "origin");
+		git(one, "checkout", "--quiet", "-b", "release/1.2", "origin/release/1.2");
+
+		assert.equal((await setUp(github.run, one)).kind, "ready");
+		assert.equal(git(one, "rev-parse", "HEAD"), cut);
 	});
 
 	it("tells what to do when it isn't executable", async () => {

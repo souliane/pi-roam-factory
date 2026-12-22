@@ -5,7 +5,7 @@
 // What they say and set is kept in the folder's git directory, where it is no part of the repository.
 
 import { stripVTControlCharacters } from "node:util";
-import { exists, git } from "./gh.ts";
+import { exists, git, isClean } from "./gh.ts";
 import { unguarded } from "./guard.ts";
 import { endWhatRuns, ownNames } from "./own-names.ts";
 import { type RunProgram, TOOK_TOO_LONG } from "./run.ts";
@@ -62,10 +62,14 @@ export type SetUp =
  */
 export async function setUp(run: RunProgram, folder: string): Promise<SetUp> {
 	if (!(await exists(run, `${folder}/.factory/setup`))) return { kind: "none" };
+	await catchUp(run, folder);
 	return unguarded(run, folder, () => runSetUp(run, folder));
 }
 
 async function runSetUp(run: RunProgram, folder: string): Promise<SetUp> {
+	// The newest commit may bring none any more.
+	if (!(await exists(run, `${folder}/.factory/setup`))) return { kind: "none" };
+	const wasClean = await isClean(run, folder);
 	const files = await filesOf(run, folder);
 	const now = (await git(run, folder, "hash-object", ".factory/setup")).trim();
 	const before = await settingOf(run, folder);
@@ -78,33 +82,36 @@ async function runSetUp(run: RunProgram, folder: string): Promise<SetUp> {
 		failure = await setUpOnce(run, folder, files, now);
 	}
 	if (failure === null) return { kind: "ready", set: await whatItSet(run, files), log: files.log };
-	if (await catchesUp(run, folder)) {
-		await tearDown(run, folder);
-		return setUp(run, folder);
-	}
 	const isOwn = await changesItsSetup(run, folder);
 	await tearDown(run, folder);
+	if (wasClean) await throwChangesAway(run, folder);
 	return { kind: "failed", ...failure, log: files.log, isOwn, base: await commitOf(run, folder, DEFAULT_BRANCH) };
 }
 
 const DEFAULT_BRANCH = "refs/remotes/origin/HEAD";
 
 /**
- * Brings a branch on which nobody worked yet to the default branch as it is now: the setup may have been repaired there
- * while the folder waited. Answers whether anything came.
+ * Brings a branch on which nobody worked yet to the default branch as it is now: while the folder waited, what its setup
+ * needs may have been repaired there. One that is on GitHub stays: it may be a release's, cut from the default branch and
+ * without a commit of its own.
  */
-async function catchesUp(run: RunProgram, folder: string): Promise<boolean> {
-	const before = await commitOf(run, folder, "HEAD");
+async function catchUp(run: RunProgram, folder: string): Promise<void> {
 	try {
-		await git(run, folder, "symbolic-ref", "--quiet", "HEAD");
+		const branch = (await git(run, folder, "symbolic-ref", "--quiet", "HEAD")).trim();
+		if ((await git(run, folder, "ls-remote", "origin", branch)).trim() !== "") return;
 		await git(run, folder, "fetch", "--quiet", "origin");
-		await git(run, folder, "merge", "--ff-only", "--quiet", DEFAULT_BRANCH);
+		// What isn't committed stays where it is, whatever a person set.
+		await git(run, folder, "-c", "merge.autoStash=false", "merge", "--ff-only", "--quiet", DEFAULT_BRANCH);
 	} catch (error) {
 		// A review's folder, a branch with work of its own, or GitHub is away: it stays as it is.
-		if (error instanceof Trouble) return false;
-		throw error;
+		if (!(error instanceof Trouble)) throw error;
 	}
-	return (await commitOf(run, folder, "HEAD")) !== before;
+}
+
+/** Takes away what a failed setup changed: it would stand in the way of a newer commit. Only where nothing else was. */
+async function throwChangesAway(run: RunProgram, folder: string): Promise<void> {
+	await git(run, folder, "reset", "--hard", "--quiet");
+	await git(run, folder, "clean", "--force", "-d", "--quiet");
 }
 
 async function commitOf(run: RunProgram, folder: string, name: string): Promise<string> {

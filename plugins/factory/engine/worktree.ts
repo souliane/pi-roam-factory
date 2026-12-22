@@ -4,7 +4,7 @@
 
 import { createHash } from "node:crypto";
 import { posix } from "node:path";
-import { BARE_SIGN_IN, clone, exists, git, holdsSomething, removeFolder, signInWithGh } from "./gh.ts";
+import { BARE_SIGN_IN, clone, exists, git, holdsSomething, isClean, removeFolder, signInWithGh } from "./gh.ts";
 import { guard, writeGuard } from "./guard.ts";
 import { tearDown } from "./provision.ts";
 import type { RunProgram } from "./run.ts";
@@ -140,7 +140,7 @@ export class Clone {
 
 	/** Whether GitHub has all of it: what the folder holds and what the branch does. */
 	async #isSaved({ folder, branch }: Leftovers, pull: PullBehind | null): Promise<boolean> {
-		if (folder !== null && !(await this.#isClean(folder))) return false;
+		if (folder !== null && !(await isClean(this.#run, folder))) return false;
 		const tips = folder === null ? [] : [await this.#commitIn(folder)];
 		return this.#isOnGitHub(branch === null ? tips : [...tips, branch], pull);
 	}
@@ -240,7 +240,8 @@ export class Clone {
 
 	/** Whether `folder` now holds `newest`. If not, an earlier session left work there. */
 	async #catchUp(folder: string, newest: string): Promise<boolean> {
-		return worked(git(this.#run, folder, "merge", "--ff-only", newest));
+		// What isn't committed stays where it is, whatever a person set.
+		return worked(git(this.#run, folder, "-c", "merge.autoStash=false", "merge", "--ff-only", newest));
 	}
 
 	/** A review changes nothing, but a person may have committed a repair there: that stays, on a ref of its own. */
@@ -305,10 +306,6 @@ export class Clone {
 		if (pull !== null) await this.#git("fetch", "origin", `refs/pull/${pull.number}/head`);
 		const known = ["--remotes=origin", ...(pull === null ? [] : [pull.head])];
 		return (await this.#git("rev-list", "--max-count=1", ...tips, "--not", ...known)).trim() === "";
-	}
-
-	async #isClean(folder: string): Promise<boolean> {
-		return (await git(this.#run, folder, "status", "--porcelain")).trim() === "";
 	}
 
 	#git(...args: readonly string[]): Promise<string> {

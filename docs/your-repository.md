@@ -64,7 +64,9 @@ session's shell too:
     changed in the repository.
   - **Start without it:** all agents work without it, until it works again.
 
-  It is tried again by itself after half an hour, and the card goes once it works. If the branch itself changed
+  Before each try a new branch is brought to the newest default branch; one with work in it, or on GitHub, stays. What a
+  failed setup changed is taken away again, so write nothing by hand into a folder while its setup runs. It is tried again by
+  itself after half an hour, and the card goes once it works. If the branch itself changed
   `.factory/`, its session starts all the same, since it can repair that.
 - **Git hooks:** let setup install them, with `pre-commit install`, `prek install --scope repo`, husky or a script of your
   own. They go into the clone, so they hold for all its folders. The factory's own hook, which refuses a push to any other
