@@ -6,6 +6,8 @@ export type Program = {
 		| "gh"
 		| "git"
 		| "gitleaks"
+		| "cat"
+		| "chmod"
 		| "docker"
 		| "dropdb"
 		| "test"

@@ -5,6 +5,7 @@
 // What they say and set is kept in the folder's git directory, where it is no part of the repository.
 
 import { exists, git } from "./gh.ts";
+import { unguarded } from "./guard.ts";
 import { endWhatRuns, ownNames } from "./own-names.ts";
 import { type RunProgram, TOOK_TOO_LONG } from "./run.ts";
 import { Trouble } from "./trouble.ts";
@@ -46,10 +47,14 @@ export type SetUp =
 
 /**
  * Runs the setup of `folder`, before each session: since the last one its server may have ended, or its packages may have
- * changed. One that can't run twice is undone and run from the beginning.
+ * changed. One that can't run twice is undone and run from the beginning. The git hooks it installs become the clone's.
  */
 export async function setUp(run: RunProgram, folder: string): Promise<SetUp> {
 	if (!(await exists(run, `${folder}/.factory/setup`))) return { kind: "none" };
+	return unguarded(run, folder, () => runSetUp(run, folder));
+}
+
+async function runSetUp(run: RunProgram, folder: string): Promise<SetUp> {
 	const files = await filesOf(run, folder);
 	const now = (await git(run, folder, "hash-object", ".factory/setup")).trim();
 	const before = await settingOf(run, folder);

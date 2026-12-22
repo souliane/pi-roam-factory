@@ -4,9 +4,9 @@
 
 import { createHash } from "node:crypto";
 import { posix } from "node:path";
-import { clone, exists, git, holdsSomething, makeFolder, removeFolder, writeProgram } from "./gh.ts";
+import { clone, exists, git, holdsSomething, removeFolder } from "./gh.ts";
+import { guard, writeGuard } from "./guard.ts";
 import { tearDown } from "./provision.ts";
-import { hookFiles, OWN_BRANCH } from "./push-guard.ts";
 import type { RunProgram } from "./run.ts";
 import type { Item, Start, Task } from "./shapes.ts";
 import type { Pull, PullBehind, Repository } from "./things.ts";
@@ -64,7 +64,10 @@ export class Clone {
 		await this.mustBeTheRepository();
 		await this.#letSessionsCommitAndPush();
 		await this.#nameTheDefaultBranch();
-		await this.#writeHooks();
+		await writeGuard(this.#run, this.folder, {
+			defaultBranch: this.#github.defaultBranch,
+			privateWords: this.#privateWords,
+		});
 	}
 
 	/** What git itself says; GitHub's other answers are a moment late after a push. */
@@ -76,11 +79,11 @@ export class Clone {
 		const folder = this.folderOf(work, task);
 		if (task === "review") {
 			await this.#checkOutHead(folder, work.number, head ?? "");
-			await this.#guard(folder, null);
+			await guard(this.#run, folder, null);
 			return { folder, note: null };
 		}
 		const note = await this.#checkOutBranch(folder, work.branch ?? "");
-		await this.#guard(folder, work.branch);
+		await guard(this.#run, folder, work.branch);
 		return { folder, note };
 	}
 
@@ -176,35 +179,6 @@ export class Clone {
 	async #nameTheDefaultBranch(): Promise<void> {
 		const { defaultBranch } = this.#github;
 		await this.#git("symbolic-ref", "refs/remotes/origin/HEAD", `refs/remotes/origin/${defaultBranch}`);
-	}
-
-	#hooks(): Promise<string> {
-		return this.#git("rev-parse", "--path-format=absolute", "--git-common-dir").then(
-			(git) => `${git.trim()}/factory-hooks`,
-		);
-	}
-
-	/** Only when they changed. The note comes last, so hooks that were written in part are written again. */
-	async #writeHooks(): Promise<void> {
-		const files = hookFiles({ defaultBranch: this.#github.defaultBranch, privateWords: this.#privateWords });
-		const now = createHash("sha256")
-			.update(JSON.stringify([...files]))
-			.digest("hex");
-		const hooks = await this.#hooks();
-		const written = (await this.#git("config", "--local", "--default", "", "--get", HOOKS_WRITTEN)).trim();
-		if (written === now && (await exists(this.#run, `${hooks}/work/pre-push`))) return;
-
-		for (const kind of ["work", "review"]) await makeFolder(this.#run, `${hooks}/${kind}`);
-		for (const [name, text] of files) await writeProgram(this.#run, `${hooks}/${name}`, text);
-		await this.#git("config", "--local", "extensions.worktreeConfig", "true");
-		await this.#git("config", "--local", HOOKS_WRITTEN, now);
-	}
-
-	/** In the folder's own settings: they win over the clone's, where a repository's tools may set hooks of their own. */
-	async #guard(folder: string, branch: string | null): Promise<void> {
-		const hooks = `${await this.#hooks()}/${branch === null ? "review" : "work"}`;
-		await git(this.#run, folder, "config", "--worktree", "core.hooksPath", hooks);
-		if (branch !== null) await git(this.#run, folder, "config", "--worktree", OWN_BRANCH, branch);
 	}
 
 	async #checkOutHead(folder: string, number: number | null, head: string): Promise<void> {
@@ -326,8 +300,6 @@ export class Clone {
 		return git(this.#run, this.folder, ...args);
 	}
 }
-
-const HOOKS_WRITTEN = "factory.hooks";
 
 /** Git forgets it together with the branch. */
 function madeByUs(branch: string): string {

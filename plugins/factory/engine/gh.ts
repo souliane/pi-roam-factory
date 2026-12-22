@@ -138,9 +138,9 @@ export async function canUploadFiles(run: RunProgram): Promise<boolean> {
 	return (await gh(run, ["pr", "comment", "--help"])).includes("--attach");
 }
 
-/** Only its owner can read it, and run it. */
+/** Only its owner can read it and run it, and nobody can change it. */
 export async function writeProgram(run: RunProgram, path: string, text: string): Promise<void> {
-	const args = ["-m", "700", "/dev/stdin", path];
+	const args = ["-m", "500", "/dev/stdin", path];
 	await finished(run, { program: "install", args, stdin: text, timeoutMs: WRITE_SECONDS * 1000 });
 }
 

@@ -59,6 +59,10 @@ session's shell too:
 - **When setup fails,** nothing starts in this repository, no try is counted, and one card shows its last words, with
   "Try again" and "Start without it". It is tried again by itself after half an hour, and the card goes once it works.
   If the branch itself changed `.factory/`, its session starts all the same, since it can repair that.
+- **Git hooks:** let setup install them, with `pre-commit install`, `prek install --scope repo`, husky or a script of your
+  own. They go into the clone, so they hold for all its folders. The factory's own hook, which refuses a push to any other
+  branch, runs first and then calls yours; no session can install over it. To delete a clone by hand, first
+  `chmod -R u+w` its `.git` folder.
 - **A change to `.factory/`** passes the review only with a reason, like every change to a check.
 - **For a stranger's pull request** neither runs.
 - **The names** come from the folder, so two side by side hardly ever share one. That is likely, not certain.
