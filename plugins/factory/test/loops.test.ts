@@ -132,6 +132,22 @@ describe("a ticket written while the coding loop looks", () => {
 });
 
 describe("a repository's setup", () => {
+	it("is checked once more when a setting changed while it was checked", async () => {
+		world.engine.checkWaitsFor = "the change";
+		const factory = await world.factory([]);
+		while (world.engine.checked.length === 0) await pause(20);
+		await world.with(factory, (held, ctx) => held.changeSettings!({ label: "robot" }, ctx));
+		world.engine.allow("the change");
+
+		await world.with(factory, (held, ctx) =>
+			until(held.repositories!, ([row]) => row?.checking === false, within("the end of it", ctx)),
+		);
+		assert.deepEqual(
+			world.engine.checked.map(({ settings }) => settings.label),
+			["factory", "robot"],
+		);
+	});
+
 	it("is checked when it is added and when the machine changes; a failure and warnings show", async () => {
 		const warning = { text: "main is not protected.", url: `https://github.com/${SHOP}/settings/branches` };
 		world.engine.warnings = [warning];

@@ -37,6 +37,8 @@ export class PlayedAnswers implements Engine {
 	/** What every check says from now on. */
 	warnings: readonly Warn[] | Trouble = [];
 	machine: MachineWarning | null = null;
+	/** Every check answers once this was allowed. */
+	checkWaitsFor: string | undefined;
 	listed: RepositoriesOutput = { repositories: [] };
 	readonly #allowed = new Set<string>();
 	#says: readonly Say[] = [];
@@ -59,12 +61,16 @@ export class PlayedAnswers implements Engine {
 		this.#allowed.add(name);
 	}
 
+	async #isAllowed(name: string | undefined): Promise<void> {
+		while (name !== undefined && !this.#allowed.has(name) && !this.#over) await pause(20);
+	}
+
 	readonly tick = async (_run: unknown, input: TickInput): Promise<TickOutput> => {
 		const say = this.#says[Math.min(this.#turn, this.#says.length - 1)] ?? {};
 		this.#turn += 1;
 		const turn = this.#turn;
 		this.asked.push({ input, at: "start", turn });
-		while (say.waitFor !== undefined && !this.#allowed.has(say.waitFor) && !this.#over) await pause(20);
+		await this.#isAllowed(say.waitFor);
 		this.asked.push({ input, at: "end", turn });
 		if (say.trouble !== undefined) throw new Trouble(say.trouble.text, say.trouble);
 		if (say.fault !== undefined) throw new TypeError(say.fault);
@@ -73,6 +79,7 @@ export class PlayedAnswers implements Engine {
 
 	readonly check = async (_run: unknown, input: CheckInput): Promise<CheckOutput> => {
 		this.checked.push(input);
+		await this.#isAllowed(this.checkWaitsFor);
 		if (this.warnings instanceof Trouble) throw this.warnings;
 		return { warnings: this.warnings, machine: this.machine };
 	};
