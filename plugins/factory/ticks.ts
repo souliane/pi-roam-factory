@@ -255,8 +255,17 @@ function timeOf(text: string, now: EpochMs): EpochMs {
 }
 
 /** `item` as its row keeps it. */
-export function storedItem(item: Item): ItemLine["item"] {
-	return { ...item, weakened: [...item.weakened], visible: [...item.visible] };
+export function storedItem({ groundwork, ...item }: Item): ItemLine["item"] {
+	return {
+		...item,
+		weakened: [...item.weakened],
+		visible: [...item.visible],
+		groundwork: groundwork && {
+			...groundwork,
+			context: groundwork.context.map((each) => ({ ...each })),
+			couldNotRead: [...groundwork.couldNotRead],
+		},
+	};
 }
 
 /** What a card shows of the change it is about: who built it, and its pictures. */

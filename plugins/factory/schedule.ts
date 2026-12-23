@@ -2,7 +2,7 @@
 // name.
 
 import { compareText, type EpochMs, epochPlus, NO_TIME } from "@earendil-works/pi-roam/v1";
-import type { Task } from "./engine/shapes.ts";
+import type { Loop, Task } from "./engine/shapes.ts";
 import type { FactoryLine, LoopLine, LoopRunLine, RepositoryLine, SessionLine } from "./tables.ts";
 
 /** How many engine processes may run at once, over all repositories. */
@@ -34,11 +34,16 @@ export function dueLoops(runs: readonly LoopRunLine[], now: EpochMs): Due[] {
 }
 
 /** What is started first: what is nearest to its end. */
-const ORDER: readonly Task[] = ["ship", "review", "code"];
+const ORDER: readonly Task[] = ["ship", "review", "code", "check"];
 
 /** Whether `loop` is one of the shipped ones, which the engine runs. */
-export function isTask(loop: string): loop is Task {
-	return ORDER.some((task) => task === loop);
+export function isShippedLoop(loop: string): loop is Loop {
+	return loop !== "check" && ORDER.some((task) => task === loop);
+}
+
+/** The loop a session belongs to: a check before building is a part of Coding. */
+export function loopOf(task: Task): Loop {
+	return task === "check" ? "code" : task;
 }
 
 /** What a waiting session waits for (`ItemLine.waits`). */
@@ -86,7 +91,7 @@ export function startable(
 	const chosen: SessionLine[] = [];
 	const later: Starts["later"][number][] = [];
 	const waitsFor = (row: SessionLine): WaitsFor | undefined => {
-		if (!row.byHand && !on.has(`${row.factory} ${row.task}`)) return "off";
+		if (!row.byHand && !on.has(`${row.factory} ${loopOf(row.task)}`)) return "off";
 		if (held.get(placeKey(row))?.has(row.key) === false) return "setup";
 		const isRoom = working + chosen.length < (limits.get(row.factory) ?? 0);
 		if (!isRoom) return "place";

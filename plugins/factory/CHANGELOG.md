@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.0.2]
+
+### Added
+
+- Look before building: an agent looks first whether an issue or a ticket still makes sense, and a card asks you only when
+  it has doubts. Off until you switch it on.
+- Skills: sets of them from git repositories, each at the commit you took. Per step you choose what an agent has to read,
+  and per skill the files that make it one to read in a repository; the others are offered. If one is missing or broken,
+  only the work that needs it waits, and says why. The steps of a piece of work show which skills each agent had.
+
+### Changed
+
+- Only an answer or Decline on a card of the factory counts: one that was taken back or ran out comes again.
+- An agent takes a question back that became needless, so its work no longer waits for the answer.
+- A newer form of GitHub's keys counts as a secret, too, in what is pushed and posted.
+- A change to the agents' skills, prompts and tools in a repository (`.agents/`, `.pi/`, `.mcp.json`) needs a reason in its
+  review and your yes before the merge, as one to `AGENTS.md` does.
+
+### Fixed
+
+- The sheet of a line's steps says since when the line is where it is, also when no step was written down yet, and its
+  marks stand inside their box.
+
 ## [0.0.1]
 
 The first version, an alpha.

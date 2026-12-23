@@ -5,6 +5,7 @@ import type { FactoryId } from "./contract.ts";
 import { INSTRUCTIONS } from "./instructions.generated.ts";
 import { boardLine, catalogOf, machineOf, pauseOf, settingsOf, takenStep, timeOrNull, warningsOf } from "./rows.ts";
 import { Scores } from "./score-tables.ts";
+import { SessionSkills } from "./skill-tables.ts";
 import type { Parts } from "./store-parts.ts";
 import * as tables from "./tables.ts";
 
@@ -94,6 +95,17 @@ function boardReads({ self, rows }: Parts) {
 					query(tables.TakenSteps).where((row) =>
 						and(eq(row.factory, factory), eq(row.name, name), eq(row.key, key)),
 					),
+			},
+		),
+		given: self.queries(
+			rows.sessionSkills,
+			{ map: ({ run, task, at, skills }) => ({ run, task, at, skills }) },
+			{
+				// by_work
+				of: ({ factory, name, key }: One & { readonly name: string; readonly key: string }) =>
+					query(SessionSkills)
+						.where((row) => and(eq(row.factory, factory), eq(row.name, name), eq(row.key, key)))
+						.orderBy((row) => row.at),
 			},
 		),
 		board: self.queries(

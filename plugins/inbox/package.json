@@ -1,6 +1,6 @@
 {
 	"name": "souliane-inbox",
-	"version": "0.0.1",
+	"version": "0.0.2",
 	"type": "module",
 	"exports": {
 		"./contract": "./contract.ts"
@@ -21,6 +21,7 @@
 		"format": "biome check --write .",
 		"check": "npm run --prefix ../.. check",
 		"test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=../../scripts/quality/skipped.ts --test-reporter-destination=stdout \"test/*.test.ts\"",
-		"test:page": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/page --test --test-timeout=120000 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=../../scripts/quality/skipped.ts --test-reporter-destination=stdout --test-force-exit \"test/*.test.tsx\""
+		"test:page": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/page --test --test-timeout=120000 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=../../scripts/quality/skipped.ts --test-reporter-destination=stdout --test-force-exit \"test/*.test.tsx\"",
+		"shapes": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register test/stored-shapes.ts"
 	}
 }

@@ -38,11 +38,23 @@ export const TakenStep = obj({
 /** One step (see `TakenStep`). */
 export type TakenStep = Static<typeof TakenStep>;
 
+/** The skills one agent was given. */
+export const GivenTo = obj({
+	run: str(),
+	task: oneOf("check", "code", "review", "ship"),
+	at: EpochMs,
+	/** In the order it was told them: those it had to read, then those only offered. */
+	skills: arr(obj({ name: str(), set: str(), commit: str(), why: oneOf("always", "fits", "needed", "offered") })),
+});
+
+/** The skills of one agent (see `GivenTo`). */
+export type GivenTo = Static<typeof GivenTo>;
+
 /** The steps of the piece of work `key`, the oldest first, for whoever may see the factory `thing` from `workspace`. */
 export const StepHistory = factoryPlugin.remote("step-history", {
 	version: 1,
 	params: { workspace: WorkspaceId, thing: FactoryId, repository: RepositoryName, key: str({ min: 1, max: 300 }) },
 	hostAddress: () => Server(),
 	admission: obj({}),
-	state: { steps: arr(TakenStep) },
+	state: { steps: arr(TakenStep), given: arr(GivenTo) },
 });

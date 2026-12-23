@@ -28,6 +28,8 @@ const PULL_AT: Readonly<Partial<Record<WorkState, number>>> = {
 const WORK_AT: Readonly<Partial<Record<WorkState, number>>> = {
 	found: 1,
 	asked: 1,
+	checking: 1,
+	"asked-to-build": 1,
 	building: 2,
 	stuck: 2,
 	proposed: 3,

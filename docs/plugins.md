@@ -10,7 +10,7 @@ plugin of its own: it works with Factory switched off and knows nothing of it. F
 | `souliane.loops` | `plugins/loops` | Loops of your own in any place of Pi: an instruction and its times, a new session each time, the result as a document and in your Inbox. Ready-made ones come with it, such as a press review. |
 | `souliane.status` | `plugins/status` | One line on every page: how much room Pi's machine has, what is left of your AI allowance, and what other plugins add, such as what is at work in Factory. |
 | `souliane.dictate` | `plugins/dictate` | Two buttons beside Send: one writes what a person says into the message, the other reads the agent's new answers aloud. They show once a speech server answers. |
-| `souliane.inbox` | `plugins/inbox` | The agents ask a person every question in the Inbox, on a card with choices and a free-text box that also closes when the answer comes in the chat. |
+| `souliane.inbox` | `plugins/inbox` | The agents ask a person every question in the Inbox, on a card with choices and a free-text box that also closes when the answer comes in the chat or the question became needless. |
 | `souliane.todo` | `plugins/todo` | A to-do list the agent keeps and people see beside the chat: what waits for them, what is at work, what comes next. |
 
 ## Layout
@@ -68,8 +68,8 @@ not on GitHub, so run them yourself when you change what they are about.
 
 ## Releasing
 
-1. Raise the version in the plugin's `plugin.json` and `package.json` (they must be equal) and add its `CHANGELOG.md`
-   heading, which the Plugins page shows as what is new.
+1. Raise the version in every `plugin.json` and `package.json`, in README and in `docs/install.md`: all plugins carry the
+   same number. Each `CHANGELOG.md` gets its heading, which the Plugins page shows as what is new.
 2. Stored data and the shapes of kinds and requests only ever change by a new version with a migration. A Pi can't go
    back to a plugin version older than such a change.
 3. Tag the commit.

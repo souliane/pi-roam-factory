@@ -227,7 +227,7 @@ const PICTURES: Readonly<Record<string, (walk: Walk) => Promise<unknown>>> = {
 const SHOWN: ReadonlySet<string> = new Set(["board-desktop-light", "question-desktop-light", "settings-desktop-light"]);
 
 /** Where the screen would end in the middle of a sentence. */
-const HEIGHTS: Readonly<Record<string, number>> = { "settings-desktop": 819 };
+const HEIGHTS: Readonly<Record<string, number>> = { "settings-desktop": 876 };
 
 async function still(walk: Walk, scheme: (typeof SCHEMES)[number]): Promise<void> {
 	for (const [size, viewport] of SIZES)

@@ -13,11 +13,12 @@ import {
 	theReviewTellsOfOthersWork,
 	verdictOf,
 } from "./case.ts";
-import type { State, Task } from "./shapes.ts";
+import type { Groundwork, Loop, State } from "./shapes.ts";
 import { isPull, type Pull } from "./things.ts";
 
 const PLAIN_NOTES: Partial<Record<State, string>> = {
 	asked: "Someone without write access wrote this: may an agent work on it?",
+	checking: "An agent looks whether it still makes sense, before anyone builds it.",
 	building: "An agent builds it.",
 	proposed: "Its pull request is open.",
 	reviewing: "An agent reviews it.",
@@ -28,6 +29,19 @@ const PLAIN_NOTES: Partial<Record<State, string>> = {
 	declined: "A person said no.",
 };
 
+const DOUBTS: Readonly<Record<Groundwork["verdict"], string>> = {
+	go: "Nothing speaks against it.",
+	done: "It seems to be done already.",
+	differently: "Another way may be better.",
+	wait: "Something else should come first.",
+	unclear: "It isn't clear what is wanted.",
+};
+
+/** What its check has against a wish, in general words: the reasons are for the card. */
+export function doubtOf(groundwork: Groundwork | null): string {
+	return DOUBTS[groundwork?.verdict ?? "unclear"];
+}
+
 /** `#12`, or a ticket's title. */
 export function nameOf({ number, title }: Case["item"]): string {
 	return number === null ? `“${title}”` : `#${number}`;
@@ -35,7 +49,10 @@ export function nameOf({ number, title }: Case["item"]): string {
 
 /** One sentence for the board. */
 export function noteOf(about: Case): string {
-	switch (about.item.state) {
+	const { state } = about.item;
+	switch (state) {
+		case "asked-to-build":
+			return doubtOf(about.item.groundwork);
 		case "found":
 			return whatFoundWaitsFor(about);
 		case "ready":
@@ -48,7 +65,7 @@ export function noteOf(about: Case): string {
 			return reason === null ? "Closed, or no longer handed to the factory." : `Nothing to do here: ${reason}`;
 		}
 		default:
-			return PLAIN_NOTES[about.item.state] ?? about.item.note;
+			return PLAIN_NOTES[state] ?? about.item.note;
 	}
 }
 
@@ -83,6 +100,7 @@ function whatRepairsDidNotSolve(about: Case): string {
 }
 
 const BROUGHT_NOTHING: Partial<Record<State, string>> = {
+	checking: "ended without saying whether to build it",
 	building: "ended without a pull request",
 	reviewing: "ended without a verdict",
 };
@@ -110,9 +128,9 @@ function whatThePullWaitsFor({ draft, checks }: Pull): string | null {
 }
 
 /** As the pages call them. */
-const LOOP_NAMES: Readonly<Record<Task, string>> = { code: "Coding", review: "Reviewing", ship: "Shipping" };
+const LOOP_NAMES: Readonly<Record<Loop, string>> = { code: "Coding", review: "Reviewing", ship: "Shipping" };
 
-function waitsFor(loop: Task, { loopsOn }: Case): string {
+function waitsFor(loop: Loop, { loopsOn }: Case): string {
 	return loopsOn.includes(loop)
 		? `Waits for ${LOOP_NAMES[loop]}.`
 		: `Waits, since ${LOOP_NAMES[loop]} is switched off.`;

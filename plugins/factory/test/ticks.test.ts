@@ -6,7 +6,7 @@ import { ids } from "@earendil-works/pi-roam/v1/testing";
 import { FactoryKind } from "../contract.ts";
 import type { TickOutput } from "../engine/shapes.ts";
 import type { QuestionLine } from "../tables.ts";
-import { applied, type Before } from "../ticks.ts";
+import { applied, type Before, storedItem } from "../ticks.ts";
 import { SHOP, issue as written } from "./kit.ts";
 import { repositoryLine } from "./rows.ts";
 
@@ -85,6 +85,18 @@ describe("a tick's answer", () => {
 		// Stopped and started again in one answer: the old one ends, a new one begins.
 		const again = apply({ actions: [stop, start] }, { sessions: [row!] });
 		assert.deepEqual([again.halted.length, again.starts.length], [1, 1]);
+	});
+
+	it("keeps what a check found as the engine said it", () => {
+		const groundwork = {
+			verdict: "wait",
+			why: "The till comes first.",
+			instead: "After #3.",
+			context: [{ from: "#3", what: "It moves the till.", url: null }],
+			couldNotRead: ["#4"],
+			decision: null,
+		} as const;
+		assert.deepEqual(storedItem(written({ groundwork, checked: "1a" })), written({ groundwork, checked: "1a" }));
 	});
 
 	it("asks once per piece of work, and takes back only what is open", () => {

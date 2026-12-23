@@ -7,21 +7,14 @@ import { it } from "node:test";
 import {
 	arr,
 	BACKGROUND_CONTEXT as context,
-	createHost,
 	defineFacet,
-	type Facet,
-	type Host,
 	method,
 	obj,
-	openStore,
-	type PiRoamPrincipal,
 	query,
-	Server,
-	sqliteBackend,
 	str,
 	unknown,
 } from "@earendil-works/pi-roam/v1";
-import { callerKey, openNodeSqliteDatabase } from "@earendil-works/pi-roam/v1/server";
+import { onStore } from "../../shared/test/on-store.ts";
 import { factoryPlugin } from "../plugin.ts";
 import {
 	Factories,
@@ -53,11 +46,13 @@ const {
 	visible: _visible,
 	isByOutsider: _isBy,
 	setupFails: _setupFails,
+	checked: _checked,
+	groundwork: _groundwork,
 	...item
 } = newest;
 const itemV1 = { ...line, item };
 const { env: _env, person: _p, workspace: _w, machine: _m, over: _o, archived: _a, ...sessionV1 } = sessionLine();
-const { pause: _pause, pausedUntil: _until, chatsHandOver: _chats, ...factoryV1 } = factoryLine();
+const { pause: _pause, pausedUntil: _until, chatsHandOver: _chats, check: _check, ...factoryV1 } = factoryLine();
 
 const { session: _session, request: _request, ...questionV1 } = questionLine();
 const { setupUntil: _setup, withoutSetup: _without, ...repositoryV3 } = repositoryLine();
@@ -122,8 +117,8 @@ it("opens what version 1 stored", async () => {
 	const folder = mkdtempSync(join(tmpdir(), "factory-store-"));
 	try {
 		const path = join(folder, "store.db");
-		await on(path, old, async (host) => (await host.get(Store, {}, context)).write(context));
-		const rows = await on(path, now, async (host) => (await host.get(Store, {}, context)).read({}, context));
+		await onStore(path, old, async (host) => (await host.get(Store, {}, context)).write(context));
+		const rows = await onStore(path, now, async (host) => (await host.get(Store, {}, context)).read({}, context));
 		assert.equal(THING, factoryV1.factory);
 		assert.deepEqual(rows, [
 			factoryLine(),
@@ -137,26 +132,3 @@ it("opens what version 1 stored", async () => {
 		rmSync(folder, { recursive: true, force: true });
 	}
 });
-
-/** Runs `work` on a host over the store at `path` with `facet` loaded. */
-async function on<T>(
-	path: string,
-	facet: Facet<PiRoamPrincipal>,
-	work: (host: Host<PiRoamPrincipal>) => Promise<T>,
-): Promise<T> {
-	const store = await openStore(sqliteBackend(await openNodeSqliteDatabase(path)), context);
-	const host = createHost<PiRoamPrincipal>({
-		address: Server(),
-		principal: { kind: "server" },
-		principalKey: callerKey,
-		store,
-		onError: (error) => assert.fail(error.kind),
-	});
-	try {
-		await host.load([{ name: "factory", facet }], context);
-		return await work(host);
-	} finally {
-		await host.close(context);
-		await store.close(context);
-	}
-}

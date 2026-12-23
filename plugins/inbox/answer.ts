@@ -10,22 +10,19 @@ import { inboxPlugin } from "./plugin.ts";
 /** A settled question's input (see the file's head). */
 export type Told = { readonly author: InputAuthor; readonly text: string; readonly data: InboxAnswerData };
 
-/** The author of news no person gave: an expiry, or an answer another agent took from the chat. */
+/** The author of news no person gave: an expiry, or a card another agent closed. */
 const INBOX: InputAuthor = { kind: "plugin", plugin: inboxPlugin.name, name: "Inbox" };
 
 /** What the model reads before the JSON of an answer. */
 export const ANSWER_LEAD = "Inbox answer (JSON):";
 
 /**
- * What the agent that asked `question` is told of `outcome`. `undefined`: nothing, because the agents closed the card
- * themselves (withdrew it, or settled it in the asking conversation) or because the session is gone.
+ * What the agent that asked `question` is told of `outcome`. `undefined`: nothing, because the asking agent
+ * closed the card itself (took it back, or settled it with the chat's answer) or because the session is gone.
  */
-export function toldOf({ asked, chat }: Question, outcome: RequestOutcome): Told | undefined {
-	const { request, question, choices } = asked;
-	const told = (author: InputAuthor, ended: Omit<InboxAnswerData, "request" | "question">): Told => {
-		const data = { request, question, ...ended };
-		return { author, text: `${ANSWER_LEAD} ${JSON.stringify(data)}`, data };
-	};
+export function toldOf(kept: Question, outcome: RequestOutcome): Told | undefined {
+	const { choices } = kept.asked;
+	const told = (author: InputAuthor, ended: Ended) => toldAs(kept, author, ended);
 	switch (outcome.kind) {
 		case "resolved": {
 			// The first answer settles a question: its result is that answer, by the one person who gave it.
@@ -39,10 +36,25 @@ export function toldOf({ asked, chat }: Question, outcome: RequestOutcome): Told
 		case "expired":
 			return told(INBOX, { status: "expired" });
 		case "closed":
-			return chat === null || chat.conversation === asked.conversation
-				? undefined
-				: told(INBOX, { status: "settled", text: chat.text });
+			return closedByAgent(kept);
 	}
+}
+
+type Ended = Omit<InboxAnswerData, "request" | "question">;
+
+/** What the asking agent is told of a card that an agent closed: nothing when it did so itself. */
+function closedByAgent(kept: Question): Told | undefined {
+	const { asked, chat, back } = kept;
+	const isNews = (by: string) => by !== asked.conversation;
+	if (back !== null)
+		return isNews(back.conversation) ? toldAs(kept, INBOX, { status: "withdrawn", text: back.why }) : undefined;
+	if (chat === null || !isNews(chat.conversation)) return undefined;
+	return toldAs(kept, INBOX, { status: "settled", text: chat.text });
+}
+
+function toldAs({ asked: { request, question } }: Question, author: InputAuthor, ended: Ended): Told {
+	const data = { request, question, ...ended };
+	return { author, text: `${ANSWER_LEAD} ${JSON.stringify(data)}`, data };
 }
 
 /** The person who answered on the card, signed in as themselves; the Inbox once they were removed (no name is kept). */

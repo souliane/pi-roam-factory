@@ -50,8 +50,8 @@ export async function folderReady(parts: Parts, run: string, ctx: Own): Promise<
 		const factory = row === undefined ? undefined : await own.get(rows.factories, { factory: row.factory });
 		return row === undefined || factory === undefined ? undefined : { row, factory };
 	}, ctx);
-	// Gone or made already: what follows sees to that. A stranger's setup is never run.
-	if (found === undefined || found.row.session !== NONE) return true;
+	// Gone or made already: what follows sees to that. A stranger's setup is never run, and a check runs nothing.
+	if (found === undefined || found.row.session !== NONE || found.row.task === "check") return true;
 	if (found.row.task === "review" && byOutsider(found.row)) return true;
 
 	const machine = await machineOf(reach, found.factory, ctx);
@@ -229,7 +229,14 @@ export async function setupAnswered(
 		const why = said.replace(FAILS, "").trim();
 		const ticket = repairTicket(repository.repository, { why });
 		const warnings = withWarning(repository, `${await repairWords(parts, tx, repository)} ${why}`);
-		const setupRepair = await writeTicket(parts, tx, { factory, by: "Factory", chosen: [repository], ...ticket });
+		const setupRepair = await writeTicket(parts, tx, {
+			factory,
+			by: "Factory",
+			chosen: [repository],
+			// Nothing else starts there until it is done.
+			asItIs: true,
+			...ticket,
+		});
 		tx.update(rows.repositories, at, { setupRepair, setupUntil: epochPlus(epochNow(), HOLD_MS), warnings });
 	}
 	pulse.beat();

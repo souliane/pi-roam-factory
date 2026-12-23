@@ -13,7 +13,7 @@ const asked = {
 	question: "DB?",
 	choices: ["Postgres", "SQLite", "DuckDB"],
 };
-const question = { session: "s1", asked, chat: null } as unknown as Question;
+const question = { session: "s1", asked, chat: null, back: null } as unknown as Question;
 const ann = { person: "p1", name: "Ann" };
 const by = (kind: object) => ({ request: "r1", at: 1, ...kind }) as unknown as RequestOutcome;
 const answer = (text: string, from: object[] = [{ ...ann, answer: { text } }]) =>
@@ -70,6 +70,16 @@ describe("a closed card", () => {
 		const told = toldOf(chat("2"), closed)!;
 		assert.equal(told.author.kind, "plugin");
 		assert.deepEqual(told.data, { request: "r1", question: "DB?", status: "settled", text: "SQLite" });
+	});
+
+	it("tells the asking conversation why another of its session's agents took it back, and not the one that did", () => {
+		const back = (conversation: string) =>
+			({ ...question, back: { why: "Found it.", conversation } }) as unknown as Question;
+		assert.equal(toldOf(back("1"), closed), undefined);
+		const told = toldOf(back("2"), closed)!;
+		assert.equal(told.author.kind, "plugin");
+		assert.deepEqual(told.data, { request: "r1", question: "DB?", status: "withdrawn", text: "Found it." });
+		assert.equal(toldOf(back("2"), answer("Postgres"))!.data.status, "answered");
 	});
 
 	it("keeps the card's own answer when it came before the chat's was recorded as the outcome", () => {

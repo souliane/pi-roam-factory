@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.0.2]
+
+### Fixed
+
+- The button below the message field stands on one line with the model's name.
+
 ## [0.0.1]
 
 The first version, an alpha.

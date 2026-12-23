@@ -9,6 +9,7 @@
 
 import * as is from "./case.ts";
 import { pull, work } from "./flow.generated.ts";
+import * as wish from "./groundwork.ts";
 import type { Card, Item, State, Step, Task } from "./shapes.ts";
 
 export type Event =
@@ -18,6 +19,7 @@ export type Event =
 	| "the session ended"
 	| "a person says yes"
 	| "a person says no"
+	| "a person wants it as written"
 	| "Coding is due"
 	| "Reviewing is due"
 	| "Shipping is due"
@@ -43,12 +45,31 @@ export type Row = {
 };
 
 /** In these states a session works. */
-export const TASKS: Partial<Record<State, Task>> = { building: "code", reviewing: "review", fixing: "ship" };
+export const TASKS: Partial<Record<State, Task>> = {
+	checking: "check",
+	building: "code",
+	reviewing: "review",
+	fixing: "ship",
+};
 
 /** In these states a person is asked. */
-export const CARDS: Partial<Record<State, Card>> = { asked: "outsider", "asked-to-merge": "merge", stuck: "stuck" };
+export const CARDS: Partial<Record<State, Card>> = {
+	asked: "outsider",
+	"asked-to-build": "check",
+	"asked-to-merge": "merge",
+	stuck: "stuck",
+};
 
-const ANY_WORK: readonly State[] = ["found", "asked", "building", "proposed", "stuck", "declined"];
+const ANY_WORK: readonly State[] = [
+	"found",
+	"asked",
+	"checking",
+	"asked-to-build",
+	"building",
+	"proposed",
+	"stuck",
+	"declined",
+];
 const ABOUT_ONE_COMMIT: readonly State[] = ["found", "findings", "ready", "asked-to-merge", "merging", "stuck"];
 const ANY_PULL: readonly State[] = [...ABOUT_ONE_COMMIT, "asked", "reviewing", "fixing", "declined"];
 
@@ -78,10 +99,50 @@ export const WORK: readonly Row[] = [
 	{
 		from: ["found"],
 		when: "Coding is due",
-		only: is.anAgentMayStart,
+		only: is.itIsToBeCheckedAndAnAgentMayStart,
+		to: "checking",
+		and: ["start a session"],
+	},
+	{
+		from: ["found"],
+		when: "Coding is due",
+		only: is.itNeedsNoCheckAndAnAgentMayStart,
 		to: "building",
 		and: ["start a session"],
 	},
+
+	// Does the wish still make sense?
+	{ from: ["checking"], when: "the session ended", only: is.aPersonStoppedIt, to: "stuck", and: ["ask a person"] },
+	{ from: ["checking"], when: "the session ended", only: wish.itsTextChanged, to: "found", and: ["count from zero"] },
+	{ from: ["checking"], when: "the session ended", only: wish.theCheckSaysGo, to: "found", and: ["count from zero"] },
+	{
+		from: ["checking"],
+		when: "the session ended",
+		only: wish.theCheckDoubts,
+		to: "asked-to-build",
+		and: ["ask a person"],
+	},
+	{ from: ["checking"], when: "the session ended", only: is.triesAreLeft, to: "found", and: ["count a try"] },
+	{
+		from: ["checking"],
+		when: "the session ended",
+		only: is.always,
+		to: "stuck",
+		and: ["count a try", "ask a person"],
+	},
+
+	// The answer to its doubts
+	{ from: ["asked-to-build"], when: "seen open", only: wish.itsTextChanged, to: "found", and: ["count from zero"] },
+	{ from: ["asked-to-build"], when: "seen open", only: is.itsPullIsOpen, to: "proposed", and: ["count from zero"] },
+	{ from: ["asked-to-build"], when: "a person says yes", only: is.always, to: "found", and: ["count from zero"] },
+	{
+		from: ["asked-to-build"],
+		when: "a person wants it as written",
+		only: is.always,
+		to: "found",
+		and: ["count from zero"],
+	},
+	{ from: ["asked-to-build"], when: "a person says no", only: is.always, to: "declined" },
 
 	// The answer about an outsider's text
 	{ from: ["asked"], when: "seen open", only: is.whatWasShownChanged, to: "found" },
@@ -110,7 +171,7 @@ export const WORK: readonly Row[] = [
 		and: ["count a try", "ask a person"],
 	},
 	{
-		from: ["building", "proposed"],
+		from: ["checking", "building", "proposed"],
 		when: "GitHub or git refused",
 		only: is.always,
 		to: "stuck",
@@ -326,10 +387,16 @@ const BY: Partial<Record<Event, Step["by"]>> = {
 	"the session ended": "agent",
 	"a person says yes": "person",
 	"a person says no": "person",
+	"a person wants it as written": "person",
 	"Coding is due": "factory",
 	"Reviewing is due": "factory",
 	"Shipping is due": "factory",
 };
+
+/** Whether a person makes it happen, by an answer to a card. */
+export function isAnAnswer(event: Event): boolean {
+	return BY[event] === "person";
+}
 
 /** `row` as a step of the history. */
 export function stepOf(row: Row, { key, state }: Pick<Item, "key" | "state">, note: string): Step {

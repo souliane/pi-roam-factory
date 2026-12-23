@@ -89,7 +89,7 @@ export async function proposeCode(run: RunProgram, name: string, proposal: Propo
 	if (!mayWrite) throw new Trouble(`You may not write to ${name}.`);
 	const words = isPublic ? privateWords : [];
 	for (const text of [title, body, ...files.map((file) => `${file.path}\n${file.text}`)]) {
-		const found = whatIsPrivateIn(text, { words, tickets: [] });
+		const found = whatIsPrivateIn(text, { words, tickets: [], passages: [] });
 		if (found !== null) throw new Trouble(`Not proposed: it would put ${found} into ${name}.`);
 	}
 	const at = `repos/${name}`;

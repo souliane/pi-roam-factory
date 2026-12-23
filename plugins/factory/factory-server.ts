@@ -31,6 +31,8 @@ import { mustHaveModels } from "./no-session.ts";
 import { FactoryStore } from "./own.server.ts";
 import { PictureStore } from "./picture-store.server.ts";
 import { loopsOn } from "./rows.ts";
+import { setsWithFits, skillMembers } from "./skill-members.ts";
+import { SkillStore } from "./skill-store.server.ts";
 import { statusText } from "./status-text.ts";
 import { changeStep, stepsOf } from "./step-members.ts";
 import { StepStore } from "./step-store.server.ts";
@@ -48,6 +50,7 @@ export function serveFactory(host: FacetHost<PiRoamPrincipal>): void {
 				...pictureMembers(held),
 				...settingMembers(held),
 				...codeMembers({ ...held, store: held.codeStore }),
+				...skillMembers({ ...held, store: held.skillStore, factories: held.store }),
 				leaveBefore: (ctx) => held.copyStore.leaveBefore({ factory: held.factory }, ctx),
 			};
 		},
@@ -73,6 +76,7 @@ export function serveFactory(host: FacetHost<PiRoamPrincipal>): void {
 			await (await ctx.get(PictureStore, {})).forgetAll({ factory }, ctx);
 			await (await ctx.get(StepStore, {})).forget({ factory }, ctx);
 			await (await ctx.get(CopyStore, {})).forget({ factory }, ctx);
+			await (await ctx.get(SkillStore, {})).forget({ factory }, ctx);
 			await (await ctx.get(CodeStore, {})).forget({ factory, everything: true }, ctx);
 			await (await ctx.get(FactoryStore, {})).forget({ factory }, ctx);
 		},
@@ -95,6 +99,7 @@ function openHeld({
 	const stepStore = self.get(StepStore, {});
 	const codeStore = self.get(CodeStore, {});
 	const copyStore = self.get(CopyStore, {});
+	const skillStore = self.get(SkillStore, {});
 	const one = { factory };
 	return {
 		factory,
@@ -106,6 +111,7 @@ function openHeld({
 		stepStore,
 		codeStore,
 		copyStore,
+		skillStore,
 		kept: self.liveQuery(store.kept.one, one, { first: 1 }),
 		loops: self.liveQuery(store.loops.of, one, { first: ROWS_MAX }),
 		repositories: self.liveQuery(store.repositories.of, one, { first: ROWS_MAX }),
@@ -113,6 +119,8 @@ function openHeld({
 		works: self.liveQuery(store.works.of, one, { first: ROWS_MAX }),
 		ownLoops: self.liveQuery(others.of.of, { workspace }, { first: ROWS_MAX }),
 		steps: self.liveQuery(stepStore.set.of, one, { first: ROWS_MAX }),
+		skillSets: self.liveQuery(skillStore.sets.of, one, { first: ROWS_MAX }),
+		skillFits: self.liveQuery(skillStore.fits.of, one, { first: ROWS_MAX }),
 		copies: self.liveQuery(copyStore.copy.of, one, { first: 1 }),
 		source: self.liveQuery(codeStore.source.of, one, { first: 1 }),
 	};
@@ -123,10 +131,27 @@ const NO_COPY = { writtenAt: null, failure: null };
 
 /** What its pages show. */
 function stateOf(held: Held) {
-	const { factory, self, store, kept, loops, repositories, runs, works, ownLoops, steps, source, copies } = held;
+	const {
+		factory,
+		self,
+		store,
+		kept,
+		loops,
+		repositories,
+		runs,
+		works,
+		ownLoops,
+		steps,
+		source,
+		copies,
+		skillSets,
+		skillFits,
+	} = held;
 	const one = { factory };
 	return {
 		settings: () => self.derive([kept], ([{ rows }]) => rowOf(rows).settings),
+		skillSets: () => self.derive([skillSets, skillFits], ([sets, fits]) => setsWithFits(sets.rows, fits.rows)),
+		skillFits: () => self.derive([skillFits], ([{ rows }]) => rows),
 		copy: () => self.derive([copies], ([{ rows }]) => rows[0]?.copy ?? NO_COPY),
 		before: () => self.derive([copies], ([{ rows }]) => rows[0]?.before ?? null),
 		code: () => self.derive([source], ([{ rows }]) => rows[0] ?? null),

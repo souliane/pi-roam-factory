@@ -57,8 +57,7 @@ export async function outcomeOf(request: RequestId, ctx: Ctx<PiRoamPrincipal>): 
 	const { outcome } = await ctx.get(RequestOutcomeOf, { request });
 	const settled = await until(outcome, ({ kind }) => kind !== "open", ctx);
 	if (settled.kind === "declined") return { kind: "declined" };
-	// Taken back by the person it was asked as: a no. Closed any other way: nobody said anything.
-	if (settled.kind === "closed" && settled.why === "withdrawn") return { kind: "declined" };
+	// Run out, closed or taken back, by whomever: nobody said anything, least of all no.
 	return settled.kind === "resolved" ? { kind: "answered", result: settled.result } : { kind: "none" };
 }
 

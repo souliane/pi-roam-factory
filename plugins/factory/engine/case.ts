@@ -1,8 +1,9 @@
 // One piece of work with everything a decision about it may look at, and the questions the table in flow.ts asks.
 // The name of a question is its text in the table.
 
+import { itIsToBeChecked, reportedGroundwork } from "./groundwork.ts";
 import { builtIn, type PullWords, verdictIn } from "./reports.ts";
-import { type Item, isPass, privateFindings, type Run, type Settings, type Task, type Verdict } from "./shapes.ts";
+import { type Item, isPass, type Loop, privateFindings, type Run, type Settings, type Verdict } from "./shapes.ts";
 import { fingerprintOf, type Issue, isPull, needsWork, openThreads, type Pull, problemsOf } from "./things.ts";
 
 export const MOST_ROUNDS = 3;
@@ -13,7 +14,9 @@ export type Case = {
 	/** `null`: it is no longer open. */
 	readonly thing: Issue | Pull | null;
 	readonly settings: Settings;
-	readonly loopsOn: readonly Task[];
+	readonly loopsOn: readonly Loop[];
+	/** A ticket whose writer wants no check. */
+	readonly isWantedAsItIs: boolean;
 	/** The default branch is red, so nothing is merged into it. */
 	readonly isHeldByMain: boolean;
 	readonly freeAgents: number;
@@ -63,7 +66,8 @@ export function faultOfReport(about: Case): string {
 	const { run, item, thing } = about;
 	if (run === null || thing === null) return "";
 	if (pullTextOf(about) !== null && !about.isPushed) return "It pushed no branch.";
-	return (run.task === "review" ? verdictIn(run, item, !thing.trusted).fault : run.unreadable) ?? "";
+	if (run.task === "review") return verdictIn(run, item, !thing.trusted).fault ?? "";
+	return (run.task === "check" ? reportedGroundwork(about).fault : run.unreadable) ?? "";
 }
 
 /** Why the pull request can't be merged now, in plain words. */
@@ -103,8 +107,16 @@ export function anOutsiderWroteItAndFewAreAskedAbout(about: Case): boolean {
 	return anOutsiderWroteItAndNobodySaidYes(about) && about.freeCards > 0;
 }
 
-export function anAgentMayStart(about: Case): boolean {
+function anAgentMayStart(about: Case): boolean {
 	return about.freeAgents > 0 && !anOutsiderWroteItAndNobodySaidYes(about);
+}
+
+export function itIsToBeCheckedAndAnAgentMayStart(about: Case): boolean {
+	return itIsToBeChecked(about) && anAgentMayStart(about);
+}
+
+export function itNeedsNoCheckAndAnAgentMayStart(about: Case): boolean {
+	return !itIsToBeChecked(about) && anAgentMayStart(about);
 }
 
 /** Green, or there are none: a review of anything else would soon be worth nothing. */
@@ -262,9 +274,14 @@ export function itMayBeMerged(about: Case): boolean {
 	return pull.ours && wasReviewed && pull.mergeState === "clean" && hindrancesOf(about).length === 0;
 }
 
+/** What is merged there tells every later agent what to do, so a person says yes to each change of it. */
+function itSteersTheAgents({ item, settings: { settingsIn } }: Case): boolean {
+	return settingsIn !== null && item.key.toLowerCase().startsWith(`${settingsIn.toLowerCase()}#`);
+}
+
 export function itMayBeMergedWithoutAsking(about: Case): boolean {
 	const isPlain = pullOf(about).checks === "green" && about.item.weakened.length === 0 && about.item.told === null;
-	return itMayBeMerged(about) && about.settings.merge === "by-itself" && isPlain;
+	return itMayBeMerged(about) && about.settings.merge === "by-itself" && isPlain && !itSteersTheAgents(about);
 }
 
 export function itMayNotBeMerged(about: Case): boolean {

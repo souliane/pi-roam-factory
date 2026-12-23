@@ -182,6 +182,42 @@ describe("an answer given in the chat", () => {
 	});
 });
 
+describe("a question that became needless", () => {
+	const back = (request: string) => ({
+		script: `return await ${TOOLS}withdraw({ request: ${request}, why: "Found it in the settings." });`,
+	});
+	const BACK = back(`(await ${TOOLS}open({})).questions[0].request`);
+
+	it("is taken back by its agent: the card closes and says why, and nobody is told", async () => {
+		const session = await sessionTaking(at, [ASK_DB, "Asked.", BACK, "Done."]);
+		await say(at, session, "Go.");
+		const [card] = await cards(at, 1);
+		await transcript(at, session, "the end of the asking run", saidTimes("Asked."));
+		await say(at, session, "Look around.");
+		const entries = await transcript(at, session, "the run that takes it back", saidTimes("Done."));
+		assert.deepEqual(lastReturned(entries), { request: card!.request, status: "closed" });
+		await cards(at, 0);
+		assert.deepEqual(answersIn(entries), []);
+		at = { ...at, server: await at.server.restart(context) };
+		const why = await as(at, async (ctx) => {
+			const closed = await ctx.get(ChatAnswer, { request: card!.request });
+			return until(closed.takenBack, (now) => now !== "", within("the reason", ctx));
+		});
+		assert.equal(why, "Found it in the settings.");
+	});
+
+	it("isn't another session's to take back", async () => {
+		const asking = await sessionTaking(at, [ASK_DB, "Asked."]);
+		await say(at, asking, "Go.");
+		const [card] = await cards(at, 1);
+		const other = await sessionTaking(at, [back(JSON.stringify(card!.request)), "Refused."]);
+		await say(at, other, "Go.");
+		const refused = await transcript(at, other, "the refused run", saidTimes("Refused."));
+		assert.match(resultsIn(refused).at(-1)!, /not an open question of this session/);
+		await cards(at, 1);
+	});
+});
+
 /** What the card of `request` says was answered in the chat, as the person at `who` reads it. */
 function chatAnswer(request: RequestId, who: At = at) {
 	return as(who, async (ctx) => {

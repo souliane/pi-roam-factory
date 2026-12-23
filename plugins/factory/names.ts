@@ -32,12 +32,10 @@ const LOOP_NAMES: Readonly<Record<string, Word>> = {
 	ship: "loopShip",
 };
 
-/**
- * What each line of the steps in the settings is called; a loop's step as its loop. Nothing checks a task before it is
- * built yet, so that step has no line.
- */
-export const SETTING_WORDS: Readonly<Partial<Record<StepName, Word>>> = {
+/** What each line of the steps in the settings is called; a loop's step as its loop. */
+export const SETTING_WORDS: Readonly<Record<StepName, Word>> = {
 	default: "stepAll",
+	check: "stepChecking",
 	code: "loopCode",
 	review: "loopReview",
 	ship: "loopShip",
@@ -54,6 +52,8 @@ export const LANE_WORDS: Record<Exclude<Lane, "done">, Named & { readonly empty:
 export const STEP_WORDS: Record<WorkState, Named> = {
 	found: { name: "stepFound", line: "stepFoundLine" },
 	asked: { name: "stepAsked", line: "stepAskedLine" },
+	checking: { name: "stepChecking", line: "stepCheckingLine" },
+	"asked-to-build": { name: "stepAskedToBuild", line: "stepAskedToBuildLine" },
 	building: { name: "stepBuilding", line: "stepBuildingLine" },
 	proposed: { name: "stepProposed", line: "stepProposedLine" },
 	reviewing: { name: "stepReviewing", line: "stepReviewingLine" },
@@ -68,13 +68,13 @@ export const STEP_WORDS: Record<WorkState, Named> = {
 	closed: { name: "stepClosed", line: "stepClosedLine" },
 };
 
-/** Why a line stands still, but for a full machine, whose words say what is full. */
+/** Why a line stands still, but for a full machine and a missing skill, whose words say it themselves. */
 const WAIT_WORDS = {
 	answer: "sessionAsks",
 	place: "waitsPlace",
 	off: "waitsOff",
 	setup: "waitsSetup",
-} as const satisfies Record<Exclude<WorkItem["waits"], "busy" | null>, Word>;
+} as const satisfies Record<Exclude<WorkItem["waits"], "busy" | "skills" | null>, Word>;
 
 /** Why a line is where it is: what its session waits for, else the engine's own sentence. */
 export function whyOf(
@@ -82,5 +82,6 @@ export function whyOf(
 	say: { readonly word: (word: Word) => string; readonly busy: (what: string) => string },
 ): string {
 	if (waits === null) return withoutIds(note);
+	if (waits === "skills") return busy ?? "";
 	return waits === "busy" ? say.busy(busy ?? "") : say.word(WAIT_WORDS[waits]);
 }

@@ -26,6 +26,7 @@ const RULES = [
 	"knip.jsonc",
 	".jscpd.json",
 	".dependency-cruiser.mjs",
+	".dependency-cruiser.borders.mjs",
 	"tsconfig.json",
 	"package.json",
 	"package-lock.json",

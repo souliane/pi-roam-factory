@@ -115,7 +115,7 @@ export async function takeBack({ rows, jobs }: Parts, tx: Tx, row: QuestionLine)
 }
 
 /** A ticket to write, for the repositories `chosen`. */
-type NewTicketRow = Pick<TicketLine, "factory" | "title" | "text" | "by"> & {
+type NewTicketRow = Pick<TicketLine, "factory" | "title" | "text" | "by" | "asItIs"> & {
 	readonly chosen: readonly Pick<RepositoryLine, "name" | "repository">[];
 };
 
@@ -123,13 +123,13 @@ type NewTicketRow = Pick<TicketLine, "factory" | "title" | "text" | "by"> & {
 export async function writeTicket(
 	{ rows }: Parts,
 	tx: Tx,
-	{ factory, title, text, by, chosen }: NewTicketRow,
+	{ factory, title, text, by, chosen, asItIs }: NewTicketRow,
 ): Promise<TicketId> {
 	const now = epochNow();
 	// biome-ignore lint/nursery/noUnsafeTypeAssertion: this makes the ticket's id.
 	const ticket = uuidv7() as TicketId;
 	const repositories = chosen.map(({ repository }) => repository);
-	tx.put(rows.tickets, { factory, ticket, title, text, createdAt: now, by, repositories });
+	tx.put(rows.tickets, { factory, ticket, title, text, createdAt: now, by, repositories, asItIs });
 	const isOn = (await tx.get(rows.loops, { factory, loop: "code" }))?.on;
 	for (const { name, repository } of chosen) {
 		tx.put(rows.items, newTicketLine({ factory, name, repository, ticket, title, now }));
@@ -190,6 +190,7 @@ export function list(
 export function forgetItem({ rows, jobs }: Parts, tx: Tx, { factory, name, key }: At & { readonly key: string }): void {
 	tx.delete(rows.items, { factory, name, key });
 	tx.deleteWhere(rows.takenSteps, (row) => and(eq(row.factory, factory), eq(row.name, name), eq(row.key, key)));
+	tx.deleteWhere(rows.sessionSkills, (row) => and(eq(row.factory, factory), eq(row.name, name), eq(row.key, key)));
 	tx.start(jobs.forgetPictures, { factory, name, key }, { key: `${factory} ${name} ${key}` });
 }
 

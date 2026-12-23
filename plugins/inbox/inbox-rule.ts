@@ -2,7 +2,7 @@
 //
 // - a prompt section (`ask-inbox`): every question to the user goes through `souliane__inbox__questions__ask`, never
 //   only as plain text in a message, with the choices as radio buttons and the text box always there; and a question
-//   the person answers in the chat instead is settled with their words, never on a guess;
+//   the person answers in the chat instead is settled with their words, never on a guess, and a needless one is taken back;
 // - a gate on Things' own `pi__things__workspace__ask`, whose card has no text box beside radio buttons (its server
 //   refuses a typed answer when choices are given): while our ask is a tool the agent can call, a call of the built-in
 //   one is refused with the name of ours.
@@ -11,7 +11,7 @@
 
 import { defineExtension, hook, section, type ToolHookCall, ToolTask } from "@earendil-works/pi-roam/v1/worker";
 import { ANSWER_LEAD } from "./answer.ts";
-import { ASK_TOOL, OPEN_TOOL, SETTLE_TOOL } from "./contract.ts";
+import { ASK_TOOL, OPEN_TOOL, SETTLE_TOOL, WITHDRAW_TOOL } from "./contract.ts";
 import { inboxPlugin } from "./plugin.ts";
 
 /** Things' own question tool, installed under the places and things tools (`pi__things__workspace`). */
@@ -30,7 +30,8 @@ export const RULE_TEXT =
 	"The person may answer in the chat instead of on the card. When their message plainly answers an open question, " +
 	`call \`${SETTLE_TOOL}\` with its \`request\` and their words: that closes the card. When it is about something ` +
 	`else, leave the question open; never settle on a guess. \`${OPEN_TOOL}\` lists the questions still open, for ` +
-	"example after a compaction.\n\n" +
+	"example after a compaction. When nobody has to answer a question of yours any more, take it back at once with " +
+	`\`${WITHDRAW_TOOL}\` and a short \`why\`.\n\n` +
 	`\`${BUILT_IN_ASK}\` is refused while these tools are available. For Admin rights, a sign-in or a new thing, ` +
 	"use `ask_elevation`, `ask_sign_in` or `request` instead.";
 

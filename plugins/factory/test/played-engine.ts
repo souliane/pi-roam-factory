@@ -25,6 +25,9 @@ export default defineFacet((_host, self) => {
 		proposeCode: (...given) => played().proposeCode(...given),
 		writeCopy: (...given) => played().writeCopy(...given),
 		newestCopy: (...given) => played().newestCopy(...given),
+		newestSkillSet: (...given) => played().newestSkillSet(...given),
+		readSkillSet: (...given) => played().readSkillSet(...given),
+		skillsFor: (...given) => played().skillsFor(...given),
 		setUp: (...given) => played().setUp(...given),
 	});
 });

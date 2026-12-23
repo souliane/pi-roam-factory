@@ -409,6 +409,18 @@ describe("a new ticket", () => {
 		);
 	});
 
+	it("may be built as it is, where tickets are looked at first", async () => {
+		const { page, sent } = await open(state({ settings: { ...SETTINGS, check: true } }));
+		await write("A", "B");
+		await page.user.click(page.screen.getByText("Build it as it is, without a look at it first"));
+		await press("Start");
+		await waitFor(() =>
+			assert.deepEqual(sent(), [
+				["createTicket", { title: "A", text: "B", repositories: ["acme/shop"], asItIs: true }],
+			]),
+		);
+	});
+
 	it("asks for no repository when there is one, and says that coding is off", async () => {
 		const { page, sent } = await open(state({ loops: loops(["review"]), preset: "reviews" }));
 		await write("A", "B");

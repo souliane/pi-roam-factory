@@ -1,50 +1,26 @@
 // The questions the agents asked, on the server (`QuestionStore`): one row per question from the call that asked it
 // until its answer reached the agent, and one persisted job per open question that follows its card (`follow.ts`), so a
-// restart resumes every one. A question answered in the chat keeps its row, closed, for its card's words, until its
-// session is removed.
+// restart resumes every one. A question that an agent closed (answered in the chat, or taken back) keeps its row, closed, for
+// its card's words, until its session is removed.
 
 import {
 	and,
-	bool,
+	type ColumnsOf,
 	type Ctx,
 	epochNow,
 	eq,
 	type FacetHost,
-	json,
-	nul,
-	obj,
+	type Implementation,
 	type PiRoamPrincipal,
 	query,
-	SessionId,
-	str,
-	union,
+	type StoreSelf,
+	type Table,
 } from "@earendil-works/pi-roam/v1";
 import { followed } from "./follow.ts";
-import { ChatWords, QuestionStore } from "./own.server.ts";
-import { Asked, RequestKey } from "./own.ts";
-import { inboxPlugin } from "./plugin.ts";
-
-/** One row per question (see the file's head). `by_session`: a session's open ones, in their requests' order (asked). */
-const Questions = inboxPlugin.table("questions", {
-	version: 1,
-	columns: {
-		request: str<Asked["request"]>(),
-		session: SessionId,
-		open: bool(),
-		asked: json(Asked, { version: 1 }),
-		chat: json(union([ChatWords, nul()]), { version: 1 }),
-	},
-	key: ["request"],
-	indexes: { by_session: ["session", "open"] },
-});
-
-/** Follows one question's card; its result, whether it was answered in the chat. */
-const Follow = inboxPlugin.job("follow", {
-	version: 1,
-	args: obj({ request: RequestKey }),
-	result: obj({ chat: bool() }),
-	persist: { resume: "rerun" },
-});
+import { Follow } from "./jobs.ts";
+import { QuestionStore } from "./own.server.ts";
+import type { Asked } from "./own.ts";
+import { NOBODY, Questions, questionOf } from "./tables.ts";
 
 /** Serves `QuestionStore` on `host`. */
 export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
@@ -55,7 +31,7 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 				const read = (reading: Ctx<PiRoamPrincipal>) =>
 					self.tx(async (tx) => {
 						const row = await tx.get(questions, { request });
-						return row === undefined ? undefined : { session: row.session, asked: row.asked, chat: row.chat };
+						return row === undefined ? undefined : questionOf(row);
 					}, reading);
 				return { chat: await followed(read, ctx) };
 			},
@@ -72,8 +48,8 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 			questions: self.queries(
 				questions,
 				{
-					map: ({ session, asked, chat }) => ({ session, asked, chat }),
-					reads: ["session", "asked", "chat"],
+					map: questionOf,
+					reads: ["session", "asked", "chat", "backWhy", "backBy"],
 				},
 				// The key: one row or none.
 				{
@@ -85,7 +61,7 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 				self.tx(async (tx) => {
 					const { request } = asked;
 					if ((await tx.get(questions, { request })) !== undefined) return null;
-					tx.put(questions, { request, session, open: true, asked, chat: null });
+					tx.put(questions, { request, session, open: true, asked, chat: null, backWhy: "", backBy: NOBODY });
 					tx.start(follow, { request }, { key: request });
 					return null;
 				}, ctx),
@@ -98,13 +74,7 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 					for await (const { asked } of tx.rows(questions, rows)) open.push(asked);
 					return open;
 				}, ctx),
-			settling: ({ session, settling: { request, text, conversation } }, ctx) =>
-				self.tx(async (tx) => {
-					const row = await tx.get(questions, { request });
-					if (row?.session !== session || !row.open) return false;
-					tx.update(questions, { request }, { chat: { text, at: epochNow(), conversation } });
-					return true;
-				}, ctx),
+			...closings(self, questions),
 			forget: ({ session }, ctx) =>
 				self.tx(async (tx) => {
 					tx.deleteWhere(questions, (row) => eq(row.session, session));
@@ -112,4 +82,33 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 				}, ctx),
 		};
 	});
+}
+
+/** What an agent closes a question with, recorded before its card is withdrawn. */
+function closings(
+	self: StoreSelf<PiRoamPrincipal>,
+	questions: Table<ColumnsOf<typeof Questions>, ["request"]>,
+): Pick<Implementation<typeof QuestionStore>, "settling" | "takingBack"> {
+	return {
+		settling: ({ session, settling: { request, text, conversation } }, ctx) =>
+			self.tx(async (tx) => {
+				const row = await tx.get(questions, { request });
+				if (row?.session !== session || !row.open) return false;
+				tx.update(
+					questions,
+					{ request },
+					{ chat: { text, at: epochNow(), conversation }, backWhy: "", backBy: NOBODY },
+				);
+				return true;
+			}, ctx),
+		takingBack: ({ session, takingBack: { request, why, conversation } }, ctx) =>
+			self.tx(async (tx) => {
+				const row = await tx.get(questions, { request });
+				if (row?.session !== session) return false;
+				// Closed so already: the call ran a second time.
+				if (!row.open) return row.backWhy !== "";
+				tx.update(questions, { request }, { chat: null, backWhy: why, backBy: conversation });
+				return true;
+			}, ctx),
+	};
 }

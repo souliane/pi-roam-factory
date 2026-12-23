@@ -1,6 +1,8 @@
 // Loops of one's own on a real server with the scripted model: from their time to the document and the Inbox, what a
 // failure and a restart do, and what is left of older runs.
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import {
 	BACKGROUND_CONTEXT as context,
@@ -15,6 +17,7 @@ import {
 import { Project } from "@earendil-works/pi-roam/v1/coding";
 import { DocumentKind } from "@earendil-works/pi-roam/v1/markdown-documents";
 import { Things } from "@earendil-works/pi-roam/v1/server";
+import { MachineConnections, reachMachine } from "@earendil-works/pi-roam/v1/server/environments";
 import { SessionControl } from "@earendil-works/pi-roam/v1/sessions";
 import { within } from "@earendil-works/pi-roam/v1/testing";
 import { giveName, makeSession } from "../../shared/session.ts";
@@ -76,6 +79,26 @@ describe("a run", () => {
 		assert.ok(entries.some((entry) => textOf(entry).includes("Python 3.15 is out.")));
 		await archived(first.session!);
 		assert.equal(await remains(second.session!), false);
+	});
+
+	it("has a folder of its own for its files, which goes when the run ends", async () => {
+		const { host } = world.server;
+		const { uploads } = (await host.root(async (ctx) => {
+			const keep = (await host.registry(MachineConnections, context)).value;
+			return reachMachine(await ctx.get(Things, {}), keep, world.pi, world.machine, ctx);
+		}, context))!;
+		const command = `for folder in ${uploads}/*/run; do echo news > "$folder/page.html"; cat "$folder/page.html"; done`;
+		const at = await world.loop([{ tool: "bash", input: { command } }, handIn({ title: "T", text: "t" }), "Done."]);
+		const { session, failure } = await world.ran(at);
+		assert.equal(failure, null);
+		const folder = join(uploads, session!, "run");
+		const entries = await world.transcript(session!, "its work", (now) => resultsOf(now).length > 1);
+		assert.ok(
+			entries.some((entry) => textOf(entry).includes(`go into \`${folder}\``)),
+			"it is told where",
+		);
+		assert.match(resultsOf(entries)[0]!, /^news/);
+		assert.equal(existsSync(folder), false);
 	});
 
 	it("with nothing new says so on its line, and nowhere else", async () => {

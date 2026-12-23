@@ -30,7 +30,9 @@ describe("a new factory", () => {
 				await until(held.steps!, () => true, ctx),
 				await until(held.loops!, () => true, ctx),
 			];
-			const back = backToShipped(codeOf({ settings, steps, loops, ownLoops: [], repositories: [] }));
+			const back = backToShipped(
+				codeOf({ settings, steps, loops, ownLoops: [], repositories: [], skillSets: [], skillFits: [] }),
+			);
 			assert.deepEqual(back.map(keyOf), ["settings.model"]);
 			assert.equal(loops.length, 3);
 		});

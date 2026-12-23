@@ -8,7 +8,7 @@
 import { agentTool, Workspace } from "@earendil-works/pi-roam/v1";
 import { ContextToolsKind } from "@earendil-works/pi-roam/v1/context";
 import { hook, ToolTask } from "@earendil-works/pi-roam/v1/worker";
-import { ASK_TOOL, OPEN_TOOL, SETTLE_TOOL } from "../../inbox/contract.ts";
+import { QUESTION_TOOLS } from "../../inbox/contract.ts";
 
 /** What every session of ours may call. No subagents: they would go round the number of agents at once. */
 const OPEN: readonly string[] = [
@@ -20,11 +20,10 @@ const OPEN: readonly string[] = [
 	// What a compaction took out of its sight.
 	agentTool(ContextToolsKind.name, "search"),
 	agentTool(ContextToolsKind.name, "read"),
-	// Its question to a person, what is still open of them, and closing one that was answered in the chat: else its card
-	// stays, and the work waits for an answer that was given. The plugin Inbox refuses Pi's own way of asking.
-	ASK_TOOL,
-	OPEN_TOOL,
-	SETTLE_TOOL,
+	// Its question to a person, what is still open of them, closing one that was answered in the chat and taking back one
+	// that became needless: else its card stays, and the work waits for an answer that was given. The plugin Inbox
+	// refuses Pi's own way of asking.
+	...QUESTION_TOOLS,
 	agentTool(Workspace.name, "ask"),
 ];
 

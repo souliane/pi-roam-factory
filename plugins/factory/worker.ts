@@ -16,6 +16,8 @@ import { FactoryId, FactoryKind, NEW_TICKET, RepositoryName, TicketId } from "./
 import { closeChats } from "./hand-over-worker.ts";
 import { namesHook } from "./names-hook.ts";
 import {
+	CheckKind,
+	CheckReport,
 	CodeKind,
 	NothingToDo,
 	PullRequest,
@@ -31,6 +33,7 @@ import { LOOK_LIMITS, Look, Seen, StrangerReviewKind } from "./stranger-review.t
 const REPORT = agentTool(ReviewKind.name, "report");
 const LOOK = agentTool(StrangerReviewKind.name, "look");
 const STRANGER_REPORT = agentTool(StrangerReviewKind.name, "report");
+const CHECKED = agentTool(CheckKind.name, "report");
 const PULL_REQUEST = agentTool(CodeKind.name, "pull-request");
 const NOTHING_TO_DO = agentTool(CodeKind.name, "nothing-to-do");
 const ANSWERS = agentTool(ShipKind.name, "answers");
@@ -53,6 +56,15 @@ export default defineFacet((host, self) => {
 			hooks: [onlyThese(LOOK, STRANGER_REPORT)],
 			description: "Shows the change this session was started to review, and hands in the verdict.",
 			tools: [reportTool(STRANGER_REPORT, StrangersReport, held.ref), lookTool(held.ref)],
+		};
+	});
+	thingHarness(self, CheckKind, (things) => {
+		const held = things.at(-1);
+		if (held === undefined) return {};
+		return {
+			hooks: [namesHook(() => held.ref.names?.value ?? {}), onlyTools(CHECKED)],
+			description: "Hands in what the look before building found, which this session was started for.",
+			tools: [checkedTool(held.ref)],
 		};
 	});
 	thingHarness(self, CodeKind, (things) => {
@@ -80,6 +92,26 @@ export default defineFacet((host, self) => {
 		tools: () => [statusTool(), createTicket(), ...chatTools()],
 	});
 });
+
+/** Hands in what a check before building found. */
+function checkedTool(ref: Partial<Pick<Reference<typeof CheckKind.contract>, "handIn">>) {
+	return defineTool({
+		name: CHECKED,
+		description:
+			"Hands in what you found out about the wish you were given. Call it once, as your last step; a second call " +
+			"replaces the first. `verdict` is `go` unless you can show a reason for another. `differently` needs " +
+			"`instead`: the better way. `context`: what the builder should know and where it stands, at most ten lines. " +
+			"`could_not_read`: what you wanted to read and couldn't. The builder gets it, and with any verdict but `go` a " +
+			"person; nothing of it is posted.",
+		parameters: CheckReport,
+		structuredOutputSchema: obj({}),
+		direct: true,
+		execute: async (found, _api, context) => {
+			await granted(ref.handIn)(found, context);
+			return answered({});
+		},
+	});
+}
 
 /** Hands in a built pull request. */
 function pullRequestTool(ref: Partial<Pick<Reference<typeof CodeKind.contract>, "handIn">>) {

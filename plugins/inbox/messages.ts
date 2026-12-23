@@ -22,6 +22,8 @@ export const messages = inboxPlugin.messages({
 		failed: "Couldn't send your answer. Check the request and try again.",
 		// A card its agent closed because the person had answered in the chat.
 		chatAnswer: "Answered in the chat, not on this card. The agent noted:",
+		// A card its agent took back, and why.
+		takenBack: (why: string) => `Taken back: ${why}`,
 		// A settled question in the transcript: the link to the card that asked, and its words when they are not the
 		// person's own.
 		toCard: "Show the question",

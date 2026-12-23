@@ -24,6 +24,7 @@ import type { Problem, Read } from "./code-read.ts";
 import { changeWords, type ProviderName, providerNames } from "./code-words.ts";
 import { messages } from "./messages.ts";
 import { problemWords } from "./problem-words.ts";
+import { ChangeLink } from "./skill-set-link.tsx";
 import { TextChange } from "./text-change.tsx";
 
 export function ImportSheet({
@@ -145,6 +146,7 @@ function PlannedChange({
 				<Text className={styles.quiet}>{from === undefined ? to : t("fileFromTo", from, to)}</Text>
 			)}
 			{texts === undefined ? null : <TextChange from={texts.from} to={texts.to} what={what} />}
+			<ChangeLink change={change} />
 			<ErrorLine text={refused} />
 		</li>
 	);

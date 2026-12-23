@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.0.2]
+
+### Added
+
+- An agent takes a question back that became needless, and the card says why.
+
 ## [0.0.1]
 
 The first version, an alpha.

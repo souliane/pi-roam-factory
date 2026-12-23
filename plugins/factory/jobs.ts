@@ -19,7 +19,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import type { MachineId } from "@earendil-works/pi-roam/v1/environments";
 import { FactoryId } from "./contract.ts";
-import type { Task } from "./engine/shapes.ts";
+import type { Loop } from "./engine/shapes.ts";
 import { EngineFailure, KeptCheck, KeptRepositories } from "./engine-kept.ts";
 import { factoryPlugin } from "./plugin.ts";
 
@@ -39,11 +39,11 @@ type FirstTicked =
 /** One loop's tick in one repository. */
 export const Tick = factoryPlugin.job("tick", {
 	version: 2,
-	args: obj({ ...Place, loop: str<Task>(), byHand: bool() }),
+	args: obj({ ...Place, loop: str<Loop>(), byHand: bool() }),
 	result: Ticked,
 	accepts: {
 		1: {
-			args: (old: { factory: FactoryId; name: string; loop: Task; byHand: boolean }) => old,
+			args: (old: { factory: FactoryId; name: string; loop: Loop; byHand: boolean }) => old,
 			result: (old: FirstTicked) => (old.kind === "failed" ? old : { ...old, answer: JSON.stringify(old.answer) }),
 		},
 	},

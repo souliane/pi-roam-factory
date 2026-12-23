@@ -57,6 +57,7 @@ for (const [name, viewport] of [
 		await browser.wait(`document.querySelector("[data-todo-open]")?.textContent === "1 for you"`);
 		await browser.wait(`document.body.textContent.includes("It is on the list.")`);
 		await picture(browser, `todo-${name}-chat`);
+		assert.ok(Math.abs(Number(await browser.evaluate(APART))) <= 1, "on one line with the model's name");
 		await browser.click("[data-todo-open]");
 		await browser.wait(`document.querySelectorAll("[data-todo-item]").length === 4`);
 		await picture(browser, `todo-${name}-list`);
@@ -82,6 +83,15 @@ async function picture(browser: OpenedPage["browser"], name: string): Promise<vo
 		await browser.screenshot(join(SHOTS, `${name}-${scheme}.png`));
 	}
 }
+
+/** By how many pixels the button's middle stands lower than that of the model's name beside it. */
+const APART = `(() => {
+	const [button, name] = ["[data-todo-open]", "[data-providers-name]"].map((each) => {
+		const { top, height } = document.querySelector(each).getBoundingClientRect();
+		return top + height / 2;
+	});
+	return button - name;
+})()`;
 
 /** What sticks out of the list's page, and what is too small for a finger. */
 const FAULTS = `(() => {

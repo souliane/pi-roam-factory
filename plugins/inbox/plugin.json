@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "souliane.inbox",
-	"version": "0.0.1",
+	"version": "0.0.2",
 	"title": "Ask with choices",
 	"description": "A question card in the Inbox with radio buttons for the offered choices and a free-text box for any other answer, and the agent tools that ask it without holding the run, list what is open, and close a card the person answered in the chat.",
 	"icon": "how_to_vote",

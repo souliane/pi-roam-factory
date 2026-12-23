@@ -28,6 +28,9 @@ agents obey such orders now and then. So know what a loop can do:
 
 ## What is kept
 
+For files a run needs only while it works, such as pages it downloads, its session gets a folder of its own, and is told to
+use no other. It goes when the run ends.
+
 The last three results show on the line, the documents of the last ten runs stay. Sessions of older runs leave the
 lists, and are deleted after three days; the list's settings change that. When you delete the whole list, the sessions
 go at once and the documents stay.
@@ -39,3 +42,4 @@ renamed or moved.
 
 `contract.web.ts` has `LoopsAt`, which draws a place's loops on any page, and `useLoopsAt`, which reads and changes
 them. On the server, `LoopsAnywhere` (`contract.server.ts`) lists a place's loops and switches them all off.
+`contract.text.ts` says in words when a loop runs.

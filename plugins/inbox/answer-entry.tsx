@@ -46,6 +46,7 @@ export function InboxAnswerBody({ entry }: Pick<EntryRendererProps<InboxAnswerDa
 function Outcome({ status, text }: { readonly status: InboxAnswerData["status"]; readonly text: string }) {
 	const { t } = useMessages(messages);
 	if (status === "answered") return text;
+	if (status === "withdrawn") return t("takenBack", text);
 	return status === "settled" ? t("settled", text) : t(status);
 }
 

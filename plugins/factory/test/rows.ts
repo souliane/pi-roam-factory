@@ -75,6 +75,7 @@ export function factoryLine(change: Partial<FactoryLine> = {}): FactoryLine {
 		agents: 2,
 		tries: 2,
 		merge: "ask",
+		check: false,
 		label: "factory",
 		keepDays: 3,
 		privateWords: ["Initech"],

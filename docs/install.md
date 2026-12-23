@@ -11,6 +11,8 @@
 - **The [GitHub CLI](https://cli.github.com)** on that machine, signed in as the user the agents work as:
   `gh auth login`, then `gh auth setup-git` so that git can push. The factory acts on GitHub as that person, and keeps
   no token.
+- **[gitleaks](https://github.com/gitleaks/gitleaks#installing) 8.19 or newer** on that machine, if you can. It looks
+  for secrets before each push; without it only the best-known ones are found, and a warning says so.
 - **One or more GitHub repositories** you may write to, each with a workflow that runs its tests. Any language will do.
   [What helps the agents there](your-repository.md).
 
@@ -19,10 +21,12 @@
 In a terminal on the machine Pi Roam runs on:
 
 ```sh
-pi-roam plugin install git:github.com/souliane/pi-roam-factory@v0.0.1
+pi-roam plugin install git:github.com/souliane/pi-roam-factory@v0.0.2
 ```
 
-It shows what it found and asks first. Or press **Add plugin** on the Plugins page, and paste the part from `git:` on.
+It shows what it found and asks first. If it lists "requires souliane.loops (missing)" or "requires souliane.inbox
+(missing)", that is as it should be: both come along with it. Or press **Add plugin** on the Plugins page, and paste the
+part from `git:` on.
 
 The [other plugins of this repository](plugins.md) come with it. Factory needs two of them: Inbox, whose cards its
 agents ask you with, and Loops. The status line stands in the title bar of every page, and the to-do list below the

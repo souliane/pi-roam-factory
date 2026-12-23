@@ -6,10 +6,10 @@ import { HarnessPlugins, switchedTools, switchesTools } from "@earendil-works/pi
 import { ASK_SWITCHES, QuestionsKind } from "./contract.ts";
 import { askRule } from "./inbox-rule.ts";
 import { inboxPlugin } from "./plugin.ts";
-import { askTool, openTool, settleTool, TOOLS_DESCRIPTION, TOOLS_INSTRUCTIONS } from "./tools.ts";
+import { questionTools, TOOLS_DESCRIPTION, TOOLS_INSTRUCTIONS } from "./tools.ts";
 
 export default defineFacet((host, self) => {
-	switchedTools(self, QuestionsKind, [askTool(), openTool(), settleTool()]);
+	switchedTools(self, QuestionsKind, questionTools());
 	switchesTools(self, QuestionsKind, {
 		description: TOOLS_DESCRIPTION,
 		instructions: TOOLS_INSTRUCTIONS,

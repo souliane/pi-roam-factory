@@ -4,6 +4,7 @@
 import { type Ctx, NO_WORKSPACE, type PiRoamPrincipal, type SessionId } from "@earendil-works/pi-roam/v1";
 import { type MachineId, ThisDevice } from "@earendil-works/pi-roam/v1/environments";
 import { makeThing, OneThing, raiseAsServer, type ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
+import type { MachineKeep } from "@earendil-works/pi-roam/v1/server/environments";
 import { nearestDefaults } from "@earendil-works/pi-roam/v1/server/sessions";
 import { fenced, isClosed, letDown } from "../shared/fence/close.ts";
 import { giveName, makeSession, tell } from "../shared/session.ts";
@@ -12,6 +13,7 @@ import { briefOf, type Earlier } from "./brief.ts";
 import { LoopNews } from "./contract.ts";
 import { loopsPlugin } from "./plugin.ts";
 import { ResultKind } from "./result.ts";
+import { dropFolder, makeFolder } from "./run-folder.ts";
 import type { LoopLine, RunLine } from "./tables.ts";
 
 /** Who speaks to the sessions. */
@@ -32,6 +34,7 @@ export type Asked = {
 export type Desk = WatchDesk & {
 	/** `undefined`: its loop is gone. */
 	readonly read: (ctx: Ctx<PiRoamPrincipal>) => Promise<Asked | undefined>;
+	readonly machines: () => MachineKeep;
 	readonly made: (session: SessionId, machine: MachineId, ctx: Ctx<PiRoamPrincipal>) => Promise<unknown>;
 };
 
@@ -53,8 +56,12 @@ export async function runLoop(host: ServerRuntime["host"], desk: Desk, ctx: Ctx<
 	if (await desk.halted(ctx)) return "stopped";
 	await fenced({ workspace: run.workspace, session, person: run.person, machine }, ctx);
 	await giveResultThing(run, session, ctx);
-	await tell(session, briefOf(loop.instruction, earlier), run.run, LOOPS, ctx);
-	return followed(host, desk, { session, run: run.run, minutes: WORK_MINUTES, from: LOOPS }, ctx);
+	const at = { workspace: run.workspace, session, machine };
+	const folder = await makeFolder(desk.machines(), at, ctx);
+	await tell(session, briefOf(loop.instruction, earlier, folder), run.run, LOOPS, ctx);
+	const ended = await followed(host, desk, { session, run: run.run, minutes: WORK_MINUTES, from: LOOPS }, ctx);
+	await dropFolder(desk.machines(), at, ctx);
+	return ended;
 }
 
 /** The machine a session works on that was given none: as the session's own make chooses it. */

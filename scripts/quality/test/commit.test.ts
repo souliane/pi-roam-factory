@@ -1,6 +1,11 @@
 // What a commit must say, and what a change that weakens a check has to explain.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
 import { changedFiles, subjectFault, withoutReason } from "../commit.ts";
 
 const SILENCED = `diff --git a/plugins/x/a.ts b/plugins/x/a.ts
@@ -44,6 +49,45 @@ describe("the subject of a commit", () => {
 	for (const subject of ["Engine: say why", "fix:say why", "fix: ", `fix: ${"a".repeat(101)}`, ""])
 		it(`may not be "${subject.slice(0, 20)}"`, () =>
 			assert.match(subjectFault(subject) ?? "", /Conventional Commit/));
+});
+
+it("the message in a file is judged with what is staged, as the hook hands it over", (t) => {
+	// A repository of its own: this one may lie here without git, and anything may be staged in it.
+	const folder = mkdtempSync(join(tmpdir(), "factory-message-"));
+	t.after(() => rmSync(folder, { recursive: true, force: true }));
+	const env = {
+		...process.env,
+		GIT_DIR: join(folder, ".git"),
+		GIT_WORK_TREE: folder,
+		GIT_AUTHOR_NAME: "a",
+		GIT_AUTHOR_EMAIL: "a@b",
+		GIT_COMMITTER_NAME: "a",
+		GIT_COMMITTER_EMAIL: "a@b",
+	};
+	const git = (...args: readonly string[]) => {
+		const { status, stderr } = spawnSync("git", args, { cwd: folder, env, encoding: "utf8" });
+		assert.equal(status, 0, stderr);
+	};
+	const stage = (scripts: object) => {
+		writeFileSync(join(folder, "package.json"), `${JSON.stringify({ scripts }, null, "\t")}\n`);
+		git("add", "package.json");
+	};
+	const program = fileURLToPath(new URL("../commit.ts", import.meta.url));
+	const judged = (message: string) => {
+		const file = join(folder, "message");
+		writeFileSync(file, message);
+		return spawnSync("node", [program, "message", file], { env, encoding: "utf8" }).stderr.split("\n")[0];
+	};
+	git("init", "--quiet");
+	stage({ test: "node --test" });
+	git("commit", "--quiet", "-m", "one");
+
+	stage({ test: "node --test", shapes: "node test/shapes.ts" });
+	assert.equal(judged("test: shapes"), "");
+	assert.match(judged("Shapes") ?? "", /^"Shapes" is no Conventional Commit/);
+	stage({ test: "true" });
+	assert.equal(judged("test: shapes"), "It changes the settings of the checks in package.json.");
+	assert.equal(judged("Merge main into gift-cards"), "");
 });
 
 describe("a change that weakens a check", () => {

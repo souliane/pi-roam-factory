@@ -11,6 +11,7 @@ import { FactoryPlace } from "../place.ts";
 import * as question from "../question.ts";
 import * as reports from "../reports.ts";
 import * as scores from "../score-tables.ts";
+import { SessionSkills, SkillFits, SkillLook, SkillSets, SkillWaits } from "../skill-tables.ts";
 import { StepRows } from "../step-store.ts";
 import { StrangerReviewKind } from "../stranger-review.ts";
 import * as tables from "../tables.ts";
@@ -28,7 +29,19 @@ export const shapes = () =>
 		scores,
 		tables,
 		codeTables,
-		{ CodeQuestion, SettingsCopies, Pictures, StepRows, StrangerReviewKind, FactoryPlace },
+		{
+			CodeQuestion,
+			SettingsCopies,
+			SkillSets,
+			SkillFits,
+			SkillLook,
+			SessionSkills,
+			SkillWaits,
+			Pictures,
+			StepRows,
+			StrangerReviewKind,
+			FactoryPlace,
+		},
 	]);
 export const recorded = () => recordedIn(FILE);
 

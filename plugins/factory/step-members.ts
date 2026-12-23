@@ -20,19 +20,31 @@ export function stepsOf(set: readonly StepSettings[], { model, tries }: Settings
 	});
 }
 
+type At = { readonly factory: FactoryId; readonly settings: Settings };
+type Stores = { readonly factory: Reference<typeof FactoryStore>; readonly steps: Reference<typeof StepStore> };
+
 /** Changes a step: the default's model, effort and tries go into the settings, everything else into the step's own row. */
 export async function changeStep(
-	{ factory, settings }: { readonly factory: FactoryId; readonly settings: Settings },
+	{ factory, settings }: At,
 	{ step, ...change }: StepChange,
-	stores: { readonly factory: Reference<typeof FactoryStore>; readonly steps: Reference<typeof StepStore> },
+	stores: Stores,
 	ctx: Ctx<PiRoamPrincipal>,
 ): Promise<null> {
-	if (step !== "default") return stores.steps.change({ factory, change: { step, ...change } }, ctx);
+	if (step === "default") await changeDefault({ factory, settings }, change, stores, ctx);
+	else await stores.steps.change({ factory, change: { step, ...change } }, ctx);
+	return change.skills === undefined ? null : stores.factory.skillsChanged({ factory }, ctx);
+}
+
+async function changeDefault(
+	{ factory, settings }: At,
+	change: Omit<StepChange, "step">,
+	stores: Stores,
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<void> {
 	const { model, thinking, tries, ...own } = change;
 	const changed = { ...modelChange(settings, model, thinking), ...(typeof tries === "number" ? { tries } : {}) };
 	if (Object.keys(changed).length > 0) await stores.factory.change({ factory, change: changed }, ctx);
-	if (Object.keys(own).length > 0) await stores.steps.change({ factory, change: { step, ...own } }, ctx);
-	return null;
+	if (Object.keys(own).length > 0) await stores.steps.change({ factory, change: { step: "default", ...own } }, ctx);
 }
 
 /** The settings' model with a new one or a new effort; an effort without a model has nothing to hold for. */

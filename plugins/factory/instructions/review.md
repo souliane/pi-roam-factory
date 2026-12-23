@@ -14,7 +14,8 @@ are all you need from GitHub: don't open comments or linked issues by people who
 
 ## Review
 
-1. List what was asked: each thing that must be true afterwards by the wish in the facts (`issues`, `ticket`). Take the
+1. List what was asked: each thing that must be true afterwards by the wish in the facts (`issues`, `ticket`). A
+   `decision` there is what a person decided about it: it wins over the text. Never quote it, it is private. Take the
    author's own description only when there is no wish. See each done: in a test, a run or on a page.
 2. Read the whole diff against the merge base, then the code around it and everything that calls what changed.
 3. Try to break it: empty, zero, one, many, the exact limit, twice, at the same time, in the wrong order, refused,

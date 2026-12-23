@@ -30,6 +30,7 @@ export const SETTINGS: Settings = {
 	agents: 2,
 	tries: 2,
 	merge: "ask",
+	check: false,
 	label: "factory",
 	keepDays: 3,
 	privateWords: [],
@@ -121,6 +122,7 @@ export function ticket(over: Partial<Ticket> = {}): Ticket {
 		createdAt: ago(90),
 		by: "Ada",
 		repositories: ["acme/shop", "acme/search", "acme/emails"],
+		asItIs: false,
 		...over,
 	};
 }

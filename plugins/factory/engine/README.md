@@ -1,8 +1,9 @@
 # The engine
 
 This is the part of the factory that decides. It reads a repository on GitHub, works out what should happen next, and does
-what no agent should do: it posts reviews and merges. What people see and the sessions agents work in belong to the rest
-of the plugin.
+what no agent should do: it posts reviews and merges. It is also the only part that starts programs on the factory's
+machine, so what reads or writes there and on GitHub for the settings, the skills and the chats lies here, too. What people
+see and the sessions agents work in belong to the rest of the plugin.
 
 - One call, `tick(run, input)`, for one repository and one loop. It keeps nothing: the plugin stores what comes back and
   gives it again at the next tick.
@@ -29,15 +30,41 @@ of the plugin.
 | `words.ts`, `cards.ts` | The sentences on the Board, and the questions people are asked. |
 | `identity.ts` | What a piece of work is called: key, kind, branch. |
 | `facts.ts` | What a session is told about its work. |
+| `groundwork.ts` | What is found out and decided about a wish before anyone builds it. |
 | `privacy.ts`, `push-guard.ts` | What must never get onto GitHub. |
 | `visible.ts`, `pictures.ts` | What people see of a change, and the pictures of it on GitHub. |
 | `weakened.ts` | What a change makes weaker about its own checks. |
 | `red-main.ts` | The default branch when its checks fail. |
 | `own-names.ts` | What keeps two sessions apart, and the end of what they left running. On a Mac nothing is ended: no program there tells its environment. |
-| `replies.ts` | Posts what a repair answers to findings. |
+| `replies.ts` | Posts what a repair answers to findings, and the new text of a pull request. |
+| `description.ts` | When the text of a pull request that the factory opened is replaced. |
+| `cancelled.ts` | Runs a check once more that was only cancelled. |
 | `cleanup.ts` | What happens to the folders and branches of finished work. |
 | `marks.ts` | The hidden comments that find a posted review again. |
 | `check.ts`, `repositories.ts` | Is everything there for a repository, and which ones are there? |
+| `agents-user.ts` | What the user the agents work as may do on the machine besides. |
+
+What it stands on, for the machine and for GitHub:
+
+| File | What is in it |
+|:--|:--|
+| `run.ts`, `gh.ts` | The one way to start a program, and the one place that starts `gh` and `git`. |
+| `questions.ts`, `answer.ts` | The questions to GitHub as they are sent, and its answers, where a missing field is an error. |
+| `github.ts`, `pull.ts`, `people.ts` | What is read from GitHub, one pull request out of it, and who may write. |
+| `worktree.ts`, `guard.ts` | The clone with a folder for each piece of work, and the git hooks that refuse a push there. |
+| `provision.ts` | Runs a repository's own `.factory/setup` and `.factory/teardown`. |
+| `trouble.ts`, `time.ts` | An error a person can read, and how long a day is. |
+
+What decides nothing, and works for other parts of the plugin:
+
+| File | What is in it |
+|:--|:--|
+| `code-repository.ts` | Reads a factory's settings from a repository, and proposes others there. |
+| `settings-copy.ts` | The copy of the settings beside the clones. |
+| `read-work.ts` | An issue or a pull request as an agent in a chat reads it. |
+| `skill-set.ts`, `skill-head.ts` | A set of skills as a git repository, and the head of a skill's file. |
+| `skill-needs.ts`, `skills-for.ts` | Which skills a session gets, and why each. |
+| `flow-text.ts`, `write-flow.ts`, `flow.generated.ts` | The table below as text, as a picture and as data for the page. |
 
 ## The table
 
@@ -56,7 +83,14 @@ stateDiagram-v2
   found --> stuck: it is the repair of main and nobody was asked
   found --> proposed: its pull is open
   found --> asked: an outsider wrote it and few are asked about
-  found --> building: an agent may start
+  found --> checking: it is to be checked and an agent may start
+  found --> building: it needs no check and an agent may start
+  checking --> stuck: a person stopped it / the session ended / GitHub or git refused
+  checking --> found: its text changed / the check says go / tries are left
+  checking --> asked_to_build: the check doubts
+  asked_to_build --> found: its text changed / a person says yes / a person wants it as written
+  asked_to_build --> proposed: its pull is open
+  asked_to_build --> declined: a person says no
   asked --> found: what was shown changed / a person says yes
   asked --> declined: a person says no
   building --> proposed: its pull is open / a pull request was handed in
@@ -73,14 +107,26 @@ stateDiagram-v2
 
 | From | When | Only if | To | And |
 |:--|:--|:--|:--|:--|
-| found, asked, building, proposed, stuck, declined | closed or taken back | its pull was merged | merged |  |
-| found, asked, building, proposed, stuck, declined | closed or taken back |  | closed |  |
+| found, asked, checking, asked-to-build, building, proposed, stuck, declined | closed or taken back | its pull was merged | merged |  |
+| found, asked, checking, asked-to-build, building, proposed, stuck, declined | closed or taken back |  | closed |  |
 | closed | seen open | it is an issue again | found | count from zero |
 | merged | seen open | it was reopened after the merge | found | count from zero |
 | found | Coding is due | it is the repair of main and nobody was asked | stuck | ask a person |
 | found | Coding is due | its pull is open | proposed |  |
 | found | Coding is due | an outsider wrote it and few are asked about | asked | ask a person |
-| found | Coding is due | an agent may start | building | start a session |
+| found | Coding is due | it is to be checked and an agent may start | checking | start a session |
+| found | Coding is due | it needs no check and an agent may start | building | start a session |
+| checking | the session ended | a person stopped it | stuck | ask a person |
+| checking | the session ended | its text changed | found | count from zero |
+| checking | the session ended | the check says go | found | count from zero |
+| checking | the session ended | the check doubts | asked-to-build | ask a person |
+| checking | the session ended | tries are left | found | count a try |
+| checking | the session ended |  | stuck | count a try, ask a person |
+| asked-to-build | seen open | its text changed | found | count from zero |
+| asked-to-build | seen open | its pull is open | proposed | count from zero |
+| asked-to-build | a person says yes |  | found | count from zero |
+| asked-to-build | a person wants it as written |  | found | count from zero |
+| asked-to-build | a person says no |  | declined |  |
 | asked | seen open | what was shown changed | found |  |
 | asked | a person says yes |  | found |  |
 | asked | a person says no |  | declined |  |
@@ -92,7 +138,7 @@ stateDiagram-v2
 | building | the session ended | an issue needs nothing | stuck | ask a person |
 | building | the session ended | tries are left | found | count a try |
 | building | the session ended |  | stuck | count a try, ask a person |
-| building, proposed | GitHub or git refused |  | stuck | ask a person |
+| checking, building, proposed | GitHub or git refused |  | stuck | ask a person |
 | proposed | seen open | its pull was merged | merged |  |
 | proposed | seen open | its pull is gone | stuck | ask a person |
 | stuck | seen open | its pull is open | proposed | count from zero |
@@ -198,11 +244,16 @@ stateDiagram-v2
 - **An outsider** is anybody whose account can't write to the repository, every bot, and a deleted account. A yes holds for
   the text and the commit that were shown; a change asks again. Comments of outsiders reach no agent, but an open one
   holds back the merge. Nothing of an outsider's change is run in its review, and it is never merged by the factory.
+- **A look before building**, where the setting is on: a short session looks whether the wish still makes sense, in a folder
+  of its own whose pushes are refused. Without doubts the building starts at once; with doubts a card asks, and
+  what a person answers there wins over the text, for the builder and the reviewer. It holds for exactly the text that was
+  read. One about an outsider's wish hears of no ticket.
 - **A verdict** counts only from a run the plugin recorded as a review of exactly this head. The hidden mark in a posted
   review only keeps it from being posted twice.
 - **A review** starts when the checks of a commit are green or there are none, one at a time for a pull request. A pass
   counts only with everything asked for done, and with a test that fails without the change or a reason why there is none.
-- **A merge** names the head that was reviewed, so GitHub refuses it when somebody has pushed since.
+- **A merge** names the head that was reviewed, so GitHub refuses it when somebody has pushed since. In the repository that
+  holds the factory's settings every merge is asked for, since what is merged there tells the agents what to do.
 - **No checks** on a head is not green: it always asks.
 - **Clean-up:** finished work loses its folders and its local branch at once, and after a merge its `factory/…` branch on
   GitHub, if nobody pushed to it since. What is not on GitHub is kept for the days in the settings. What is still there

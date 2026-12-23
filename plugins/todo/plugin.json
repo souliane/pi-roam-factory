@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "souliane.todo",
-	"version": "0.0.1",
+	"version": "0.0.2",
 	"title": "To-do list",
 	"description": "A list in a session or a place that the agent who hands out the work keeps, and that people see beside the chat, change and add to: what is at work, what waits for whom, what comes next.",
 	"icon": "task_alt",

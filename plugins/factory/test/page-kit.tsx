@@ -31,6 +31,7 @@ import type { ReactNode } from "react";
 import { LoopsKind, type Loop as OwnLoop } from "../../loops/contract.ts";
 import loopsWeb from "../../loops/web.tsx";
 import { StatusParts } from "../../status/contract.web.ts";
+import type { FitsCode } from "../code-skills.ts";
 import type { CodeSource } from "../code-sync.ts";
 import {
 	type Catalog,
@@ -49,7 +50,8 @@ import { Factories, FactoryApp } from "../factories.ts";
 import { figuresOf } from "../figures.ts";
 import { messages } from "../messages.ts";
 import { FactoryPlace } from "../place.ts";
-import { StepHistory, type TakenStep } from "../step-history.ts";
+import type { SkillSet } from "../skill-sync.ts";
+import { type GivenTo, StepHistory, type TakenStep } from "../step-history.ts";
 import { stepsOf } from "../step-members.ts";
 import type { StepSettings } from "../steps.ts";
 import { FactoryView } from "../view-route.ts";
@@ -82,6 +84,8 @@ export type State = {
 	code: CodeSource | null;
 	copy: SettingsCopy;
 	before: FromBefore | null;
+	skillSets: SkillSet[];
+	skillFits: FitsCode[];
 };
 
 /** A factory of one repository with every loop on and nothing on the Board. */
@@ -100,6 +104,8 @@ export function state(over: Partial<State> = {}): State {
 		code: null,
 		copy: { writtenAt: null, failure: null },
 		before: null,
+		skillSets: [],
+		skillFits: [],
 		...over,
 	};
 }
@@ -131,6 +137,8 @@ type Options = {
 	readonly commandMenu?: boolean;
 	/** The steps every line on the Board took. */
 	readonly taken?: readonly TakenStep[];
+	/** The skills its agents had. */
+	readonly given?: readonly GivenTo[];
 	/** Which calls are refused: every one, or those it says, told how many calls went before. */
 	readonly refuse?: true | ((call: StandInCall, before: number) => boolean);
 	/** What a refusal says to the person. */
@@ -191,6 +199,7 @@ export async function shown(now: State, options: Options = {}): Promise<Shown> {
 		own,
 		ownPlace = false,
 		taken = [],
+		given = [],
 	} = options;
 	const { factories = [{ thing: THING, name: "Factory", board: now.board }] } = options;
 	const loopTicks = ticks.filter((tick) => ["read", "switch", "configure"].includes(tick));
@@ -255,6 +264,8 @@ export async function shown(now: State, options: Options = {}): Promise<Shown> {
 					code: () => standInValue(now.code).watch(self),
 					copy: () => standInValue(now.copy).watch(self),
 					before: () => standInValue(now.before).watch(self),
+					skillSets: () => standInValue(now.skillSets).watch(self),
+					skillFits: () => standInValue(now.skillFits).watch(self),
 					steps: () => standInValue(now.steps).watch(self),
 					figures: () => standInValue(now.figures ?? figuresOf(boardOf(thing), [])).watch(self),
 					tickets: () => tickets.list(self, "tickets").value,
@@ -284,7 +295,7 @@ export async function shown(now: State, options: Options = {}): Promise<Shown> {
 				),
 				{
 					serve: (host) =>
-						host.serve(StepHistory, () => ({ steps: constant([...taken]) }), {
+						host.serve(StepHistory, () => ({ steps: constant([...taken]), given: constant([...given]) }), {
 							admit: () => constant(allow({})),
 						}),
 				},

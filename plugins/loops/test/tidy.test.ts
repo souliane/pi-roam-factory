@@ -104,6 +104,11 @@ describe("a session's first message", () => {
 	});
 });
 
+it("a session is told where its files go, when there is a place", () => {
+	assert.match(briefOf("Read.", [], "/data/run"), /go into `\/data\/run` and nowhere else/);
+	assert.doesNotMatch(briefOf("Read.", []), /tmp/);
+});
+
 describe("whether a person wrote in a session", () => {
 	const agents = { id: 7, kind: "pi.assistant" };
 	type Read = Parameters<typeof hasPersons>[0];

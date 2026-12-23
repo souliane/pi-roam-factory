@@ -115,8 +115,14 @@ button.text,
 	font: var(--semantic-typography-ui-secondary);
 }
 
+/* The row below the message field stands on one baseline: the words', not the icon's lower edge. */
 .count {
+	align-items: baseline;
 	font: var(--semantic-typography-ui-secondary);
+}
+
+.count > svg {
+	align-self: center;
 }
 
 /* A phone's view has no room of its own around it. */

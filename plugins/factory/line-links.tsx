@@ -95,7 +95,8 @@ function useLineLinks({ item: { url, building, review, state }, name }: Named): 
 
 function orderIn(state: WorkItem["state"]) {
 	if (state === "reviewing") return ["review", "page", "change", "built"] as const;
-	if (state === "building" || state === "fixing") return ["built", "page", "change", "review"] as const;
+	if (state === "checking" || state === "building" || state === "fixing")
+		return ["built", "page", "change", "review"] as const;
 	return ["change", "page", "review", "built"] as const;
 }
 

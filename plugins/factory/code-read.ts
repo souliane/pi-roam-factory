@@ -6,6 +6,7 @@ import { faultsOf, isFields, type Path, type Wanted } from "./check-shape.ts";
 import { type Code, FactoryFile, FORMAT, type LoopCode, type OwnLoopCode, VERSION } from "./code.ts";
 import { namesTwice } from "./code-difference.ts";
 import { type CodeFile, FACTORY_FILE, type Layout, TEXTS, textKey } from "./code-files.ts";
+import type { FitsCode, SetCode } from "./code-skills.ts";
 import { Instruction } from "./contract.ts";
 import { lineOfError, linesOf } from "./json-lines.ts";
 
@@ -80,7 +81,9 @@ function pathsIn({ loops = {}, ownLoops = [] }: Left): ReadonlyMap<string, strin
 }
 
 /** What is left of `factory.json`: a place in a list whose entry was taken out stays empty, so the others keep theirs. */
-type Left = Omit<FactoryFile, "ownLoops" | "repositories"> & {
+type Left = Omit<FactoryFile, "ownLoops" | "repositories" | "skillSets" | "skillFits"> & {
+	readonly skillSets?: readonly (SetCode | undefined)[];
+	readonly skillFits?: readonly (FitsCode | undefined)[];
 	readonly ownLoops?: readonly (NonNullable<FactoryFile["ownLoops"]>[number] | undefined)[];
 	readonly repositories?: readonly (string | undefined)[];
 };
@@ -95,9 +98,13 @@ function sound(value: unknown): Left {
 	return paths.length === 0 ? (value as Left) : sound(paths.reduce(without, value));
 }
 
+/** What is one thing in these parts is taken or left whole. */
+const WHOLE: ReadonlySet<string> = new Set(["settings", "repositories", "skillSets", "skillFits"]);
+
 /** The way to the field of a setting or a loop that `path` leads to or into. */
 function fieldOf(path: Path): Path {
-	return path.slice(0, path[0] === "settings" || path[0] === "repositories" ? 2 : 3);
+	const [part] = path;
+	return path.slice(0, typeof part === "string" && WHOLE.has(part) ? 2 : 3);
 }
 
 /** `paths` once each, without those inside another one. */
@@ -140,12 +147,18 @@ function withTexts(file: Left, files: readonly CodeFile[], at: At): Pick<Read, "
 			...(file.steps === undefined ? {} : { steps: file.steps }),
 			loops: loops.found,
 			...(own === undefined ? {} : { ownLoops: own.found }),
-			...(file.repositories === undefined
-				? {}
-				: { repositories: file.repositories.filter((name) => name !== undefined) }),
+			// A list the file doesn't have stays left out.
+			...(file.repositories === undefined ? {} : { repositories: filled(file.repositories) }),
+			...(file.skillSets === undefined ? {} : { skillSets: filled(file.skillSets) }),
+			...(file.skillFits === undefined ? {} : { skillFits: filled(file.skillFits) }),
 		},
 		problems: [...loops.problems, ...(own?.problems ?? []), ...unused],
 	};
+}
+
+/** A list without its empty places. */
+function filled<T>(list: readonly (T | undefined)[]): readonly T[] {
+	return list.filter((each): each is T & {} => each !== undefined);
 }
 
 type Found<T> = { readonly found: T; readonly problems: readonly Problem[] };

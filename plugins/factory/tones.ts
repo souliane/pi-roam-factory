@@ -14,6 +14,8 @@ export const LANE_TONES: Readonly<Record<Lane, Tone>> = {
 export const STATE_TONES: Readonly<Record<WorkState, Tone>> = {
 	found: "waiting",
 	asked: "you",
+	checking: "working",
+	"asked-to-build": "you",
 	building: "working",
 	proposed: "waiting",
 	reviewing: "reviewing",

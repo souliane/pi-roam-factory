@@ -58,3 +58,11 @@ it("tells every step it took, the newest first, and marks the row of the table",
 	assert.equal(marked.length, 1);
 	assert.match(marked[0]!.textContent, /Reviewing.*It went this way/);
 });
+
+it("says since when a line is where it is, if no step of it is known", async () => {
+	on = await shown(state({ board: [item(12, "found", { since: ago(480) })] }), { taken: [] });
+	await press("More about acme/shop #12");
+	await on.page.user.click(await on.page.screen.findByRole("menuitem", { name: "Its steps: acme/shop #12" }));
+	await on.page.screen.findByText("It came to this step 8 hours ago.");
+	assert.ok(on.page.screen.queryByText("What happened so far") === null);
+});

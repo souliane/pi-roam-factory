@@ -36,9 +36,14 @@ export type Asking = { readonly ask: HandleOf<typeof CodeAsk>; readonly unask: H
 export type ToAsk = Omit<CodeAskedLine, "question" | "request">;
 
 /** The open questions of a factory. */
-export function askedOf({ asked }: CodeParts, tx: Tx, factory: FactoryId): Promise<CodeAskedLine[]> {
+export async function askedOf({ asked }: CodeParts, tx: Tx, factory: FactoryId): Promise<CodeAskedLine[]> {
 	const mine = query(CodeAsked).where((row) => eq(row.factory, factory));
-	return all(tx.rows(asked, mine));
+	return (await all(tx.rows(asked, mine))).filter((row) => !isDropped(row));
+}
+
+/** Whether nobody wants the answer any more: its row only waits for its job, which may have made the card already. */
+function isDropped({ changes }: CodeAskedLine): boolean {
+	return changes.length === 0;
 }
 
 /** Has `wanted` asked, in place of the question of its kind that is open; one about the same changes stays. */
@@ -66,10 +71,13 @@ function put({ asked }: CodeParts, job: Asking["ask"], tx: Tx, row: ToAsk): void
 	tx.start(job, { question }, { key: question });
 }
 
-/** The row goes now, its card in a job; one without a card yet is seen by its own job. */
+/** The row goes now, its card in a job. Whether one without a known card has none only its own job finds out. */
 function drop({ asked }: CodeParts, jobs: Asking, tx: Tx, { question, request, person }: CodeAskedLine): void {
-	tx.delete(asked, { question });
-	if (request !== NO_REQUEST) tx.start(jobs.unask, { request, person }, { key: request });
+	if (request === NO_REQUEST) tx.update(asked, { question }, { changes: [] });
+	else {
+		tx.delete(asked, { question });
+		tx.start(jobs.unask, { request, person }, { key: request });
+	}
 }
 
 /** The job that takes a card back. */
@@ -101,6 +109,7 @@ export function askJob(parts: CodeParts) {
 			const row = await tx.get(asked, { question });
 			if (row === undefined) return;
 			tx.delete(asked, { question });
+			if (isDropped(row)) return;
 			// Nobody answered: that is no answer, so it is asked again, on a new card.
 			if (outcome.kind === "failed" || outcome.result.took === null) put(parts, job, tx, row);
 			else if (row.about === "repository") await answered(parts, tx, row.factory, outcome.result);
@@ -140,12 +149,13 @@ async function askedOnce(parts: CodeParts, question: string, ctx: Ctx<PiRoamPrin
 	if (row === undefined) return nothing;
 	const request = await ask(row, ctx);
 	const isAsked = await self.tx(async (tx) => {
-		if ((await tx.get(asked, { question })) === undefined) return false;
+		const now = await tx.get(asked, { question });
+		if (now === undefined || isDropped(now)) return false;
 		tx.update(asked, { question }, { request });
 		return true;
 	}, ctx);
 	if (!isAsked) {
-		// Dropped before its card was known: the card goes too.
+		// Dropped before its card was known, maybe before the server was started anew: the card goes too.
 		await withdraw(reach.host(), row.person, request, ctx);
 		return nothing;
 	}

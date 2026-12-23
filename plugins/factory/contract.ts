@@ -39,6 +39,7 @@ import { messages } from "./messages.ts";
 import { pictureMethods, SeenPages } from "./pictures.ts";
 import { factoryPlugin } from "./plugin.ts";
 import { RepositoryName } from "./repository-name.ts";
+import { skillMethods, skillState } from "./skill-sync.ts";
 import { stepMethods, stepState } from "./steps.ts";
 
 // The plugin's message catalog, for translations (`translations`).
@@ -88,6 +89,8 @@ export const Settings = obj({
 	/** How often one piece of work is tried before the factory says it is stuck. */
 	tries: Tries,
 	merge: MergeRule,
+	/** Whether an agent looks at a wish before one builds it: is it still needed, is there a better way. */
+	check: bool(),
 	/** The label of the issues the factory builds. */
 	label: Label,
 	/** How many days the sessions of finished work are kept before they are deleted for good; 0: not at all. */
@@ -108,6 +111,7 @@ export const SettingsChange = obj({
 	agents: opt(AgentCount),
 	tries: opt(Tries),
 	merge: opt(MergeRule),
+	check: opt(bool()),
 	label: opt(Label),
 	keepDays: opt(KeepDays),
 	privateWords: opt(PrivateWords),
@@ -209,6 +213,7 @@ export const Ticket = obj({
 	/** Who wrote it: a person's or a session's name. */
 	by: str(),
 	repositories: arr(RepositoryName),
+	asItIs: bool(),
 });
 
 /** A ticket (see `Ticket`). */
@@ -223,7 +228,11 @@ export const NEW_TICKET = {
 };
 
 /** What a new ticket says. */
-export const NewTicket = obj(NEW_TICKET);
+export const NewTicket = obj({
+	...NEW_TICKET,
+	/** Built as it is, without a look at it first (`Settings.check`). Only the page offers it. */
+	asItIs: opt(bool()),
+});
 
 /** What a new ticket says (see `NewTicket`). */
 export type NewTicket = Static<typeof NewTicket>;
@@ -243,6 +252,8 @@ export type Lane = (typeof LANES)[number];
 const LANE_OF: Record<WorkState, Lane> = {
 	found: "github",
 	asked: "you",
+	checking: "working",
+	"asked-to-build": "you",
 	building: "working",
 	proposed: "github",
 	reviewing: "working",
@@ -259,7 +270,8 @@ const LANE_OF: Record<WorkState, Lane> = {
 
 /** The Board's column of a piece of work: its state's, unless its session waits. */
 export function laneOf({ state, waits }: Pick<WorkItem, "state" | "waits">): Lane {
-	if (waits === "answer") return "you";
+	// A skill that is missing is for a person to put right.
+	if (waits === "answer" || waits === "skills") return "you";
 	return waits === null ? LANE_OF[state] : "github";
 }
 
@@ -271,9 +283,9 @@ export type Pause = Static<typeof Pause>;
 
 /**
  * What a piece of work's session waits for: a free place among the agents, its loop to be switched on, the machine to
- * have room, or a person's answer in the session (its own question, not one of `WorkItem.request`); `null`: nothing.
+ * have room, a skill it has to read, or a person's answer in the session (its own question, not one of `WorkItem.request`); `null`: nothing.
  */
-export const Waits = union([oneOf("place", "off", "busy", "setup", "answer"), nul()]);
+export const Waits = union([oneOf("place", "off", "busy", "setup", "skills", "answer"), nul()]);
 
 /** One line of the Board: an issue, a pull request, or a ticket's work in one repository. */
 export const WorkItem = obj({
@@ -296,7 +308,7 @@ export const WorkItem = obj({
 	/** Why it is where it is, one plain sentence; may be empty. */
 	note: str(),
 	waits: Waits,
-	/** While it waits for the machine: how full that is, in words with the figure; else `null`. */
+	/** While it waits for the machine how full that is, for a skill why that can't be loaded, in words; else `null`. */
 	busy: union([str(), nul()]),
 	/** What finished work left behind that is still to go, or that can't go, one plain sentence; `null`: nothing. */
 	leftovers: union([str(), nul()]),
@@ -357,7 +369,7 @@ export type FactorySummary = Static<typeof FactorySummary.schema>;
 
 /** The factory: its repositories, the loops that work on them, its tickets and its board. A new one has every loop off. */
 export const FactoryKind = factoryPlugin.thing("factory", {
-	version: 7,
+	version: 9,
 	make: { atLeast: editor, for: "people" },
 	input: NewFactory,
 	summary: FactorySummary,
@@ -383,6 +395,7 @@ export const FactoryKind = factoryPlugin.thing("factory", {
 		...stepState,
 		...codeState,
 		...copyState,
+		...skillState,
 	},
 	methods: {
 		/** Switches the loops on that the preset names, and every other one off. */
@@ -418,6 +431,7 @@ export const FactoryKind = factoryPlugin.thing("factory", {
 		...stepMethods,
 		...codeMethods,
 		...copyMethods,
+		...skillMethods,
 		...pictureMethods,
 	},
 	ticks: {
@@ -437,6 +451,8 @@ export const FactoryKind = factoryPlugin.thing("factory", {
 				"steps",
 				"code",
 				"copy",
+				"skillSets",
+				"skillFits",
 				"figures",
 				"picture",
 			],
@@ -470,6 +486,12 @@ export const FactoryKind = factoryPlugin.thing("factory", {
 				"proposeCode",
 				"before",
 				"leaveBefore",
+				"addSkillSet",
+				"removeSkillSet",
+				"lookAtSkillSet",
+				"takeNewerSkills",
+				"changeSkillFits",
+				"orderSkillSets",
 			],
 			atLeast: editor,
 		},

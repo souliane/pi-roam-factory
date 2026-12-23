@@ -16,9 +16,11 @@ afterEach(() => github.remove());
 function checkShop() {
 	const settings = {
 		merge: "ask",
+		settingsIn: null,
 		label: "factory",
 		agents: 2,
 		tries: 2,
+		check: false,
 		picturesOnGitHub: true,
 		keepDays: 3,
 		privateWords: [],

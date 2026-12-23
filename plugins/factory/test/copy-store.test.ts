@@ -12,6 +12,7 @@ import { codeIn } from "../code-stored.ts";
 import type { FactoryId } from "../contract.ts";
 import type { FromBefore, SettingsCopy } from "../copy-sync.ts";
 import { Trouble } from "../engine/trouble.ts";
+import type { SkillName } from "../steps.ts";
 import { World } from "./kit.ts";
 
 let world: World;
@@ -53,8 +54,12 @@ describe("the copy a factory keeps of its settings", () => {
 		await world.with(first, async (held, ctx) => {
 			await held.changeSettings!({ agents: 4, privateWords: ["Initech"] }, ctx);
 			await held.changeLoop!({ loop: "code", instruction: "My way." }, ctx);
+			await held.addSkillSet!({ repository: "acme/skills", commit: "a".repeat(40) }, ctx);
+			await held.changeStep!({ step: "review", skills: ["style" as SkillName] }, ctx);
 		});
 		await says(first, "My way.");
+		await says(first, "acme/skills");
+		await says(first, "style");
 		assert.match(written(first), /acme\/shop/);
 		assert.ok(!written(first).includes(world.clones), "it says where the factory works");
 		await world.server.host.root(
@@ -68,6 +73,10 @@ describe("the copy a factory keeps of its settings", () => {
 		assert.deepEqual(
 			[code?.settings.agents, code?.settings.privateWords, code?.loops.code?.text, code?.repositories],
 			[4, ["Initech"], "My way.", ["acme/shop"]],
+		);
+		assert.deepEqual(
+			[code?.skillSets, code?.steps?.review?.skills],
+			[[{ repository: "acme/skills", commit: "a".repeat(40) }], ["style"]],
 		);
 		const { agents } = await world.with(second, (held, ctx) => until(held.settings!, () => true, ctx));
 		assert.equal(agents, 2);

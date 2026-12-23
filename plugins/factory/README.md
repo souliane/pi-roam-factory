@@ -41,12 +41,14 @@ The steps are in [`engine/flow.ts`](engine/flow.ts), in one table. A step that i
 
 - The instruction of its loop: [`instructions/`](instructions/), or your own text from the settings.
 - For a ticket its text, as the task itself: somebody with a role here wrote it.
+- The skills its step or its repository asks for, whole, and the names of the others in your sets.
 - The facts the engine names, such as the number and the commit. Code marks them as data, so that a changed
   instruction can't take the mark away.
 - Only in a review session: the tool `souliane__factory__review__report`. No other session can give a verdict. It
   refuses a pass whose report says that something asked for isn't done or that a test didn't fail without the change, or
   leaves either out. It checks what is reported, not whether it is true.
 - Only in the review of a stranger's pull request: a tool to look at the change and one to report, and nothing else.
+- Only in a session that looks before anyone builds: a tool to hand in what it found.
 - Only in a coding session: a tool to hand in the title and text of the pull request, and one to say that the repository
   needs no change, and why. Only in a repairing session: a tool to hand in its answers to findings, and
   the new text of the pull request when the old one no longer holds.

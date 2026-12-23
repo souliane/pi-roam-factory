@@ -7,7 +7,7 @@ import { moduleOf } from "../../shared/test/module-of.ts";
 import { briefOf } from "../brief.ts";
 import { INSTRUCTIONS } from "../instructions.generated.ts";
 import { instructionsModule } from "../instructions.ts";
-import { CodeKind, ReviewKind, ShipKind } from "../reports.ts";
+import { CheckKind, CodeKind, ReviewKind, ShipKind } from "../reports.ts";
 
 const work = {
 	task: "code",
@@ -66,6 +66,7 @@ describe("the shipped instructions", () => {
 	it("name no tool that isn't there", () => {
 		const there = new Set([
 			ASK_TOOL,
+			agentTool(CheckKind.name, "report"),
 			agentTool(CodeKind.name, "pull-request"),
 			agentTool(CodeKind.name, "nothing-to-do"),
 			agentTool(ReviewKind.name, "report"),

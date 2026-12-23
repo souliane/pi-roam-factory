@@ -1,8 +1,8 @@
 // A change of a factory in words: what it is about, and its two values. The same on a page and on a card the server
 // makes.
 
+import { whenText } from "../loops/contract.text.ts";
 import { messages as loopMessages, type Loop as OwnLoop, type When } from "../loops/contract.ts";
-import { whenText } from "../loops/when-text.ts";
 import { lengthInWords } from "../shared/when.ts";
 import { shippedText } from "./code.ts";
 import type { Change } from "./code-change.ts";
@@ -27,6 +27,7 @@ const NAMES = {
 	agents: "agents",
 	tries: "tries",
 	merge: "merging",
+	check: "checkFirst",
 	label: "label",
 	keepDays: "keepDays",
 	privateWords: "privateWords",
@@ -35,10 +36,12 @@ const NAMES = {
 	everyMinutes: "howOften",
 	when: "fileWhen",
 	text: "instruction",
+	skills: "skills",
 } as const;
 
 const STEP_NAMES = {
 	default: "stepDefault",
+	check: "stepCheck",
 	code: "stepCode",
 	review: "stepReview",
 	ship: "stepShip",
@@ -62,6 +65,8 @@ export function providerNames(rows: readonly { readonly provider: string; readon
 		return rows.some((other) => other.provider !== id && other.name === name) ? `${name} (${id})` : name;
 	};
 }
+
+const SHORT = 7;
 
 /** The words of `change`. */
 export function changeWords(change: Change, texts: Reader): Words {
@@ -90,6 +95,20 @@ export function changeWords(change: Change, texts: Reader): Words {
 				to: madeText(change.made, texts),
 				texts: { from: "", to: change.made.text },
 			};
+		case "skill-set":
+			return {
+				what: t("skillSetOf", change.repository),
+				...both<string | null>(change, (commit) => (commit === null ? t("skillSetNot") : commit.slice(0, SHORT))),
+			};
+		case "skill-order":
+			return { what: t("skillOrder"), ...both<readonly string[]>(change, (names) => listed(names, texts)) };
+		case "skill-fits":
+			return {
+				what: t("partOf", change.skill, t("skillFits")),
+				...both<readonly string[] | null>(change, (files) =>
+					files === null ? t("skillFitsShipped") : listed(files, texts),
+				),
+			};
 		default:
 			return { what: listText(change, texts) };
 	}
@@ -113,7 +132,10 @@ function modelText(choice: OwnLoop["model"], texts: Reader): string {
 	return choice === null ? texts.t("modelNone") : texts.t("modelWith", modelName(choice, texts), choice.thinking);
 }
 
-function modelName({ provider: id, model }: NonNullable<Of<"step">["to"] & object>, { t, provider }: Reader): string {
+function modelName(
+	{ provider: id, model }: Pick<NonNullable<OwnLoop["model"]>, "provider" | "model">,
+	{ t, provider }: Reader,
+): string {
 	return provider === undefined ? model : t("modelFrom", model, provider(id));
 }
 
@@ -142,6 +164,7 @@ function daysText(days: number, { locale }: TextsIn): string {
 
 function stepText({ step, field }: Of<"step">, value: Of<"step">["from"], texts: Reader): string {
 	const { t, locale } = texts;
+	if (Array.isArray(value)) return listed(value, texts);
 	if (typeof value === "object" && value !== null) return modelName(value, texts);
 	if (typeof value === "string") return value;
 	if (typeof value === "number") return lengthInWords(value, locale);

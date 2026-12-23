@@ -282,12 +282,12 @@ describe("what is private", () => {
 		["A price list of its own for one customer.", false],
 	] as const)
 		it(`is a ticket's title or a short ticket as a whole: ${text}`, () => {
-			assert.equal(whatIsPrivateIn(text, { words: [], tickets: [ticket] }) !== null, found);
+			assert.equal(whatIsPrivateIn(text, { words: [], tickets: [ticket], passages: [] }) !== null, found);
 		});
 
 	it("is no title of a few words, which anybody would write", () => {
 		const short = { ...ticket, title: "Move to Python 3.14" };
-		assert.equal(whatIsPrivateIn("Move to Python 3.14", { words: [], tickets: [short] }), null);
+		assert.equal(whatIsPrivateIn("Move to Python 3.14", { words: [], tickets: [short], passages: [] }), null);
 	});
 
 	it("is of the factory's own ticket only what the setup printed", () => {
@@ -295,7 +295,7 @@ describe("what is private", () => {
 			why: "Peter's price list for Initech is not in the folder data.",
 		});
 		const own = { key: "ticket:k2", title, text, unquotable: printedIn(text) };
-		const isPrivate = (said: string) => whatIsPrivateIn(said, { words: [], tickets: [own] }) !== null;
+		const isPrivate = (said: string) => whatIsPrivateIn(said, { words: [], tickets: [own], passages: [] }) !== null;
 		assert.equal(isPrivate(`${title}\n\nIt is done when the script ends with 0 in a fresh worktree, twice.`), false);
 		assert.equal(isPrivate("Peter's price list for Initech is not in the folder data."), true);
 	});
@@ -310,10 +310,13 @@ describe("what is private", () => {
 		["C Ltd.", false],
 	] as const)
 		it(`is ${found ? "" : "not "}in “${text}”`, () => {
-			assert.equal(whatIsPrivateIn(text, { words, tickets: [] }) !== null, found);
+			assert.equal(whatIsPrivateIn(text, { words, tickets: [], passages: [] }) !== null, found);
 		});
 
 	it("is no short run of words that a ticket shares with every text", () => {
-		assert.equal(whatIsPrivateIn("Bump Python, so keep both until March.", { words: [], tickets: [TICKET] }), null);
+		assert.equal(
+			whatIsPrivateIn("Bump Python, so keep both until March.", { words: [], tickets: [TICKET], passages: [] }),
+			null,
+		);
 	});
 });

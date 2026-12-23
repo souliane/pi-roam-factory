@@ -20,11 +20,17 @@ import {
 	type WorkspaceId,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
+import { ContextToolsKind } from "@earendil-works/pi-roam/v1/context";
 import { type MachineId, ThisDevice } from "@earendil-works/pi-roam/v1/environments";
-import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
+import { CodemodeKind, type ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import type { MentionPart } from "@earendil-works/pi-roam/v1/mentions";
 import { OneThing, Things } from "@earendil-works/pi-roam/v1/server";
-import { AgentConversation, AgentKind, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import {
+	AgentConversation,
+	AgentKind,
+	SessionDefaultsKind,
+	SessionWorkspace,
+} from "@earendil-works/pi-roam/v1/sessions";
 import {
 	callAnswer,
 	ids,
@@ -36,6 +42,7 @@ import {
 	testServer,
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
+import { CodingToolsKind } from "@earendil-works/pi-roam/v1/tools";
 import type { ConversationView, EntryRecord } from "@earendil-works/pi-roam/v1/web";
 import { REPOSITORY } from "./repository.ts";
 
@@ -61,6 +68,11 @@ export async function opened(more: (root: string) => readonly string[] = () => [
 		const pi = await (await ctx.get(Things, {})).pi({}, ctx);
 		const device = await ctx.get(OneThing, { kind: ThisDevice.name });
 		const machine = await until(device.thing, (thing) => thing !== "", within("this device", ctx));
+		// A new Pi makes these a moment after it answers. A closed place made before that gets them half a minute later only.
+		for (const { name } of [CodingToolsKind, CodemodeKind, ContextToolsKind, SessionDefaultsKind]) {
+			const { list } = await ctx.get(ThingsList, { workspace: pi, kind: name, from: "" });
+			await until(list, ({ rows }) => rows.length > 0, within(`Pi's own ${name}`, ctx));
+		}
 		return { pi, machine: machine as MachineId };
 	}, context);
 	return { server, owner: person, root, ...found };

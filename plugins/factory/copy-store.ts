@@ -33,6 +33,7 @@ import { askEngine, EngineInUse, type Reach } from "./engine-call.ts";
 import { FactoryStore } from "./own.server.ts";
 import { factoryPlugin } from "./plugin.ts";
 import { timeOrNull } from "./rows.ts";
+import { SkillStore } from "./skill-store.server.ts";
 import { stepsOf } from "./step-members.ts";
 import { StepStore } from "./step-store.server.ts";
 import { STEPS } from "./steps.ts";
@@ -129,6 +130,7 @@ function openParts(self: StoreSelf<PiRoamPrincipal>) {
 		copies: self.table(SettingsCopies),
 		factories: self.get(FactoryStore, {}),
 		steps: self.get(StepStore, {}),
+		skills: self.get(SkillStore, {}),
 		loops: self.get(LoopsAnywhere, {}),
 		pulse: new Pulse(),
 	};
@@ -232,7 +234,7 @@ function update({ self, copies }: Parts, factory: FactoryId, change: Partial<Cop
 
 /** The factory as it is now, whoever may see it; `undefined`: it is gone. */
 async function nowOf(
-	{ factories, steps, loops }: Parts,
+	{ factories, steps, loops, skills }: Parts,
 	{ factory, workspace }: CopyLine,
 	ctx: Ctx<PiRoamPrincipal>,
 ): Promise<Now | undefined> {
@@ -246,5 +248,7 @@ async function nowOf(
 		loops: (await factories.loops.of.page(one, LOOPS.length, ctx)).items,
 		ownLoops: (await loops.of.of.page({ workspace }, ROWS_MAX, ctx)).items,
 		repositories: (await factories.repositories.of.page(one, ROWS_MAX, ctx)).items,
+		skillSets: (await skills.sets.of.page(one, ROWS_MAX, ctx)).items,
+		skillFits: (await skills.fits.of.page(one, ROWS_MAX, ctx)).items,
 	};
 }

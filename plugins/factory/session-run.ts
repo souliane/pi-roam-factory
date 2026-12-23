@@ -20,9 +20,10 @@ import { none } from "../shared/none.ts";
 import { giveName, makeSession, type NewSession, tell } from "../shared/session.ts";
 import { type Ended, followed, type WatchDesk } from "../shared/session-watch.ts";
 import { briefOf, byOutsider } from "./brief.ts";
+import type { GivenSkill } from "./engine/skills-for.ts";
 import { STRANGER_REVIEW } from "./instructions.generated.ts";
 import { factoryPlugin } from "./plugin.ts";
-import { CodeKind, ReviewKind, ShipKind } from "./reports.ts";
+import { CheckKind, CodeKind, ReviewKind, ShipKind } from "./reports.ts";
 import type { StepInEffect } from "./steps.ts";
 import { StrangerReviewKind } from "./stranger-review.ts";
 import type { FactoryLine, SessionLine } from "./tables.ts";
@@ -39,13 +40,15 @@ export type Asked = {
 	readonly instruction: string;
 	readonly ticket: { readonly title: string; readonly text: string } | null;
 	/** What holds for its step. */
-	readonly step: Pick<StepInEffect, "model" | "minutes">;
+	readonly step: Pick<StepInEffect, "model" | "minutes" | "skills">;
 };
 
 /** What a run needs of the store. */
 export type Desk = WatchDesk & {
 	/** What to start with; `undefined`: its repository or its factory is gone. */
 	readonly read: (ctx: Ctx<PiRoamPrincipal>) => Promise<Asked | undefined>;
+	/** The skills it has to read, with their texts, and those it is offered. */
+	readonly skills: (asked: Asked, ctx: Ctx<PiRoamPrincipal>) => Promise<readonly GivenSkill[]>;
 	readonly made: (session: SessionId, step: Asked["step"], ctx: Ctx<PiRoamPrincipal>) => Promise<unknown>;
 };
 
@@ -66,7 +69,13 @@ export async function runSession(host: ServerRuntime["host"], desk: Desk, ctx: C
 	await giveReport(asked, session, ctx);
 	const { repository, instruction, ticket, row } = asked;
 	const told = isStrangers(asked) ? STRANGER_REVIEW : instruction;
-	await tell(session, briefOf(told, { repository, ticket, ...row }), row.run, FACTORY, ctx);
+	await tell(
+		session,
+		briefOf(told, { repository, ticket, ...row }, await desk.skills(asked, ctx)),
+		row.run,
+		FACTORY,
+		ctx,
+	);
 	return followed(host, desk, { session, run: row.run, minutes: asked.step.minutes, from: FACTORY }, ctx);
 }
 
@@ -87,7 +96,7 @@ function isStrangers({ row }: Asked): boolean {
 /** Puts the thing that takes the agent's report into the session, once. */
 async function giveReport(asked: Asked, session: SessionId, ctx: Ctx<PiRoamPrincipal>): Promise<void> {
 	const { row, factory } = asked;
-	const own = { code: CodeKind, review: ReviewKind, ship: ShipKind }[row.task];
+	const own = { check: CheckKind, code: CodeKind, review: ReviewKind, ship: ShipKind }[row.task];
 	const kind = isStrangers(asked) ? StrangerReviewKind : own;
 	const workspace: WorkspaceId = session;
 	const by = { kind: "person", person: factory.person } as const;

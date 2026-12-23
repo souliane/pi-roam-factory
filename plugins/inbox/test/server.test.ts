@@ -10,11 +10,12 @@ import {
 	type PiRoamPrincipal,
 	type RequestId,
 	type SessionId,
+	SessionRequestWrites,
 } from "@earendil-works/pi-roam/v1";
 import { ids, owner, refused, TEST_MODEL_PROVIDER, testServer, thingsStore } from "@earendil-works/pi-roam/v1/testing";
 import { QuestionStore } from "../own.server.ts";
 import { ChatAnswer, SessionQuestions } from "../own.ts";
-import { type At, cards, saidTimes, say, sessionTaking, transcript } from "./session-kit.ts";
+import { type At, answersIn, cards, saidTimes, say, sessionTaking, settleCard, transcript } from "./session-kit.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const ASK = { script: 'return await tools.souliane__inbox__questions__ask({ question: "DB?" });' };
@@ -47,6 +48,28 @@ it("gives a session's questions to its own worker alone, and lets it settle only
 		"forbidden",
 	);
 	assert.equal(await settled(mine, request), "settled");
+});
+
+it("lets a person's answer win over a question taken back in the same moment", async () => {
+	const session = await sessionTaking(at, [ASK, "Asked.", "Thanks."]);
+	await asked(session);
+	const [card] = await cards(at, 1);
+	const request = card!.request;
+	const conversation = ids.conversation("1");
+	// Between the tool's two steps: the reason is kept, the card still open.
+	await asCaller(worker(session), async (ctx) =>
+		(await ctx.get(SessionQuestions, { session })).takingBack({ request, why: "Found it.", conversation }, ctx),
+	);
+	await settleCard(at, request, "SQLite");
+	const receipt = await asCaller(worker(session), async (ctx) =>
+		(await ctx.get(SessionRequestWrites, { session })).withdraw({ request }, ctx),
+	);
+	assert.equal(receipt.status, "resolved");
+	const entries = await transcript(at, session, "the run the answer starts", saidTimes("Thanks."));
+	assert.deepEqual(
+		answersIn(entries).map(({ status, text }) => [status, text]),
+		[["answered", "SQLite"]],
+	);
 });
 
 it("forgets a removed session's questions, and no other's", async () => {

@@ -15,6 +15,7 @@ import {
 	sameWhen,
 } from "./code.ts";
 import type { Change, SettingName } from "./code-change.ts";
+import { skillChanges, skillsGone } from "./code-skills.ts";
 import { LOOPS } from "./contract.ts";
 
 /** In the order the settings show them. */
@@ -25,6 +26,7 @@ const SETTINGS = [
 	"label",
 	"keepDays",
 	"privateWords",
+	"check",
 	"merge",
 	"chatsHandOver",
 ] as const satisfies readonly SettingName[];
@@ -34,6 +36,7 @@ export function difference(from: Code, to: Code): Change[] {
 	const listed = new Set((from.repositories ?? []).map((name) => name.toLowerCase()));
 	return [
 		...SETTINGS.flatMap((name) => settingChange(name, from, to)),
+		...skillChanges(from, to),
 		...CODE_STEPS.flatMap((step) => stepChanges(step, from.steps?.[step] ?? {}, to.steps?.[step] ?? {})),
 		...LOOPS.flatMap((loop) => loopChanges(loop, from.loops[loop] ?? {}, to.loops[loop] ?? {})),
 		...(to.ownLoops ?? []).flatMap((loop) =>
@@ -48,7 +51,7 @@ export function difference(from: Code, to: Code): Change[] {
 	];
 }
 
-/** What `from` has and `to`, which says something about it, has no more: loops of one's own, and repositories. */
+/** What `from` has and `to`, which says something about it, has no more: loops of one's own, repositories, skills. */
 export function gone(from: Code, to: Code): Change[] {
 	const loops = to.ownLoops?.map(({ name }) => name);
 	const listed = to.repositories?.map((name) => name.toLowerCase());
@@ -59,12 +62,13 @@ export function gone(from: Code, to: Code): Change[] {
 		...(from.repositories ?? [])
 			.filter((name) => listed?.includes(name.toLowerCase()) === false)
 			.map((repository): Change => ({ kind: "gone-repository", repository })),
+		...skillsGone(from, to),
 	];
 }
 
 /** The changes that take `code` back to what is shipped. */
 export function backToShipped(code: Code): Change[] {
-	return difference(code, SHIPPED_CODE);
+	return [...difference(code, SHIPPED_CODE), ...gone(code, SHIPPED_CODE)];
 }
 
 /** The names two of `loops` have: which one is meant can't be told. */
@@ -81,7 +85,7 @@ function settingChange(name: SettingName, { settings: before }: Code, { settings
 }
 
 /** In the order the settings show them. */
-const STEP_FIELDS = ["model", "thinking", "minutes"] as const satisfies readonly (keyof StepCode)[];
+const STEP_FIELDS = ["model", "thinking", "minutes", "skills"] as const satisfies readonly (keyof StepCode)[];
 
 function stepChanges(step: CodeStepName, before: StepCode, after: StepCode): Change[] {
 	return STEP_FIELDS.flatMap((field) => {

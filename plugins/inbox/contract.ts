@@ -2,8 +2,8 @@
 // answers come back as. Data only: every facet imports it.
 //
 // - `QuestionsKind` (`souliane.inbox.questions`): whether the session's agents may ask. The plugin seeds one in Pi, so
-//   every session has the tools unless a place hides it or a nearer one overrides it. Its one switch is asking: `open`
-//   and `settle` act on questions already asked, so they stay while a place switches asking off.
+//   every session has the tools unless a place hides it or a nearer one overrides it. Its one switch is asking: `open`,
+//   `settle` and `withdraw` act on questions already asked, so they stay while a place switches asking off.
 // - `ChoiceQuestion` (`souliane.inbox.choice`): a question with optional choices. The card offers the choices as radio
 //   buttons and always a text box for any other answer; the answer is the text either way. Unlike Things' own Question
 //   it accepts a text that is no choice, and it takes no choices at all (an open question). Its `links` are the card's
@@ -39,7 +39,7 @@ export const ANSWER_MAX = 4000;
 /** The tools' one switch, the last part of `ask`'s name (`souliane__inbox__questions__ask`). */
 export const ASK_SWITCHES = ["ask"] as const;
 
-/** The ask tools; Use gives the agents `open` and `settle`, and `ask` while its switch is on. */
+/** The ask tools; Use gives the agents `open`, `settle` and `withdraw`, and `ask` while its switch is on. */
 export const QuestionsKind = inboxPlugin.thing("questions", toolSwitches(ASK_SWITCHES, "Ask with choices"));
 
 /** The agents' tools by their full names: asks a question with choices and a box for any other answer. */
@@ -50,6 +50,12 @@ export const OPEN_TOOL = agentTool(QuestionsKind.name, "open");
 
 /** Closes an open question that a person answered in the chat. */
 export const SETTLE_TOOL = agentTool(QuestionsKind.name, "settle");
+
+/** Takes back an open question that nobody has to answer any more. */
+export const WITHDRAW_TOOL = agentTool(QuestionsKind.name, "withdraw");
+
+/** All of them: whoever closes tools to a session and lets it ask opens these. */
+export const QUESTION_TOOLS: readonly string[] = [ASK_TOOL, OPEN_TOOL, SETTLE_TOOL, WITHDRAW_TOOL];
 
 /** A link the card lists under the question: the words it had in the text, and its address. */
 export const QuestionLink = obj({
@@ -91,11 +97,14 @@ export const ChoiceQuestion = inboxPlugin.request("choice", {
 	},
 });
 
-/** How a question ended, as its input tells the asking agent: `settled` is an answer another agent took from the chat. */
+/**
+ * How a question ended, as its input tells the asking agent. By another agent of its session: `settled`, with an answer
+ * from the chat, or `withdrawn`, with the reason as its text.
+ */
 export type InboxAnswerData = {
 	readonly request: RequestId;
 	readonly question: string;
-	readonly status: "answered" | "declined" | "expired" | "settled";
+	readonly status: "answered" | "declined" | "expired" | "settled" | "withdrawn";
 	/** The answer's words, and the 1-based choice they are when they match one. */
 	readonly text?: string;
 	readonly choice?: number;

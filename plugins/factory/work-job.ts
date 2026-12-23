@@ -20,8 +20,10 @@ import { Work } from "./jobs.ts";
 import { modelNow, modelThere } from "./model-wait.ts";
 import { whyNoSession } from "./no-session.ts";
 import { crashed, settingsOf } from "./rows.ts";
+import { loopOf } from "./schedule.ts";
 import { noteModel } from "./score-note.ts";
 import { type Asked, type Desk, runSession } from "./session-run.ts";
+import { skillsOf, skillsReady } from "./skills-ready.ts";
 import { stepsOf } from "./step-members.ts";
 import { StepStore } from "./step-store.server.ts";
 import { inEffect, STEPS } from "./steps.ts";
@@ -75,7 +77,11 @@ type Tried =
 
 async function once(parts: Parts, run: string, desk: Desk, ctx: Own): Promise<Tried> {
 	try {
-		const isStopped = !((await hasModel(parts, desk, ctx)) && (await folderReady(parts, run, ctx)));
+		const isStopped = !(
+			(await hasModel(parts, desk, ctx)) &&
+			(await folderReady(parts, run, ctx)) &&
+			(await hasSkills(parts, desk, ctx))
+		);
 		if (isStopped) return { kind: "ended", end: { ended: "stopped", problem: "" } };
 		return { kind: "ended", end: { ended: await runSession(parts.reach.host(), desk, ctx), problem: "" } };
 	} catch (error) {
@@ -93,6 +99,12 @@ async function hasModel(parts: Parts, desk: Desk, ctx: Own): Promise<boolean> {
 	return asked?.row.session !== NONE || (await modelThere(parts, desk, ctx)) !== undefined;
 }
 
+/** Whether the skills of a session that isn't made yet are there. */
+async function hasSkills(parts: Parts, desk: Desk, ctx: Own): Promise<boolean> {
+	const asked = await desk.read(ctx);
+	return asked === undefined || skillsReady(parts, asked, ctx);
+}
+
 function broken(problem: string): End {
 	return { ended: "failed", problem };
 }
@@ -106,7 +118,7 @@ async function stopped(parts: Parts, tx: Tx, row: SessionLine): Promise<void> {
 	const others = (await rows.sessionsAt(tx, { factory, name })).filter((each) => each.run !== run);
 	await retire(parts, tx, [...others, { ...row, ...told }], await rows.itemsAt(tx, { factory, name }));
 	// Its folder can go now: the next tick sees to it.
-	await tellSoon(parts, tx, { factory, name }, task);
+	await tellSoon(parts, tx, { factory, name }, loopOf(task));
 }
 
 /** A session came to its end, which the engine hears next. */
@@ -119,10 +131,10 @@ async function ended(
 	const { rows } = parts;
 	tx.update(rows.sessions, { run }, { status: "ended", ended, asking: false });
 	tx.update(rows.items, { factory, name, key }, { waits: "" });
-	await tellSoon(parts, tx, { factory, name }, task);
+	await tellSoon(parts, tx, { factory, name }, loopOf(task));
 	if (problem === "") return;
 	const failure = { text: `A session could not be run: ${problem}`, at: epochNow(), retry: true };
-	tx.update(rows.loopRuns, { factory, name, loop: task }, { failure });
+	tx.update(rows.loopRuns, { factory, name, loop: loopOf(task) }, { failure });
 }
 
 /** What `session-run.ts` asks of the store for session `run`. */
@@ -142,6 +154,11 @@ function deskOf(parts: Parts, run: string): Desk {
 	return {
 		read,
 		halted,
+		skills: async (asked, own) => {
+			const skills = await skillsOf(parts, asked, own);
+			if (skills.kind === "missing") throw new Error(skills.why);
+			return skills.given;
+		},
 		chosen: (own) => modelNow({ read }, own),
 		model: (own) => modelThere(parts, { read, halted }, own),
 		made: (session, { model }, own) =>

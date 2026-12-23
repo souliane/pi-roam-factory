@@ -10,6 +10,7 @@ import { type Full, Patience } from "./room.ts";
 import { dueLoops, placeKey, startable } from "./schedule.ts";
 import { checkAgain } from "./store-acts.ts";
 import type { Parts } from "./store-parts.ts";
+import type { SessionLine } from "./tables.ts";
 
 type Own = Ctx<PiRoamPrincipal>;
 
@@ -53,7 +54,7 @@ async function startTicks({ rows, jobs }: Parts, tx: Tx): Promise<void> {
 /** Starts the waiting sessions that find a place, and says of every other what it waits for. */
 async function startSessions(parts: Parts, tx: Tx, full: ReadonlyMap<string, string>): Promise<void> {
 	const { rows, jobs } = parts;
-	const waiting = await rows.sessionsThat(tx, "waiting");
+	const waiting = await withoutUnskilled(parts, tx, await rows.sessionsThat(tx, "waiting"));
 	if (waiting.length === 0) return;
 	const busy = [...(await rows.sessionsThat(tx, "working")), ...(await rows.sessionsThat(tx, "halting"))];
 	const working = busy.filter(({ asking }) => !asking).length;
@@ -73,6 +74,20 @@ async function startSessions(parts: Parts, tx: Tx, full: ReadonlyMap<string, str
 		const item = await tx.get(rows.items, { factory, name, key });
 		if (item?.waits !== waits || item.busy !== busy) tx.update(rows.items, { factory, name, key }, { waits, busy });
 	}
+}
+
+/** `waiting` without those whose skills could not be loaded a moment ago: they say so themselves (`skills-ready.ts`). */
+async function withoutUnskilled(
+	{ rows }: Parts,
+	tx: Tx,
+	waiting: readonly SessionLine[],
+): Promise<readonly SessionLine[]> {
+	const held = new Set<string>();
+	for (const { run, until } of await rows.everySkillWait(tx)) {
+		if (until > epochNow() && waiting.some((row) => row.run === run)) held.add(run);
+		else tx.delete(rows.skillWaits, { run });
+	}
+	return waiting.filter(({ run }) => !held.has(run));
 }
 
 /** Why their machine is too full for another session, of the factories with one that waits. */
