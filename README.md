@@ -41,6 +41,10 @@ In a terminal on the machine Pi Roam runs on:
 pi-roam plugin install git:github.com/souliane/pi-roam-factory@v0.0.1
 ```
 
+It is on npm too, as `pi-roam-factory`, so that Pi's package gallery lists it. Install it from git, as above: a Pi Roam set
+up with its installer has no npm and refuses an npm source. It is a plugin for Pi Roam only, and `pi install` adds nothing
+to the Pi command line.
+
 To get to Factory in a new Pi, press Ctrl K (⌘K on a Mac), choose **Switch app…**, then **Factory**, and press **Make a
 factory**. [Install it](docs/install.md) says what each needs, and [the first ten minutes](docs/first-ten-minutes.md)
 take you to a merged change.
