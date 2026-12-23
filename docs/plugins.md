@@ -68,8 +68,8 @@ not on GitHub, so run them yourself when you change what they are about.
 
 ## Releasing
 
-1. Raise the version in every `plugin.json` and `package.json`, in README and in `docs/install.md`: all plugins carry the
-   same number. Each `CHANGELOG.md` gets its heading, which the Plugins page shows as what is new.
+1. Raise the version in every `plugin.json` and `package.json`: all plugins carry the same number. README and
+   `docs/install.md` name none. Each `CHANGELOG.md` gets its heading, which the Plugins page shows as what is new.
 2. Stored data and the shapes of kinds and requests only ever change by a new version with a migration. A Pi can't go
    back to a plugin version older than such a change.
 3. Tag the commit.

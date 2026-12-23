@@ -21,12 +21,15 @@
 In a terminal on the machine Pi Roam runs on:
 
 ```sh
-pi-roam plugin install git:github.com/souliane/pi-roam-factory@v0.0.2
+pi-roam plugin install git:github.com/souliane/pi-roam-factory
 ```
 
 It shows what it found and asks first. If it lists "requires souliane.loops (missing)" or "requires souliane.inbox
 (missing)", that is as it should be: both come along with it. Or press **Add plugin** on the Plugins page, and paste the
 part from `git:` on.
+
+That is always the newest version. For a certain one, put `@` and its tag from the
+[releases](https://github.com/souliane/pi-roam-factory/releases) behind the address.
 
 The [other plugins of this repository](plugins.md) come with it. Factory needs two of them: Inbox, whose cards its
 agents ask you with, and Loops. The status line stands in the title bar of every page, and the to-do list below the
@@ -57,8 +60,15 @@ An owner can have Pi open with Factory from now on: the line for it stands near 
 Before an update, [save your settings as files](settings.md#as-files), switch the factory **Off**, and wait until no
 chat is at work.
 
-A version is a tag. To take another one, remove the source on the Plugins page and install the new tag; what the plugin
-stored stays. Then restart Pi Roam with `pi-roam restart`, and reload every page of Factory that is still open once.
+Then take the newest version, and restart Pi Roam. Afterwards reload every page of Factory that is still open once.
+
+```sh
+pi-roam plugin update git:github.com/souliane/pi-roam-factory
+pi-roam restart
+```
+
+If you installed a certain version, it stays that one: remove the source on the Plugins page and install the other tag.
+What the plugin stored stays either way.
 
 An older version can't always open what a newer one stored. If you want to be able to go back, stop Pi Roam before the
 update (`pi-roam stop`) and copy its data folder, which `pi-roam paths` names. What was written after the update is lost

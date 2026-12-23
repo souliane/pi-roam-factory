@@ -4,10 +4,10 @@
 
 # Factory
 
-**Alpha: version 0.0.2.** Start where a mistake is cheap. Factory is a plugin for [Pi Roam](https://pi.dev/roam), which
-calls itself [experimental](https://github.com/earendil-works/pi/blob/main/apps/roam/docs/pi-roam.md) and changes often.
-So expect breaking changes, from there and from here. This version was made for and tested with Pi Roam 1.11.0, and
-tried with 1.10.0. An update can ask for a restart; [save your settings as files](docs/settings.md#as-files) before one.
+**Alpha.** Start where a mistake is cheap. Factory is a plugin for [Pi Roam](https://pi.dev/roam), which calls itself
+[experimental](https://github.com/earendil-works/pi/blob/main/apps/roam/docs/pi-roam.md) and changes often. So expect
+breaking changes, from there and from here. It is made for and tested with Pi Roam 1.11.0, and tried with 1.10.0. An
+update can ask for a restart; [save your settings as files](docs/settings.md#as-files) before one.
 
 It lets AI agents work on your GitHub repositories, and is made to get **better work than a model does alone**. A model
 left to itself stops when its work looks done. Here one agent builds and another one, which saw nothing of the building,
@@ -38,7 +38,7 @@ It is made for Linux and macOS; so far it was tried on Linux only.
 In a terminal on the machine Pi Roam runs on:
 
 ```sh
-pi-roam plugin install git:github.com/souliane/pi-roam-factory@v0.0.2
+pi-roam plugin install git:github.com/souliane/pi-roam-factory
 ```
 
 If it lists "requires souliane.loops (missing)" or "requires souliane.inbox (missing)", that is as it should be: both
