@@ -6,18 +6,22 @@ import type { Ending, Issue, Pull, Repository } from "./things.ts";
 
 export type Loop = "code" | "review" | "ship";
 
-/** What a session is started for. Coding also has a wish checked before anyone builds it. */
-export type Task = Loop | "check";
+/** What a session is started for. Reviewing also has a second agent look at a change of sensitive files. */
+export type Task = Loop | "second";
+
+/** Whether a session of this task judges a commit, and changes nothing. */
+export function judges(task: Task): task is "review" | "second" {
+	return task === "review" || task === "second";
+}
 
 /** The states a piece of work moves through. */
 export const STATES = [
 	"found",
 	"asked",
-	"checking",
-	"asked-to-build",
 	"building",
 	"proposed",
 	"reviewing",
+	"second-look",
 	"findings",
 	"fixing",
 	"ready",
@@ -32,28 +36,15 @@ export type State = (typeof STATES)[number];
 
 export const DONE: readonly State[] = ["merged", "declined", "closed"];
 
-/**
- * What a card is about: merge this, work for someone without write access, a wish its check has doubts about, or work that
- * is stuck.
- */
-export const CARD_KINDS = ["merge", "outsider", "check", "stuck"] as const;
+/** What a card is about: merge this, work for someone without write access, or work that is stuck. */
+export const CARD_KINDS = ["merge", "outsider", "stuck"] as const;
 export type Card = (typeof CARD_KINDS)[number];
 
 /** `main`: the repair of the default branch while its checks fail. */
 export const WORK_KINDS = ["issue", "pull", "ticket", "main"] as const;
 
-/** What a session found out about a wish before anyone builds it. */
-export type Groundwork = {
-	readonly verdict: "go" | "done" | "differently" | "wait" | "unclear";
-	readonly why: string;
-	/** What to do instead, or first. */
-	readonly instead: string | null;
-	/** What the builder should know, and where it stands. */
-	readonly context: readonly { readonly from: string; readonly what: string; readonly url: string | null }[];
-	readonly couldNotRead: readonly string[];
-	/** What a person answered to its doubts: a choice, or their own words. `null`: nobody had to be asked. */
-	readonly decision: string | null;
-};
+/** What a review found and held a pull request up for. `kind`: the same as that of an earlier one, where it was that again. */
+export type Mistake = { readonly kind: string; readonly text: string };
 
 /** One piece of work. The plugin stores it and gives it back unchanged. */
 export type Item = {
@@ -75,20 +66,30 @@ export type Item = {
 	readonly rounds: number;
 	/** The fingerprint of what a person was asked about before an agent starts, kept after a yes: an outsider's text, or the repair of the default branch. */
 	readonly shown: string | null;
+	/** When a person was last asked about an outsider's text or an update, until they said yes. */
+	readonly askedAt: string | null;
+	/** The open card shows another text or commit than there is now. */
+	readonly outdated: boolean;
 	/** Since when it is in `state`. */
 	readonly since: string;
 	/** What it waits for, in one sentence. */
 	readonly note: string;
-	/** The fingerprint of the text that `groundwork` is about. */
-	readonly checked: string | null;
-	/** Of an issue or a ticket. */
-	readonly groundwork: Groundwork | null;
 	/** What the reviewed commit makes weaker about its own checks, a sentence each. */
 	readonly weakened: readonly string[];
 	/** A weakness that has to go first. It is for the owner and the sessions, never for GitHub. */
 	readonly secret: string | null;
 	/** The files of the reviewed commit that people may see something of. */
 	readonly visible: readonly string[];
+	/** The files of the reviewed commit that the repository names for a second look. */
+	readonly sensitive: readonly string[];
+	/** The commit that passed its review and still needs, or had, a second look. */
+	readonly passedHead: string | null;
+	/** The mistakes that reviews of it found, as far as they stand on GitHub. */
+	readonly found: readonly Mistake[];
+	/** The kinds of mistakes for which its repair was asked to add a line to AGENTS.md. */
+	readonly taught: readonly string[];
+	/** What it adds to AGENTS.md for that; `null`: nothing. */
+	readonly rule: string | null;
 	/** What only a person can do on GitHub, as the last review said it: change the description, a label, a setting. */
 	readonly forPerson: string | null;
 	/** The commit whose repair last began. A second repair of the same one would bring nothing new. */
@@ -106,13 +107,9 @@ export type Item = {
 
 export type Settings = {
 	readonly merge: "ask" | "by-itself";
-	/** The repository, `owner/name`, whose files are these settings and what the agents are told; `null`: none is. */
-	readonly settingsIn: string | null;
 	readonly label: string;
 	readonly agents: number;
 	readonly tries: number;
-	/** Whether a wish is checked before anyone builds it. */
-	readonly check: boolean;
 	/** Whether the pictures of a review go onto its pull request; `null`: nobody chose, so only in a private repository. */
 	readonly picturesOnGitHub: boolean | null;
 	/** How many days finished work is kept that is nowhere else, such as commits nobody pushed. */
@@ -127,11 +124,9 @@ export type Ticket = {
 	readonly text: string;
 	/** What of it nobody may quote. Left out: all of it, as people write tickets; the factory's own say little of anybody. */
 	readonly unquotable?: string;
-	/** Whoever wrote it wants no check: it is built as it is. */
-	readonly asItIs?: true;
 };
 
-/** What a person answered on a card: the text of the choice, or their own words. */
+/** What a person answered on a card: the text of the choice. */
 export type CardAnswer = { readonly key: string; readonly card: Card; readonly answer: string };
 
 /** How a session ended. */
@@ -164,6 +159,10 @@ export type TickInput = {
 	readonly tickets: readonly Ticket[];
 	readonly answers: readonly CardAnswer[];
 	readonly runs: readonly Run[];
+	/** The keys of the work a person wants done before all other. */
+	readonly first: readonly string[];
+	/** The keys of the work a person put on hold: nothing begins for it, and it isn't merged without their yes. */
+	readonly onHold: readonly string[];
 };
 
 /** Start a fresh session in `folder`. */
@@ -273,6 +272,8 @@ export type Finding = {
 	readonly isPrivate: boolean;
 	/** No commit can repair it, only a person on GitHub. It never blocks. */
 	readonly isForPerson: boolean;
+	/** The earlier mistake in another pull request that is of the same kind; `null`: none. */
+	readonly again: string | null;
 	/** `null`: it is about the whole change. */
 	readonly file: string | null;
 	readonly line: number | null;
@@ -337,6 +338,8 @@ export type ReviewToPost = {
 	readonly item: Item;
 	readonly pull: Pull;
 	readonly verdict: Verdict;
+	/** The second one, about security and money alone. */
+	readonly isSecondLook: boolean;
 	/** When its session was started. It tells this review from every other. */
 	readonly begun: string;
 };

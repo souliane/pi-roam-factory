@@ -1,12 +1,14 @@
 // What a tick's answer does to the store: a pure function from the rows as they are to the rows as they should be, so one
 // transaction writes it with the end of the tick, and a tick that ran twice can't do anything twice.
 
-import { type EpochMs, epochOf, NO_TIME, type RequestId, type SessionId } from "@earendil-works/pi-roam/v1";
+import { epochOf, NO_TIME, type RequestId, type SessionId } from "@earendil-works/pi-roam/v1";
 import { none } from "../shared/none.ts";
 import type { TicketId } from "./contract.ts";
 import { isDone } from "./endings.ts";
-import type { Action, Item, TickOutput } from "./engine/shapes.ts";
-import type { ItemLine, QuestionLine, RepositoryLine, SessionLine } from "./tables.ts";
+import { type Action, DONE, type Item, type TickOutput } from "./engine/shapes.ts";
+import type { ItemLine } from "./item-tables.ts";
+import { stored } from "./stored-values.ts";
+import type { QuestionLine, RepositoryLine, SessionLine } from "./tables.ts";
 
 /** What a tick was told and may now be forgotten: the sessions that ended and the questions that were answered. */
 export type Told = { readonly sessions: readonly string[]; readonly questions: readonly string[] };
@@ -39,7 +41,7 @@ export type After = {
 };
 
 /** Reads `answer` against the rows as they are; `newId` makes an id for each session and question. */
-export function applied(before: Before, answer: TickOutput, told: Told, now: EpochMs, newId: () => string): After {
+export function applied(before: Before, answer: TickOutput, told: Told, newId: () => string): After {
 	const draft = new Draft(before, answer, told, newId);
 	for (const action of answer.actions) draft.take(action);
 	const kept = new Map(before.items.map((row) => [row.key, row]));
@@ -50,12 +52,13 @@ export function applied(before: Before, answer: TickOutput, told: Told, now: Epo
 	return {
 		items: answer.items.map((item) => ({
 			...keptOf(kept.get(item.key)),
+			turn: turnOf(item, before.items),
 			factory,
 			name,
 			key: item.key,
 			repository,
-			item: storedItem(item),
-			since: timeOf(item.since, now),
+			item: stored(item),
+			since: epochOf(Date.parse(item.since)),
 			ticket: tickets.get(item.key) ?? none(),
 			request: draft.isAsked(item.key) ? (kept.get(item.key)?.request ?? NO_REQUEST) : NO_REQUEST,
 			waits: waitsOf(draft.sessionOf(item.key), kept.get(item.key)?.waits),
@@ -193,8 +196,8 @@ function newQuestion(
 		card,
 		title: titleOf(now.find((item) => item.key === key)) ?? repository.repository,
 		text,
-		choices: [...choices],
-		links: links.map((link) => ({ ...link })),
+		choices: stored(choices),
+		links: stored(links),
 		answer: "",
 		request: NO_REQUEST,
 		...shownOnCard(items.find((row) => row.key === key)),
@@ -205,6 +208,14 @@ function newQuestion(
 function keptOf(row: ItemLine | undefined): Pick<ItemLine, "building" | "review" | "busy" | "cost" | "seen"> {
 	const { building = none<SessionId>(), review = none<SessionId>(), busy = "", cost = 0 } = row ?? {};
 	return { building, review, busy, cost, ...seenOf(row) };
+}
+
+/** What a person said about its turn, until it is done; one that is new has that of the work on its branch. */
+function turnOf(item: Item, before: readonly ItemLine[]): ItemLine["turn"] {
+	if (DONE.includes(item.state)) return "";
+	const own = before.find(({ key }) => key === item.key);
+	const isBefore = (line: ItemLine) => item.branch !== null && line.item.branch === item.branch;
+	return (own ?? before.find(isBefore))?.turn ?? "";
 }
 
 /** What a piece of work waits for, from its session. */
@@ -246,26 +257,6 @@ function ticketsOf(items: readonly Item[]): Map<string, TicketId> {
 function titleOf(item: Item | undefined): string | undefined {
 	if (item === undefined) return undefined;
 	return item.number === null ? item.title : `#${item.number} ${item.title}`;
-}
-
-/** An ISO time; `now` for a text that is none. */
-function timeOf(text: string, now: EpochMs): EpochMs {
-	const ms = Date.parse(text);
-	return Number.isNaN(ms) ? now : epochOf(ms);
-}
-
-/** `item` as its row keeps it. */
-export function storedItem({ groundwork, ...item }: Item): ItemLine["item"] {
-	return {
-		...item,
-		weakened: [...item.weakened],
-		visible: [...item.visible],
-		groundwork: groundwork && {
-			...groundwork,
-			context: groundwork.context.map((each) => ({ ...each })),
-			couldNotRead: [...groundwork.couldNotRead],
-		},
-	};
 }
 
 /** What a card shows of the change it is about: who built it, and its pictures. */

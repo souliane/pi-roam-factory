@@ -1,39 +1,23 @@
 // The questions people are asked, and how their answers are read.
 
-import { type Case, itPassedAndTheOwnerKnows, pullOf } from "./case.ts";
+import { type Case, itPassedAndTheOwnerKnows, nothingToDo, pullOf } from "./case.ts";
 import { hidesSomething, textForAgents } from "./facts.ts";
 import { CARDS, type Event } from "./flow.ts";
-import { AS_PROPOSED, AS_WRITTEN, LEAVE_IT } from "./groundwork.ts";
 import type { Ask, Card } from "./shapes.ts";
-import { type Issue, isPull, type Pull, type Repository } from "./things.ts";
-import { doubtOf, nameOf } from "./words.ts";
+import { isPull, type Repository } from "./things.ts";
+import { nameOf, strangersComments } from "./words.ts";
 
-/** A card about a wish offers more than a yes and a no. */
-type PlainCard = Exclude<Card, "check">;
-
-/** The first choice of each card. */
-export const YES: Record<PlainCard, string> = { outsider: "Yes, go ahead", merge: "Merge", stuck: "Try again" };
+/** The choice of each card that says yes. */
+export const YES: Record<Card, string> = { outsider: "Yes, go ahead", merge: "Merge", stuck: "Try again" };
 const REPAIR_IT = "Let an agent repair it";
 const TOLD_THE_AUTHOR = "I told its author";
-const NO: Record<PlainCard, string> = { outsider: "No", merge: "Not now", stuck: LEAVE_IT };
-/** What Pi says when a person gave no answer. */
-const NO_ANSWER = ["", "no", "declined", "expired"];
-
-type Answered = { readonly event: Event; readonly words: string };
-
-/** `words`: the person's own, where they are more than a choice. Only to doubts about a wish does anybody say more. */
-export function readAnswer(card: Card, answer: string): Answered {
-	if (card !== "check") return { event: saysYes(card, answer) ? "a person says yes" : "a person says no", words: "" };
-	const said = answer.trim();
-	const isOneOf = (...choices: readonly string[]) =>
-		choices.some((choice) => choice.toLowerCase() === said.toLowerCase());
-	if (isOneOf(...NO_ANSWER, LEAVE_IT)) return { event: "a person says no", words: "" };
-	if (isOneOf(AS_PROPOSED)) return { event: "a person says yes", words: "" };
-	return { event: "a person wants it as written", words: isOneOf(AS_WRITTEN) ? "" : said };
+const NO: Record<Card, string> = { outsider: "No", merge: "Not now", stuck: "Leave it" };
+export function readAnswer(card: Card, answer: string): Event {
+	return saysYes(card, answer) ? "a person says yes" : "a person says no";
 }
 
-/** Anything but the first choice is a no, also a person's own words. */
-function saysYes(card: PlainCard, answer: string): boolean {
+/** Only a “yes”, or a choice that stands for it, says yes: all else is a no, also a person's own words. */
+function saysYes(card: Card, answer: string): boolean {
 	const yes = card === "stuck" ? [YES[card], REPAIR_IT, TOLD_THE_AUTHOR] : [YES[card]];
 	return ["yes", ...yes.map((each) => each.toLowerCase())].includes(answer.trim().toLowerCase());
 }
@@ -49,7 +33,6 @@ export function cardFor(about: Case, repository: Repository): Ask {
 			text: askAboutAnOutsider(about, name, repository.name),
 			choices: [YES.outsider, NO.outsider],
 		}),
-		check: () => askBeforeBuilding(about, name, repository.name),
 		merge: () => ({ text: askToMerge(about, name), choices: [YES.merge, NO.merge] }),
 		stuck: () => askHowItGoesOn(about, name, repository.name),
 	}[card]();
@@ -60,38 +43,34 @@ export function cardFor(about: Case, repository: Repository): Ask {
 		type: "ask",
 		key: item.key,
 		card,
-		text: text.slice(0, 4000),
+		text: cut(text),
 		choices,
 		links: [link],
 	};
 }
 
+/** A question may have no more. */
+const LONGEST = 4000;
+const ROOM = 100;
+
+/** Whoever says yes has to know that there is more than they see. */
+function cut(text: string): string {
+	if (text.length <= LONGEST) return text;
+	const left = text.length - LONGEST + ROOM;
+	return `${text.slice(0, LONGEST - ROOM).toWellFormed()}\n\n[Cut here: ${left} more characters don't fit on a card.]`;
+}
+
 type Question = { readonly text: string; readonly choices: readonly string[] };
-
-function askBeforeBuilding({ item: { groundwork }, thing }: Case, name: string, repository: string): Question {
-	if (groundwork === null) throw new TypeError(`${name} was not checked`);
-	const { verdict, why, instead, couldNotRead } = groundwork;
-	const text = [
-		`Shall an agent build ${name} in ${repository}? ${doubtOf(groundwork)}`,
-		...(thing?.trusted === false ? [strangersWords(thing, repository)] : []),
-		why,
-		...(instead === null ? [] : [`Proposed: ${instead}`]),
-		...(couldNotRead.length === 0 ? [] : [`It could not read: ${couldNotRead.join(", ")}.`]),
-	].join("\n\n");
-	const build = [...(instead === null ? [] : [AS_PROPOSED]), AS_WRITTEN];
-	return { text, choices: verdict === "done" ? [LEAVE_IT, ...build] : [...build, LEAVE_IT] };
-}
-
-/** Their words may have made the agent propose something. */
-function strangersWords({ author }: Issue | Pull, repository: string): string {
-	const who = author === null ? "Someone" : `@${author}`;
-	return `${who} wrote it and has no write access to ${repository}. The agent that says the following has read their text.`;
-}
 
 function askHowItGoesOn(about: Case, name: string, repository: string): Question {
 	const { kind, title, note, secret, told } = about.item;
 	if (kind === "main")
 		return { text: `${title} in ${repository}. ${note} Shall an agent repair it?`, choices: [REPAIR_IT, NO.stuck] };
+
+	if (nothingToDo(about) !== null) {
+		const text = `${name} in ${repository}: ${note} If that is so, close it on GitHub. Shall an agent look again?`;
+		return { text, choices: [NO.stuck, YES.stuck] };
+	}
 
 	const isForOwnerOnly = secret !== null || (kind === "pull" && itPassedAndTheOwnerKnows(about));
 	if (!isForOwnerOnly)
@@ -110,19 +89,45 @@ function askHowItGoesOn(about: Case, name: string, repository: string): Question
 function askToMerge(about: Case, name: string): string {
 	const pull = pullOf(about);
 	const checks = pull.checks === "green" ? "Its checks are green" : "No check has run on it";
-	const { weakened, told, forPerson } = about.item;
+	const { weakened, told, forPerson, sensitive, rule } = about.item;
 	const said = weakened.map((each) => `- ${each}`).join("\n");
+	const comments = strangersComments(pull).trim();
 	return [
 		`Merge ${name} into ${pull.base}? ${checks}, and the review of ${pull.head.slice(0, 7)} passed.`,
+		...(comments === "" ? [] : [`${comments} No agent reads such comments, and a merge passes them over.`]),
+		...(sensitive.length === 0 ? [] : [secondLook(sensitive)]),
+		...(rule === null ? [] : [newRule(rule)]),
 		...(told === null ? [] : [`Told only to you: ${told}`]),
 		...(forPerson === null ? [] : [`For you, since no commit can do it: ${forPerson}`]),
 		...(said === "" ? [] : [`It touches its own checks. The review gives a reason for each:\n${said}`]),
 	].join("\n\n");
 }
 
+function newRule(rule: string): string {
+	const why = "Reviews found the same kind of mistake again, so it adds a rule for the agents to AGENTS.md";
+	return `${why}: “${rule}” All later work goes by it.`;
+}
+
+function secondLook(files: readonly string[]): string {
+	const some = files.slice(0, 5).join(", ");
+	const more = files.length > 5 ? ` and ${files.length - 5} more` : "";
+	return `It changes files you marked: ${some}${more}. A second agent looked for mistakes with security and money alone, and found none.`;
+}
+
+function askAboutAnUpdate(name: string, repository: string): string {
+	return [
+		`Dependabot updates packages of ${repository}. May an agent try ${name}? It runs their new versions on the machine of ` +
+			"the agents, also what they do while they are installed.",
+		"In a version that is only hours old, nobody may have found yet what doesn't belong there. What is new stands on " +
+			"GitHub; other projects wrote it, so no agent reads it.",
+		"Your yes holds for this commit, and for what an agent repairs on it.",
+	].join("\n\n");
+}
+
 /** The text itself is on the card: its page could show another one by the time a person reads it. */
 function askAboutAnOutsider({ thing }: Case, name: string, repository: string): string {
 	if (thing === null) throw new TypeError(`${name} is no longer open`);
+	if (isPull(thing) && thing.isUpdate) return askAboutAnUpdate(name, repository);
 	const author = thing.author === null ? "Someone" : `@${thing.author}`;
 	const work = isPull(thing) ? "review (it reads the change and runs nothing of it)" : "build";
 	return [

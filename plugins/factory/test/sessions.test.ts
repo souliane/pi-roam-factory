@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { type JsonObject, until } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
+import { openNodeSqliteDatabase } from "@earendil-works/pi-roam/v1/server";
 import { within } from "@earendil-works/pi-roam/v1/testing";
 import { failureIn } from "../../shared/session-watch.ts";
 import type { FactoryId, Pause } from "../contract.ts";
@@ -37,6 +38,7 @@ const REPORT: JsonObject = {
 const TAKEN = {
 	...REPORT,
 	findings: [blocking, { file: null, line: null, ...minor }],
+	page_faults: [],
 };
 
 describe("a review session", () => {
@@ -201,6 +203,59 @@ describe("a ticket", () => {
 	});
 });
 
+describe("what goes onto GitHub", () => {
+	const TITLE = "Give Initech a price list of its own";
+	const pullRequest = "souliane__factory__code__pull_request";
+
+	/** The engine hears the end of a session on `item`, whose calls answered this. */
+	const handedIn = async (factory: FactoryId, item: ReturnType<typeof issue>, begin: ReturnType<typeof start>) => {
+		world.says(
+			{ answer: { ...nothing, items: [item], actions: [begin] } },
+			{ answer: { ...nothing, items: [{ ...item, state: "proposed" }] } },
+		);
+		await world.only(factory, begin.task === "ship" ? "ship" : "code");
+		const [run] = (await world.told(1)) as { report: unknown }[];
+		const lines = await world.board(factory, "its line", (rows) => rows.some((row) => row.building !== null));
+		const session = lines.find((row) => row.building !== null)!.building!;
+		const entries = await world.transcript(session, "both calls", (now) => resultsOf(now).length === 2);
+		return { report: run!.report, said: resultsOf(entries) };
+	};
+
+	it("is told to the agent at once when it quotes a private ticket, and the work goes on in other words", async () => {
+		const better = { title: "Allow a price list per customer", text: "Adds one, with a test." };
+		const factory = await world.factory([
+			{ tool: pullRequest, input: { title: TITLE, text: "Adds it." } },
+			{ tool: pullRequest, input: better },
+			"Done.",
+		]);
+		await world.with(factory, (held, ctx) =>
+			held.createTicket!({ title: TITLE, text: "They asked for it.", repositories: "all" }, ctx),
+		);
+		const item = issue();
+		const { report, said } = await handedIn(factory, item, start(item, { folder: world.clones }));
+		assert.deepEqual(report, { kind: "pull request", ...better });
+		assert.match(said[0]!, /a passage of a private ticket: “give initech a price list of its own”/);
+		assert.match(said[0]!, /other words/);
+	});
+
+	it("is told of a repair's answers, too, and a weakness that the pull request tells itself is none there", async () => {
+		const description = "Repairs the XSS in the search.";
+		const answers = (text: string) => ({ answers: [{ thread: null, text }], description });
+		const tool = "souliane__factory__ship__answers";
+		const factory = await world.factory([
+			{ tool, input: answers("It was a vulnerability.") },
+			{ tool, input: answers("Repaired.") },
+			"Done.",
+		]);
+		const item = { ...pull, state: "fixing" as const };
+		const begin = start(item, { task: "ship", title: "Repair #12", head: HEAD, folder: world.clones });
+		const facts = { number: 12, title: "Repair the XSS in the search", body: "" };
+		const { report, said } = await handedIn(factory, item, { ...begin, facts });
+		assert.deepEqual(report, answers("Repaired."));
+		assert.match(said[0]!, /words about a weakness/);
+	});
+});
+
 describe("a restart in the middle of a session", () => {
 	it("starts no second session, and the engine still hears the end", async () => {
 		const factory = await world.factory([{ tool: "bash", input: { command: "sleep 4" } }, "Done."]);
@@ -218,6 +273,34 @@ describe("a restart in the middle of a session", () => {
 		assert.equal(after!.building, before!.building);
 		assert.equal(await world.sessions(), 1);
 	});
+});
+
+it("a session that 0.0.2 had look at a wish before building is stopped at the update, and the engine never hears of it", async () => {
+	const factory = await world.factory([{ tool: "bash", input: { command: "sleep 600" } }, "Done."]);
+	const item = issue();
+	world.says(
+		{ answer: { ...nothing, items: [item], actions: [start(item, { folder: world.clones })] } },
+		{ answer: { ...nothing, items: [item] } },
+	);
+	await world.only(factory, "code");
+	const [line] = await world.board(factory, "the session", ([row]) => row !== undefined && row.building !== null);
+	const session = line!.building!;
+	await world.transcript(session, "its call", (now) => now.some(({ kind }) => kind === "pi.assistant"));
+
+	// As 0.0.2 left it.
+	const store = await openNodeSqliteDatabase(join(world.server.dataDir, "server", "store.sqlite"));
+	await store.exec(`UPDATE "souliane.factory.store:souliane.factory.sessions" SET "task" = 'check'`);
+	await store.close();
+	await world.restart();
+
+	const entries = await world.transcript(session, "the end of its call", (now) => resultsOf(now).length === 1);
+	assert.match(resultsOf(entries)[0]!, /aborted/);
+	await world.board(factory, "no link to it", ([row]) => row?.building === null);
+	await world.ran(factory, "code");
+	assert.deepEqual(
+		world.asked().flatMap(({ input }) => input.runs),
+		[],
+	);
 });
 
 describe("a session whose run fails", () => {

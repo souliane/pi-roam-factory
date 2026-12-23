@@ -27,102 +27,73 @@ type Members = Implementation<typeof LoopStore>;
 const KEEP_DAYS = 3;
 
 /** Does `fn` in one transaction, then lets the routine look at once. */
-async function change({ tx, pulse }: Parts, fn: (tx: Tx) => Promise<unknown>, ctx: Context): Promise<null> {
-	try {
-		await tx(fn, ctx);
-		return null;
-	} finally {
-		pulse.beat();
-	}
+function changing({ tx, pulse }: Parts) {
+	return async (fn: (tx: Tx) => Promise<unknown>, ctx: Context): Promise<null> => {
+		try {
+			await tx(fn, ctx);
+			return null;
+		} finally {
+			pulse.beat();
+		}
+	};
 }
 
 /** The lists. */
-export function listChanges(parts: Parts): Pick<Members, "make" | "keepFor" | "allOff" | "forget" | "placed"> {
-	const { rows, jobs } = parts;
+export function listChanges(parts: Parts): Pick<Members, "make" | "allOff" | "forget" | "placed"> {
+	const { rows } = parts;
+	const change = changing(parts);
 	return {
 		make: ({ list, workspace }, ctx) =>
-			change(parts, async (tx) => tx.put(rows.lists, { list, workspace, keepDays: KEEP_DAYS }), ctx),
-		keepFor: ({ list, days }, ctx) =>
-			change(
-				parts,
-				async (tx) => {
-					tx.update(rows.lists, { list }, { keepDays: days });
-					tx.start(jobs().tidy, { list }, { key: list });
-				},
-				ctx,
-			),
+			change(async (tx) => tx.put(rows.lists, { list, workspace, keepDays: KEEP_DAYS }), ctx),
 		allOff: ({ workspace }, ctx) =>
-			change(
-				parts,
-				async (tx) => {
-					const there = query(LoopRows).where((row) => eq(row.workspace, workspace));
-					for (const line of await all(tx.rows(rows.loops, there))) setOn(parts, tx, line, false);
-				},
-				ctx,
-			),
+			change(async (tx) => {
+				const there = query(LoopRows).where((row) => eq(row.workspace, workspace));
+				for (const line of await all(tx.rows(rows.loops, there))) setOn(parts, tx, line, false);
+			}, ctx),
 		forget: ({ list }, ctx) =>
-			change(
-				parts,
-				async (tx) => {
-					for (const line of await rows.loopsOf(tx, list)) drop(parts, tx, line);
-					tx.delete(rows.lists, { list });
-				},
-				ctx,
-			),
+			change(async (tx) => {
+				for (const line of await rows.loopsOf(tx, list)) drop(parts, tx, line);
+				tx.delete(rows.lists, { list });
+			}, ctx),
 		placed: ({ list, workspace }, ctx) =>
-			change(
-				parts,
-				async (tx) => {
-					if ((await tx.get(rows.lists, { list }))?.workspace === workspace) return;
-					tx.update(rows.lists, { list }, { workspace });
-					for (const line of await rows.loopsOf(tx, list)) tx.update(rows.loops, keyOf(line), { workspace });
-				},
-				ctx,
-			),
+			change(async (tx) => {
+				if ((await tx.get(rows.lists, { list }))?.workspace === workspace) return;
+				tx.update(rows.lists, { list }, { workspace });
+				for (const line of await rows.loopsOf(tx, list)) tx.update(rows.loops, keyOf(line), { workspace });
+			}, ctx),
 	};
 }
 
 /** The loops in a list. */
 export function loopChanges(parts: Parts): Pick<Members, "add" | "change" | "switch" | "run" | "remove"> {
 	const { rows } = parts;
+	const change = changing(parts);
 	return {
 		add: async ({ location, ...given }, ctx) => {
 			const loop = newId();
 			const line = { ...given, ...NEW_LOOP, loop, location: location ?? null };
 			const nextRunAt = given.on ? firstTime(given.when) : NO_TIME;
-			await change(parts, async (tx) => tx.put(rows.loops, { ...line, nextRunAt }), ctx);
+			await change(async (tx) => tx.put(rows.loops, { ...line, nextRunAt }), ctx);
 			return { loop };
 		},
 		change: ({ list, loop, ...set }, ctx) =>
-			change(
-				parts,
-				async (tx) => {
-					const line = await rows.loopThere(tx, list, loop);
-					const moved = set.when === undefined || !line.on ? {} : { nextRunAt: nextTime(set.when, epochNow()) };
-					tx.update(rows.loops, { list, loop }, { ...set, ...moved });
-				},
-				ctx,
-			),
+			change(async (tx) => {
+				const line = await rows.loopThere(tx, list, loop);
+				const moved = set.when === undefined || !line.on ? {} : { nextRunAt: nextTime(set.when, epochNow()) };
+				tx.update(rows.loops, { list, loop }, { ...set, ...moved });
+			}, ctx),
 		switch: ({ list, loop, on }, ctx) =>
-			change(parts, async (tx) => setOn(parts, tx, await rows.loopThere(tx, list, loop), on), ctx),
+			change(async (tx) => setOn(parts, tx, await rows.loopThere(tx, list, loop), on), ctx),
 		run: ({ list, loop }, ctx) =>
-			change(
-				parts,
-				async (tx) => {
-					const line = await rows.loopThere(tx, list, loop);
-					if (line.run === "") start(parts, tx, line, epochNow());
-				},
-				ctx,
-			),
+			change(async (tx) => {
+				const line = await rows.loopThere(tx, list, loop);
+				if (line.run === "") start(parts, tx, line, epochNow());
+			}, ctx),
 		remove: ({ list, loop }, ctx) =>
-			change(
-				parts,
-				async (tx) => {
-					const line = await tx.get(rows.loops, { list, loop });
-					if (line !== undefined) drop(parts, tx, line);
-				},
-				ctx,
-			),
+			change(async (tx) => {
+				const line = await tx.get(rows.loops, { list, loop });
+				if (line !== undefined) drop(parts, tx, line);
+			}, ctx),
 	};
 }
 

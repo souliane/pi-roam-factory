@@ -39,6 +39,15 @@ async function said(guard: Guard, { name = "bash", kept = keeps() } = {}): Promi
 	return (await beforeTool({ name, arguments: {} }, kept, context))?.block;
 }
 
+/** A new turn begins, in a session that keeps nothing yet. */
+const turn = (guard: Guard) => guard.turn(async () => false, context);
+
+/** What the agent is told of its call in a turn of its own. */
+async function next(guard: Guard, how: Parameters<typeof said>[1] = {}): Promise<string | undefined> {
+	await turn(guard);
+	return said(guard, how);
+}
+
 /** A guard whose server answers in turn; `undefined`: it isn't there. The last one repeats. */
 function guarded(...answers: readonly (Standing | undefined)[]) {
 	let asked = 0;
@@ -73,13 +82,20 @@ const TICKET = /is closed here.*Write it a ticket with souliane__factory__factor
 const AWAY = /is closed here.*doesn't answer just now.*turn Factory off on the Plugins page/;
 
 describe("a call while the server answers", () => {
-	it("goes by its word, each time anew, but for what is open to all", async () => {
+	it("goes by its word, asked once a turn, but for what is open to all", async () => {
 		const { guard, asked } = guarded("free", "chat", "free");
+		assert.equal(await next(guard), undefined);
 		assert.equal(await said(guard), undefined);
+		assert.equal(asked(), 1);
+		assert.match((await next(guard))!, TICKET);
 		assert.match((await said(guard))!, TICKET);
 		assert.equal(await said(guard, { name: "read" }), undefined);
 		assert.equal(asked(), 2);
-		assert.equal(await said(guard), undefined);
+		assert.equal(await next(guard), undefined);
+	});
+
+	it("asks by itself where no turn began, as after a restart in the middle of one", async () => {
+		assert.match((await said(guarded("chat").guard))!, TICKET);
 	});
 
 	it("leaves every tool of the Inbox open to a chat", async () => {
@@ -96,7 +112,7 @@ describe("a call while the server answers", () => {
 		const slow = (ms: number) =>
 			new Guard(() => new Promise((answer) => setTimeout(answer, ms, "chat" as const)), 4000);
 		const guard = slow(1500);
-		assert.equal(await guard.soon(async () => false, context), undefined);
+		assert.equal(await turn(guard), undefined);
 		assert.match((await said(guard))!, TICKET);
 		assert.match((await said(guard))!, /is closed here/);
 		assert.match((await said(slow(2500)))!, TICKET);
@@ -104,8 +120,10 @@ describe("a call while the server answers", () => {
 
 	it("goes by an answer that came after the last call gave up", async () => {
 		const guard = guardedBy(["free", 0], ["chat", 1300]);
-		assert.equal(await said(guard), undefined);
+		assert.equal(await next(guard), undefined);
+		const began = turn(guard);
 		assert.equal(await said(guard), undefined, "what was said last holds for now");
+		await began;
 		await new Promise((later) => setTimeout(later, 600));
 		assert.match((await said(guard))!, /is closed here/);
 	});
@@ -120,7 +138,7 @@ describe("a call while the server answers", () => {
 			open -= 1;
 			return "free";
 		}, 1500);
-		await Promise.all([said(guard), said(guard), guard.soon(async () => false, context)]);
+		await Promise.all([said(guard), said(guard), turn(guard)]);
 		assert.equal(most, 1);
 	});
 
@@ -131,11 +149,14 @@ describe("a call while the server answers", () => {
 
 describe("a call while the server is away", () => {
 	it("stays refused in a session known as a chat, and tells the way out", async () => {
-		const { guard } = guarded("chat", undefined, undefined, "free");
-		assert.match((await said(guard))!, TICKET);
+		let answer: Standing | undefined = "chat";
+		const guard = new Guard(async () => answer ?? Promise.reject(new Error("no server")), 1500);
+		assert.match((await next(guard))!, TICKET);
+		answer = undefined;
+		assert.match((await next(guard))!, AWAY);
 		assert.match((await said(guard))!, AWAY);
-		assert.match((await said(guard))!, AWAY);
-		assert.equal(await said(guard), undefined, "until the server says otherwise");
+		answer = "free";
+		assert.equal(await next(guard), undefined, "until the server says otherwise");
 	});
 
 	it("stays refused after a restart, by what the session keeps", async () => {
@@ -144,10 +165,30 @@ describe("a call while the server is away", () => {
 	});
 
 	it("goes on elsewhere, and where nobody knows, after one long wait only", async () => {
-		assert.equal(await said(guarded("free", undefined).guard), undefined);
+		const known = guarded("free", undefined).guard;
+		assert.equal(await next(known), undefined);
+		assert.equal(await next(known), undefined);
 		const guard = hung();
 		assert.ok((await took(async () => assert.equal(await said(guard), undefined))) > 1400);
 		assert.ok((await took(async () => assert.equal(await said(guard), undefined))) < 1400);
+	});
+
+	it("is refused in the same turn once a server that hung is back", async () => {
+		let isBack = false;
+		const guard = new Guard(() => (isBack ? Promise.resolve("chat") : new Promise<Standing>(() => {})), 1500);
+		assert.equal(await next(guard), undefined);
+		await new Promise((later) => setTimeout(later, 1600));
+		isBack = true;
+		assert.match((await said(guard))!, TICKET);
+	});
+
+	it("leaves no question behind that is asked for ever", async () => {
+		const { guard, asked } = guarded(undefined);
+		assert.equal(await next(guard), undefined);
+		await new Promise((later) => setTimeout(later, 1600));
+		const before = asked();
+		await new Promise((later) => setTimeout(later, 600));
+		assert.equal(asked(), before);
 	});
 
 	it("goes on when what the session keeps can't be read", async () => {

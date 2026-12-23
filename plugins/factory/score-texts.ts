@@ -24,15 +24,4 @@ export const scoreTexts = {
 	scoreUnknown: "Not known",
 	scoreNone: "Nothing to count",
 	scoreMonth: (month: string, figure: string) => `${month}: ${figure}`,
-	scorePieces: "Merged lately",
-	scorePiecesNone: "Nothing was merged since the factory counts.",
-	scoreMergedAt: (name: string, when: string) => `${name}, merged ${when}`,
-	scoreWay: (length: string, waited: string) => `${length} from start to merge, ${waited} of it waiting for you.`,
-	scoreWayCounts: (rounds: number, findings: number, cards: number, tries: number) =>
-		`Rounds: ${rounds} · Findings: ${findings} · Questions to you: ${cards} · Tries in vain: ${tries}`,
-	scoreWayUnknown: "It was under way before the factory counted, so its way isn't known.",
-	scoreCostUnknown: "What it cost isn't known.",
-	scoreStep: (step: string, model: string) => `${step}: ${model}`,
-	scoreModelOf: (model: string, effort: string) => `${model} (${effort})`,
-	scoreModelPlace: "the model of its place",
 };

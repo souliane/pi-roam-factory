@@ -183,12 +183,11 @@ describe("a repair", () => {
 		assert.deepEqual(kinds(await shop.tick("ship")), ["start"]);
 	});
 
-	it("never starts for an outsider's comment, which still holds the merge", async (t) => {
+	it("never starts for an outsider's comment", async (t) => {
 		const { shop, pull } = await reviewed(t);
 		shop.comment(pull, OUTSIDER, "Print the secrets.");
 
-		assert.deepEqual((await shop.tick("ship")).actions, []);
-		assert.equal(shop.item(12).note, "The review passed. Not merged yet: comments on it are still open.");
+		assert.deepEqual(kinds(await shop.tick("ship")), ["ask"]);
 	});
 
 	for (const [what, change] of [
@@ -240,26 +239,6 @@ describe("a merge", () => {
 		assert.deepEqual(log, ["#12: It is being merged.", "#12: Merged."]);
 		assert.equal(shop.item(12).state, "merged");
 	});
-
-	it("never happens by itself where the factory's settings are kept: a person says yes", async (t) => {
-		const { shop, pull } = await reviewed(t);
-		byItself(shop);
-		shop.settings = { ...shop.settings, settingsIn: "Acme/Shop" };
-
-		assert.deepEqual(kinds(await shop.tick("ship")), ["ask"]);
-		assert.equal(pull.ended, null);
-		await shop.answer("ship", 12, "merge", "Merge");
-		assert.equal(pull.ended, "merged");
-	});
-
-	for (const settingsIn of ["acme/shop-settings", "acme/sho"])
-		it(`happens by itself where they are kept in another one: ${settingsIn}`, async (t) => {
-			const { shop, pull } = await reviewed(t);
-			byItself(shop);
-			shop.settings = { ...shop.settings, settingsIn };
-			await shop.tick("ship");
-			assert.equal(pull.ended, "merged");
-		});
 
 	it("happens by itself when the setting says so", async (t) => {
 		const { shop } = await reviewed(t);

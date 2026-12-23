@@ -1,8 +1,9 @@
 // A change that people see is looked at, and the pictures go onto its pull request. Real git, played GitHub.
 import assert from "node:assert/strict";
-import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it, type TestContext } from "node:test";
+import { PAGE_SCRIPT } from "../../engine/page-script.generated.ts";
 import { git, openOrigin, pushBranch } from "./played-git.ts";
 import { by, OUTSIDER, type PlayedPull } from "./played-github.ts";
 import { kinds, PASS, placeOf, Shop } from "./shop.ts";
@@ -44,6 +45,25 @@ describe("a change that people see", () => {
 		assert.deepEqual(kinds(await shop.finish("review", 12, PASS)), ["start"]);
 		await shop.finish("review", 12, { ...PASS, not_seen: "Only a comment changed." });
 		assert.equal(shop.item(12).state, "ready");
+	});
+
+	it("comes with a script for its pages, gone with the review, and what it found new stands in the review", async (t) => {
+		const { shop, pull, folder } = await reviewing(t);
+		const script = String(shop.started.get("acme/shop#12")?.facts.page_check);
+		assert.equal(readFileSync(script, "utf8"), PAGE_SCRIPT);
+		assert.equal(script.startsWith(`${folder}/`), false);
+
+		const page_faults = [{ page: "/cart", width: 390, rule: "label", count: 1, at: ["form > input.code"] }];
+		await shop.finish("review", 12, { ...PASS, seen: SEEN, page_faults });
+		assert.equal(shop.item(12).state, "ready");
+		assert.match(
+			bodyOf(shop),
+			/Worth a look, holds nothing up:\n\n- A field has no label: 1 more than before on `\/cart`, 390 wide\..*`form > input\.code`/,
+		);
+
+		pull.ended = "merged";
+		await shop.tick("ship");
+		assert.equal(existsSync(script), false);
 	});
 
 	it("shows its pictures side by side in a comment on the pull request, and says in the review what was seen", async (t) => {
@@ -166,6 +186,7 @@ describe("a change that people see", () => {
 		shop.files.set(12, [{ filename: "templates/cart.html", status: "modified" }]);
 		await shop.tick("review");
 		await shop.answer("review", 12, "outsider", "Yes, go ahead");
+		assert.equal(shop.started.get("acme/shop#12")?.facts.page_check, undefined);
 		await shop.finish("review", 12, { ...PASS, proof: [] });
 
 		assert.equal(shop.item(12).state, "ready");

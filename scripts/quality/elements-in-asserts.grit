@@ -1,0 +1,19 @@
+// When such an assertion fails, Node writes the whole element into its message, React's own objects behind it: more than
+// 3 GB in one go, which no time limit ends. `plugins/shared/test/red-page.ts` catches it where a page test loads it.
+language js
+
+pattern of_an_element() {
+	or {
+		`$call($...)` where { $call <: r"(?s).*(?:queryBy\w+|getBy\w+|querySelector|closest)" },
+		`$call<$_>($...)` where { $call <: r"(?s).*(?:queryBy\w+|getBy\w+|querySelector|closest)" },
+		`await $call($...)` where { $call <: r"(?s).*findBy\w+" },
+		`$_.activeElement`
+	}
+}
+
+`assert.$how($actual, $expected, $...)` as $assertion where {
+	$filename <: r".*\.tsx?$",
+	$how <: r"equal|strictEqual|deepEqual|deepStrictEqual|notEqual|notStrictEqual",
+	or { $actual <: of_an_element(), $expected <: of_an_element() },
+	register_diagnostic(span=$assertion, message="Compare the element itself: assert.ok(element === null). A red one here prints the whole page and takes gigabytes.")
+}

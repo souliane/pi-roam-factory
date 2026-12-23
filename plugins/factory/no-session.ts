@@ -6,7 +6,7 @@ import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { modelOfferedCheck } from "@earendil-works/pi-roam/v1/server/sessions";
 import { defaultModel } from "../shared/default-model.ts";
 import { wordsOf } from "./engine-call.ts";
-import { refusal } from "./rows.ts";
+import { refused } from "./refused.ts";
 import type { FactoryLine } from "./tables.ts";
 import { MODEL_WHY } from "./texts.ts";
 
@@ -46,5 +46,5 @@ export async function mustHaveModels(
 	models: readonly (ModelChoice | null)[],
 	ctx: Ctx<PiRoamPrincipal>,
 ): Promise<void> {
-	if (models.includes(null) && (await defaultModel(workspace, ctx)) === null) throw refusal("modelFirst");
+	if (models.includes(null) && (await defaultModel(workspace, ctx)) === null) throw refused("modelFirst");
 }

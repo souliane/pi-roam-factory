@@ -16,6 +16,7 @@ export function SavedField({
 	problem,
 	save,
 	isWide = false,
+	isSecret = false,
 }: {
 	readonly label: string;
 	readonly description: string;
@@ -27,6 +28,8 @@ export function SavedField({
 	readonly save: (text: string, ctx: Context) => Promise<unknown>;
 	/** On a line of its own, for a longer text such as the name of a repository. */
 	readonly isWide?: boolean;
+	/** Not to be read by who looks on. */
+	readonly isSecret?: boolean;
 }) {
 	const action = useAction(owner);
 	const [draft, setDraft] = useState<string>();
@@ -42,7 +45,7 @@ export function SavedField({
 		<Input
 			aria-invalid={wrong !== undefined || action.error !== undefined}
 			aria-label={label}
-			autoComplete="off"
+			autoComplete={isSecret ? "new-password" : "off"}
 			className={styles.field}
 			onBlur={() => void keep()}
 			onKeyDown={(event) => {
@@ -53,6 +56,7 @@ export function SavedField({
 			}}
 			onValueChange={setDraft}
 			readOnly={action.pending}
+			type={isSecret ? "password" : "text"}
 			value={draft ?? value}
 		/>
 	);

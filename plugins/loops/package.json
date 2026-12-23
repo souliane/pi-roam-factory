@@ -1,10 +1,12 @@
 {
 	"name": "souliane-loops",
-	"version": "0.0.2",
+	"version": "0.0.3",
+	"private": true,
 	"type": "module",
 	"exports": {
 		"./contract": "./contract.ts",
 		"./contract.server": "./contract.server.ts",
+		"./contract.text": "./contract.text.ts",
 		"./contract.web": "./contract.web.ts"
 	},
 	"engines": {

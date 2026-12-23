@@ -1,17 +1,17 @@
 // This plugin's stored shapes (`shared/test/shapes.ts`); `npm run shapes` records new ones.
 
 import { record, recordedIn, shapesOf } from "../../shared/test/shapes.ts";
-import { CodeQuestion } from "../code-sync.ts";
-import * as codeTables from "../code-tables.ts";
 import * as contract from "../contract.ts";
-import { SettingsCopies } from "../copy-store.ts";
+import * as items from "../item-tables.ts";
 import * as jobs from "../jobs.ts";
+import { OldCards } from "../old-cards.ts";
+import * as oldQuestion from "../old-question.ts";
 import { Pictures } from "../picture-store.ts";
 import { FactoryPlace } from "../place.ts";
 import * as question from "../question.ts";
 import * as reports from "../reports.ts";
 import * as scores from "../score-tables.ts";
-import { SessionSkills, SkillFits, SkillLook, SkillSets, SkillWaits } from "../skill-tables.ts";
+import { SessionSkills, SkillLook, SkillSets, SkillWaits } from "../skill-tables.ts";
 import { StepRows } from "../step-store.ts";
 import { StrangerReviewKind } from "../stranger-review.ts";
 import * as tables from "../tables.ts";
@@ -24,16 +24,15 @@ export const shapes = () =>
 	shapesOf([
 		contract,
 		question,
+		oldQuestion,
 		jobs,
 		reports,
 		scores,
 		tables,
-		codeTables,
+		items,
 		{
-			CodeQuestion,
-			SettingsCopies,
+			OldCards,
 			SkillSets,
-			SkillFits,
 			SkillLook,
 			SessionSkills,
 			SkillWaits,

@@ -14,7 +14,9 @@ export const messages = loopsPlugin.messages({
 		noLoops: "There is none yet.",
 		newLoop: "New loop",
 		readyMade: "Ready-made loops",
-		readyMadeLine: "Pick one to start from. It is off until you switch it on, and its text is yours to change.",
+		readyMadeLine: "Pick one to start from. Its text is yours to change, and nothing is added before you save it.",
+		saved: (name: string) => `Saved: "${name}".`,
+		savedOff: (name: string) => `Saved: "${name}". It is off: switch it on here when it is as you want it.`,
 		change: "Change",
 		delete: "Delete",
 		deleteQuestion: (name: string) => `Delete "${name}"?`,
@@ -68,12 +70,6 @@ export const messages = loopsPlugin.messages({
 		instructionInvalid: "Write an instruction of 1 to 20,000 characters.",
 		save: "Save",
 
-		// The settings.
-		keepDays: "Delete sessions after",
-		keepDaysLine:
-			"When a run is over, the session of the one before leaves the lists; after this time it is deleted for good.",
-		keepDaysNone: "At once",
-
 		// What a role lets a person do with a list of loops (Share).
 		tickRead: "See the loops and what they brought",
 		tickSwitch: "Switch loops and run them now",
@@ -82,7 +78,8 @@ export const messages = loopsPlugin.messages({
 
 		// Refusals.
 		noLoop: "There is no such loop.",
-		modelFirst: "Choose a model first, for this loop or for new sessions in Pi: an agent can't work without one.",
+		modelFirst:
+			"Pi has no model yet, and an agent can't work without one. Sign in to a model provider in Pi's Settings first.",
 		noZone: (zone: string) => `There is no time zone called ${zone}.`,
 		runOver: "This session's work is over: nothing more is taken from it.",
 		newsTitle: "A loop has something for you",

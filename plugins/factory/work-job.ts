@@ -11,10 +11,13 @@ import {
 	sleep,
 	type Tx,
 } from "@earendil-works/pi-roam/v1";
+import { SessionControl } from "@earendil-works/pi-roam/v1/sessions";
 import type { Ended } from "../shared/session-watch.ts";
 import { placeOf } from "./endings.ts";
+import { judges } from "./engine/shapes.ts";
 import { wordsOf } from "./engine-call.ts";
 import { folderReady } from "./folder-setup.ts";
+import { isGoneLook } from "./gone-look.ts";
 import { INSTRUCTIONS } from "./instructions.generated.ts";
 import { Work } from "./jobs.ts";
 import { modelNow, modelThere } from "./model-wait.ts";
@@ -48,7 +51,7 @@ export function workJob(parts: Parts) {
 			parts.pulse.beat();
 			const row = await tx.get(parts.rows.sessions, { run: outcome.args.run });
 			const end = outcome.kind === "done" ? outcome.result : broken(crashed(outcome.error).text);
-			if (row?.status === "working") await ended(parts, tx, row, end);
+			if (row?.status === "working" && !isGoneLook(row)) await ended(parts, tx, row, end);
 			// Its folder isn't ready: one that waits again was put back, and one that ended is to be repaired first.
 			else if (row !== undefined && row.status !== "waiting" && row.status !== "ended")
 				await stopped(parts, tx, row);
@@ -58,6 +61,8 @@ export function workJob(parts: Parts) {
 
 /** Runs a session until it ended or failed too often. */
 async function toItsEnd(parts: Parts, run: string, ctx: Own): Promise<End> {
+	const row = await parts.tx((tx) => tx.get(parts.rows.sessions, { run }), ctx);
+	if (row !== undefined && isGoneLook(row)) return stoppedLook(row, ctx);
 	const desk = deskOf(parts, run);
 	for (let failed = 0; ; await sleep(failed * AGAIN_MS, ctx)) {
 		const tried = await once(parts, run, desk, ctx);
@@ -65,6 +70,12 @@ async function toItsEnd(parts: Parts, run: string, ctx: Own): Promise<End> {
 		failed = tried.wasMade ? failed + 1 : 0;
 		if (failed === TRIES) return broken(tried.why);
 	}
+}
+
+/** Stops the agent of a session that looks at a wish: nobody wants its answer any more. */
+async function stoppedLook({ session }: SessionLine, ctx: Own): Promise<End> {
+	if (session !== NONE) await (await ctx.get(SessionControl, { session })).stop({}, ctx);
+	return { ended: "stopped", problem: "" };
 }
 
 /** How a session ended, and what went wrong with it; `""`: nothing. */
@@ -116,7 +127,7 @@ async function stopped(parts: Parts, tx: Tx, row: SessionLine): Promise<void> {
 	const told = { status: "told", facts: "", report: "", asking: false } as const;
 	tx.update(rows.sessions, { run }, told);
 	const others = (await rows.sessionsAt(tx, { factory, name })).filter((each) => each.run !== run);
-	await retire(parts, tx, [...others, { ...row, ...told }], await rows.itemsAt(tx, { factory, name }));
+	retire(parts, tx, [...others, { ...row, ...told }], await rows.itemsAt(tx, { factory, name }));
 	// Its folder can go now: the next tick sees to it.
 	await tellSoon(parts, tx, { factory, name }, loopOf(task));
 }
@@ -229,7 +240,7 @@ async function made(parts: Parts, tx: Tx, row: SessionLine, session: SessionId):
 	const at = placeOf(row, await tx.get(rows.factories, { factory }));
 	goOn(parts, tx, factory);
 	tx.update(rows.sessions, { run }, { session, ...at, retries: 0 });
-	tx.update(rows.items, { factory, name, key }, task === "review" ? { review: session } : { building: session });
+	tx.update(rows.items, { factory, name, key }, judges(task) ? { review: session } : { building: session });
 }
 
 /**

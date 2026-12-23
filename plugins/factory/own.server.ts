@@ -27,6 +27,7 @@ import {
 	NewTicket,
 	Pause,
 	PresetId,
+	REPOSITORY_CHANGE,
 	Repository,
 	RepositoryName,
 	Settings,
@@ -39,10 +40,11 @@ import {
 	WorkState,
 } from "./contract.ts";
 import { factoryPlugin } from "./plugin.ts";
-import { Looks } from "./reports.ts";
+import { CheckedLooks, NewFaults } from "./reports.ts";
 import { Count } from "./score-tables.ts";
 import { GivenTo, TakenStep } from "./step-history.ts";
 import { Look, Seen } from "./stranger-review.ts";
+import { Turn } from "./turn.ts";
 
 /** What every member is about. */
 const ONE = { factory: FactoryId };
@@ -75,6 +77,8 @@ export const FactoryStore = factoryPlugin.local("store", {
 		given: queries(GivenTo, { of: obj({ ...ONE, name: str(), key: str() }) }),
 		/** The pieces of work of every factory or of one, by what its place on the Board comes from. */
 		works: queries(obj({ ...ONE, state: WorkState, waits: Waits }), { all: obj({}), of: obj(ONE) }),
+		/** The open questions that are about no piece of work. */
+		asks: queries(obj(ONE), { all: obj({}), of: obj(ONE) }),
 		/** Every loop in every repository of every factory, by whether its last run failed. */
 		fails: queries(obj({ ...ONE, failing: bool() }), { all: obj({}) }),
 		/** Keeps a new factory with every loop off, before the commit that makes it. */
@@ -98,7 +102,7 @@ export const FactoryStore = factoryPlugin.local("store", {
 		find: method(obj(ONE)),
 		addRepository: method(obj({ ...ONE, repository: RepositoryName, folder: opt(str()) })),
 		removeRepository: method(obj({ ...ONE, repository: RepositoryName })),
-		changeRepository: method(obj({ ...ONE, repository: RepositoryName, picturesOnGitHub: bool() })),
+		changeRepository: method(obj({ ...ONE, repository: RepositoryName, ...REPOSITORY_CHANGE })),
 		/** `location`: placed on its machine; with it, `person` is whom the factory works for from now on. */
 		change: method(
 			obj({ ...ONE, change: SettingsChange, moved: opt(obj({ location: Location, person: PersonId })) }),
@@ -110,6 +114,8 @@ export const FactoryStore = factoryPlugin.local("store", {
 			obj({ ticket: TicketId, repositories: arr(RepositoryName) }),
 		),
 		closeTicket: method(obj({ ...ONE, ticket: TicketId })),
+		setTurn: method(obj({ ...ONE, repository: RepositoryName, key: str(), turn: Turn })),
+		setTicketTurn: method(obj({ ...ONE, ticket: TicketId, turn: Turn })),
 		work: method(obj({ ...ONE, ...WORK_ASKED }), obj({ text: str() })),
 		tryAgain: method(obj({ ...ONE, ...WORK_ASKED })),
 		stop: method(obj({ ...ONE, ...WORK_ASKED })),
@@ -129,8 +135,16 @@ export const FactoryStore = factoryPlugin.local("store", {
 		namesOf: queries(str(), { session: obj({ session: SessionId }) }),
 		/** Shows the session that reviews a stranger's change what it asks to see of it. */
 		look: method(obj({ session: SessionId, look: Look }), Seen),
-		/** Keeps the pictures of the review in `session`; answers what is wrong with one, `null`: nothing. */
-		keepPictures: method(obj({ session: SessionId, looks: Looks }), union([str(), nul()])),
+		/**
+		 * Keeps the pictures of the review in `session`, and answers what its pages have that they didn't have before.
+		 * `wrong`: what its agent can still repair.
+		 */
+		lookedAt: method(
+			obj({ session: SessionId, looks: CheckedLooks }),
+			obj({ wrong: union([str(), nul()]), faults: NewFaults }),
+		),
+		/** What the texts of session `session` hold that must not get onto GitHub, in a few words; `null`: nothing. */
+		heldBack: method(obj({ session: SessionId, text: str(), answers: arr(str()) }), union([str(), nul()])),
 		/** The engine's facts, as JSON, of the work session `session` does now; `null`: it does none. */
 		factsOf: method(obj({ session: SessionId }), union([str(), nul()])),
 		/** Keeps what session `session`'s agent reports, as JSON; `false`: no run of it is under way. */

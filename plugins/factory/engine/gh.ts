@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { posix } from "node:path";
 import { Answer } from "./answer.ts";
 import { NOT_STARTED, type Program, type Ran, type RunProgram, SAID_TOO_MUCH, TOOK_TOO_LONG } from "./run.ts";
-import { says, Trouble } from "./trouble.ts";
+import { NOBODY_SIGNED_IN, says, Trouble } from "./trouble.ts";
 
 const READ_SECONDS = 40;
 const WRITE_SECONDS = 60;
@@ -179,27 +179,6 @@ export async function writeText(run: RunProgram, path: string, text: string): Pr
 	await finished(run, { program: "install", args, stdin: text, timeoutMs: WRITE_SECONDS * 1000 });
 }
 
-/** The first `bytes` of a text. */
-export function readStart(run: RunProgram, path: string, bytes: number): Promise<string> {
-	return finished(run, {
-		program: "head",
-		args: ["-c", String(bytes), "--", path],
-		timeoutMs: READ_SECONDS * 1000,
-	});
-}
-
-/** The files at most `deep` folders below `folder`; a link is none. */
-export async function filesBelow(run: RunProgram, folder: string, deep: number): Promise<readonly string[]> {
-	const args = [folder, "-maxdepth", String(deep), "-type", "f"];
-	const found = await finished(run, { program: "find", args, timeoutMs: READ_SECONDS * 1000 });
-	return found.split("\n").filter((path) => path !== "");
-}
-
-/** A folder that only its owner can open. */
-export async function makePrivateFolder(run: RunProgram, path: string): Promise<void> {
-	await finished(run, { program: "install", args: ["-d", "-m", "700", path], timeoutMs: WRITE_SECONDS * 1000 });
-}
-
 /** `to` must not be there. */
 export async function moveFolder(run: RunProgram, from: string, to: string): Promise<void> {
 	await onDisk(run, "mv", "--", from, to);
@@ -264,7 +243,7 @@ function explained({ program, timeoutMs }: Program, { code, stderr }: Ran): Trou
 	if (code === SAID_TOO_MUCH) return new Trouble(`${program} said more than can be read.`);
 	if (code === NOT_STARTED) return notStarted(program, stderr);
 	if (program === "gh" && (code === GH_NOT_SIGNED_IN || stderr.includes("HTTP 401")))
-		return new Trouble("Nobody is signed in to GitHub on this machine. Run “gh auth login” there.");
+		return new Trouble(NOBODY_SIGNED_IN);
 
 	const said = stderr.trim().replace(/\s+/g, " ").slice(-300) || `exit code ${code}`;
 	return new Trouble(`${program === "gh" ? "GitHub" : program} said: ${said}`, {

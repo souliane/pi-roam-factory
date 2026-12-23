@@ -32,19 +32,20 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { LocationInput, ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { LocationOrNull, ModelChoiceOrNull } from "@earendil-works/pi-roam/v1/sessions";
-import { codeMethods, codeState } from "./code-sync.ts";
-import { copyMethods, copyState } from "./copy-sync.ts";
 import { STATES, WORK_KINDS } from "./engine/shapes.ts";
 import { messages } from "./messages.ts";
 import { pictureMethods, SeenPages } from "./pictures.ts";
 import { factoryPlugin } from "./plugin.ts";
-import { RepositoryName } from "./repository-name.ts";
+import { REPOSITORY_CHANGE, RepositoryName } from "./repository-name.ts";
 import { skillMethods, skillState } from "./skill-sync.ts";
 import { stepMethods, stepState } from "./steps.ts";
+import { Turn } from "./turn.ts";
+import { Pause, Waits, WorkAsked } from "./work-asked.ts";
 
 // The plugin's message catalog, for translations (`translations`).
 export { messages } from "./messages.ts";
-export { RepositoryName } from "./repository-name.ts";
+export { REPOSITORY_CHANGE, RepositoryName } from "./repository-name.ts";
+export { Pause, Waits, WORK_ASKED, WorkAsked } from "./work-asked.ts";
 
 /**
  * The loops the engine knows, in the order a page shows them: `code` builds labelled issues and tickets, `review` reviews
@@ -89,13 +90,11 @@ export const Settings = obj({
 	/** How often one piece of work is tried before the factory says it is stuck. */
 	tries: Tries,
 	merge: MergeRule,
-	/** Whether an agent looks at a wish before one builds it: is it still needed, is there a better way. */
-	check: bool(),
 	/** The label of the issues the factory builds. */
 	label: Label,
 	/** How many days the sessions of finished work are kept before they are deleted for good; 0: not at all. */
 	keepDays: KeepDays,
-	/** Words that never get into a public repository, such as the names of clients. */
+	/** Words kept out of what is pushed and posted in a public repository, such as the names of clients. */
 	privateWords: PrivateWords,
 	/** Whether chats in the project it lives in hand their work to it and can't change code themselves. */
 	chatsHandOver: bool(),
@@ -111,7 +110,6 @@ export const SettingsChange = obj({
 	agents: opt(AgentCount),
 	tries: opt(Tries),
 	merge: opt(MergeRule),
-	check: opt(bool()),
 	label: opt(Label),
 	keepDays: opt(KeepDays),
 	privateWords: opt(PrivateWords),
@@ -213,7 +211,6 @@ export const Ticket = obj({
 	/** Who wrote it: a person's or a session's name. */
 	by: str(),
 	repositories: arr(RepositoryName),
-	asItIs: bool(),
 });
 
 /** A ticket (see `Ticket`). */
@@ -228,11 +225,7 @@ export const NEW_TICKET = {
 };
 
 /** What a new ticket says. */
-export const NewTicket = obj({
-	...NEW_TICKET,
-	/** Built as it is, without a look at it first (`Settings.check`). Only the page offers it. */
-	asItIs: opt(bool()),
-});
+export const NewTicket = obj(NEW_TICKET);
 
 /** What a new ticket says (see `NewTicket`). */
 export type NewTicket = Static<typeof NewTicket>;
@@ -252,11 +245,10 @@ export type Lane = (typeof LANES)[number];
 const LANE_OF: Record<WorkState, Lane> = {
 	found: "github",
 	asked: "you",
-	checking: "working",
-	"asked-to-build": "you",
 	building: "working",
 	proposed: "github",
 	reviewing: "working",
+	"second-look": "working",
 	findings: "github",
 	fixing: "working",
 	ready: "github",
@@ -268,24 +260,17 @@ const LANE_OF: Record<WorkState, Lane> = {
 	closed: "done",
 };
 
+/** Whether its session at work is a review, not the one that builds or repairs. */
+export function isInReview(state: WorkState): boolean {
+	return state === "reviewing" || state === "second-look";
+}
+
 /** The Board's column of a piece of work: its state's, unless its session waits. */
 export function laneOf({ state, waits }: Pick<WorkItem, "state" | "waits">): Lane {
 	// A skill that is missing is for a person to put right.
 	if (waits === "answer" || waits === "skills") return "you";
 	return waits === null ? LANE_OF[state] : "github";
 }
-
-/** Why the whole factory stands still, such as an allowance that is used up, and until when, if that is known. */
-export const Pause = obj({ text: str(), until: union([EpochMs, nul()]) });
-
-/** Why the whole factory stands still (see `Pause`). */
-export type Pause = Static<typeof Pause>;
-
-/**
- * What a piece of work's session waits for: a free place among the agents, its loop to be switched on, the machine to
- * have room, a skill it has to read, or a person's answer in the session (its own question, not one of `WorkItem.request`); `null`: nothing.
- */
-export const Waits = union([oneOf("place", "off", "busy", "setup", "skills", "answer"), nul()]);
 
 /** One line of the Board: an issue, a pull request, or a ticket's work in one repository. */
 export const WorkItem = obj({
@@ -308,6 +293,8 @@ export const WorkItem = obj({
 	/** Why it is where it is, one plain sentence; may be empty. */
 	note: str(),
 	waits: Waits,
+	/** What a person said about its turn. An issue and its pull request have the same. */
+	turn: Turn,
 	/** While it waits for the machine how full that is, for a skill why that can't be loaded, in words; else `null`. */
 	busy: union([str(), nul()]),
 	/** What finished work left behind that is still to go, or that can't go, one plain sentence; `null`: nothing. */
@@ -318,26 +305,15 @@ export const WorkItem = obj({
 	building: union([SessionId, nul()]),
 	/** The session of its newest review. */
 	review: union([SessionId, nul()]),
-	/** The open question about it, answered in the Inbox or right here. */
+	/** The open question about it; `outdated`: a stranger's text changed since that was asked. */
 	request: union([str<RequestId>(), nul()]),
+	outdated: bool(),
 	/** What its newest review saw of the pages it changes, before and after; empty: nothing. */
 	seen: SeenPages,
 });
 
 /** One line of the Board (see `WorkItem`). */
 export type WorkItem = Static<typeof WorkItem>;
-
-/** A piece of work: by its number on GitHub, or by its key where it has none. */
-export const WORK_ASKED = {
-	repository: RepositoryName,
-	number: opt(int({ min: 1 })),
-	key: opt(str({ min: 1, max: 300 })),
-};
-
-/** A piece of work (see `WORK_ASKED`). */
-export const WorkAsked = obj(WORK_ASKED);
-
-export type WorkAsked = Static<typeof WorkAsked>;
 
 /** What a new factory starts with. */
 export const NewFactory = obj({
@@ -369,7 +345,7 @@ export type FactorySummary = Static<typeof FactorySummary.schema>;
 
 /** The factory: its repositories, the loops that work on them, its tickets and its board. A new one has every loop off. */
 export const FactoryKind = factoryPlugin.thing("factory", {
-	version: 9,
+	version: 10,
 	make: { atLeast: editor, for: "people" },
 	input: NewFactory,
 	summary: FactorySummary,
@@ -393,8 +369,6 @@ export const FactoryKind = factoryPlugin.thing("factory", {
 		/** How much waits, goes on and fails: its row's summary, for who may read it. */
 		figures: FactorySummary.schema,
 		...stepState,
-		...codeState,
-		...copyState,
 		...skillState,
 	},
 	methods: {
@@ -415,6 +389,9 @@ export const FactoryKind = factoryPlugin.thing("factory", {
 		tryAgain: method(WorkAsked),
 		/** Stops the agent that works on it now. */
 		stop: method(WorkAsked),
+		/** Says whose turn it is: a line's with all open work on its branch, or a ticket's in every repository. */
+		setTurn: method(obj({ repository: RepositoryName, key: str({ min: 1, max: 300 }), turn: Turn })),
+		setTicketTurn: method(obj({ ticket: TicketId, turn: Turn })),
 		createTicket: method(NewTicket, obj({ ticket: TicketId, repositories: arr(RepositoryName) })),
 		/** Ends a ticket: what isn't merged yet is worked on no more. Pull requests stay as they are. */
 		closeTicket: method(obj({ ticket: TicketId })),
@@ -422,15 +399,13 @@ export const FactoryKind = factoryPlugin.thing("factory", {
 		addRepository: method(obj({ repository: RepositoryName, folder: opt(TypedPath) })),
 		/** Takes a repository off the list, with its lines on the Board. GitHub and the clone stay as they are. */
 		removeRepository: method(obj({ repository: RepositoryName })),
-		changeRepository: method(obj({ repository: RepositoryName, picturesOnGitHub: bool() })),
+		changeRepository: method(obj({ repository: RepositoryName, ...REPOSITORY_CHANGE })),
 		changeSettings: method(SettingsChange, Settings),
 		/** Changes how often a loop runs, or its instruction; `instruction: null`: back to the shipped text. */
 		changeLoop: method(
 			obj({ loop: LoopId, everyMinutes: opt(Minutes), instruction: opt(union([Instruction, nul()])) }),
 		),
 		...stepMethods,
-		...codeMethods,
-		...copyMethods,
 		...skillMethods,
 		...pictureMethods,
 	},
@@ -449,10 +424,7 @@ export const FactoryKind = factoryPlugin.thing("factory", {
 				"board",
 				"status",
 				"steps",
-				"code",
-				"copy",
 				"skillSets",
-				"skillFits",
 				"figures",
 				"picture",
 			],
@@ -467,7 +439,17 @@ export const FactoryKind = factoryPlugin.thing("factory", {
 		switch: {
 			label: messages.message("tickSwitch"),
 			for: "people",
-			gives: ["write", "choosePreset", "switchLoop", "runNow", "checkRepository", "findRepositories", "closeTicket"],
+			gives: [
+				"write",
+				"choosePreset",
+				"switchLoop",
+				"runNow",
+				"checkRepository",
+				"findRepositories",
+				"closeTicket",
+				"setTurn",
+				"setTicketTurn",
+			],
 			atLeast: participant,
 		},
 		configure: {
@@ -481,16 +463,10 @@ export const FactoryKind = factoryPlugin.thing("factory", {
 				"changeSettings",
 				"changeLoop",
 				"changeStep",
-				"followCode",
-				"lookAtCode",
-				"proposeCode",
-				"before",
-				"leaveBefore",
 				"addSkillSet",
 				"removeSkillSet",
 				"lookAtSkillSet",
 				"takeNewerSkills",
-				"changeSkillFits",
 				"orderSkillSets",
 			],
 			atLeast: editor,

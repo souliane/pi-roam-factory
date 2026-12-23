@@ -4,7 +4,6 @@
 import {
 	arr,
 	bool,
-	type JsonValue,
 	lit,
 	nul,
 	obj,
@@ -12,7 +11,6 @@ import {
 	PersonId,
 	type RequestId,
 	SessionId,
-	type Static,
 	str,
 	union,
 	WorkspaceId,
@@ -31,36 +29,19 @@ const Ticked = union([
 	EngineFailure,
 ]);
 
-/** A tick's answer as version 1 kept it. */
-type FirstTicked =
-	| (Omit<Extract<Static<typeof Ticked>, { kind: "answered" }>, "answer"> & { readonly answer: JsonValue })
-	| EngineFailure;
-
 /** One loop's tick in one repository. */
 export const Tick = factoryPlugin.job("tick", {
 	version: 2,
 	args: obj({ ...Place, loop: str<Loop>(), byHand: bool() }),
 	result: Ticked,
-	accepts: {
-		1: {
-			args: (old: { factory: FactoryId; name: string; loop: Loop; byHand: boolean }) => old,
-			result: (old: FirstTicked) => (old.kind === "failed" ? old : { ...old, answer: JSON.stringify(old.answer) }),
-		},
-	},
 	persist: { resume: "rerun" },
 });
 
-type At = { readonly factory: FactoryId; readonly name: string };
-type FirstChecked = { kind: "answered"; answer: { warnings: { text: string; url: string | null }[] } } | EngineFailure;
 /** One check of a repository's setup. */
 export const Check = factoryPlugin.job("check", {
 	version: 2,
 	args: obj(Place),
 	result: union([obj({ kind: lit("answered"), answer: KeptCheck }), EngineFailure]),
-	accepts: {
-		// Version 1 said what it found of the machine among the other warnings.
-		1: { args: (old: At) => old, result: (old: FirstChecked) => old },
-	},
 	persist: { resume: "rerun" },
 });
 

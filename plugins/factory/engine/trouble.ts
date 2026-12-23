@@ -1,11 +1,24 @@
+/** What every call says while GitHub knows nobody on the machine. It holds for all of a factory's work, whatever asked. */
+export const NOBODY_SIGNED_IN = "Nobody is signed in to GitHub on this machine. Run “gh auth login” there.";
+
 /** Something a person has to read, as one plain sentence. `retry` says that waiting may be enough. */
 export class Trouble extends Error {
 	override readonly name = "Trouble";
 	readonly retry: boolean;
+	/** Whether our own look at a text found something that must not get onto GitHub; else GitHub or git said no. */
+	readonly isOurs: boolean;
 
-	constructor(text: string, { retry = false, cause }: { readonly retry?: boolean; readonly cause?: unknown } = {}) {
+	constructor(
+		text: string,
+		{
+			retry = false,
+			isOurs = false,
+			cause,
+		}: { readonly retry?: boolean; readonly isOurs?: boolean; readonly cause?: unknown } = {},
+	) {
 		super(text, cause === undefined ? undefined : { cause });
 		this.retry = retry;
+		this.isOurs = isOurs;
 	}
 }
 

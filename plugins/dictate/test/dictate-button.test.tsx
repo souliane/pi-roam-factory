@@ -1,5 +1,6 @@
 // The composer's button (page stand-ins), with a stand-in microphone, socket and service: a tap listens, what was said
 // is written where the caret is, a second tap stops; what goes wrong is said beside the button.
+import "../../shared/test/red-page.ts";
 import assert from "node:assert/strict";
 import { afterEach, it } from "node:test";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";

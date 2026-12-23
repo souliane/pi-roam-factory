@@ -3,24 +3,22 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { isDeepStrictEqual } from "node:util";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
-import type { LoopHands, Loop as OwnLoop } from "../../loops/contract.ts";
+import type { Loop as OwnLoop } from "../../loops/contract.ts";
 import { loop as ownLoop } from "../../loops/test/sample.ts";
-import type { MayConfigure } from "../access.ts";
-import { codeOf, FactoryFile, type Now, shippedText } from "../code.ts";
-import { type Change, keyOf, make } from "../code-change.ts";
-import { backToShipped, difference } from "../code-difference.ts";
-import { type CodeFile, filesOf, shared, wordsInside } from "../code-files.ts";
-import { needsModel, type Plan, planOf } from "../code-plan.ts";
+import { type Code, codeOf, FactoryFile, type Now, shippedText } from "../code.ts";
+import { actsFor, asShipped, fileChanges, type Place, takeable, withFiles } from "../code-apply.ts";
+import { type CodeFile, filesOf, withoutNames, wordsInside } from "../code-files.ts";
 import { type Read, readCode } from "../code-read.ts";
-import { changesIn, codeIn, codeOut } from "../code-stored.ts";
 import type { Settings } from "../contract.ts";
+import { messages } from "../messages.ts";
 import { SHIPPED, SHIPPED_MINUTES } from "../shipped.ts";
 import type { SkillSet } from "../skill-sync.ts";
 import { stepsOf } from "../step-members.ts";
 import type { SkillName, StepSettings } from "../steps.ts";
-import { textDifference } from "../text-difference.ts";
+import { textDifference, withNames } from "../text-difference.ts";
 import { repository, SETTINGS } from "./sample.ts";
 
 const MODEL = { provider: "p1", model: "clever-1", thinking: "high" } as unknown as ModelChoice;
@@ -41,7 +39,6 @@ function factory(over: Partial<Now> = {}, settings: Partial<Settings> = {}): Now
 		ownLoops: [],
 		repositories: [repository("acme/shop")],
 		skillSets: [],
-		skillFits: [],
 		...over,
 	};
 }
@@ -70,8 +67,7 @@ function changed(own: Partial<OwnLoop> = {}): Now {
 		model: { provider: MODEL.provider, model: "careful-2" as ModelChoice["model"] },
 		thinking: "max",
 		minutes: 60,
-		tries: 4,
-		skills: ["ac-python" as SkillName],
+		skills: ["python" as SkillName],
 	};
 	return factory(
 		{
@@ -84,7 +80,6 @@ function changed(own: Partial<OwnLoop> = {}): Now {
 			ownLoops: [ownLoop({ model: MODEL, when, ...own })],
 			repositories: [repository("acme/shop"), repository("acme/search")],
 			skillSets: [skillSet("acme/skills")],
-			skillFits: [{ skill: "style" as SkillName, files: ["*.css"] }],
 		},
 		settings,
 	);
@@ -92,7 +87,7 @@ function changed(own: Partial<OwnLoop> = {}): Now {
 
 /** Its files with everything a person may add, or with nothing of it. */
 const everything = (now: Now) => filesOf(codeOf(now));
-const sparing = (now: Now) => filesOf(shared(codeOf(now), { repositories: false, privateWords: false }));
+const sparing = (now: Now) => filesOf(withoutNames(codeOf(now)));
 
 function read(files: readonly CodeFile[]): Read {
 	const said = readCode(files);
@@ -100,9 +95,28 @@ function read(files: readonly CodeFile[]): Read {
 	return said;
 }
 
-const plan = (files: readonly CodeFile[], now: Now, offered = true): Plan =>
-	planOf(codeOf(now), read(files).code, () => offered);
-const keys = (changes: readonly Change[]) => changes.map(keyOf);
+const T = { t: messages.in(undefined) };
+/** What is done for `now` to be `to`: each call, on the factory or on its own loops. */
+async function callsFor(from: Code, to: Code): Promise<readonly unknown[]> {
+	const calls: unknown[] = [];
+	const heard = (names: readonly string[]) =>
+		Object.fromEntries(
+			names.map((name) => [name, async (...args: unknown[]) => calls.push([name, ...args.slice(0, -1)])]),
+		);
+	const may = heard([
+		"changeSettings",
+		"changeStep",
+		"switchLoop",
+		"changeLoop",
+		"addRepository",
+		"addSkillSet",
+		"orderSkillSets",
+	]);
+	const own = { loops: [ownLoop()], hands: heard(["add", "switch", "change"]) };
+	for (const { make } of actsFor(from, to, T)) await make({ may, own } as unknown as Place, context);
+	return calls;
+}
+const whats = (from: Code, to: Code) => actsFor(from, to, T).map(({ what }) => what);
 
 /** `factory.json` with `parts`, written as a person would. */
 const factoryFile = (parts: object): CodeFile => ({
@@ -111,20 +125,24 @@ const factoryFile = (parts: object): CodeFile => ({
 });
 
 describe("compared with what is shipped", () => {
+	const back = (now: Now) => whats(codeOf(now), asShipped(codeOf(now)));
+
 	it("a factory as shipped doesn't differ, whatever runs and whatever only a person knows", () => {
 		const [code, ...others] = factory().loops;
-		const now = factory({ loops: [{ ...code!, on: true }, ...others] }, { privateWords: ["Initech"] });
-		assert.deepEqual(backToShipped(codeOf(now)), []);
+		const known = { privateWords: ["Initech"], model: MODEL };
+		assert.deepEqual(back(factory({ loops: [{ ...code!, on: true }, ...others] }, known)), []);
 	});
 
-	it("each thing that differs is one way back", (t) => {
-		t.assert.snapshot(backToShipped(codeOf(changed())));
+	it("what differs goes back by one call for each thing, and shows by the lines of its files", async (t) => {
+		const from = codeOf(changed());
+		t.assert.snapshot(await callsFor(from, asShipped(from)));
+		t.assert.snapshot(fileChanges(from, asShipped(from)).map(({ path }) => path));
 	});
 
 	it("a text of one's own that says the same doesn't differ", () => {
 		const { loops } = factory();
 		const same = loops.map((loop) => ({ ...loop, instruction: loop.instruction.trimEnd(), shipped: false }));
-		assert.deepEqual(backToShipped(codeOf(factory({ loops: same }))), []);
+		assert.deepEqual(back(factory({ loops: same })), []);
 	});
 });
 
@@ -133,16 +151,16 @@ describe("the files", () => {
 		for (const { path, text } of everything(changed())) t.assert.snapshot(`${path}\n${text}`);
 	});
 
-	it("say nothing of a place; of repositories and private words only when asked for", () => {
+	it("say nothing of a place or of private words, and of repositories only when asked for", () => {
 		const all = everything(changed())
 			.map(({ text }) => text)
 			.join();
-		for (const place of ["/home/ada", '"location"', '"machine"'])
-			assert.ok(!all.includes(place), `${place} is in it`);
+		for (const kept of ["/home/ada", '"location"', '"machine"', "Initech", '"privateWords"'])
+			assert.ok(!all.includes(kept), `${kept} is in it`);
 		const less = sparing(changed())
 			.map(({ text }) => text)
 			.join();
-		for (const extra of ["acme/shop", "Initech"]) assert.ok(all.includes(extra) && !less.includes(extra), extra);
+		assert.ok(all.includes("acme/shop") && !less.includes("acme/shop"));
 	});
 
 	it("have names of their own, whatever the loops are called", () => {
@@ -163,55 +181,20 @@ describe("the files", () => {
 	it("read in again change nothing there, and make another factory the same", () => {
 		const files = everything(changed());
 		assert.deepEqual(read(files).problems, []);
-		assert.deepEqual(plan(files, changed()).changes, []);
-		assert.deepEqual(keys(plan(files, factory()).changes), [
-			"settings.model",
-			"settings.agents",
-			"settings.tries",
-			"settings.label",
-			"settings.keepDays",
-			"settings.privateWords",
-			"settings.merge",
-			"settings.chatsHandOver",
-			"skillSets.acme/skills",
-			"skillFits.style",
-			"steps.review.model",
-			"steps.review.thinking",
-			"steps.review.minutes",
-			"steps.review.skills",
-			"loops.code.on",
-			"loops.review.everyMinutes",
-			"loops.ship.text",
-			"ownLoops.Press review",
-			"repositories.acme/search",
+		const [there, other] = [codeOf(changed()), codeOf(factory())];
+		assert.deepEqual(whats(there, withFiles(there, read(files).code)), []);
+		const made = withFiles(other, read(files).code);
+		assert.deepEqual(whats(other, made), [
+			"Settings",
+			"acme/skills",
+			"Reviewing",
+			"Coding",
+			"Reviewing",
+			"Shipping",
+			"Press review",
+			"acme/search",
 		]);
-	});
-
-	it("keep the names and the look they have in a repository", () => {
-		const files = [
-			factoryFile({
-				loops: { code: { text: "loops/build.md" } },
-				ownLoops: ["Press review", "News"].map((name) => ({
-					name,
-					text: "loops/press.md",
-					when: { kind: "every", minutes: 60 },
-				})),
-			}),
-			{ path: "loops/build.md", text: "Build.\n" },
-			{ path: "loops/press.md", text: "Read.\n" },
-		];
-		const { code, layout } = read(files);
-		assert.deepEqual(
-			filesOf(code, layout).map(({ path }) => path),
-			files.map(({ path }) => path),
-		);
-		assert.match(filesOf(code, layout)[0]!.text, /^\{\n {2}"format"/);
-		const [press, news] = code.ownLoops!;
-		const parted = filesOf({ ...code, ownLoops: [press!, { ...news!, text: "Read less." }] }, layout);
-		assert.deepEqual(
-			parted.map(({ path }) => path),
-			["factory.json", "loops/build.md", "loops/press.md", "loops/news.md"],
-		);
+		assert.deepEqual(filesOf(made), files);
 	});
 
 	it("tell which private words stand in them", () => {
@@ -260,6 +243,8 @@ describe("reading files", () => {
 					{ name: "Twice", text: "loops/a.md", when: every },
 				],
 				repositories: ["acme/shop", "no repository", "acme/emails"],
+				// What 0.0.2 wrote; the skill says it itself now.
+				skillFits: [{ skill: "style", files: ["*.css"] }],
 			}),
 			{ path: "loops/a.md", text: "Read.\r\nTell.\r\n" },
 			{ path: "loops/empty.md", text: "\n" },
@@ -287,81 +272,70 @@ describe("reading files", () => {
 	});
 });
 
-describe("what files would change", () => {
-	it("in a loop of one's own only what differs", () => {
-		const files = sparing(changed({ on: false, when: { kind: "every", minutes: 90 }, instruction: "Read less." }));
-		assert.deepEqual(keys(plan(files, changed()).changes), [
-			"ownLoops.Press review.on",
-			"ownLoops.Press review.when",
-			"ownLoops.Press review.text",
+describe("files read in", () => {
+	const said = (now: Now) => read(sparing(now)).code;
+
+	it("change in a loop of one's own only what differs, and nothing by the order days are written in", async () => {
+		const now = codeOf(changed());
+		const other = said(changed({ on: false, when: { kind: "every", minutes: 90 }, instruction: "Read less." }));
+		assert.deepEqual(await callsFor(now, withFiles(now, other)), [
+			["switch", "l1", false],
+			["change", "l1", { when: { kind: "every", minutes: 90 }, instruction: "Read less." }],
+		]);
+		const at = (days: ("mon" | "fri")[]) =>
+			codeOf(changed({ when: { kind: "days", days, at: "07:00", zone: "Europe/Vienna" } }));
+		assert.deepEqual(whats(at(["fri", "mon"]), withFiles(at(["fri", "mon"]), at(["mon", "fri"]))), []);
+	});
+
+	it("bring a changed text back to the shipped one", async () => {
+		const now = codeOf(changed());
+		const calls = await callsFor(now, withFiles(now, said(factory())));
+		assert.ok(calls.some((call) => isDeepStrictEqual(call, ["changeLoop", { loop: "ship", instruction: null }])));
+	});
+
+	it("may hold one value alone, such as the skills a step always reads: the rest stays", async () => {
+		const now = codeOf(factory());
+		const file = `{ "format": "souliane.factory", "version": 1, "steps": { "code": { "skills": ["style"] } } }`;
+		const { code } = read([{ path: "factory.json", text: file }]);
+		assert.deepEqual(await callsFor(now, withFiles(now, code)), [
+			["changeStep", { step: "code", skills: ["style"] }],
 		]);
 	});
 
-	it("not the order days are written in", () => {
-		const at = (days: ("mon" | "fri")[]) =>
-			codeOf(changed({ when: { kind: "days", days, at: "07:00", zone: "Europe/Vienna" } }));
-		assert.deepEqual(difference(at(["fri", "mon"]), at(["mon", "fri"])), []);
-	});
-
-	it("a changed text back to the shipped one", () => {
-		const change = plan(sparing(factory()), changed()).changes.find((each) => keyOf(each) === "loops.ship.text");
-		assert.deepEqual(change, {
-			kind: "loop",
-			loop: "ship",
-			field: "text",
-			from: "Bring it to the merge.\nBe quick.",
-			to: null,
-		});
-	});
-
-	it("no loop whose name two have here", () => {
+	it("leave out a loop whose name two have here", () => {
 		const now = factory({ ownLoops: [ownLoop(), ownLoop({ loop: "own2" as OwnLoop["loop"], on: false })] });
-		const { changes, twice } = plan(sparing(changed()), now);
-		assert.deepEqual(
-			keys(changes).filter((key) => key.startsWith("ownLoops")),
-			[],
-		);
-		assert.deepEqual(twice, ["Press review"]);
+		const { code, twice } = takeable(said(changed()), codeOf(now), () => true);
+		assert.deepEqual([code.ownLoops, twice], [[], ["Press review"]]);
 	});
 
-	it("no model this Pi doesn't offer; a new loop comes without it", () => {
-		const { changes, noModel } = plan(sparing(changed()), factory(), false);
-		assert.ok(!keys(changes).includes("settings.model"));
-		const made = changes.find((change) => change.kind === "new-own")?.made;
-		assert.ok(made !== undefined && !("model" in made));
-		assert.deepEqual(
-			noModel.map(({ change, model }) => [keyOf(change), model.model]),
-			[
-				["settings.model", "clever-1"],
-				["steps.review.model", "careful-2"],
-				["ownLoops.Press review", "clever-1"],
-			],
-		);
+	it("leave out a model this Pi doesn't offer; a new loop comes without it", () => {
+		const { code, models } = takeable(said(changed()), codeOf(factory()), () => false);
+		assert.deepEqual(models, ["clever-1", "careful-2"]);
+		assert.ok(!("model" in code.settings) && !("model" in code.steps!.review!) && !("model" in code.ownLoops![0]!));
 	});
-});
 
-it("a loop that shall be on needs a model, its own or the factory's", () => {
-	const here = codeOf(factory());
-	const on = { kind: "loop", loop: "review", field: "on", from: false, to: true } as const;
-	const own = { kind: "own", name: "Press review", field: "on", from: false, to: true } as const;
-	assert.deepEqual(
-		[on, { ...on, to: false }, own].map((change) => needsModel(change, here)),
-		[true, false, true],
-	);
-	const withModel = codeOf(factory({ ownLoops: [ownLoop({ model: MODEL })] }, { model: MODEL }));
-	assert.deepEqual(
-		[on, own].map((change) => needsModel(change, withModel)),
-		[false, false],
-	);
+	it("put the sets of skills in their order, once the new ones are there", async () => {
+		const now = codeOf(factory({ skillSets: [skillSet("acme/skills"), skillSet("acme/more")] }));
+		const commit = "b".repeat(40);
+		const skillSets = [
+			{ repository: "acme/new", commit },
+			{ repository: "acme/more", commit },
+		];
+		assert.deepEqual(await callsFor(now, withFiles(now, { settings: {}, loops: {}, skillSets })), [
+			["addSkillSet", { repository: "acme/new", commit }],
+			["addSkillSet", { repository: "acme/more", commit }],
+			["orderSkillSets", { repositories: ["acme/new", "acme/more", "acme/skills"] }],
+		]);
+	});
 });
 
 describe("the skills", () => {
 	it("go in with the names of the repositories or not at all: a step can't have its skills without their set", () => {
 		const { code } = read(sparing(changed()));
-		assert.deepEqual([code.skillSets, code.skillFits, code.steps?.review?.skills], [undefined, undefined, undefined]);
+		assert.deepEqual([code.skillSets, code.steps?.review?.skills], [undefined, undefined]);
 		const whole = read(everything(changed())).code;
 		assert.deepEqual(whole.skillSets, [{ repository: "acme/skills", commit: "a".repeat(40) }]);
-		assert.deepEqual(whole.steps?.review?.skills, ["ac-python"]);
+		assert.deepEqual(whole.steps?.review?.skills, ["python"]);
 	});
 
 	it("leave out a set that was never fetched, and name a commit that is none", () => {
@@ -387,10 +361,8 @@ describe("the skills", () => {
 });
 
 it("a new shape of the code comes with a new number", (t) => {
-	// Changed? Then raise `SHAPE` in `code-stored.ts`; and `VERSION` in `code.ts`, where an older file can't be read.
+	// Changed? Then raise `VERSION` in `code.ts`, where an older file can't be read.
 	t.assert.snapshot(JSON.stringify(FactoryFile));
-	assert.equal(codeIn(codeOut(codeOf(factory())).replace('"shape":3', '"shape":2')), null);
-	assert.deepEqual(changesIn(['{"shape":2,"change":{}}', "{}"]), []);
 });
 
 describe("two texts", () => {
@@ -405,18 +377,20 @@ describe("two texts", () => {
 		assert.deepEqual(told("", "a\n\nb"), ["+a", "+", "+b"]);
 	});
 
+	it("in a JSON text name what they stand below", () => {
+		const text = (minutes: number) =>
+			JSON.stringify({ steps: { code: { minutes: 5 }, ship: { minutes } } }, null, "\t");
+		const lines = withNames(textDifference(text(60), text(30))).filter(({ kind }) => kind !== "same");
+		assert.deepEqual(
+			lines.map((line) => line.text),
+			['steps › ship › "minutes": 60', 'steps › ship › "minutes": 30'],
+		);
+	});
+
 	it("so long that comparing takes too long are told as replaced", () => {
 		const long = (mark: string) => Array.from({ length: 1100 }, (_, line) => `${mark}${line}`).join("\n");
 		const lines = told(`same\n${long("a")}`, `same\n${long("b")}`);
 		assert.equal(lines.length, 2201);
 		assert.deepEqual([lines[0], lines[1], lines.at(-1)], [" same", "-a0", "+b1099"]);
 	});
-});
-
-it("a loop of one's own that is to go is removed by its name", async () => {
-	const removed: string[] = [];
-	const hands = { remove: async (loop: string) => removed.push(loop) } as unknown as LoopHands;
-	const own = { loops: [ownLoop(), ownLoop({ loop: "l2" as OwnLoop["loop"], name: "Prices" })], hands };
-	await make({ kind: "gone-own", name: "Prices" }, { may: {} as MayConfigure, own }, context);
-	assert.deepEqual(removed, ["l2"]);
 });

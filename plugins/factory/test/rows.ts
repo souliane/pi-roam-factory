@@ -12,8 +12,10 @@ import { ids } from "@earendil-works/pi-roam/v1/testing";
 import { none } from "../../shared/none.ts";
 import { FactoryKind, type TicketId } from "../contract.ts";
 import type { Item } from "../engine/shapes.ts";
-import type { FactoryLine, ItemLine, QuestionLine, RepositoryLine, SessionLine } from "../tables.ts";
-import { NO_REQUEST, storedItem } from "../ticks.ts";
+import type { ItemLine } from "../item-tables.ts";
+import { stored } from "../stored-values.ts";
+import type { FactoryLine, QuestionLine, RepositoryLine, SessionLine } from "../tables.ts";
+import { NO_REQUEST } from "../ticks.ts";
 
 export const THING = ids.thing("t1", FactoryKind);
 
@@ -52,7 +54,7 @@ export function itemLine(item: Item, change: Partial<ItemLine> = {}): ItemLine {
 		name: "acme/shop",
 		key: item.key,
 		repository: "acme/shop",
-		item: storedItem(item),
+		item: stored(item),
 		since: epochOf(Date.parse(item.since)),
 		ticket: "" as TicketId,
 		building: "" as SessionId,
@@ -61,6 +63,7 @@ export function itemLine(item: Item, change: Partial<ItemLine> = {}): ItemLine {
 		waits: "",
 		busy: "",
 		cost: 0,
+		turn: "",
 		...change,
 	};
 }
@@ -75,7 +78,6 @@ export function factoryLine(change: Partial<FactoryLine> = {}): FactoryLine {
 		agents: 2,
 		tries: 2,
 		merge: "ask",
-		check: false,
 		label: "factory",
 		keepDays: 3,
 		privateWords: ["Initech"],

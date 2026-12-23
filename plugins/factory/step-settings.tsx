@@ -15,17 +15,12 @@ import {
 import { ModelRows } from "../shared/model-rows.tsx";
 import { lengthInWords } from "../shared/when.ts";
 import type { MayConfigure } from "./access.ts";
-import { CheckFirst } from "./check-first.tsx";
 import type { Loop } from "./contract.ts";
 import { Fold } from "./fold.tsx";
 import { InstructionRow } from "./instruction-editor.tsx";
-import type { Shipped } from "./loop-settings.tsx";
 import { messages } from "./messages.ts";
 import { SETTING_WORDS } from "./names.ts";
 import styles from "./pages.module.css";
-import { SHIPPED } from "./shipped.ts";
-import type { SkillSet } from "./skill-sync.ts";
-import { StepSkills } from "./step-skills.tsx";
 import { SESSION_MINUTES, type StepChange, type StepSettings } from "./steps.ts";
 
 /** The lengths offered, in minutes; one set elsewhere is offered beside them. */
@@ -38,49 +33,35 @@ const AS_ALL = "";
 type Reader = {
 	readonly workspace: WorkspaceId;
 	readonly may: MayConfigure | undefined;
-	readonly sets: readonly SkillSet[];
-	/** Adds to a row's sentence what is shipped, and where the value comes from (`useOriginNote`). */
-	readonly note: Shipped;
+	/** How often a piece of work is tried, whichever step it is at. */
+	readonly tries: number;
 };
 
 export function StepList({
 	steps,
 	loops,
-	checks,
 	...reader
 }: Reader & {
 	readonly steps: readonly StepSettings[];
 	readonly loops: readonly Loop[];
-	/** Whether a wish is checked before it is built: that step can be switched off. */
-	readonly checks: boolean;
 }) {
 	const { t } = useMessages(messages);
-	const inShort = useInShort();
+	const inShort = useInShort(reader.tries);
 	return (
 		<section aria-label={t("stepsTitle")}>
 			<RowHeading>{t("stepsTitle")}</RowHeading>
 			<RowNote>{t("stepsLine")}</RowNote>
 			{steps.map((step) => {
 				const word = SETTING_WORDS[step.step];
-				const isOff = step.step === "check" && !checks;
 				return (
 					<section className={styles.setting} data-factory-step-settings={step.step} key={step.step}>
-						<Fold note={isOff ? t("off") : inShort(step)} title={t(word)}>
-							{step.step === "check" ? (
-								<CheckFirst
-									line={reader.note("settings.check", t("checkFirstLine"))}
-									may={reader.may}
-									on={checks}
-								/>
-							) : null}
-							{isOff ? null : (
-								<StepRows
-									loop={loops.find(({ loop }) => loop === step.step)}
-									name={t(word)}
-									step={step}
-									{...reader}
-								/>
-							)}
+						<Fold note={inShort(step)} title={t(word)}>
+							<StepRows
+								loop={loops.find(({ loop }) => loop === step.step)}
+								name={t(word)}
+								step={step}
+								{...reader}
+							/>
 						</Fold>
 					</section>
 				);
@@ -89,20 +70,15 @@ export function StepList({
 	);
 }
 
-/** Only the first line has them: they hold for a piece of work, whichever step it is at. */
-function triesOf(step: StepSettings, tries: number | null): readonly number[] {
-	return tries === null || !isDefault(step) ? [] : [tries];
-}
-
 /** What is set for a step in one line. */
-function useInShort(): (step: StepSettings) => string {
+function useInShort(tries: number): (step: StepSettings) => string {
 	const { t, locale } = useMessages(messages);
 	return (step) => {
-		const { model, thinking, minutes, tries, skills } = withShipped(step);
+		const { model, thinking, minutes, skills } = withShipped(step);
 		const set = [
 			...(model === null ? [] : [t("modelWith", model.model, thinking ?? "medium")]),
 			...(minutes === null ? [] : [lengthInWords(minutes, locale)]),
-			...triesOf(step, tries).map((count) => t("triesCount", count)),
+			...(isDefault(step) ? [t("triesCount", tries)] : []),
 			...(skills ?? []),
 		];
 		return set.length === 0 ? t("stepAsAll") : set.join(" · ");
@@ -112,7 +88,7 @@ function useInShort(): (step: StepSettings) => string {
 /** The first line has no other to look at: what it leaves open is as shipped. */
 function withShipped(step: StepSettings): StepSettings {
 	if (!isDefault(step)) return step;
-	return { ...step, minutes: step.minutes ?? SESSION_MINUTES, tries: step.tries ?? SHIPPED.tries };
+	return { ...step, minutes: step.minutes ?? SESSION_MINUTES };
 }
 
 type Values = {
@@ -127,8 +103,7 @@ function StepRows({
 	loop,
 	workspace,
 	may,
-	note,
-	sets,
+	tries,
 }: Reader & {
 	readonly name: string;
 	readonly step: StepSettings;
@@ -149,30 +124,18 @@ function StepRows({
 					value={step.model && { ...step.model, thinking: step.thinking ?? "medium" }}
 					workspace={workspace}
 				/>
-				<UnderRow text={note(isAll ? "settings.model" : `steps.${step.step}.model`, "")} />
-				<MinutesRow change={change} line={note(`steps.${step.step}.minutes`, t("minutesLine"))} step={step} />
-				{isAll ? <TriesRow change={change} line={note("settings.tries", t("triesLine"))} step={step} /> : null}
-				<StepSkills change={change && ((skills) => change({ skills }))} name={name} sets={sets} step={step} />
-				{loop === undefined ? null : (
-					<InstructionRow
-						loop={loop}
-						may={may}
-						name={name}
-						note={(line) => note(`loops.${loop.loop}.text`, line)}
+				<MinutesRow change={change} line={t("minutesLine")} step={step} />
+				{isAll ? (
+					<TriesRow
+						change={may && ((next) => action.overlap((ctx) => may.changeSettings({ tries: next }, ctx)))}
+						line={t("triesLine")}
+						tries={tries}
 					/>
-				)}
+				) : null}
+				{loop === undefined ? null : <InstructionRow loop={loop} may={may} name={name} />}
 			</RowList>
 			<ErrorLine text={action.error} />
 		</>
-	);
-}
-
-/** A sentence under a row that has none of its own. */
-function UnderRow({ text }: { readonly text: string }) {
-	return text === "" ? null : (
-		<li>
-			<RowNote>{text}</RowNote>
-		</li>
 	);
 }
 
@@ -194,16 +157,24 @@ function MinutesRow({ step, change, line }: Values & { readonly line: string }) 
 }
 
 /** How often a piece of work is tried, whichever step it is at: only the first line has it. */
-function TriesRow({ step, change, line }: Values & { readonly line: string }) {
+function TriesRow({
+	tries,
+	change,
+	line,
+}: {
+	readonly tries: number;
+	readonly change: ((next: number) => unknown) | undefined;
+	readonly line: string;
+}) {
 	const { t } = useMessages(messages);
 	return (
 		<PickRow
 			data={{ "data-factory-tries": "" }}
 			description={line}
 			label={t("tries")}
-			onPick={change && ((picked) => void change({ tries: Number(picked) }))}
+			onPick={change && ((picked) => void change(Number(picked)))}
 			options={TRIES.map((each) => choice(each, String(each)))}
-			value={String(withShipped(step).tries)}
+			value={String(tries)}
 		/>
 	);
 }

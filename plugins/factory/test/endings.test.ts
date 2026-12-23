@@ -5,7 +5,8 @@ import { epochOf, NO_TIME } from "@earendil-works/pi-roam/v1";
 import { ids } from "@earendil-works/pi-roam/v1/testing";
 import { isDue, overIn } from "../endings.ts";
 import type { State } from "../engine/shapes.ts";
-import type { ItemLine, SessionLine } from "../tables.ts";
+import type { ItemLine } from "../item-tables.ts";
+import type { SessionLine } from "../tables.ts";
 import { issue, SHOP } from "./kit.ts";
 import { itemLine, sessionLine } from "./rows.ts";
 

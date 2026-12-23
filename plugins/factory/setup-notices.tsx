@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { useNow } from "../shared/now.ts";
 import { clockInWords } from "../shared/when.ts";
 import { withoutIds } from "../shared/without-ids.ts";
-import type { MaySwitch } from "./access.ts";
+import type { MayConfigure, MaySwitch } from "./access.ts";
 import type { Failure, LoopRun, Pause, Repository, Warning } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { loopName } from "./names.ts";
@@ -150,7 +150,14 @@ function OnGitHub({ url }: { readonly url: string | undefined }) {
 	);
 }
 
-function CheckFailure({ repository, may }: { readonly repository: Repository; readonly may: MaySwitch | undefined }) {
+/** Why a repository's check failed, with the way to check it again. */
+export function CheckFailure({
+	repository,
+	may,
+}: {
+	readonly repository: Repository;
+	readonly may: MaySwitch | MayConfigure | undefined;
+}) {
 	const { t } = useMessages(messages);
 	const action = useAction(may);
 	const { failure } = repository;
@@ -161,6 +168,7 @@ function CheckFailure({ repository, may }: { readonly repository: Repository; re
 				action={
 					may === undefined ? undefined : (
 						<Notice.Action
+							aria-label={t("of", t("checkAgain"), repository.repository)}
 							disabled={action.pending}
 							onClick={() =>
 								void action.run((ctx) => may.checkRepository({ repository: repository.repository }, ctx))

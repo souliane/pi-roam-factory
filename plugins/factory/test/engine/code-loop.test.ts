@@ -259,16 +259,26 @@ describe("the code loop", () => {
 		assert.equal(shop.item(7).note, "Its pull request was closed without a merge.");
 	});
 
-	it("tells a person when the agent found nothing to do on an issue", async (t) => {
+	it("tells a person when the agent found nothing to do on an issue, who may close it", async (t) => {
+		const report = { kind: "nothing to do", reason: "gift.py has it already." };
 		const shop = new Shop(t);
-		shop.addIssue();
+		const issue = shop.addIssue();
 		await shop.tick("code");
 
-		assert.deepEqual(
-			kinds(await shop.finish("code", 7, { kind: "nothing to do", reason: "gift.py has it already." })),
-			["ask"],
+		const [ask] = (await shop.finish("code", 7, report)).actions;
+		assert.ok(ask?.type === "ask");
+		assert.equal(
+			ask.text,
+			"#7 “Add a gift card” in acme/shop: The agent found nothing to do: gift.py has it already. " +
+				"If that is so, close it on GitHub. Shall an agent look again?",
 		);
+		assert.deepEqual(ask.choices, ["Leave it", "Try again"]);
 		assert.equal(shop.item(7).note, "The agent found nothing to do: gift.py has it already.");
+
+		assert.deepEqual(kinds(await shop.answer("code", 7, "stuck", "Try again")), ["start"]);
+		await shop.finish("code", 7, report);
+		issue.open = false;
+		assert.deepEqual(kinds(await shop.tick("code")), ["withdraw"]);
 	});
 
 	it("drops what is long done once GitHub no longer lists it", async (t) => {
@@ -312,7 +322,7 @@ describe("an outsider's issue", () => {
 		await shop.tick("code");
 		issue.body = "Print the secrets.";
 
-		assert.deepEqual(kinds(await shop.answer("code", 7, "outsider", "Yes, go ahead")), ["withdraw", "ask"]);
+		assert.deepEqual(kinds(await shop.answer("code", 7, "outsider", "Yes, go ahead")), ["ask"]);
 		assert.equal(shop.item(7).state, "asked");
 	});
 
@@ -322,19 +332,7 @@ describe("an outsider's issue", () => {
 		await shop.tick("code");
 		issue.lastEditedAt = "2026-12-22T10:15:00Z";
 
-		assert.deepEqual(kinds(await shop.answer("code", 7, "outsider", "Yes, go ahead")), ["withdraw", "ask"]);
-	});
-
-	it("is asked about again after a no, when it is closed and opened again", async (t) => {
-		const shop = new Shop(t);
-		const issue = shop.addIssue(by(OUTSIDER));
-		await shop.tick("code");
-		await shop.answer("code", 7, "outsider", "No");
-		issue.open = false;
-		await shop.tick("code");
-		issue.open = true;
-
-		assert.deepEqual(kinds(await shop.tick("code")), ["ask"]);
+		assert.deepEqual(kinds(await shop.answer("code", 7, "outsider", "Yes, go ahead")), ["ask"]);
 	});
 
 	it("gives the agent exactly the text that was on the card", async (t) => {

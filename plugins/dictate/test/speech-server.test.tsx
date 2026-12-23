@@ -1,5 +1,6 @@
 // The two buttons depend on a speech server: none, and no word about it, while none answers; both once one does, on the
 // real composer with the plugin's own page facet.
+import "../../shared/test/red-page.ts";
 import assert from "node:assert/strict";
 import { afterEach, it } from "node:test";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";

@@ -9,6 +9,8 @@ export type ChangedFile = {
 	readonly changes: number;
 	/** `null`: GitHub leaves out what is too big, and what is no text. */
 	readonly patch: string | null;
+	/** Git says so of the commit; GitHub's list doesn't. What it leads to is its text. */
+	readonly isLink?: true;
 };
 
 const MOST = 40;
@@ -32,12 +34,14 @@ const SETTINGS =
 const MIXED_SETTINGS = /(^|\/)(pyproject\.toml|setup\.cfg|package\.json|Cargo\.toml|Makefile|justfile)$/;
 const ABOUT_CHECKS =
 	/ruff|flake8|lint|mypy|pyright|\bty\b|pytest|cover|fail[_-]under|threshold|max-warnings|ignore|exclude|omit|strict|disable|jest|vitest|biome|"test[^"]*"|\btests?\b|"check[^"]*"/i;
-const WORKFLOW = /^\.github\/(workflows|actions)\//;
+/** Here and below a folder counts by its own name, too: a link in its place leads to files that nobody would ask about. */
+const WORKFLOW = /^\.github($|\/(workflows|actions)(\/|$))/i;
 /** Files that agents are told to go by, with the folders of their skills, prompts and tools: Pi's, and those of others. */
 const RULES_FOR_AGENTS =
-	/(^|\/)(AGENTS|CLAUDE|GEMINI)(\.\w+)?\.md$|(^|\/)\.(agents|pi|mcp\.json)(\/|$)|(^|\/)\.(cursor|claude|github\/copilot)[^/]*(\/|$)|^\.github\/(CODEOWNERS|copilot-instructions\.md)$|(^|\/)CODEOWNERS$/i;
+	/(^|\/)(AGENTS|CLAUDE|GEMINI|CONTRIBUTING)(\.\w+)?\.md$|(^|\/)\.(agents|pi|mcp\.json)(\/|$)|(^|\/)\.(cursor|claude|github\/copilot)[^/]*(\/|$)|^\.github\/(CODEOWNERS|copilot-instructions\.md)$|(^|\/)CODEOWNERS$/i;
+const MARKS = /^\.factory\/look-twice(\/|$)/i;
 /** They run before every session, the review's too, and set what its shell has: they can bend any test run. */
-const SETUP = /^\.factory\//;
+const SETUP = /^\.factory(\/|$)/i;
 /** What a tool writes that keeps packages up to date. */
 const PACKAGE_LIST =
 	/(^|\/)(package(-lock)?\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|pyproject\.toml|uv\.lock|poetry\.lock|Pipfile(\.lock)?|requirements[^/]*\.(txt|in)|setup\.(cfg|py)|Cargo\.(toml|lock)|go\.(mod|sum)|Gemfile(\.lock)?|[^/]+\.gemspec|composer\.(json|lock)|pom\.xml|build\.gradle(\.kts)?|libs\.versions\.toml|Dockerfile[^/]*|docker-compose[^/]*\.ya?ml)$|^\.github\/(workflows|actions)\//;
@@ -86,18 +90,47 @@ function aboutTheLine({ name }: ChangedFile, { number, text }: Line): readonly s
 	];
 }
 
+/** What a review has to give a reason for wherever it changes, with the words before and after its place. */
+const GUARDED: readonly (readonly [RegExp, string, string])[] = [
+	[WORKFLOW, "the workflow ", ""],
+	[MARKS, "", ", which names what a second agent has to look at"],
+	[SETUP, "", ", which gets the folder ready that its tests run in"],
+	[RULES_FOR_AGENTS, "the rules in ", ""],
+];
+
 function aboutTheRules(file: ChangedFile, changed: readonly Line[]): readonly string[] {
-	const { name, previousName, status } = file;
-	if (WORKFLOW.test(name)) return [`It ${verb(status)} the workflow ${name}.`];
-	// One that moves away is gone from where it counted.
-	const [setup, rules] = [SETUP, RULES_FOR_AGENTS].map((kind) =>
-		[name, previousName ?? ""].find((each) => kind.test(each)),
-	);
-	if (setup) return [`It ${verb(status)} ${setup}, which gets the folder ready that its tests run in.`];
-	if (rules) return [`It ${verb(status)} the rules in ${rules}.`];
+	for (const [kind, before, after] of GUARDED) {
+		const place = placeIn(kind, file);
+		if (place) return [whatHappensTo(file, place, before, after)];
+	}
+	const settings = placeIn(SETTINGS, file) ?? mixedSettingsIn(file, changed);
 	// New settings can only add to the checks.
-	if (status === "added" || !(SETTINGS.test(name) || speaksOfChecks(file, changed))) return [];
-	return [`It ${verb(status)} the settings of the checks in ${name}.`];
+	if (file.status === "added" || !settings) return [];
+	return [whatHappensTo(file, settings, "the settings of the checks in ", "")];
+}
+
+function whatHappensTo(file: ChangedFile, place: string, before: string, after: string): string {
+	const { name, previousName, status, changes, patch } = file;
+	const [target] = linesOf(patch, "+");
+	if (file.isLink && target) return `It ${verb(status)} ${place}, a link to ${short(target.text)}.`;
+	if (status === "renamed" && previousName !== null)
+		return `It moves ${before}${previousName} to ${name}${changes > 0 ? " and changes it" : ""}.`;
+	return `It ${verb(status)} ${before}${place}${after}.`;
+}
+
+/** Whether it could be a link by its text: one line without an end. */
+export function mayBeALink({ patch }: ChangedFile): boolean {
+	return linesOf(patch, "+").length === 1 && patch?.endsWith("\\ No newline at end of file") === true;
+}
+
+/** Where a file is one of `kind`: by its name, or by the one it had. What moves away is gone from where it counted. */
+function placeIn(kind: RegExp, { name, previousName }: ChangedFile): string | undefined {
+	return [name, previousName ?? ""].find((each) => kind.test(each));
+}
+
+function mixedSettingsIn(file: ChangedFile, changed: readonly Line[]): string | undefined {
+	if (speaksOfChecks(file, changed)) return file.name;
+	return MIXED_SETTINGS.test(file.name) ? undefined : placeIn(MIXED_SETTINGS, file);
 }
 
 function speaksOfChecks({ name, patch }: ChangedFile, lines: readonly Line[]): boolean {
@@ -111,7 +144,7 @@ function besidesPackages({ name }: ChangedFile): readonly string[] {
 type Line = { readonly number: number; readonly text: string };
 
 /** The added (`+`) or removed (`-`) lines, each with its number in the new or the old file. */
-function linesOf(patch: string | null, sign: "+" | "-"): readonly Line[] {
+export function linesOf(patch: string | null, sign: "+" | "-"): readonly Line[] {
 	const starts = sign === "+" ? /^@@ -[\d,]+ \+(\d+)(?:,\d+)? @@/ : /^@@ -(\d+)(?:,\d+)? \+[\d,]+ @@/;
 	const lines: Line[] = [];
 	let number = 0;

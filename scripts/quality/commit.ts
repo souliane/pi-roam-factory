@@ -5,7 +5,9 @@
 import { spawnSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { type ChangedFile, whatIsWeakened } from "../../plugins/factory/engine/weakened.ts";
-import { type Known, longer } from "./known.ts";
+import { moreSettings, type Settings, settingsIn } from "./fewer.ts";
+import { git } from "./git.ts";
+import { changeIn, growthFault, inWords, isProduct, wholeFault } from "./lines.ts";
 import { besidesNewScripts } from "./new-scripts.ts";
 import { noPast, sharedPast } from "./past.ts";
 import { ROOT } from "./repository.ts";
@@ -61,22 +63,40 @@ function statusIn(head: string): string {
 	return /^rename from/m.test(head) ? "renamed" : "modified";
 }
 
-function git(...args: readonly string[]): string {
-	const { status, stdout, stderr } = spawnSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 2 ** 28 });
-	if (status !== 0) throw new Error(`git ${args[0]} failed: ${stderr}`);
-	return stdout;
-}
-
-/** The list of known faults in a commit; one from before there was a list allows whatever the first one says. */
-function knownAt(commit: string): Known {
-	const list = "scripts/quality/known.json";
-	if (git("ls-tree", commit, "--", list) === "") return { [list]: { "no list yet": Number.POSITIVE_INFINITY } };
-	return JSON.parse(git("show", `${commit}:${list}`));
-}
-
 /** Reads files as they are in a commit; `""`: as they are staged. */
 function fileAt(commit: string): (name: string) => string {
 	return (name) => git("show", `${commit}:${name}`);
+}
+
+/** The settings listed in a commit, or in what is staged (`""`); `null`: from before there was a list. */
+function settingsAt(commit: string): Settings | null {
+	const list = "scripts/quality/settings.txt";
+	const isThere = spawnSync("git", ["cat-file", "-e", `${commit}:${list}`], { cwd: ROOT }).status === 0;
+	return isThere ? settingsIn(fileAt(commit)(list)) : null;
+}
+
+function linesFaults(range: readonly string[], messages: string): readonly string[] {
+	const change = changeIn(git("diff", "--numstat", "-z", "--find-renames", ...range));
+	console.log(inWords(change));
+	const fault = growthFault(change, messages);
+	return fault === null ? [] : [fault];
+}
+
+/** Where a version begins, the whole is looked at. */
+function versionFaults(past: string, until: string, messages: string): readonly string[] {
+	const versionAt = (commit: string): string => JSON.parse(fileAt(commit)("package.json")).version ?? "";
+	const file = "scripts/quality/most-lines.txt";
+	const mostAt = (commit: string) =>
+		git("ls-tree", commit, "--", file) === "" ? null : Number(fileAt(commit)(file).trim());
+	const most = mostAt(until);
+	if (most === null || versionAt(past) === versionAt(until)) return [];
+	const counts = git("grep", "--count", "-I", "", until, "--", "plugins").trim().split("\n");
+	const lines = counts
+		.map((line) => /^[^:]+:(.+):(\d+)$/.exec(line) ?? [])
+		.filter(([, name = ""]) => isProduct(name))
+		.reduce((sum, [, , count]) => sum + Number(count), 0);
+	const fault = wholeFault({ lines, most, mostBefore: mostAt(past) }, messages);
+	return fault === null ? [] : [fault];
 }
 
 function faultsSince(where: string, until: string): readonly string[] {
@@ -89,9 +109,12 @@ function faultsSince(where: string, until: string): readonly string[] {
 		before: fileAt(past),
 		after: fileAt(until),
 	});
+	const messages = git("log", "--format=%B", `${where}..${until}`);
 	return [
-		...longer(knownAt(where), knownAt(until)),
-		...withoutReason(files, git("log", "--format=%B", `${where}..${until}`)),
+		...moreSettings(settingsAt(past), settingsAt(until), messages),
+		...linesFaults([past, until], messages),
+		...versionFaults(past, until, messages),
+		...withoutReason(files, messages),
 	];
 }
 
@@ -106,9 +129,15 @@ async function faultsOf(
 	const message = await readFile(where, "utf8");
 	const subject = subjectFault(message);
 	// What a merge brings in was judged on its own branch, and is again on the whole pull request.
-	const staged = BY_GIT.test(message) ? [] : changedFiles(git(...DIFF, "--cached"));
-	const weaker = withoutReason(besidesNewScripts(staged, { before: fileAt("HEAD"), after: fileAt("") }), message);
-	return [...(subject === null ? [] : [subject]), ...weaker];
+	const isMerge = spawnSync("git", ["rev-parse", "--quiet", "--verify", "MERGE_HEAD"], { cwd: ROOT }).status === 0;
+	if (isMerge || BY_GIT.test(message)) return subject === null ? [] : [subject];
+	const staged = besidesNewScripts(changedFiles(git(...DIFF, "--cached")), {
+		before: fileAt("HEAD"),
+		after: fileAt(""),
+	});
+	const weaker = withoutReason(staged, message);
+	const more = moreSettings(settingsAt("HEAD"), settingsAt(""), message);
+	return [...(subject === null ? [] : [subject]), ...weaker, ...more, ...linesFaults(["--cached"], message)];
 }
 
 if (import.meta.main) {

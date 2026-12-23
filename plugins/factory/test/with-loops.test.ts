@@ -95,3 +95,22 @@ it("a factory's own place can be at work from the start, with an empty list of l
 		assert.deepEqual([list.fixed, list.name], [true, "Loops"]);
 	});
 });
+
+it("a loop in the factory's place works with the model Pi shows, though nobody chose a default", async () => {
+	await world.model([{ tool: "souliane__loops__result__hand_in", input: { title: "T", text: "t" } }, "Done."]);
+	await world.as(async (ctx) => {
+		const pi = await ctx.get(Workspace, { workspace: world.pi });
+		await until(pi.state, () => pi.makeWorkspace !== undefined, within("Make in Pi", ctx));
+		const input = { location: { machine: world.machine, folder: world.clones as TypedPath }, preset: "off" };
+		const { workspace } = await pi.makeWorkspace!({ kind: FactoryPlace.name, name: "Factory", input }, ctx);
+		const { list } = await ctx.get(ThingsList, { workspace, kind: LoopsKind.name, from: "here" });
+		const { rows } = await until(list, (now) => now.rows.length > 0, within("the list", ctx));
+		const held = await ctx.get(LoopsKind.contract, { workspace, thing: rows[0]!.thing as LoopsId });
+		await until(held.state, () => held.addLoop !== undefined, within("Add", ctx));
+		const { loop } = await held.addLoop!(DAILY, ctx);
+		await held.switchLoop!({ loop, on: true }, ctx);
+		await held.runLoop!({ loop }, ctx);
+		const [ran] = await until(held.loops!, ([now]) => (now?.lastRunAt ?? null) !== null, within("a run", ctx));
+		assert.deepEqual([ran!.on, ran!.failure, ran!.results.length], [true, null, 1]);
+	});
+});

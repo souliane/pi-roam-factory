@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { tellsAWeakness, whatIsPrivateIn } from "../../engine/privacy.ts";
+import type { TickOutput } from "../../engine/shapes.ts";
 import { printedIn, repairTicket } from "../../setup-card.ts";
 import { by, COLLEAGUE, HEAD_2, OWNER } from "./played-github.ts";
 import { CHANGES, kinds, PASS, Shop } from "./shop.ts";
@@ -175,6 +176,13 @@ describe("a review that holds something private", () => {
 	});
 });
 
+/** The history says what it was: our own check, and not GitHub. */
+const OUR_OWN_CHECK = [["a text must not go onto GitHub", "factory", "stuck"]];
+
+function whyItStopped({ steps }: TickOutput): readonly (readonly string[])[] {
+	return steps.filter(({ to }) => to === "stuck").map(({ when, by, to }) => [when, by, to]);
+}
+
 describe("what a session hands in", () => {
 	for (const [what, text] of [
 		["a word of the list", "Globex wanted it."],
@@ -188,10 +196,9 @@ describe("what a session hands in", () => {
 			await shop.tick("code");
 			shop.branches.add("factory/ticket-k3");
 
-			assert.deepEqual(
-				kinds(await shop.finish("code", "ticket:k3", { kind: "pull request", title: "Bump", text })),
-				["ask"],
-			);
+			const said = await shop.finish("code", "ticket:k3", { kind: "pull request", title: "Bump", text });
+			assert.deepEqual(kinds(said), ["ask"]);
+			assert.deepEqual(whyItStopped(said), OUR_OWN_CHECK);
 			assert.deepEqual(shop.writes, []);
 			assert.match(
 				shop.item("ticket:k3").note,
@@ -223,7 +230,9 @@ describe("what a session hands in", () => {
 		const before = shop.writes.length;
 
 		const answers = [{ thread: "thread-1", text: "Globex wants it so." }];
-		assert.deepEqual(kinds(await shop.finish("ship", 12, { answers })), ["ask"]);
+		const said = await shop.finish("ship", 12, { answers });
+		assert.deepEqual(kinds(said), ["ask"]);
+		assert.deepEqual(whyItStopped(said), OUR_OWN_CHECK);
 
 		assert.equal(shop.writes.length, before);
 		assert.equal(
@@ -282,12 +291,20 @@ describe("what is private", () => {
 		["A price list of its own for one customer.", false],
 	] as const)
 		it(`is a ticket's title or a short ticket as a whole: ${text}`, () => {
-			assert.equal(whatIsPrivateIn(text, { words: [], tickets: [ticket], passages: [] }) !== null, found);
+			assert.equal(whatIsPrivateIn(text, { words: [], tickets: [ticket] }) !== null, found);
 		});
+
+	it("is named with the words that are the ticket's", () => {
+		const inOwnWords = "As they say: the nightly job of our biggest client still needs the old release.";
+		assert.equal(
+			whatIsPrivateIn(inOwnWords, { words: [], tickets: [ticket, TICKET] }),
+			"a passage of a private ticket: “the nightly job of our biggest client still”",
+		);
+	});
 
 	it("is no title of a few words, which anybody would write", () => {
 		const short = { ...ticket, title: "Move to Python 3.14" };
-		assert.equal(whatIsPrivateIn("Move to Python 3.14", { words: [], tickets: [short], passages: [] }), null);
+		assert.equal(whatIsPrivateIn("Move to Python 3.14", { words: [], tickets: [short] }), null);
 	});
 
 	it("is of the factory's own ticket only what the setup printed", () => {
@@ -295,7 +312,7 @@ describe("what is private", () => {
 			why: "Peter's price list for Initech is not in the folder data.",
 		});
 		const own = { key: "ticket:k2", title, text, unquotable: printedIn(text) };
-		const isPrivate = (said: string) => whatIsPrivateIn(said, { words: [], tickets: [own], passages: [] }) !== null;
+		const isPrivate = (said: string) => whatIsPrivateIn(said, { words: [], tickets: [own] }) !== null;
 		assert.equal(isPrivate(`${title}\n\nIt is done when the script ends with 0 in a fresh worktree, twice.`), false);
 		assert.equal(isPrivate("Peter's price list for Initech is not in the folder data."), true);
 	});
@@ -310,13 +327,10 @@ describe("what is private", () => {
 		["C Ltd.", false],
 	] as const)
 		it(`is ${found ? "" : "not "}in “${text}”`, () => {
-			assert.equal(whatIsPrivateIn(text, { words, tickets: [], passages: [] }) !== null, found);
+			assert.equal(whatIsPrivateIn(text, { words, tickets: [] }) !== null, found);
 		});
 
 	it("is no short run of words that a ticket shares with every text", () => {
-		assert.equal(
-			whatIsPrivateIn("Bump Python, so keep both until March.", { words: [], tickets: [TICKET], passages: [] }),
-			null,
-		);
+		assert.equal(whatIsPrivateIn("Bump Python, so keep both until March.", { words: [], tickets: [TICKET] }), null);
 	});
 });

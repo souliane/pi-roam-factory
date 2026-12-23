@@ -4,10 +4,9 @@
 	"root": true,
 	"extends": ["@earendil-works/pi-roam/biome.plugin.json"],
 	"vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
-	// The shop is the evals' patient: agents are judged by what they do to it.
 	// Texts and workflows are laid out by hand.
 	"files": {
-		"includes": ["**", "!evals", "!**/package-lock.json", "!**/*.snapshot", "!**/*.md", "!**/*.yml", "!**/*.yaml"]
+		"includes": ["**", "!**/package-lock.json", "!**/*.snapshot", "!**/*.md", "!**/*.yml", "!**/*.yaml"]
 	},
 	"linter": {
 		"domains": { "react": "all", "project": "all", "types": "all" },
@@ -30,6 +29,7 @@
 	},
 	"plugins": [
 		"./scripts/quality/as-pi-writes.grit",
+		"./scripts/quality/elements-in-asserts.grit",
 		"./scripts/quality/no-silent-catch.grit",
 		"./scripts/quality/pure-decisions.grit",
 		"./scripts/quality/test-asserts.grit"

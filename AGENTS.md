@@ -13,6 +13,30 @@ and test them, and nothing of it belongs in here.
   first.
 - Node 26.15.1 or newer, then `npm ci --ignore-scripts` at the top: Pi Roam comes with it. If a test can't run on your
   machine, say which; don't work around it.
+- Run only the tests your change touches; "Which tests to run" below says how. The whole suites run on GitHub's side.
 - One test run at a time, and leave no server or browser running.
 - Never test against a real GitHub repository or a running Pi Roam.
 - Keep comments for what the code can't say. No history in them.
+
+## Which tests to run
+
+The machine you work on may be somebody's server, with other agents at work beside you. A whole suite takes it over for
+half an hour, and tests that wait for something go red without a fault.
+
+1. Find the test files that reach what you changed: `grep -rl <name of the file or function> plugins/*/test`. After a
+   change in `plugins/factory/engine/`, take all of `test/engine/*.test.ts`: they are quick.
+2. Run them in the plugin's folder, one command after the other:
+
+   ```sh
+   nice -n 19 node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register \
+     --test --test-concurrency=2 --test-timeout=120000 test/<file>.test.ts
+   ```
+
+   A page's test ends in `.test.tsx` and wants `testing/page` instead of `testing/register`, and `--test-force-exit`.
+3. `nice -n 19 npm run check` at the top, once, before you hand in.
+4. A browser test only when your change is about what it shows, and only that file, with `PI_ROAM_BROWSER_TESTS=1` and
+   `CHROMIUM_BIN`. If there is no Chromium, say so.
+
+Never `npm test`, `npm run coverage`, `npm run browser` or `npm run mutation`: a pull request's checks and the run before
+a version do that. A red check on your pull request names the file; repeat that one alone. Say in what you hand in which
+files you ran, and what you didn't.

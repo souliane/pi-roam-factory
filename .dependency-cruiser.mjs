@@ -1,7 +1,29 @@
 // Who may import whom. `npm run check` reads it; a rule's comment is what a person gets to see.
 
+import { readdirSync, readFileSync } from "node:fs";
+
 const ENGINE = "^plugins/[^/]+/engine/";
-const PURE = `${ENGINE}(decide|flow|flow-text|cards|case|words|facts|shapes|things|weakened|privacy|marks|red-main)[.]ts$`;
+/** What decides: these in any case, and every file of the engine that waits for nothing, so that a new one is held, too. */
+const CORE = [
+	"decide",
+	"flow",
+	"cards",
+	"case",
+	"words",
+	"facts",
+	"shapes",
+	"things",
+	"weakened",
+	"privacy",
+	"marks",
+	"red-main",
+];
+const FOLDER = "plugins/factory/engine";
+const waitsForNothing = readdirSync(FOLDER)
+	.filter((name) => name.endsWith(".ts") && name !== "write-flow.ts")
+	.filter((name) => !/\basync\b|\bPromise</.test(readFileSync(`${FOLDER}/${name}`, "utf8")))
+	.map((name) => name.slice(0, -".ts".length));
+const PURE = `${ENGINE}(${[...new Set([...CORE, ...waitsForNothing])].join("|")})[.]ts$`;
 const PAGE = "^plugins/[^/]+/[^/]+[.]tsx$";
 const TESTS = "^plugins/[^/]+/test/";
 

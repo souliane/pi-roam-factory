@@ -13,9 +13,9 @@ import {
 	withAbortSignal,
 } from "@earendil-works/pi-roam/v1";
 import { callerKey, Http, SessionAccess } from "@earendil-works/pi-roam/v1/server";
+import { fits, objectIn } from "../shared/json.ts";
 import { personIn } from "./caller.ts";
 import { LISTEN_PATH, SPEAK_PATH, Speak } from "./contract.ts";
-import { fits, objectIn } from "./json.ts";
 import { dictatePlugin } from "./plugin.ts";
 import { mannerAsked } from "./speech.ts";
 import { listenUrl, readSpeech, type Speech, speakUrl } from "./speech-config.ts";

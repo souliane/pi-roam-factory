@@ -1,6 +1,10 @@
 [files]
-# One reads German aloud and cuts words in the middle; the others hold fingerprints.
-extend-exclude = ["plugins/dictate/test/speakable.test.ts", "plugins/*/test/stored-shapes.json"]
+# One reads German aloud and cuts words in the middle; the others hold fingerprints, and axe-core as it is.
+extend-exclude = [
+  "plugins/dictate/test/speakable.test.ts",
+  "plugins/*/test/stored-shapes.json",
+  "plugins/factory/engine/page-script.generated.ts",
+]
 
 [default.extend-words]
 negativ = "negativ" # the beginning of a word in a pattern

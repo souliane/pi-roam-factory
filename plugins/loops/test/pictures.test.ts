@@ -82,6 +82,29 @@ it("fits a phone and a desktop, light and dark", { skip: BROWSER_SKIP, timeout: 
 				await browser.settled("[data-loop-zone]");
 				await picture(`loop-form-when-${size}-${scheme}`);
 			}
+		// A ready-made one, picked and saved: there once, and said.
+		const press = (words: string) =>
+			browser.evaluate(
+				`[...document.querySelectorAll("button")].find((each) => each.textContent.trim() === ${JSON.stringify(words)}).click()`,
+			);
+		await browser.size(PHONE);
+		await page.open(at);
+		await browser.settled("[data-loops]");
+		await press("Ready-made loops");
+		await browser.settled('[data-loop-template="bug-hunt"]');
+		await browser.evaluate(
+			`document.querySelector('[data-loop-template="bug-hunt"] button, [data-loop-template="bug-hunt"]').click()`,
+		);
+		await browser.settled("[data-loop-form]");
+		await picture("ready-made-picked");
+		await press("Save");
+		await browser.wait(`document.querySelectorAll("[data-loop]").length === 3`);
+		await browser.wait(`document.querySelector("[data-loop-form], [data-loop-template]") === null`);
+		await browser.wait(`document.body.innerText.includes('Saved: "Bug hunt"')`);
+		await browser.evaluate(
+			`document.querySelector("[data-loops] [role=status]").scrollIntoView({ block: "center" })`,
+		);
+		await picture("ready-made-saved");
 		assert.deepEqual(browser.errors, []);
 	} finally {
 		await page.close(context);

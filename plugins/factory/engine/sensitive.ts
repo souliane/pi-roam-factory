@@ -1,0 +1,96 @@
+// Which files of a change the repository names as sensitive (`look-twice.ts`): a second agent looks at a change of them.
+// A line that means a file and doesn't reach it would be a silence nobody notices, so in doubt it reaches too much: as it is
+// written it counts before it is a pattern, upper and lower case are alike, and a dot is a letter like any other.
+
+import type { ChangedFile } from "./weakened.ts";
+
+/** Where the repository names them. */
+export const LOOK_TWICE = ".factory/look-twice";
+
+const MOST = 30;
+
+/** GitHub lists no more files of a pull request. */
+const MOST_LISTED = 3000;
+
+export function sensitiveIn(files: readonly ChangedFile[], patterns: readonly string[]): readonly string[] {
+	const marks = patterns.map(markOf).filter((mark) => mark !== null);
+	if (marks.length === 0) return [];
+	const isMarked = (name: string | null) => name !== null && marks.some((mark) => mark(name));
+	const marked = files.filter(({ name, previousName }) => isMarked(name) || isMarked(previousName));
+	const more = files.length < MOST_LISTED ? [] : ["(more files than GitHub lists, so perhaps a marked one)"];
+	return [...marked.map(({ name }) => name).slice(0, MOST), ...more];
+}
+
+/** Those of `patterns` that reach none of `names`: a typing mistake, or files that are gone. */
+export function reachingNothing(patterns: readonly string[], names: readonly string[]): readonly string[] {
+	return patterns.filter((pattern) => {
+		const mark = markOf(pattern);
+		return mark !== null && !names.some(mark);
+	});
+}
+
+/** Whether a file is meant by a line, which names a file, a folder with all below it, or many by `*`; `null`: an empty line. */
+function markOf(line: string): ((name: string) => boolean) | null {
+	const pattern = line
+		.trim()
+		.toLowerCase()
+		.replaceAll("\\", "/")
+		.replace(/^(\.?\/)+/, "")
+		.replace(/\/+$/, "");
+	if (pattern === "") return null;
+	const parts = pattern.split("/");
+	return (name) => {
+		const folders = name.toLowerCase().split("/");
+		// Without a folder it is meant wherever it lies.
+		const starts = new Set(parts.length > 1 ? [0] : folders.keys());
+		return reaches(parts, folders, starts, isSame) || reaches(parts, folders, starts, fits);
+	};
+}
+
+type Fits = (name: string, part: string) => boolean;
+
+/**
+ * Whether `parts` lead from one of `starts` to a folder or file on the way to the end: what lies below is meant, too. All
+ * places reached so far go on together, so nothing is ever tried twice, however many stars there are.
+ */
+function reaches(
+	parts: readonly string[],
+	folders: readonly string[],
+	starts: ReadonlySet<number>,
+	meets: Fits,
+): boolean {
+	let reached = starts;
+	for (const part of parts) {
+		if (part === "**" && meets === fits) {
+			const first = Math.min(...reached);
+			reached = new Set([...folders.keys(), folders.length].filter((at) => at >= first));
+		} else reached = new Set([...reached].filter((at) => isMet(folders, at, part, meets)).map((at) => at + 1));
+		if (reached.size === 0) return false;
+	}
+	return true;
+}
+
+function isMet(folders: readonly string[], at: number, part: string, meets: Fits): boolean {
+	const name = folders[at];
+	return name !== undefined && meets(name, part);
+}
+
+function isSame(name: string, part: string): boolean {
+	return name === part;
+}
+
+/** `*` stands for any letters of one name. Each piece between two stars is taken where it comes first, which is enough. */
+function fits(name: string, part: string): boolean {
+	const [start = "", ...rest] = part.split("*");
+	const end = rest.pop();
+	if (end === undefined) return name === part;
+	if (!name.startsWith(start) || !name.endsWith(end) || name.length < start.length + end.length) return false;
+	const until = name.length - end.length;
+	let at = start.length;
+	for (const piece of rest) {
+		const found = name.indexOf(piece, at);
+		if (found === -1 || found + piece.length > until) return false;
+		at = found + piece.length;
+	}
+	return true;
+}

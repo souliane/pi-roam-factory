@@ -6,6 +6,7 @@ import type { TextsIn } from "./messages.ts";
 
 const PLAIN = {
 	unknown: "faultUnknown",
+	private: "faultPrivate",
 	"no-text": "faultNoText",
 	unused: "faultUnused",
 	"no-zone": "faultNoZone",

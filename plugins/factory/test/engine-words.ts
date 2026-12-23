@@ -7,6 +7,7 @@ import type { Case } from "../engine/case.ts";
 import type { Ask, Item } from "../engine/shapes.ts";
 import type { Pull, Repository } from "../engine/things.ts";
 import { noteOf, whyStuck } from "../engine/words.ts";
+import { ITEM, SETTINGS } from "./engine/samples.ts";
 
 type About = Pick<WorkItem, "kind" | "number" | "title" | "url" | "repository">;
 
@@ -44,6 +45,7 @@ const PULL: Omit<Pull, "number" | "title" | "url"> = {
 function caseOf(about: About, state: WorkState, pull: Partial<Pull>, freeAgents: number): Case {
 	const { kind, number, title, url } = about;
 	const item: Item = {
+		...ITEM,
 		key: "work",
 		kind,
 		number,
@@ -53,38 +55,20 @@ function caseOf(about: About, state: WorkState, pull: Partial<Pull>, freeAgents:
 		head: null,
 		branch: null,
 		tries: 2,
-		rounds: 0,
-		shown: null,
-		checked: null,
-		groundwork: null,
 		since: "",
-		note: "",
-		weakened: [],
-		secret: null,
-		setupFails: null,
-		visible: [],
-		forPerson: null,
-		isByOutsider: false,
-		repairedHead: null,
-		told: null,
-		leftovers: null,
 	};
 	return {
 		item,
 		thing: kind === "pull" ? { ...PULL, ...pull, number: number ?? 0, title, url: url ?? "" } : null,
 		settings: {
-			merge: "ask",
-			settingsIn: null,
-			label: "factory",
-			agents: 2,
-			tries: 2,
-			check: false,
+			...SETTINGS,
 			picturesOnGitHub: null,
-			keepDays: 3,
-			privateWords: [],
 		},
 		loopsOn: ["code", "review", "ship"],
-		isWantedAsItIs: false,
+		now: "2026-12-22T10:00:00Z",
+		isOnHold: false,
+		itsAuthorLeft: false,
+		isPublic: true,
 		isHeldByMain: false,
 		freeAgents,
 		freeCards: 1,

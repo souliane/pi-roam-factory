@@ -1,6 +1,7 @@
 // The question's card on page stand-ins, drawn by the things plugin's real `RequestCard` as a transcript shows it: the
 // choices always beside a text box, one answer shown and one sent, and a card its agent closed for an answer given in
 // the chat saying so. And a settled question's message in the transcript.
+import "../../shared/test/red-page.ts";
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import {

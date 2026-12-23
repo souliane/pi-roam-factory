@@ -13,9 +13,15 @@ const pass: ReviewReport = {
 };
 const { proof: _proof, ...unproved } = pass;
 const guard = { test: "test_limit", fails_without: false, guards: "A basket of 100 still works." };
-const own = { nothingWasRun: false, isVisible: false, weakened: [], shown: null };
-const outsiders = { nothingWasRun: true, isVisible: false, weakened: [], shown: { isWhole: true, files: [] } };
-const weaker = { nothingWasRun: false, isVisible: false, weakened: [1, 2], shown: null };
+const own = { nothingWasRun: false, isVisible: false, hasPageScript: false, weakened: [], shown: null };
+const outsiders = {
+	nothingWasRun: true,
+	isVisible: false,
+	hasPageScript: false,
+	weakened: [],
+	shown: { isWhole: true, files: [] },
+};
+const weaker = { nothingWasRun: false, isVisible: false, hasPageScript: false, weakened: [1, 2], shown: null };
 const blocking = { text: "It crashes.", blocking: true };
 
 describe("a review's report", () => {
@@ -47,6 +53,10 @@ describe("a review's report", () => {
 			),
 			"every weaker check with a reason":
 				missingIn({ ...pass, weakened: [1, 2].map((id) => ({ id, reason: "It was wrong." })) }, weaker) ?? null,
+			"pages without the factory's own check": missingIn(
+				{ ...pass, seen: [{ page: "/basket", what: "The price", width: 390, after: "after.png" }] },
+				{ ...own, isVisible: true, hasPageScript: true },
+			),
 			"a visible change nobody looked at": missingIn(pass, { ...own, isVisible: true }),
 			"a visible change with a reason instead of a look":
 				missingIn({ ...pass, not_seen: "Only a comment in the page." }, { ...own, isVisible: true }) ?? null,

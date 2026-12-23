@@ -134,6 +134,11 @@ export function trustedComments(thread: Thread): readonly Comment[] {
 	return thread.comments.filter((comment) => comment.trusted);
 }
 
+/** Open ones in which nobody who may write to the repository has said a word. A merge doesn't wait for them: it asks. */
+export function strangersThreads(pull: Pull): readonly Thread[] {
+	return openThreads(pull).filter((thread) => !thread.byFactory && trustedComments(thread).length === 0);
+}
+
 function isAnswered(thread: Thread): boolean {
 	const last = trustedComments(thread).at(-1);
 	return last !== undefined && isAnswer(last.text);

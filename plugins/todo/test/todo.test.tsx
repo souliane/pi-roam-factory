@@ -1,4 +1,5 @@
 // The list on page stand-ins: its groups, adding, ticking off, changing and moving, and the button that opens it beside a chat.
+import "../../shared/test/red-page.ts";
 import assert from "node:assert/strict";
 import { afterEach, it } from "node:test";
 import { BACKGROUND_CONTEXT as context, defineFacet, epochOf } from "@earendil-works/pi-roam/v1";
@@ -154,8 +155,8 @@ it("changes, moves and removes one", async () => {
 it("is only to look at for a reader", async () => {
 	const { screen } = await open([item(1, "a")], ["read"]);
 	assert.deepEqual(shown(), ["a"]);
-	assert.equal(screen.queryByRole("textbox"), null);
-	assert.equal(screen.queryByRole("button", { name: "Change: a" }), null);
+	assert.ok(screen.queryByRole("textbox") === null);
+	assert.ok(screen.queryByRole("button", { name: "Change: a" }) === null);
 });
 
 it("a button beside a chat says how much is to do, and opens the list", async () => {

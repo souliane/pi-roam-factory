@@ -2,9 +2,11 @@
 
 import { agentsUserWarning } from "./agents-user.ts";
 import { canUploadFiles, knowsGitleaks, whyGitIsTooOld } from "./gh.ts";
-import { knowsLabel, makeLabel, protectionOf, readRepository } from "./github.ts";
+import { knowsLabel, makeLabel, protectionOf, readFileNames, readRepository } from "./github.ts";
+import { readMarks } from "./look-twice.ts";
 import { showsOnGitHub } from "./pictures.ts";
 import type { RunProgram } from "./run.ts";
+import { LOOK_TWICE, reachingNothing } from "./sensitive.ts";
 import type { CheckInput, CheckOutput, Warn } from "./shapes.ts";
 import type { Repository } from "./things.ts";
 import { Trouble } from "./trouble.ts";
@@ -43,11 +45,25 @@ export async function check(
 			text: "gh on this machine is too old to put the pictures of a review on its pull request. Everything else works.",
 			url: "https://github.com/cli/cli#installation",
 		});
+	warnings.push(...(await whatTheMarksMean(run, repository)));
 	return {
 		isPublic: repository.isPublic,
 		warnings: [...warnings, ...(await protectionWarnings(run, repository))],
 		machine: await agentsUserWarning(run, pi),
 	};
+}
+
+/** A line that is mistyped would be a silence. */
+async function whatTheMarksMean(run: RunProgram, repository: Repository): Promise<readonly Warn[]> {
+	const { patterns, trouble } = await readMarks(run, repository);
+	const url = `${repository.url}/blob/${repository.newest.head}/${LOOK_TWICE}`;
+	const said = `${LOOK_TWICE} in ${repository.name}`;
+	if (trouble !== null)
+		return [{ text: `${said} can't be used: ${trouble}. Until then a second agent looks at every change.`, url }];
+	if (patterns.length === 0) return [];
+	const names = await readFileNames(run, repository);
+	const mistyped = names === null ? [] : reachingNothing(patterns, names);
+	return mistyped.map((line) => ({ text: `${said} names “${line}”, and there is no such file or folder now.`, url }));
 }
 
 /** Makes the label where it is missing. `null`: it is there. */

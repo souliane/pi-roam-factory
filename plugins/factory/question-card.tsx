@@ -2,17 +2,19 @@
 // (`QuestionLine`); what follows, such as a stranger's words, stands below it as plain text with its line breaks and
 // scrolls when it is long. Then what the change looks like, the links, and a button per choice.
 
-import { Button, Field, Link, Notice, Stack, Text, TextArea } from "@earendil-works/elanor-react";
+import { Button, Link, Notice, Stack, Text } from "@earendil-works/elanor-react";
 import type { Static } from "@earendil-works/pi-roam/v1";
-import { type RequestFormProps, useLinks, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { type RequestFormProps, useHeld, useLinks, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useState } from "react";
 import { ITS_CHANGE } from "./app-links.ts";
+import { FactoryKind } from "./contract.ts";
+import type { FactoryAt } from "./factory-at.ts";
 import look from "./look.module.css";
 import { messages } from "./messages.ts";
 import { useOpenSession } from "./open-session.ts";
 import styles from "./pages.module.css";
 import { Pictures } from "./pictures.tsx";
-import { type FactoryQuestion, takesWords } from "./question.ts";
+import type { FactoryQuestion } from "./question.ts";
 import { webAddress } from "./web-address.ts";
 
 type Props = RequestFormProps<Static<typeof FactoryQuestion.input>, Static<typeof FactoryQuestion.answer>>;
@@ -27,11 +29,13 @@ function partsOf(text: string): { readonly question: string; readonly rest: stri
 	return { question, rest: rest.join("\n\n") };
 }
 
-export function QuestionCard({ workspace, input, compact, status, mine, failed, canAnswer, ...answering }: Props) {
+export function QuestionCard(props: Props) {
+	const { request, workspace, input, compact, status, mine, failed, canAnswer, ...answering } = props;
 	const { t } = useMessages(messages);
 	const { rest } = partsOf(input.text);
 	return (
 		<Stack align="stretch" className={look.look} data-factory-question="" gap={compact ? "small" : "medium"}>
+			<Outdated {...props} />
 			{rest === "" ? null : (
 				// Focusable, so that a keyboard scrolls it too.
 				// biome-ignore lint/a11y/noNoninteractiveTabindex: a scroller
@@ -54,9 +58,31 @@ export function QuestionCard({ workspace, input, compact, status, mine, failed, 
 				</Notice.Root>
 			) : null}
 			<AnswerButtons canAnswer={canAnswer} choices={input.choices} {...answering} />
-			{canAnswer && takesWords(input.card) ? <OwnWords {...answering} /> : null}
 		</Stack>
 	);
+}
+
+const BOARD = ["board"] as const;
+
+/** A card's text stays as it was asked, so what it says of a stranger's may be old. */
+function Outdated({ request, workspace, input: { card, factory }, status }: Props) {
+	const canBeOld = card === "outsider" && status === "open";
+	return canBeOld && factory !== undefined ? (
+		<IfOutdated at={{ workspace, thing: factory }} request={request} />
+	) : null;
+}
+
+function IfOutdated({ at, request }: Pick<Props, "request"> & { readonly at: FactoryAt }) {
+	const { t } = useMessages(messages);
+	const hold = useHeld(FactoryKind.contract, at, BOARD);
+	const isOld =
+		hold.kind === "ready" && hold.held.data.board.rows.some((line) => line.request === request && line.outdated);
+	return isOld ? (
+		<Notice.Root data-factory-notice="outdated" semantic="warning">
+			<Notice.Icon />
+			<Notice.Title>{t("outdated")}</Notice.Title>
+		</Notice.Root>
+	) : null;
 }
 
 /** What was built, in its session with room for comments, and the question's own links. */
@@ -110,32 +136,5 @@ function AnswerButtons({
 				</Button>
 			))}
 		</Stack>
-	);
-}
-
-/** Builds it as the person says. Not for a no, which is one of the choices: these words go to the agent as they are. */
-function OwnWords({ pending, answer }: Pick<Props, "pending" | "answer">) {
-	const { t } = useMessages(messages);
-	const [words, setWords] = useState("");
-	const said = words.trim();
-	return (
-		<form
-			onSubmit={(event) => {
-				event.preventDefault();
-				if (said !== "") void answer({ choice: said });
-			}}
-		>
-			<Stack align="stretch" gap="small">
-				<Field.Root>
-					<Field.Label>{t("answerOwn")}</Field.Label>
-					<TextArea maxLength={2000} onValueChange={(text: string) => setWords(text)} rows={2} value={words} />
-				</Field.Root>
-				<Stack align="start">
-					<Button disabled={said === "" || pending} hierarchy="secondary" type="submit">
-						{t("answerSend")}
-					</Button>
-				</Stack>
-			</Stack>
-		</form>
 	);
 }

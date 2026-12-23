@@ -1,5 +1,84 @@
 # Changelog
 
+## [0.0.3]
+
+### Added
+
+- One card, once, when nobody is signed in to GitHub on the machine; it goes by itself as soon as that works again.
+- "Do this first" and "On hold" for a line of the Board or a whole ticket.
+- Files to look at twice: name those about money or signing in in the repository's `.factory/look-twice`, a path or a
+  pattern on each line. A further agent looks at each change of them for mistakes with security and money alone, after
+  the review passed. The file counts as it stands on the default branch, and a change of it always needs your yes.
+- Factory looks for itself, too, at the pages a review opens: what is cut off, too pale, or out of the keyboard's reach
+  and wasn't before the change, stands in the review. It holds nothing up. With axe-core.
+- When reviews find the same kind of mistake again in another pull request, its repair adds one line to `AGENTS.md` that
+  would have prevented it. The line stands on the card before the merge, which then always asks.
+
+### Changed
+
+- A factory's settings can't be kept in a repository any more. What you took over from there stays as it is, and so do
+  the files in it. Saving your settings as files and reading them in works as before. A simpler way is planned.
+- Factory no longer keeps a copy of its settings beside the clones: the one that 0.0.1 or 0.0.2 wrote there, in the
+  folder `.factory-settings`, holds your private words, your agents can read it and Factory needs it no more, so delete
+  it.
+- The list of private words stands in no settings file any more, only on the page. A file that has it is read without it,
+  and says so. Before you delete a factory, note the words down.
+- A new factory starts as Working, unless you choose otherwise. So it reviews the open pull requests that are there and
+  posts on GitHub from the start; choose Off if you don't want that. A factory you have stays as it is.
+- A skill says itself which files call for it, as `paths` in the head of its `SKILL.md`, the list that Claude Code reads,
+  too. In a repository with such a file every agent reads it. The files you named for a skill in the settings no longer
+  count, nor does `skillFits` in `factory.json`: write them into the skill. That goes for a list you had emptied, too: a
+  skill with `paths` is read there again. "Look for a newer one" says where a skill would have to be read from then on.
+- Such a skill never holds work up: if it can't be had whole, it is only offered. In 0.0.2 the work waited. One that a
+  step always reads still holds it up.
+- In 0.0.2 every agent had to read a skill called `ac-python` where there is a `pyproject.toml`, and one called
+  `ac-django` where there is a `manage.py`, whosever set it came from and without anybody having chosen that. This is
+  gone, since a skill says it itself now. The two in `souliane/skills` name their files since 23 December: if you have
+  that set from before, press "Look for a newer one" at it and take it. Until then they are only offered.
+- The row of a set of skills says when there is a newer one without being opened.
+- When an update brings a new text for a loop where you have your own, no card asks any more: yours stays, and the
+  difference stands under "Not as shipped".
+- "Not as shipped" shows the lines of the files that differ. "Back to shipped" there takes back all of them at once,
+  your own instructions and what you chose for a single step too, no longer one value at a time. It says first what
+  goes, and asks. A single value you change in its row.
+- "Merging" in the settings is now the question "How much Factory does by itself", with two answers. It says for which
+  repositories it holds and what always asks.
+- The skills a step always reads and the order of the sets of skills have no row any more: they stand in `factory.json`,
+  under "As files". What you set goes on. When two sets have a skill of the same name, the page says which one counts.
+- A workflow, a check's settings or a hook that moves elsewhere needs a reason in its review and your yes before the
+  merge, as one that is deleted does.
+- A card with more to say than fits on it says so.
+- An issue or a ticket is done on the Board in the moment its pull request is merged.
+- What waits for you counts the questions about no piece of work, too: a setup that fails, a sign-in that is missing.
+- An open comment on a line by somebody without write access no longer holds a merge up: the card says whose it is, and
+  your yes passes it over.
+- In a public repository a card asks you before an agent tries an update by Dependabot, since that runs its new packages.
+- When somebody loses write access while an agent works on their issue or pull request, the agent stops, nothing of it is
+  posted, and a card asks you first.
+- A stranger who changes their text again and again no longer brings you a card each time, but one a day at most. The open
+  card says that the text has changed, and a yes there brings you the new one.
+- A change to `CONTRIBUTING.md` needs a reason in its review and your yes before the merge, as one to `AGENTS.md` does:
+  reviews go by both.
+- A link in the place of `.factory`, `.github` or one of their folders needs a reason in its review and your yes before
+  the merge, too.
+- A skill with a character that nobody can see can't be used; the page says where it stands. Those that belong to an
+  emoji are fine.
+- The score shows its six figures only, no longer a list of what was merged lately.
+
+### Removed
+
+- Look before building: tried with real agents, it saved nothing, since whoever builds notices a needless ticket, too.
+  When you update, a card about such a doubt goes and the work is built without your answer: if you don't want that,
+  take the label off the issue or close the ticket first. If you answered such a card in your own words and the work
+  isn't merged yet, write them into the issue: agents go by its text alone now.
+
+### Fixed
+
+- A pull request's text that quotes a private ticket no longer costs the finished work: the agent is told the passage at
+  once and says it in other words. The steps then name Factory's own check, no longer GitHub.
+- When an agent finds nothing to do on an issue, the card says that you can close it, and only then offers another try.
+- What a merge card says about checks, setup and rules names a link as one, with where it leads, and a moved file as moved.
+
 ## [0.0.2]
 
 ### Added

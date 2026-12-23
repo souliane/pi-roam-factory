@@ -1,27 +1,20 @@
 // What a chat may do about one piece of work, beside writing tickets: read it whole, have it tried again, stop its session.
 // A merge, and a yes to a stranger's text, stay a person's answer on the card.
 
-import {
-	type Context,
-	type Ctx,
-	type Implementation,
-	invalid,
-	type PiRoamPrincipal,
-	type Tx,
-} from "@earendil-works/pi-roam/v1";
+import type { Context, Ctx, Implementation, PiRoamPrincipal, Tx } from "@earendil-works/pi-roam/v1";
 import { SessionControl } from "@earendil-works/pi-roam/v1/sessions";
-import type { FactoryId, WorkAsked } from "./contract.ts";
+import { type FactoryId, isInReview, type WorkAsked } from "./contract.ts";
 import { YES } from "./engine/cards.ts";
 import { askEngine } from "./engine-call.ts";
-import { SETUP } from "./folder-setup.ts";
-import { messages } from "./messages.ts";
+import type { ItemLine } from "./item-tables.ts";
 import { whyOf } from "./names.ts";
 import type { FactoryStore } from "./own.server.ts";
 import { answered } from "./question-answer.ts";
-import { boardLine, notListed, takenStep } from "./rows.ts";
+import { SETUP } from "./question-keys.ts";
+import { refused } from "./refused.ts";
+import { boardLine, takenStep } from "./rows.ts";
 import { AS_ON_THE_BOARD } from "./status-text.ts";
 import type { At, Parts } from "./store-parts.ts";
-import type { ItemLine } from "./tables.ts";
 import { NO_REQUEST } from "./ticks.ts";
 import { workText } from "./work-text.ts";
 
@@ -83,8 +76,9 @@ async function tryAgain(parts: Parts, tx: Tx, asked: Asked): Promise<null> {
 async function stop(parts: Parts, asked: Asked, ctx: Context): Promise<null> {
 	const item = await parts.tx(async (tx) => itemOf(parts, tx, await placeOf(parts, tx, asked), asked), ctx);
 	const line = item === undefined ? undefined : boardLine(item);
-	const session = line?.state === "reviewing" ? line.review : line?.building;
-	const isAtWork = ["checking", "building", "reviewing", "fixing"].includes(line?.state ?? "") && line?.waits === null;
+	const session = line !== undefined && isInReview(line.state) ? line.review : line?.building;
+	const isAtWork =
+		["building", "reviewing", "second-look", "fixing"].includes(line?.state ?? "") && line?.waits === null;
 	if (!session || !isAtWork) throw refused("notAtWork");
 	await parts.reach.host().root(async (own: Ctx<PiRoamPrincipal>) => {
 		const control = await own.get(SessionControl, { session });
@@ -97,7 +91,7 @@ async function stop(parts: Parts, asked: Asked, ctx: Context): Promise<null> {
 
 async function placeOf({ rows }: Parts, tx: Tx, { factory, repository }: Asked): Promise<At & { repository: string }> {
 	const row = await tx.get(rows.repositories, { factory, name: repository.toLowerCase() });
-	if (row === undefined) throw notListed(repository);
+	if (row === undefined) throw refused("notListed", repository);
 	return { factory, name: row.name, repository: row.repository };
 }
 
@@ -105,9 +99,4 @@ async function placeOf({ rows }: Parts, tx: Tx, { factory, repository }: Asked):
 async function itemOf({ rows }: Parts, tx: Tx, at: At, { number, key }: Asked): Promise<ItemLine | undefined> {
 	const all = await rows.itemsAt(tx, at);
 	return key === undefined ? all.find(({ item }) => item.number === number) : all.find((each) => each.key === key);
-}
-
-function refused(key: "notStuck" | "notAtWork") {
-	const message = messages.message(key);
-	return invalid("args", `souliane.factory: ${messages.in(undefined).render(message)}`, { message });
 }

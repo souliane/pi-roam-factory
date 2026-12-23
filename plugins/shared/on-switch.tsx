@@ -1,4 +1,4 @@
-// A loop's switch in a list: it turns at the press, and turns back with the reason when that was refused.
+// A switch in a list: it turns at the press, and turns back with the reason when that was refused.
 
 import type { Context } from "@earendil-works/pi-roam/v1";
 import { type Owned, SwitchRow, useAction } from "@earendil-works/pi-roam/v1/web";
@@ -16,7 +16,8 @@ export function OnSwitch({
 	/** What it does, or when. */
 	readonly line: ReactNode;
 	readonly on: boolean;
-	readonly may: Owned;
+	/** The held object the change belongs to, if there is one. */
+	readonly may?: Owned;
 	readonly turn: (on: boolean, ctx: Context) => Promise<unknown>;
 }) {
 	const action = useAction(may);

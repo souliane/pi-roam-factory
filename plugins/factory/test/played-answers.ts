@@ -2,10 +2,8 @@
 // place of the shipped one.
 
 import { setTimeout as pause } from "node:timers/promises";
-import type { CodeLook, Look, Proposal, TextFile } from "../engine/code-repository.ts";
 import type { SetUp } from "../engine/provision.ts";
 import type { OnGitHub } from "../engine/read-work.ts";
-import type { Copy } from "../engine/settings-copy.ts";
 import type {
 	CheckInput,
 	CheckOutput,
@@ -116,28 +114,9 @@ export class PlayedAnswers implements Engine {
 
 	readonly repositories = async (): Promise<RepositoriesOutput> => this.listed;
 
-	/** The copies of settings in the folder of every test, by their factory; or why none can be written. */
-	copies: Map<string, Copy> | Trouble = new Map();
-
-	/** Why nothing can be written, though the folder can be read. */
-	notWritten: Trouble | undefined;
-	/** Where the last copy was written. */
-	copiedTo = "";
-
-	readonly writeCopy = async (_run: unknown, root: string, copy: Copy): Promise<void> => {
-		if (this.notWritten !== undefined) throw this.notWritten;
-		this.copiedTo = root;
-		if (this.copies instanceof Trouble) throw this.copies;
-		this.copies.set(copy.from, copy);
-	};
-
-	readonly newestCopy = async (_run: unknown, _root: string, but: readonly string[]): Promise<Copy | null> => {
-		if (this.copies instanceof Trouble) throw this.copies;
-		return [...this.copies.values()].findLast(({ from }) => !but.includes(from)) ?? null;
-	};
-
 	/** Every set of skills at its newest commit; a commit read once stays as it was. */
 	skillSet: { readonly commit: string; readonly skills: readonly SetSkill[] } | Trouble = { commit: "", skills: [] };
+	readonly #readAt = new Map<string, readonly SetSkill[]>();
 	/** A commit that somebody else wrote. */
 	notItsOwn = "";
 	/** What a session gets, or why it can't; and what was asked for. */
@@ -152,46 +131,15 @@ export class PlayedAnswers implements Engine {
 	readonly readSkillSet = async (_run: unknown, root: string, _name: string, commit: string): Promise<SkillSet> => {
 		if (this.skillSet instanceof Trouble) throw this.skillSet;
 		if (commit === this.notItsOwn) throw new Trouble("It isn't on the default branch.");
-		return { commit, folder: `${root}/set`, skills: this.skillSet.skills };
+		const skills = this.#readAt.get(commit) ?? this.skillSet.skills;
+		this.#readAt.set(commit, skills);
+		return { commit, folder: `${root}/set`, skills };
 	};
 
 	readonly skillsFor = async (_run: unknown, wish: SkillWish): Promise<readonly GivenSkill[]> => {
 		this.wished.push(wish);
 		if (this.given instanceof Trouble) throw this.given;
 		return this.given;
-	};
-
-	/** The repository with the factory's code: its files at a commit, or what looking at it comes to. */
-	code: { readonly head: string; readonly files: readonly TextFile[] } | Trouble = { head: "c0", files: [] };
-	/** What the answers about the code wait for. */
-	codeWaits: Promise<void> = Promise.resolve();
-	/** How often it was looked at. */
-	looks = 0;
-	/** Whether everybody can read the repository with the code. */
-	codeIsPublic = false;
-	/** Whether the pull request proposed last was merged or closed. */
-	over = false;
-	/** Every pull request proposed there. */
-	readonly proposals: Proposal[] = [];
-
-	readonly lookAtCode = async (_run: unknown, name: string, { known, proposed, which }: Look): Promise<CodeLook> => {
-		this.looks += 1;
-		await this.codeWaits;
-		if (this.code instanceof Trouble) throw this.code;
-		const { head, files } = this.code;
-		const commit = { head, url: `https://github.com/${name}/commit/${head}` };
-		return {
-			commit,
-			files: head === known ? null : files.filter(({ path }) => which(path)),
-			over: this.over ? proposed : "",
-			isPublic: this.codeIsPublic,
-		};
-	};
-
-	readonly proposeCode = async (_run: unknown, name: string, proposal: Proposal): Promise<string> => {
-		this.proposals.push(proposal);
-		await this.codeWaits;
-		return `https://github.com/${name}/pull/${this.proposals.length}`;
 	};
 }
 

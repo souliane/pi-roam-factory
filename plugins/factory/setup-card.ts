@@ -2,6 +2,7 @@
 // cause stands there, and before it that this was tried again.
 
 import type { EpochMs } from "@earendil-works/pi-roam/v1";
+import { clock } from "./clock.ts";
 
 /** The choices, the recommended one first. */
 export const REPAIR = "Let an agent repair it";
@@ -45,12 +46,6 @@ function sameState({ base }: Pick<Failed, "base">, before: Before | undefined): 
 	return base === before.base
 		? " Nothing had changed in the repository since the try before."
 		: " The repository had changed since the try before.";
-}
-
-/** The machine's own time, with its zone: the text is written before anybody reads it. */
-function clock(at: EpochMs): string {
-	const parts = { hour: "2-digit", minute: "2-digit", timeZoneName: "short" } as const;
-	return new Intl.DateTimeFormat("en-GB", parts).format(new Date(at));
 }
 
 const SAID = "What it said:";

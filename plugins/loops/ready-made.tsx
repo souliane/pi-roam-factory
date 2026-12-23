@@ -1,10 +1,9 @@
-// The ready-made loops, each with what it does: one press adds it, off, and opens it to be made one's own.
+// The ready-made loops, each with what it does: one press opens it as a new loop to be made one's own. Saving adds it.
 
 import { Stack, Text } from "@earendil-works/elanor-react";
-import { ErrorLine, RowList, useAction, useMessages, ValueRow } from "@earendil-works/pi-roam/v1/web";
-import { deviceZone } from "../shared/when.ts";
-import type { Adder } from "./access.ts";
-import { LOOP_TEMPLATES, type LoopId, type LoopTemplate } from "./contract.ts";
+import { RowList, useMessages, ValueRow } from "@earendil-works/pi-roam/v1/web";
+import { LOOP_TEMPLATES, type LoopTemplate } from "./contract.ts";
+import { type Draft, EMPTY } from "./draft.ts";
 import styles from "./loops.module.css";
 import { messages } from "./messages.ts";
 import { TEMPLATES } from "./templates.generated.ts";
@@ -19,44 +18,28 @@ const WORDS = {
 	"forgotten-branches": { name: "forgottenBranches", line: "forgottenBranchesLine" },
 } as const satisfies Record<LoopTemplate["template"], object>;
 
-export function ReadyMade({
-	adder,
-	onAdded,
-}: {
-	readonly adder: Adder;
-	/** `undefined`: the first loop of a place, which shows with the place's new list. */
-	readonly onAdded: (loop: LoopId | undefined) => void;
-}) {
+export function ReadyMade({ onPick }: { readonly onPick: (template: LoopTemplate["template"], draft: Draft) => void }) {
 	const { t } = useMessages(messages);
-	const action = useAction(adder.owner);
-	const add = async (name: string, { template, when }: LoopTemplate) => {
-		const instruction = TEMPLATES[template] ?? "";
-		const added = await action.run((ctx) =>
-			adder.add({ name, instruction, when: { ...when, zone: deviceZone() } }, ctx),
-		);
-		if (added.kind === "done") onAdded(added.value);
-	};
 	return (
 		<Stack align="stretch" gap="small">
 			<Text className={styles.quiet}>{t("readyMadeLine")}</Text>
 			<RowList>
-				{LOOP_TEMPLATES.map((each) => {
-					const words = WORDS[each.template];
+				{LOOP_TEMPLATES.map(({ template, when }) => {
+					const words = WORDS[template];
 					const name = t(words.name);
 					return (
 						<ValueRow
-							data={{ "data-loop-template": each.template }}
+							data={{ "data-loop-template": template }}
 							description={t(words.line)}
-							key={each.template}
+							key={template}
 							label={name}
-							onChoose={() => {
-								if (!action.pending) void add(name, each);
-							}}
+							onChoose={() =>
+								onPick(template, { ...EMPTY, ...when, name, instruction: TEMPLATES[template] ?? "" })
+							}
 						/>
 					);
 				})}
 			</RowList>
-			<ErrorLine text={action.error} />
 		</Stack>
 	);
 }

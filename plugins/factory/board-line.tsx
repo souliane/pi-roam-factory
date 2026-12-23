@@ -7,6 +7,7 @@ import { useMessages } from "@earendil-works/pi-roam/v1/web";
 import { memo } from "react";
 import { inWords } from "../shared/when.ts";
 import { withoutIds } from "../shared/without-ids.ts";
+import type { MaySwitch } from "./access.ts";
 import { dollars } from "./amounts.ts";
 import { nameKey } from "./board-lanes.ts";
 import { laneOf, type WorkItem } from "./contract.ts";
@@ -16,24 +17,39 @@ import { messages } from "./messages.ts";
 import { whyOf } from "./names.ts";
 import styles from "./pages.module.css";
 import { Told } from "./setup-notices.tsx";
+import { TurnMark } from "./turn-parts.tsx";
 import { WayLine } from "./way-line.tsx";
 
 /** Opens the question about a line. */
 export type Answer = (request: RequestId) => void;
 
+/** What the reader can do on a line; `undefined`: may not. */
+type Pressed = { readonly answer: Answer | undefined; readonly maySwitch: MaySwitch | undefined };
+
 export function Row({
 	item,
 	now,
 	answer,
+	maySwitch,
 	inTicket = false,
-}: {
+	turnAbove = false,
+}: Pressed & {
 	readonly item: WorkItem;
 	readonly now: number;
-	readonly answer: Answer | undefined;
 	readonly inTicket?: boolean;
+	readonly turnAbove?: boolean;
 }) {
 	const { locale } = useMessages(messages);
-	return <Line answer={answer} inTicket={inTicket} item={item} since={inWords(item.since, now, locale)} />;
+	return (
+		<Line
+			answer={answer}
+			inTicket={inTicket}
+			item={item}
+			maySwitch={maySwitch}
+			since={inWords(item.since, now, locale)}
+			turnAbove={turnAbove}
+		/>
+	);
 }
 
 /** One line; it draws again only when its item or its age in words changes. */
@@ -41,13 +57,16 @@ const Line = memo(function Line({
 	item,
 	since,
 	answer,
+	maySwitch,
 	inTicket,
-}: {
+	turnAbove,
+}: Pressed & {
 	readonly item: WorkItem;
 	readonly since: string;
-	readonly answer: Answer | undefined;
 	/** Whether its ticket's title stands above it already. */
 	readonly inTicket: boolean;
+	/** Whether its ticket says whose turn it is, for all its lines. */
+	readonly turnAbove: boolean;
 }) {
 	const { t } = useMessages(messages);
 	const { repository, number, leftovers } = item;
@@ -57,16 +76,17 @@ const Line = memo(function Line({
 			<div className={styles.head}>
 				<Text className={inTicket ? styles.title : styles.quiet}>
 					<span className={look.code}>{name}</span> {item.state === "stuck" ? <Stuck /> : null}
+					{turnAbove ? null : <TurnMark turn={item.turn} />}
 				</Text>
 				<Text className={styles.quiet}>{since}</Text>
 			</div>
 			{inTicket ? null : <Text className={styles.title}>{item.title}</Text>}
-			<Why item={item} />
+			<Why item={item} turnAbove={turnAbove} />
 			<WayLine item={item} />
 			{leftovers === null ? null : <Told semantic="warning">{withoutIds(leftovers)}</Told>}
 			<div className={styles.links}>
 				{answer === undefined ? null : <Answers answer={answer} item={item} name={name} />}
-				<LineLinks item={item} name={name} />
+				<LineLinks item={item} maySwitch={maySwitch} name={name} turnAbove={turnAbove} />
 			</div>
 		</li>
 	);
@@ -98,12 +118,14 @@ function Answers({ item, name, answer }: { readonly item: WorkItem; readonly nam
 }
 
 /** Why a line is where it is; what is done says what it cost. */
-function Why({ item }: { readonly item: WorkItem }) {
+function Why({ item, turnAbove }: { readonly item: WorkItem; readonly turnAbove: boolean }) {
 	const { t, locale } = useMessages(messages);
-	const { cost } = item;
+	const { cost, turn } = item;
+	const why = whyOf(item, { word: t, busy: (what) => t("waitsBusy", what) });
 	return (
 		<Text className={styles.quiet}>
-			{whyOf(item, { word: t, busy: (what) => t("waitsBusy", what) })}
+			{why}
+			{turn === "hold" && !turnAbove && why !== t("waitsHold") ? ` ${t("turnHoldLine")}` : null}
 			{laneOf(item) === "done" && cost !== null ? ` ${t("cost", dollars(cost, locale))}` : null}
 		</Text>
 	);

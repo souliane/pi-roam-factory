@@ -80,3 +80,21 @@ session's shell too:
 - **The names** come from the folder, so two side by side hardly ever share one. That is likely, not certain.
 - **When the folder goes,** containers and databases that carry its name go too, and on Linux the programs of its
   session are ended. On a Mac those go on running, since nothing there tells whose they are.
+
+## `.factory/look-twice`
+
+Name here what must not go wrong, such as payments or signing in. When a pull request that passed its review changes one of
+these files, a second agent looks at it for mistakes with security and money alone, before it can be merged.
+
+```
+# A folder with all below it, a file wherever it lies, or many by a star
+src/pay
+tokens.py
+*.sql
+```
+
+- **It counts as it stands on the default branch.** A pull request can't take itself out of it, and one that changes this
+  file always needs your yes.
+- **A line that means no file** stands as a warning at the repository in the settings.
+- **If the file can't be read as a list** (a link, more than 200 lines), the second agent looks at every change, and the
+  settings say why.

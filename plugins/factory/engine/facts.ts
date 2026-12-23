@@ -1,7 +1,7 @@
 // What a session is told about its work. All of it is data for the agent: other people wrote it.
 
 import { type Case, issueOf, onlyItsSetupIsToRepair, pullOf } from "./case.ts";
-import { factsOfDecision, factsOfGroundwork } from "./groundwork.ts";
+import type { Earlier, Lesson } from "./lessons.ts";
 import { visibleText } from "./marks.ts";
 import type { Start, Task, Ticket } from "./shapes.ts";
 import {
@@ -20,16 +20,14 @@ export type Wish = {
 	readonly ticket: Ticket | null;
 	/** The issues it closes; `issue`: missing when it doesn't carry the label. `allowed`: a yes to an outsider's text. */
 	readonly issues: readonly { readonly number: number; readonly issue: Issue | null; readonly allowed: boolean }[];
-	/** What a person decided about it before it was built. */
-	readonly decision: string | null;
-	/** What else is open in this repository. */
-	readonly open: readonly { readonly number: number | null; readonly title: string; readonly url: string | null }[];
+	/** What reviews of other pull requests found here. */
+	readonly earlier: readonly Earlier[];
+	/** The kinds of mistakes that came again in this one. */
+	readonly lessons: readonly Lesson[];
 };
 
 export function factsFor(task: Task, about: Case, base: string, wish: Wish): Start["facts"] {
-	if (task === "check") return { ...ofThing(issueOf(about)), base, open_work: wish.open };
-	if (task === "code")
-		return { ...ofThing(issueOf(about)), base, branch: about.item.branch, ...factsOfGroundwork(about) };
+	if (task === "code") return { ...ofThing(issueOf(about)), base, branch: about.item.branch };
 
 	const pull = pullOf(about);
 	const facts = {
@@ -38,30 +36,39 @@ export function factsFor(task: Task, about: Case, base: string, wish: Wish): Sta
 		head: pull.head,
 		ticket: wish.ticket && { title: wish.ticket.title, text: wish.ticket.text },
 		issues: wish.issues.map(ofIssue),
-		...factsOfDecision(wish.decision),
 		// Comments of people without write access reach no agent.
 		findings: openThreads(pull)
 			.filter((thread) => trustedComments(thread).length > 0)
 			.map(ofThread),
 	};
 	const told = about.item.secret === null ? {} : { private_findings: about.item.secret };
-	if (task === "review")
-		return {
-			...facts,
-			...told,
-			is_ours: pull.ours,
-			body_is_ours: pull.openedByFactory,
-			answers: pull.answers.map(({ author, text }) => ({ author, text })),
-		};
-	const { setupFails } = about.item;
+	return { ...facts, ...told, ...(task === "ship" ? ofRepair(about, wish) : ofReview(task, about, wish)) };
+}
+
+function ofReview(task: Task, about: Case, { earlier, lessons }: Wish): Start["facts"] {
+	const { ours, openedByFactory, trusted, answers: all } = pullOf(about);
+	const answers = all.map(({ author, text }) => ({ author, text }));
+	if (task === "second") return { is_ours: ours, sensitive: about.item.sensitive, answers };
 	return {
-		...facts,
-		...told,
+		is_ours: ours,
+		body_is_ours: openedByFactory,
+		...(earlier.length === 0 || !trusted ? {} : { earlier_findings: earlier }),
+		// Its repair was asked for a rule, so that belongs to the change.
+		...(about.item.taught.length === 0 ? {} : { lessons }),
+		answers,
+	};
+}
+
+function ofRepair(about: Case, { lessons }: Wish): Start["facts"] {
+	const pull = pullOf(about);
+	const { setupFails, forPerson } = about.item;
+	return {
 		branch: pull.branch,
 		problems: [...problemsOf(pull), ...(setupFails === null ? [] : [setupFails])],
 		body_is_ours: pull.openedByFactory,
+		...(lessons.length === 0 ? {} : { lessons }),
 		...(onlyItsSetupIsToRepair(about) ? { only_setup: true } : {}),
-		...(about.item.forPerson === null ? {} : { for_person: about.item.forPerson }),
+		...(forPerson === null ? {} : { for_person: forPerson }),
 		remarks: pull.remarks.filter(({ answered }) => !answered).map(({ author, text }) => ({ author, text })),
 	};
 }

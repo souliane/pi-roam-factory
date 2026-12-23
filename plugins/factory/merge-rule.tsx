@@ -1,4 +1,5 @@
-// How a pull request that is ready gets merged: both rules, each with its sentence, one chosen.
+// How much the factory does by itself: whether it asks before each merge. Both answers, each with its sentence, and below
+// them for which repositories that holds and what always asks.
 
 import {
 	ErrorLine,
@@ -19,6 +20,9 @@ type Rule = Settings["merge"];
 
 const RULES = ["ask", "by-itself"] as const satisfies readonly Rule[];
 
+/** More repositories than this are counted, not named. */
+const MOST_NAMES = 3;
+
 const WORDS = {
 	ask: { name: "mergeAsk", line: "mergeAskLine" },
 	"by-itself": { name: "mergeItself", line: "mergeItselfLine" },
@@ -26,24 +30,24 @@ const WORDS = {
 
 export function MergeRule({
 	rule,
-	shipped,
 	repositories,
 	may,
 }: {
 	readonly rule: Rule;
-	/** What is shipped, where the rule differs; else empty. */
-	readonly shipped: string;
 	readonly repositories: readonly Repository[];
 	readonly may: MayConfigure | undefined;
 }) {
-	const { t } = useMessages(messages);
+	const { t, locale } = useMessages(messages);
 	const action = useAction(may);
 	const warned = repositories.filter(({ warnings }) => warnings.length > 0).map(({ repository }) => repository);
+	const names = repositories.map(({ repository }) => repository);
+	const held = names.length > MOST_NAMES ? undefined : new Intl.ListFormat(locale).format(names);
+	const limits = `${held === undefined ? t("mergeHoldsAll", names.length) : t("mergeHolds", held)} ${t("mergeAlways")}`;
 	if (may === undefined)
 		return (
 			<RowList>
 				<ValueRow
-					description={`${t(WORDS[rule].line)} ${shipped}`.trim()}
+					description={`${t(WORDS[rule].line)} ${limits}`}
 					label={t("merging")}
 					value={t(WORDS[rule].name)}
 				/>
@@ -58,7 +62,7 @@ export function MergeRule({
 				options={RULES.map((value) => ({ value, name: t(WORDS[value].name), line: t(WORDS[value].line) }))}
 				value={rule}
 			/>
-			{shipped === "" ? null : <RowNote>{shipped}</RowNote>}
+			<RowNote>{limits}</RowNote>
 			{rule !== "by-itself" || warned.length === 0 ? null : (
 				<Told semantic="warning">{t("mergeWarned", warned.join(", "))}</Told>
 			)}

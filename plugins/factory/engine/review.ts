@@ -93,7 +93,7 @@ async function send(run: RunProgram, { place, review, mark, priv, changed }: ToS
 	const findings = publicFindings(review);
 	const words = [bodyOf(review, mark, findings), ...findings.map(({ text }) => text)].join("\n");
 	const found = whatIsPrivateIn(words, priv);
-	if (found !== null) throw new Trouble(`Its review isn't posted: it holds ${found}.`);
+	if (found !== null) throw new Trouble(`Its review isn't posted: it holds ${found}.`, { isOurs: true });
 
 	const atLines = findings.filter(({ blocking, file, line }) => blocking && changed.has(`${file}:${line}`));
 	const inText = findings.filter((finding) => !atLines.includes(finding));
@@ -143,7 +143,7 @@ function bodyOf(review: ReviewToPost, mark: ReviewMark, inText: readonly Finding
 	const result = mark.verdict === "changes" ? `${blocking || "something"} to change` : "nothing to change";
 	const marks = [reviewMark(mark), ...(inText.some((finding) => finding.blocking) ? [FINDINGS_IN_TEXT] : [])];
 	const parts = [
-		`**The factory reviewed ${mark.head.slice(0, 7)}: ${result}.**`,
+		`**${whatWasDone(review, mark.head.slice(0, 7))}: ${result}.**`,
 		prose(summary),
 		told ? "The owner was told something about it in private." : "",
 		asList(
@@ -164,6 +164,12 @@ function bodyOf(review: ReviewToPost, mark: ReviewMark, inText: readonly Finding
 		prose(looksInWords(review)),
 	];
 	return [cut(parts.filter((part) => part !== "").join("\n\n")), marks.join("\n")].join("\n\n");
+}
+
+function whatWasDone({ isSecondLook }: ReviewToPost, commit: string): string {
+	return isSecondLook
+		? `A second look of the factory at ${commit}, for security and money alone`
+		: `The factory reviewed ${commit}`;
 }
 
 function cut(text: string): string {
@@ -193,8 +199,8 @@ function whatProvesIt({ pull, verdict: { proof, noProof } }: ReviewToPost): stri
 	return [...lines, ...(guarding.length > 0 ? ["", "Passes with and without it:", "", ...guarding] : [])].join("\n");
 }
 
-function whatItWeakens({ item, verdict: { reasons } }: ReviewToPost): string {
-	if (item.weakened.length === 0) return "";
+function whatItWeakens({ item, isSecondLook, verdict: { reasons } }: ReviewToPost): string {
+	if (isSecondLook || item.weakened.length === 0) return "";
 	const lines = item.weakened.map(
 		(what, i) => `- ${what} ${reasons[i] ? `Reason: ${reasons[i]}` : "No reason found."}`,
 	);

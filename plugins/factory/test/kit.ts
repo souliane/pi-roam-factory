@@ -23,7 +23,7 @@ import { type Opened, opened, PiWorld, type Step } from "../../shared/test/pi-wo
 import { type FactoryId, FactoryKind } from "../contract.ts";
 import type { Ask, Item, Start } from "../engine/shapes.ts";
 import type { Engine } from "../engine-call.ts";
-import { NEW_IN_ITEMS, NOT_CHECKED } from "../tables.ts";
+import { SINCE_THE_FIRST } from "../item-tables.ts";
 import { type Asked, NOTHING, PlayedAnswers, type Say } from "./played-answers.ts";
 import { play, playedEnginePlugin } from "./played-engine.ts";
 
@@ -204,14 +204,8 @@ export function issue(change: Partial<Item> = {}): Item {
 		tries: 1,
 		rounds: 0,
 		shown: null,
-		weakened: [],
-		secret: null,
-		setupFails: null,
-		told: null,
-		...NEW_IN_ITEMS,
-		...NOT_CHECKED,
+		...SINCE_THE_FIRST,
 		isByOutsider: false,
-		leftovers: null,
 		since: "2026-12-22T10:00:00Z",
 		note: "An agent is building it.",
 		...change,
@@ -225,7 +219,7 @@ export function start(item: Item, change: Partial<Start> & Pick<Start, "folder">
 		key: item.key,
 		task: "code",
 		title: `Build #${item.number}: ${item.title}`,
-		facts: { number: item.number, title: item.title },
+		facts: { number: item.number, title: item.title, outsider: item.isByOutsider },
 		branch: item.branch,
 		head: null,
 		env: {},

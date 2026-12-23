@@ -4,11 +4,11 @@
 import type { When } from "../loops/contract.ts";
 import { faultsOf, isFields, type Path, type Wanted } from "./check-shape.ts";
 import { type Code, FactoryFile, FORMAT, type LoopCode, type OwnLoopCode, VERSION } from "./code.ts";
-import { namesTwice } from "./code-difference.ts";
-import { type CodeFile, FACTORY_FILE, type Layout, TEXTS, textKey } from "./code-files.ts";
-import type { FitsCode, SetCode } from "./code-skills.ts";
+import { type CodeFile, FACTORY_FILE, TEXTS } from "./code-files.ts";
+import type { SetCode } from "./code-skills.ts";
 import { Instruction } from "./contract.ts";
 import { lineOfError, linesOf } from "./json-lines.ts";
+import { namesTwice } from "./names-twice.ts";
 
 /** Something in the files that isn't taken. */
 export type Problem = {
@@ -19,7 +19,7 @@ export type Problem = {
 	/** The value it is about, as a path with dots; `""`: the file itself. */
 	readonly where: string;
 	readonly what:
-		| { readonly kind: "unknown" | "no-text" | "unused" | "no-zone" | "twice" }
+		| { readonly kind: "unknown" | "private" | "no-text" | "unused" | "no-zone" | "twice" }
 		| { readonly kind: "missing"; readonly field: string }
 		| { readonly kind: "wrong"; readonly wanted: Wanted };
 };
@@ -36,7 +36,6 @@ export type Read = {
 	readonly kind: "read";
 	readonly code: Code;
 	readonly problems: readonly Problem[];
-	readonly layout: Layout;
 };
 
 /** Reads the code in `files`, wherever `factory.json` is among them. */
@@ -65,25 +64,21 @@ export function readCode(files: readonly CodeFile[]): Read | Refused {
 	return {
 		kind: "read",
 		code: said.code,
-		problems: [...faults.map(({ path, ...what }) => at(path, what)), ...said.problems],
-		layout: { paths: pathsIn(file), indent: /^[ \t]+(?=")/m.exec(main.text)?.[0] ?? "" },
+		problems: [
+			...faults.map(({ path, ...what }) => at(path, isPrivate(path) ? { kind: "private" } : what)),
+			...said.problems,
+		],
 	};
 }
 
-function pathsIn({ loops = {}, ownLoops = [] }: Left): ReadonlyMap<string, string> {
-	const known = Object.entries(loops).flatMap(([loop, { text }]): [string, string][] =>
-		typeof text === "string" ? [[textKey("loop", loop), text]] : [],
-	);
-	const own = ownLoops.flatMap((loop): [string, string][] =>
-		loop === undefined ? [] : [[textKey("own", loop.name), loop.text]],
-	);
-	return new Map([...known, ...own]);
+/** Version 0.0.2 wrote them into the file when a person said so. */
+function isPrivate([part, name]: Path): boolean {
+	return part === "settings" && name === "privateWords";
 }
 
 /** What is left of `factory.json`: a place in a list whose entry was taken out stays empty, so the others keep theirs. */
-type Left = Omit<FactoryFile, "ownLoops" | "repositories" | "skillSets" | "skillFits"> & {
+type Left = Omit<FactoryFile, "ownLoops" | "repositories" | "skillSets"> & {
 	readonly skillSets?: readonly (SetCode | undefined)[];
-	readonly skillFits?: readonly (FitsCode | undefined)[];
 	readonly ownLoops?: readonly (NonNullable<FactoryFile["ownLoops"]>[number] | undefined)[];
 	readonly repositories?: readonly (string | undefined)[];
 };
@@ -99,7 +94,7 @@ function sound(value: unknown): Left {
 }
 
 /** What is one thing in these parts is taken or left whole. */
-const WHOLE: ReadonlySet<string> = new Set(["settings", "repositories", "skillSets", "skillFits"]);
+const WHOLE: ReadonlySet<string> = new Set(["settings", "repositories", "skillSets"]);
 
 /** The way to the field of a setting or a loop that `path` leads to or into. */
 function fieldOf(path: Path): Path {
@@ -150,7 +145,6 @@ function withTexts(file: Left, files: readonly CodeFile[], at: At): Pick<Read, "
 			// A list the file doesn't have stays left out.
 			...(file.repositories === undefined ? {} : { repositories: filled(file.repositories) }),
 			...(file.skillSets === undefined ? {} : { skillSets: filled(file.skillSets) }),
-			...(file.skillFits === undefined ? {} : { skillFits: filled(file.skillFits) }),
 		},
 		problems: [...loops.problems, ...(own?.problems ?? []), ...unused],
 	};
@@ -185,7 +179,7 @@ function ownLoopsIn(loops: NonNullable<Left["ownLoops"]>, texts: Texts, at: At):
 		else problems.push(at(["ownLoops", index, "text"], said));
 		return [];
 	});
-	const twice = new Set(namesTwice(found.map(({ loop }) => loop)));
+	const twice = new Set(namesTwice(found.map(({ loop }) => loop.name)));
 	const isTwice = ({ loop }: (typeof found)[number]) => twice.has(loop.name);
 	return {
 		found: found.filter((each) => !isTwice(each)).map(({ loop }) => loop),

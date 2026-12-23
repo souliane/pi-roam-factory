@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { checkValue, type SessionId } from "@earendil-works/pi-roam/v1";
 import { weakenedIn } from "../brief.ts";
-import { builtIn, groundworkIn, repliesIn, verdictIn } from "../engine/reports.ts";
+import { builtIn, repliesIn, verdictIn } from "../engine/reports.ts";
 import type { Run } from "../engine/shapes.ts";
 import { engineRun } from "../engine-run.ts";
-import { Answers, CheckReport, PullRequest, RepairReport, ReviewReport } from "../reports.ts";
+import { Answers, PullRequest, RepairReport, ReviewReport } from "../reports.ts";
 import type { SessionLine } from "../tables.ts";
 import { missingIn } from "../verdict.ts";
 import { issue } from "./kit.ts";
@@ -28,7 +28,13 @@ describe("a report", () => {
 				{ test: "u", fails_without: false, guards: "The limit." },
 			],
 		} as const;
-		const change = { nothingWasRun: false, isVisible: false, weakened: weakenedIn({ facts }), shown: null };
+		const change = {
+			nothingWasRun: false,
+			isVisible: false,
+			hasPageScript: false,
+			weakened: weakenedIn({ facts }),
+			shown: null,
+		};
 		assert.match(
 			missingIn({ ...bare, findings: [], asked: [...bare.asked], proof: [...bare.proof] }, change)!,
 			/weakens its own checks/,
@@ -50,32 +56,23 @@ describe("a report", () => {
 		assert.ok("value" in secret && secret.value.findings[0]!.isPrivate);
 	});
 
+	it("of a review says which earlier mistake one of its findings is again", () => {
+		const finding = { text: "Rounded twice.", blocking: true };
+		const findings = [{ ...finding, again: "12-1111111-1" }, finding];
+		const report = { verdict: "changes", summary: "One thing.", findings, asked: [] };
+		assert.equal(checkValue(ReviewReport, report), undefined);
+		const read = verdictIn(run("review", report), issue({ head: "h" }), false);
+		assert.ok("value" in read, JSON.stringify(read));
+		assert.deepEqual(
+			read.value.findings.map(({ again }) => again),
+			["12-1111111-1", null],
+		);
+	});
+
 	it("of an earlier version that no longer fits is told as one that can't be read", () => {
 		const { report, unreadable } = run("review", { verdict: "pass" });
 		assert.equal(report, null);
 		assert.match(unreadable ?? "", /^Its report can't be read: .+\.$/);
-	});
-
-	it("of a check before building reaches it, with what its builder should know", () => {
-		const report = {
-			verdict: "differently",
-			why: "There are vouchers already.",
-			instead: "Extend those.",
-			context: [{ from: "src/voucher.py", what: "They are made here." }],
-			could_not_read: ["#3"],
-		};
-		assert.equal(checkValue(CheckReport, report), undefined);
-		assert.deepEqual(groundworkIn(run("check", report)), {
-			value: {
-				verdict: "differently",
-				why: report.why,
-				instead: report.instead,
-				context: [{ ...report.context[0], url: null }],
-				couldNotRead: ["#3"],
-				decision: null,
-			},
-		});
-		assert.match(groundworkIn(run("check", { verdict: "go" })).fault ?? "", /^Its report can't be read: /);
 	});
 
 	it("of a coding session and of a repair reaches it too", () => {

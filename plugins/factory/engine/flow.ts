@@ -5,12 +5,12 @@
 // table is asked again with the same event until no row fits.
 //
 // Two things hold for every row and are not repeated in it. Leaving a state in CARDS without an answer takes the card
-// back. Leaving a state in TASKS because GitHub closed or merged the work stops its session.
+// back. Leaving a state in TASKS because of what GitHub shows stops its session.
 
 import * as is from "./case.ts";
 import { pull, work } from "./flow.generated.ts";
-import * as wish from "./groundwork.ts";
 import type { Card, Item, State, Step, Task } from "./shapes.ts";
+import type { Trouble } from "./trouble.ts";
 
 export type Event =
 	| "seen open"
@@ -19,11 +19,11 @@ export type Event =
 	| "the session ended"
 	| "a person says yes"
 	| "a person says no"
-	| "a person wants it as written"
 	| "Coding is due"
 	| "Reviewing is due"
 	| "Shipping is due"
 	| "GitHub or git refused"
+	| "a text must not go onto GitHub"
 	| "GitHub isn't ready for it yet";
 
 export type Deed =
@@ -46,32 +46,23 @@ export type Row = {
 
 /** In these states a session works. */
 export const TASKS: Partial<Record<State, Task>> = {
-	checking: "check",
 	building: "code",
 	reviewing: "review",
+	"second-look": "second",
 	fixing: "ship",
 };
 
 /** In these states a person is asked. */
 export const CARDS: Partial<Record<State, Card>> = {
 	asked: "outsider",
-	"asked-to-build": "check",
 	"asked-to-merge": "merge",
 	stuck: "stuck",
 };
 
-const ANY_WORK: readonly State[] = [
-	"found",
-	"asked",
-	"checking",
-	"asked-to-build",
-	"building",
-	"proposed",
-	"stuck",
-	"declined",
-];
+const ANY_WORK: readonly State[] = ["found", "asked", "building", "proposed", "stuck", "declined"];
 const ABOUT_ONE_COMMIT: readonly State[] = ["found", "findings", "ready", "asked-to-merge", "merging", "stuck"];
-const ANY_PULL: readonly State[] = [...ABOUT_ONE_COMMIT, "asked", "reviewing", "fixing", "declined"];
+const REVIEWS: readonly State[] = ["reviewing", "second-look"];
+const ANY_PULL: readonly State[] = [...ABOUT_ONE_COMMIT, "asked", ...REVIEWS, "fixing", "declined"];
 
 /** An issue with the label, or a ticket. */
 export const WORK: readonly Row[] = [
@@ -79,6 +70,15 @@ export const WORK: readonly Row[] = [
 	{ from: ANY_WORK, when: "closed or taken back", only: is.always, to: "closed" },
 	{ from: ["closed"], when: "seen open", only: is.itIsAnIssueAgain, to: "found", and: ["count from zero"] },
 	{ from: ["merged"], when: "seen open", only: is.itWasReopenedAfterTheMerge, to: "found", and: ["count from zero"] },
+
+	// Its agent was started for the words of somebody trusted
+	{
+		from: ["building"],
+		when: "seen open",
+		only: is.itsAuthorLostWriteAccess,
+		to: "found",
+		and: ["count from zero"],
+	},
 
 	// May an agent start?
 	{
@@ -92,60 +92,21 @@ export const WORK: readonly Row[] = [
 	{
 		from: ["found"],
 		when: "Coding is due",
-		only: is.anOutsiderWroteItAndFewAreAskedAbout,
+		only: is.anOutsiderWroteItAndACardMayCome,
 		to: "asked",
 		and: ["ask a person"],
 	},
 	{
 		from: ["found"],
 		when: "Coding is due",
-		only: is.itIsToBeCheckedAndAnAgentMayStart,
-		to: "checking",
-		and: ["start a session"],
-	},
-	{
-		from: ["found"],
-		when: "Coding is due",
-		only: is.itNeedsNoCheckAndAnAgentMayStart,
+		only: is.anAgentMayStart,
 		to: "building",
 		and: ["start a session"],
 	},
 
-	// Does the wish still make sense?
-	{ from: ["checking"], when: "the session ended", only: is.aPersonStoppedIt, to: "stuck", and: ["ask a person"] },
-	{ from: ["checking"], when: "the session ended", only: wish.itsTextChanged, to: "found", and: ["count from zero"] },
-	{ from: ["checking"], when: "the session ended", only: wish.theCheckSaysGo, to: "found", and: ["count from zero"] },
-	{
-		from: ["checking"],
-		when: "the session ended",
-		only: wish.theCheckDoubts,
-		to: "asked-to-build",
-		and: ["ask a person"],
-	},
-	{ from: ["checking"], when: "the session ended", only: is.triesAreLeft, to: "found", and: ["count a try"] },
-	{
-		from: ["checking"],
-		when: "the session ended",
-		only: is.always,
-		to: "stuck",
-		and: ["count a try", "ask a person"],
-	},
-
-	// The answer to its doubts
-	{ from: ["asked-to-build"], when: "seen open", only: wish.itsTextChanged, to: "found", and: ["count from zero"] },
-	{ from: ["asked-to-build"], when: "seen open", only: is.itsPullIsOpen, to: "proposed", and: ["count from zero"] },
-	{ from: ["asked-to-build"], when: "a person says yes", only: is.always, to: "found", and: ["count from zero"] },
-	{
-		from: ["asked-to-build"],
-		when: "a person wants it as written",
-		only: is.always,
-		to: "found",
-		and: ["count from zero"],
-	},
-	{ from: ["asked-to-build"], when: "a person says no", only: is.always, to: "declined" },
-
 	// The answer about an outsider's text
-	{ from: ["asked"], when: "seen open", only: is.whatWasShownChanged, to: "found" },
+	{ from: ["asked"], when: "seen open", only: is.nobodyHasToBeAskedAnyMore, to: "found" },
+	{ from: ["asked"], when: "seen open", only: is.whatWasShownChangedAndACardMayCome, to: "found" },
 	{ from: ["asked"], when: "a person says yes", only: is.always, to: "found" },
 	{ from: ["asked"], when: "a person says no", only: is.always, to: "declined" },
 
@@ -171,8 +132,15 @@ export const WORK: readonly Row[] = [
 		and: ["count a try", "ask a person"],
 	},
 	{
-		from: ["checking", "building", "proposed"],
+		from: ["building", "proposed"],
 		when: "GitHub or git refused",
+		only: is.always,
+		to: "stuck",
+		and: ["ask a person"],
+	},
+	{
+		from: ["building", "proposed"],
+		when: "a text must not go onto GitHub",
 		only: is.always,
 		to: "stuck",
 		and: ["ask a person"],
@@ -204,6 +172,15 @@ export const PULL: readonly Row[] = [
 		and: ["count from zero"],
 	},
 
+	// Its agent was started for the change of somebody trusted
+	{
+		from: [...REVIEWS, "fixing"],
+		when: "seen open",
+		only: is.itsAuthorLostWriteAccess,
+		to: "found",
+		and: ["count from zero"],
+	},
+
 	// A review once its checks are done, or a repair first
 	{
 		from: ["found"],
@@ -215,23 +192,38 @@ export const PULL: readonly Row[] = [
 	{
 		from: ["found"],
 		when: "Reviewing is due",
+		only: is.itIsAnUpdateAndItsChecksAreFine,
+		to: "asked",
+		and: ["ask a person"],
+	},
+	{
+		from: ["found"],
+		when: "Reviewing is due",
+		only: is.itPassedOnceAndAnAgentMayLookAgain,
+		to: "second-look",
+		and: ["start a session"],
+	},
+	{
+		from: ["found"],
+		when: "Reviewing is due",
 		only: is.itsChecksAreFineAndAnAgentMayStart,
 		to: "reviewing",
 		and: ["start a session"],
 	},
 	{ from: ["found"], when: "Shipping is due", only: is.itIsOursAndBroken, to: "findings" },
 
-	// The answer about an outsider's text
-	{ from: ["asked"], when: "seen open", only: is.whatWasShownChanged, to: "found" },
+	// The answer about an outsider's text or an update
+	{ from: ["asked"], when: "seen open", only: is.nobodyHasToBeAskedAnyMore, to: "found" },
+	{ from: ["asked"], when: "seen open", only: is.whatWasShownChangedAndACardMayCome, to: "found" },
 	{ from: ["asked"], when: "a person says yes", only: is.always, to: "found" },
 	{ from: ["asked"], when: "a person says no", only: is.always, to: "declined" },
 
 	// What the review said
-	{ from: ["reviewing"], when: "the session ended", only: is.theHeadMoved, to: "found", and: ["count from zero"] },
-	{ from: ["reviewing"], when: "the session ended", only: is.onlyItsOwnSetupFails, to: "findings" },
-	{ from: ["reviewing"], when: "the session ended", only: is.aPersonStoppedIt, to: "stuck", and: ["ask a person"] },
+	{ from: REVIEWS, when: "the session ended", only: is.theHeadMoved, to: "found", and: ["count from zero"] },
+	{ from: REVIEWS, when: "the session ended", only: is.onlyItsOwnSetupFails, to: "findings" },
+	{ from: REVIEWS, when: "the session ended", only: is.aPersonStoppedIt, to: "stuck", and: ["ask a person"] },
 	{
-		from: ["reviewing"],
+		from: REVIEWS,
 		when: "the session ended",
 		only: is.theReviewFoundAWeakness,
 		to: "stuck",
@@ -240,35 +232,42 @@ export const PULL: readonly Row[] = [
 	{
 		from: ["reviewing"],
 		when: "the session ended",
+		only: is.itPassedOnceAndIsSensitive,
+		to: "found",
+		and: ["post the review"],
+	},
+	{
+		from: REVIEWS,
+		when: "the session ended",
 		only: is.theReviewTellsOfOthersWork,
 		to: "stuck",
 		and: ["post the review", "ask a person"],
 	},
-	{ from: ["reviewing"], when: "the session ended", only: is.theReviewPassed, to: "ready", and: ["post the review"] },
+	{ from: REVIEWS, when: "the session ended", only: is.theReviewPassed, to: "ready", and: ["post the review"] },
 	{
-		from: ["reviewing"],
+		from: REVIEWS,
 		when: "the session ended",
 		only: is.theReviewFoundSomething,
 		to: "findings",
 		and: ["post the review"],
 	},
-	{ from: ["reviewing"], when: "the session ended", only: is.triesAreLeft, to: "found", and: ["count a try"] },
+	{ from: REVIEWS, when: "the session ended", only: is.triesAreLeft, to: "found", and: ["count a try"] },
 	{
-		from: ["reviewing"],
+		from: REVIEWS,
 		when: "the session ended",
 		only: is.always,
 		to: "stuck",
 		and: ["count a try", "ask a person"],
 	},
 	{
-		from: ["reviewing"],
+		from: REVIEWS,
 		when: "GitHub isn't ready for it yet",
 		only: is.triesAreLeft,
 		to: "found",
 		and: ["count a try"],
 	},
 	{
-		from: ["reviewing"],
+		from: REVIEWS,
 		when: "GitHub isn't ready for it yet",
 		only: is.always,
 		to: "stuck",
@@ -289,6 +288,13 @@ export const PULL: readonly Row[] = [
 		when: "Shipping is due",
 		only: is.itIsOursAndWasSentBackAtTheSameCommit,
 		to: "stuck",
+		and: ["ask a person"],
+	},
+	{
+		from: ["findings"],
+		when: "Shipping is due",
+		only: is.itIsAnUpdateAndFewAreAskedAbout,
+		to: "asked",
 		and: ["ask a person"],
 	},
 	{
@@ -374,8 +380,15 @@ export const PULL: readonly Row[] = [
 	{ from: ["stuck"], when: "a person says yes", only: is.always, to: "found", and: ["count from zero"] },
 	{ from: ["stuck"], when: "a person says no", only: is.always, to: "declined" },
 	{
-		from: ["reviewing", "findings", "fixing", "ready", "merging"],
+		from: ["found", ...REVIEWS, "findings", "fixing", "ready", "merging"],
 		when: "GitHub or git refused",
+		only: is.always,
+		to: "stuck",
+		and: ["ask a person"],
+	},
+	{
+		from: ["found", ...REVIEWS, "findings", "fixing", "ready", "merging"],
+		when: "a text must not go onto GitHub",
 		only: is.always,
 		to: "stuck",
 		and: ["ask a person"],
@@ -387,11 +400,20 @@ const BY: Partial<Record<Event, Step["by"]>> = {
 	"the session ended": "agent",
 	"a person says yes": "person",
 	"a person says no": "person",
-	"a person wants it as written": "person",
 	"Coding is due": "factory",
 	"Reviewing is due": "factory",
 	"Shipping is due": "factory",
+	"a text must not go onto GitHub": "factory",
 };
+
+/** What a refusal is: our own look at a text, or GitHub's and git's word. */
+export function refusalOf({ isOurs }: Pick<Trouble, "isOurs">): Event {
+	return isOurs ? "a text must not go onto GitHub" : "GitHub or git refused";
+}
+
+export function isARefusal(event: Event): boolean {
+	return event === refusalOf({ isOurs: true }) || event === refusalOf({ isOurs: false });
+}
 
 /** Whether a person makes it happen, by an answer to a card. */
 export function isAnAnswer(event: Event): boolean {
@@ -402,6 +424,11 @@ export function isAnAnswer(event: Event): boolean {
 export function stepOf(row: Row, { key, state }: Pick<Item, "key" | "state">, note: string): Step {
 	const { when, to } = row;
 	return { key, from: state, to, when, only: reasonOf(row), by: BY[when] ?? "GitHub", note };
+}
+
+/** Whether GitHub shows it, while a session may be at work. */
+export function isShownByGitHub(event: Event): boolean {
+	return ["seen open", "merged on GitHub", "closed or taken back"].includes(event);
 }
 
 /** The question of `row` in words: from the generated table, since a build shortens the names of functions. */

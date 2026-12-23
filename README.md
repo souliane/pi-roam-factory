@@ -41,8 +41,8 @@ In a terminal on the machine Pi Roam runs on:
 pi-roam plugin install git:github.com/souliane/pi-roam-factory
 ```
 
-If it lists "requires souliane.loops (missing)" or "requires souliane.inbox (missing)", that is as it should be: both
-come along with it.
+Take it from GitHub only: it isn't on npm, and a package with its name there isn't ours. If it lists "requires
+souliane.loops (missing)" or "requires souliane.inbox (missing)", that is as it should be: both come along with it.
 
 To get to Factory in a new Pi, press Ctrl K (⌘K on a Mac), choose **Switch app…**, then **Factory**, and press **Make a
 factory**. [Install it](docs/install.md) says what each needs, and [the first ten minutes](docs/first-ten-minutes.md)
@@ -59,7 +59,9 @@ Before you add a public repository, read [how it stays safe, and what isn't cove
 - [What is planned](docs/planned.md), and isn't there yet
 - [Settings](docs/settings.md) and [getting a repository ready](docs/your-repository.md)
 - [The plugins beside it](docs/plugins.md), which are useful without it: loops of your own, questions with choices in your
-  Inbox, a to-do list the agent keeps, a status line, dictation
+  Inbox, a to-do list the agent keeps, a status line, a message to your phone, dictation
 - [Working on it](CONTRIBUTING.md), and [reporting a weakness](SECURITY.md)
 
-Pi Roam is made by Earendil. This plugin isn't, and doesn't contain it. Licence: [MIT](LICENSE).
+Pi Roam is made by Earendil. This plugin isn't, and doesn't contain it. Licence: [MIT](LICENSE). Factory brings
+[axe-core](https://github.com/dequelabs/axe-core) along, unchanged, under the [Mozilla Public License
+2.0](plugins/factory/engine/axe-core.LICENSE.txt).

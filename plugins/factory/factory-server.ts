@@ -9,7 +9,6 @@ import {
 	forbidden,
 	type Implementation,
 	type InputOf,
-	invalid,
 	type PersonId,
 	type PiRoamPrincipal,
 	until,
@@ -20,23 +19,19 @@ import type { Location } from "@earendil-works/pi-roam/v1/harness";
 import { People, type ThingImplementArgs, Things, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { LoopsAnywhere } from "../loops/contract.server.ts";
 import { startFolder, usable } from "../shared/machine-use.ts";
-import { codeMembers } from "./code-members.ts";
-import { CodeStore } from "./code-store.server.ts";
-import { type FactoryId, FactoryKind, PRESETS } from "./contract.ts";
-import { CopyStore } from "./copy-store.server.ts";
+import { type FactoryId, FactoryKind, LOOPS, PRESETS } from "./contract.ts";
 import { figuresOf } from "./figures.ts";
-import { messages } from "./messages.ts";
-import { noMachine } from "./no-machine.ts";
 import { mustHaveModels } from "./no-session.ts";
 import { FactoryStore } from "./own.server.ts";
 import { PictureStore } from "./picture-store.server.ts";
+import { refused } from "./refused.ts";
 import { loopsOn } from "./rows.ts";
-import { setsWithFits, skillMembers } from "./skill-members.ts";
+import { skillMembers } from "./skill-members.ts";
 import { SkillStore } from "./skill-store.server.ts";
 import { statusText } from "./status-text.ts";
 import { changeStep, stepsOf } from "./step-members.ts";
 import { StepStore } from "./step-store.server.ts";
-import { inEffect, STEPS } from "./steps.ts";
+import { inEffect } from "./steps.ts";
 
 /** Serves the factory kind on `host`. */
 export function serveFactory(host: FacetHost<PiRoamPrincipal>): void {
@@ -49,9 +44,7 @@ export function serveFactory(host: FacetHost<PiRoamPrincipal>): void {
 				...ticketMembers(held),
 				...pictureMembers(held),
 				...settingMembers(held),
-				...codeMembers({ ...held, store: held.codeStore }),
 				...skillMembers({ ...held, store: held.skillStore, factories: held.store }),
-				leaveBefore: (ctx) => held.copyStore.leaveBefore({ factory: held.factory }, ctx),
 			};
 		},
 		making: async ({ thing: factory, workspace, input, by }, ctx) => {
@@ -75,9 +68,7 @@ export function serveFactory(host: FacetHost<PiRoamPrincipal>): void {
 		deleted: async (factory, ctx) => {
 			await (await ctx.get(PictureStore, {})).forgetAll({ factory }, ctx);
 			await (await ctx.get(StepStore, {})).forget({ factory }, ctx);
-			await (await ctx.get(CopyStore, {})).forget({ factory }, ctx);
 			await (await ctx.get(SkillStore, {})).forget({ factory }, ctx);
-			await (await ctx.get(CodeStore, {})).forget({ factory, everything: true }, ctx);
 			await (await ctx.get(FactoryStore, {})).forget({ factory }, ctx);
 		},
 	});
@@ -97,8 +88,6 @@ function openHeld({
 	const store = self.get(FactoryStore, {});
 	const others = self.get(LoopsAnywhere, {});
 	const stepStore = self.get(StepStore, {});
-	const codeStore = self.get(CodeStore, {});
-	const copyStore = self.get(CopyStore, {});
 	const skillStore = self.get(SkillStore, {});
 	const one = { factory };
 	return {
@@ -109,52 +98,26 @@ function openHeld({
 		store,
 		others,
 		stepStore,
-		codeStore,
-		copyStore,
 		skillStore,
 		kept: self.liveQuery(store.kept.one, one, { first: 1 }),
 		loops: self.liveQuery(store.loops.of, one, { first: ROWS_MAX }),
 		repositories: self.liveQuery(store.repositories.of, one, { first: ROWS_MAX }),
 		runs: self.liveQuery(store.runs.of, one, { first: ROWS_MAX }),
 		works: self.liveQuery(store.works.of, one, { first: ROWS_MAX }),
+		asks: self.liveQuery(store.asks.of, one, { first: ROWS_MAX }),
 		ownLoops: self.liveQuery(others.of.of, { workspace }, { first: ROWS_MAX }),
 		steps: self.liveQuery(stepStore.set.of, one, { first: ROWS_MAX }),
 		skillSets: self.liveQuery(skillStore.sets.of, one, { first: ROWS_MAX }),
-		skillFits: self.liveQuery(skillStore.fits.of, one, { first: ROWS_MAX }),
-		copies: self.liveQuery(copyStore.copy.of, one, { first: 1 }),
-		source: self.liveQuery(codeStore.source.of, one, { first: 1 }),
 	};
 }
 
-/** Before a copy was thought of. */
-const NO_COPY = { writtenAt: null, failure: null };
-
 /** What its pages show. */
 function stateOf(held: Held) {
-	const {
-		factory,
-		self,
-		store,
-		kept,
-		loops,
-		repositories,
-		runs,
-		works,
-		ownLoops,
-		steps,
-		source,
-		copies,
-		skillSets,
-		skillFits,
-	} = held;
+	const { factory, self, store, kept, loops, repositories, runs, works, asks, ownLoops, steps, skillSets } = held;
 	const one = { factory };
 	return {
 		settings: () => self.derive([kept], ([{ rows }]) => rowOf(rows).settings),
-		skillSets: () => self.derive([skillSets, skillFits], ([sets, fits]) => setsWithFits(sets.rows, fits.rows)),
-		skillFits: () => self.derive([skillFits], ([{ rows }]) => rows),
-		copy: () => self.derive([copies], ([{ rows }]) => rows[0]?.copy ?? NO_COPY),
-		before: () => self.derive([copies], ([{ rows }]) => rows[0]?.before ?? null),
-		code: () => self.derive([source], ([{ rows }]) => rows[0] ?? null),
+		skillSets: () => self.derive([skillSets], ([{ rows }]) => rows),
 		catalog: () => self.derive([kept], ([{ rows }]) => rowOf(rows).catalog),
 		pause: () => self.derive([kept], ([{ rows }]) => rowOf(rows).pause),
 		steps: () => self.derive([steps, kept], ([set, { rows }]) => stepsOf(set.rows, rowOf(rows).settings)),
@@ -166,10 +129,11 @@ function stateOf(held: Held) {
 				return preset === "off" && own.rows.some(({ on }) => on) ? null : preset;
 			}),
 		figures: () =>
-			self.derive([works, runs], ([work, { rows }]) =>
+			self.derive([works, runs, asks], ([work, { rows }, ask]) =>
 				figuresOf(
 					work.rows,
 					rows.map(({ failure }) => ({ failing: failure !== null })),
+					ask.rows.length,
 				),
 			),
 		repositories: () => self.derive([repositories], ([{ rows }]) => rows),
@@ -183,7 +147,7 @@ function stateOf(held: Held) {
 function loopMembers({ factory, workspace, store, others, kept, steps }: Held) {
 	const mayRun = async (loops: readonly string[], ctx: Ctx<PiRoamPrincipal>) => {
 		const set = stepsOf(steps.value.rows, rowOf(kept.value.rows).settings);
-		const theirs = STEPS.filter((step) => loops.includes(step)).map((step) => inEffect(set, step).model);
+		const theirs = LOOPS.filter((loop) => loops.includes(loop)).map((loop) => inEffect(set, loop).model);
 		await mustHaveModels(workspace, theirs, ctx);
 	};
 	return {
@@ -244,6 +208,8 @@ function ticketMembers(held: Held) {
 			return store.createTicket({ factory, ticket, by: await nameOf(caller, ctx) }, ctx);
 		},
 		closeTicket: (args, ctx) => store.closeTicket({ factory, ...args }, ctx),
+		setTurn: (args, ctx) => store.setTurn({ factory, ...args }, ctx),
+		setTicketTurn: (args, ctx) => store.setTicketTurn({ factory, ...args }, ctx),
 	} satisfies Partial<Members>;
 }
 
@@ -263,8 +229,7 @@ function pictureMembers({ factory }: Held) {
 	return {
 		picture: async ({ picture }, ctx) => {
 			const kept = await (await ctx.get(PictureStore, {})).picture({ factory, picture }, ctx);
-			if (kept === null)
-				throw invalid("args", "souliane.factory: no such picture", { message: messages.message("pictureGone") });
+			if (kept === null) throw refused("pictureGone");
 			return kept;
 		},
 	} satisfies Partial<Members>;
@@ -290,7 +255,7 @@ function settingMembers({ factory, workspace, caller, store, stepStore, kept }: 
 		addRepository: async ({ repository, folder }, ctx) => {
 			if (folder === undefined) return store.addRepository({ factory, repository }, ctx);
 			const at = rowOf(kept.value.rows).settings.location;
-			if (at === null) throw noMachine();
+			if (at === null) throw refused("noMachine");
 			const placed = await usable(workspace, { machine: at.machine, folder }, caller, ctx);
 			return store.addRepository({ factory, repository, folder: placed.folder }, ctx);
 		},
@@ -305,7 +270,7 @@ const ROWS_MAX = 5000;
 /** A factory's one row: there from its make until it goes. */
 function rowOf<T>(rows: readonly T[]): T {
 	const [row] = rows;
-	if (row === undefined) throw invalid("args", "souliane.factory: this factory is gone");
+	if (row === undefined) throw refused("factoryGone");
 	return row;
 }
 

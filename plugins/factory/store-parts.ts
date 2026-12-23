@@ -20,10 +20,12 @@ import { all } from "../shared/all.ts";
 import { Pulse } from "../shared/pulse.ts";
 import type { FactoryId } from "./contract.ts";
 import { EngineInUse, type Reach } from "./engine-call.ts";
+import { Items } from "./item-tables.ts";
 import type * as jobs from "./jobs.ts";
 import { Scores } from "./score-tables.ts";
 import { SessionSkills, SkillWaits } from "./skill-tables.ts";
 import * as tables from "./tables.ts";
+import { ofFactory, ofWork, type Work } from "./whose.ts";
 
 /** One repository of one factory. */
 export type At = { readonly factory: FactoryId; readonly name: string };
@@ -88,7 +90,7 @@ function openTables(self: StoreSelf<PiRoamPrincipal>) {
 		repositories: self.table(tables.Repositories),
 		loopRuns: self.table(tables.LoopRuns),
 		tickets: self.table(tables.Tickets),
-		items: self.table(tables.Items),
+		items: self.table(Items),
 		sessions: self.table(tables.Sessions),
 		questions: self.table(tables.Questions),
 		takenSteps: self.table(tables.TakenSteps),
@@ -105,65 +107,49 @@ function everyRow({ factories, loops, repositories, loopRuns, items, skillWaits 
 		everyLoop: (tx: Tx) => all(tx.rows(loops, query(tables.Loops))),
 		everyRepository: (tx: Tx) => all(tx.rows(repositories, query(tables.Repositories))),
 		everyLoopRun: (tx: Tx) => all(tx.rows(loopRuns, query(tables.LoopRuns))),
-		everyItem: (tx: Tx) => all(tx.rows(items, query(tables.Items))),
+		everyItem: (tx: Tx) => all(tx.rows(items, query(Items))),
 	};
 }
 
 /** The rows of one factory. */
-function rowsOfOne({ loops, repositories, loopRuns, tickets }: Opened) {
+function rowsOfOne({ loops, repositories, loopRuns, tickets, questions }: Opened) {
 	return {
-		loopsOf: (tx: Tx, factory: FactoryId) => {
-			const mine = query(tables.Loops).where((row) => eq(row.factory, factory));
-			return all(tx.rows(loops, mine));
-		},
-		repositoriesOf: (tx: Tx, factory: FactoryId) => {
-			const mine = query(tables.Repositories).where((row) => eq(row.factory, factory));
-			return all(tx.rows(repositories, mine));
-		},
-		loopRunsOf: (tx: Tx, factory: FactoryId) => {
-			const mine = query(tables.LoopRuns).where((row) => eq(row.factory, factory));
-			return all(tx.rows(loopRuns, mine));
-		},
-		ticketsOf: (tx: Tx, factory: FactoryId) => {
-			const mine = query(tables.Tickets).where((row) => eq(row.factory, factory));
-			return all(tx.rows(tickets, mine));
-		},
+		questionsOf: (tx: Tx, factory: FactoryId) =>
+			all(tx.rows(questions, query(tables.Questions).where(ofFactory(factory)))),
+		loopsOf: (tx: Tx, factory: FactoryId) => all(tx.rows(loops, query(tables.Loops).where(ofFactory(factory)))),
+		repositoriesOf: (tx: Tx, factory: FactoryId) =>
+			all(tx.rows(repositories, query(tables.Repositories).where(ofFactory(factory)))),
+		loopRunsOf: (tx: Tx, factory: FactoryId) =>
+			all(tx.rows(loopRuns, query(tables.LoopRuns).where(ofFactory(factory)))),
+		ticketsOf: (tx: Tx, factory: FactoryId) => all(tx.rows(tickets, query(tables.Tickets).where(ofFactory(factory)))),
 	};
 }
 
 /** The rows of one repository. */
 function rowsAtOne({ items, questions, sessions, takenSteps, sessionSkills }: Opened) {
+	const at = <Row extends At>(rows: readonly Row[], { name }: At) => rows.filter((row) => row.name === name);
 	return {
 		itemsAt: (tx: Tx, { factory, name }: At) => {
-			const here = query(tables.Items).where((row) => and(eq(row.factory, factory), eq(row.name, name)));
+			const here = query(Items).where((row) => and(eq(row.factory, factory), eq(row.name, name)));
 			return all(tx.rows(items, here));
 		},
-		/** The steps of one piece of work, the oldest first. */
-		givenTo: (tx: Tx, { factory, name, key }: At & { readonly key: string }) =>
-			all(
+		/** The skills one piece of work was given, the oldest first (by_work). */
+		givenTo: (tx: Tx, work: Work) => {
+			const its = query(SessionSkills).where(ofWork(work));
+			return all(
 				tx.rows(
 					sessionSkills,
-					// by_work
-					query(SessionSkills)
-						.where((row) => and(eq(row.factory, factory), eq(row.name, name), eq(row.key, key)))
-						.orderBy((row) => row.at),
+					its.orderBy((row) => row.at),
 				),
-			),
-		stepsOf: (tx: Tx, { factory, name, key }: At & { readonly key: string }) => {
-			const its = query(tables.TakenSteps).where((row) =>
-				and(eq(row.factory, factory), eq(row.name, name), eq(row.key, key)),
 			);
-			return all(tx.rows(takenSteps, its));
 		},
-		questionsAt: async (tx: Tx, { factory, name }: At) => {
-			const mine = query(tables.Questions).where((row) => eq(row.factory, factory));
-			return (await all(tx.rows(questions, mine))).filter((row) => row.name === name);
-		},
+		/** The steps of one piece of work, the oldest first. */
+		stepsOf: (tx: Tx, work: Work) => all(tx.rows(takenSteps, query(tables.TakenSteps).where(ofWork(work)))),
+		questionsAt: async (tx: Tx, place: At) =>
+			at(await all(tx.rows(questions, query(tables.Questions).where(ofFactory(place.factory)))), place),
 		/** Its sessions, those the engine knows the end of too. */
-		sessionsAt: async (tx: Tx, { factory, name }: At) => {
-			const mine = query(tables.Sessions).where((row) => eq(row.factory, factory));
-			return (await all(tx.rows(sessions, mine))).filter((row) => row.name === name);
-		},
+		sessionsAt: async (tx: Tx, place: At) =>
+			at(await all(tx.rows(sessions, query(tables.Sessions).where(ofFactory(place.factory)))), place),
 	};
 }
 

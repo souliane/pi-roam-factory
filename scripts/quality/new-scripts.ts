@@ -1,15 +1,15 @@
-// A new script in a package.json takes nothing from the checks. A patch can't tell that from a second "test" that
-// replaces the first, so both versions of the file are compared whole.
+// A new script in a package.json takes nothing from the checks, nor does a new version of the package. A patch can't tell
+// that from a second "test" that replaces the first, so both versions of the file are compared whole.
 
 import { isDeepStrictEqual } from "node:util";
 import type { ChangedFile } from "../../plugins/factory/engine/weakened.ts";
 
-type Package = { readonly scripts?: Readonly<Record<string, string>> };
+type Package = { readonly version?: string; readonly scripts?: Readonly<Record<string, string>> };
 
 /** Reads a file as it was before the change, and as it is after. */
 export type Versions = Readonly<Record<"before" | "after", (name: string) => string>>;
 
-/** `files` without each package.json that only got new scripts. */
+/** `files` without each package.json that only got new scripts, and perhaps a new version. */
 export function besidesNewScripts(files: readonly ChangedFile[], { before, after }: Versions): readonly ChangedFile[] {
 	return files.filter(
 		({ name, status }) =>
@@ -26,7 +26,7 @@ export function onlyNewScripts(before: string, after: string): boolean {
 	return (
 		added.length > 0 &&
 		!added.some(runsByItself) &&
-		isDeepStrictEqual({ ...is, scripts: kept }, { ...was, scripts: old })
+		isDeepStrictEqual({ ...is, version: "", scripts: kept }, { ...was, version: "", scripts: old })
 	);
 }
 

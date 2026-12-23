@@ -1,4 +1,4 @@
-// The pages about skills: the sets in the settings, those of a step, and the notice when a required one is missing.
+// The pages about skills: the sets in the settings, and the notice when a required one is missing.
 
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
@@ -6,11 +6,8 @@ import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import { waitFor, within } from "@testing-library/dom";
 import type { SkillSet } from "../skill-sync.ts";
 import type { GivenTo } from "../step-history.ts";
-import { stepsOf } from "../step-members.ts";
-import { unset } from "../step-store.ts";
-import type { SkillName } from "../steps.ts";
 import { type Shown, shown, state } from "./page-kit.tsx";
-import { ago, item, SETTINGS } from "./sample.ts";
+import { ago, item } from "./sample.ts";
 
 let on: Shown | undefined;
 afterEach(async () => {
@@ -23,7 +20,7 @@ const skill = (name: string, over: Partial<SkillSet["skills"][number]> = {}) => 
 	description: `How ${name} is done.`,
 	requires: [],
 	problem: null,
-	fits: [],
+	paths: [],
 	...over,
 });
 
@@ -33,8 +30,9 @@ const SET: SkillSet = {
 	looking: false,
 	failure: null,
 	skills: [
-		skill("ac-django", { fits: ["manage.py"] }),
+		skill("django", { paths: ["manage.py"] }),
 		skill("style"),
+		skill("older", { paths: null }),
 		skill("broken", { problem: "broken/SKILL.md, line 2: a colon stands in it without quotes around the whole" }),
 	],
 	newer: null,
@@ -57,9 +55,10 @@ describe("the sets of skills", () => {
 			"https://github.com/acme/more{Enter}",
 		);
 		await waitFor(() => assert.deepEqual(sent(), [["addSkillSet", { repository: "acme/more" }]]));
-		assert.equal(page.screen.queryByText(/^The order counts:/), null);
+		assert.ok(page.screen.queryByText(/^In more than one set/) === null);
 		await press(/^acme\/skills/);
 		await page.screen.findByText("Read where there is manage.py");
+		await page.screen.findByText("Not looked at since the update");
 		await page.screen.findByText("broken/SKILL.md, line 2: a colon stands in it without quotes around the whole");
 		assert.equal(
 			(await page.screen.findByRole("link", { name: "See the set as of then" })).getAttribute("href"),
@@ -68,29 +67,31 @@ describe("the sets of skills", () => {
 	});
 
 	it("say what a newer one changes before it is taken", async () => {
-		const newer = { commit: "b".repeat(40), changed: ["style", "new"] };
+		const newer = {
+			commit: "b".repeat(40),
+			changed: ["style", "new"],
+			paths: [{ name: "style", before: [], after: ["*.css", "web/*.ts"] }],
+		};
 		const { page, sent } = await open(state({ skillSets: [{ ...SET, newer }] }));
+		await page.screen.findByText("4 skills, as of aaaaaaa. There is a newer one.");
 		await press(/^acme\/skills/);
 		await page.screen.findByText(
 			/^There is a newer one\. It changes: style and new\. Other files of the set may have changed, too/,
 		);
+		await page.screen.findByText("style: Read where there is *.css, web/*.ts. Before: Offered.");
 		await press("Take the newer one");
 		await waitFor(() =>
 			assert.deepEqual(sent(), [["takeNewerSkills", { repository: "acme/skills", commit: newer.commit }]]),
 		);
 	});
 
-	it("can be put in another order, which counts, and the page says so", async () => {
-		const { page, sent } = await open(state({ skillSets: [SET, { ...SET, repository: "acme/more", skills: [] }] }));
-		await page.screen.findByText(/^The order counts:/);
-		await press(/^acme\/skills/);
-		await page.screen.findByRole("button", { name: "Look for a newer one" });
-		assert.equal(page.screen.queryByRole("button", { name: "Move up" }), null);
+	it("say which skills more than one of them has, and which set counts then", async () => {
+		const more = { ...SET, repository: "acme/more", skills: [skill("style"), skill("tests")] };
+		const { page } = await open(state({ skillSets: [SET, more] }));
+		await page.screen.findByText("In more than one set: style. Agents get the one of the upper set.");
 		await press(/^acme\/more/);
-		await press("Move up");
-		await waitFor(() =>
-			assert.deepEqual(sent(), [["orderSkillSets", { repositories: ["acme/more", "acme/skills"] }]]),
-		);
+		await page.screen.findByRole("button", { name: "Look for a newer one" });
+		assert.ok(page.screen.queryByRole("button", { name: "Move up" }) === null);
 	});
 
 	it("are looked at again and taken off the list, after a question", async () => {
@@ -115,63 +116,20 @@ describe("the sets of skills", () => {
 		const { page } = await open(state({ skillSets: [failed] }), { ticks: ["read"] });
 		await press(/^acme\/skills/);
 		assert.ok((await page.screen.findAllByText(failed.failure)).length > 0);
-		assert.equal(page.screen.queryByRole("button", { name: "Look for a newer one" }), null);
-	});
-
-	it("tell where a skill has to be read", async () => {
-		const { page, sent } = await open();
-		await press(/^acme\/skills/);
-		await press(/^style/);
-		await page.screen.findByText("How style is done.");
-		const field = await page.screen.findByRole("textbox", { name: "Has to be read where there is" });
-		await page.user.type(field, "a file{Enter}");
-		await page.screen.findByText("Write names of files, with commas between them and without spaces.");
-		await page.user.clear(field);
-		await page.user.type(field, "*.css, web/*.ts{Enter}");
-		await waitFor(() =>
-			assert.deepEqual(sent(), [["changeSkillFits", { skill: "style", fits: ["*.css", "web/*.ts"] }]]),
-		);
-	});
-});
-
-describe("the skills of a step", () => {
-	const chosen = (skills: string[]) => stepsOf([{ ...unset("review"), skills: skills as SkillName[] }], SETTINGS);
-
-	it("of every step have nothing to go back to", async () => {
-		const { page } = await open();
-		const all = document.querySelector<HTMLElement>('[data-factory-step-settings="default"]')!;
-		await page.user.click(within(all).getAllByRole("button")[0]!);
-		await page.user.click(await within(all).findByRole("button", { name: /^Skills/ }));
-		await page.screen.findByRole("checkbox", { name: /style/ });
-		assert.equal(page.screen.queryByRole("button", { name: "As in every step" }), null);
-	});
-
-	it("are picked from those of the sets, and go back to those of every step", async () => {
-		const { page, sent } = await open(state({ skillSets: [SET], steps: chosen(["gone"]) }));
-		const review = document.querySelector<HTMLElement>('[data-factory-step-settings="review"]')!;
-		await page.user.click(within(review).getAllByRole("button")[0]!);
-		await page.user.click(await within(review).findByRole("button", { name: /^Skills/ }));
-		await page.screen.findByText("No set has it: agents of this step can't start.");
-		await page.user.click(await page.screen.findByRole("checkbox", { name: /style/ }));
-		await waitFor(() => assert.deepEqual(sent(), [["changeStep", { step: "review", skills: ["gone", "style"] }]]));
-		await page.user.click(await page.screen.findByRole("checkbox", { name: /gone/ }));
-		await waitFor(() => assert.deepEqual(sent().at(-1), ["changeStep", { step: "review", skills: [] }]));
-		await press("As in every step");
-		await waitFor(() => assert.deepEqual(sent().at(-1), ["changeStep", { step: "review", skills: null }]));
+		assert.ok(page.screen.queryByRole("button", { name: "Look for a newer one" }) === null);
 	});
 });
 
 it("a line's sheet says which skills each agent had, and from which commit", async () => {
 	const from = { set: "acme/skills", commit: SET.commit! };
 	const given: GivenTo[] = [
-		{ run: "r0", task: "check", at: ago(200), skills: [{ name: "style", why: "always", ...from }] },
 		{ run: "r1", task: "code", at: ago(90), skills: [{ name: "style", why: "always", ...from }] },
 		{
 			run: "r2",
 			task: "review",
 			at: ago(5),
 			skills: [
-				{ name: "ac-django", why: "fits", ...from },
+				{ name: "django", why: "fits", ...from },
 				{ name: "style", why: "offered", ...from },
 			],
 		},
@@ -182,9 +140,8 @@ it("a line's sheet says which skills each agent had, and from which commit", asy
 	const region = await on.page.screen.findByRole("region", { name: "Skills its agents had" });
 	const lines = [...region.querySelectorAll("li")].map((each) => each.textContent);
 	assert.deepEqual(lines, [
-		"5 minutes ago: ReviewingHad to read: ac-django.Could look up: style.acme/skills at aaaaaaa",
+		"5 minutes ago: ReviewingHad to read: django.Could look up: style.acme/skills at aaaaaaa",
 		"1 hour ago: BuildingHad to read: style.acme/skills at aaaaaaa",
-		"3 hours ago: CheckingHad to read: style.acme/skills at aaaaaaa",
 	]);
 });
 

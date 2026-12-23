@@ -1,22 +1,12 @@
 // The store as the plugin's own server code calls it (`LoopStore`). It checks no caller: the kinds over it are held by
 // those the things layer let in, and check what a caller may do beyond that (`loops-server.ts`).
 
-import {
-	bool,
-	int,
-	method,
-	obj,
-	opt,
-	PersonId,
-	queries,
-	SessionId,
-	str,
-	WorkspaceId,
-} from "@earendil-works/pi-roam/v1";
+import { bool, method, obj, opt, PersonId, queries, SessionId, str, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { Location } from "@earendil-works/pi-roam/v1/harness";
 import { LocationOrNull, ModelChoiceOrNull } from "@earendil-works/pi-roam/v1/sessions";
 import { Loop, LoopId, LoopsId, When } from "./contract.ts";
 import { loopsPlugin } from "./plugin.ts";
+import { LookAtGitHub, OnGitHub } from "./result.ts";
 import { HandedIn } from "./tables.ts";
 
 const ONE = { list: LoopsId, loop: LoopId };
@@ -30,11 +20,8 @@ export const LoopStore = loopsPlugin.local("store", {
 		loops: queries(Loop, { of: obj({ list: LoopsId }) }),
 		/** The loops of every list right in `workspace`. */
 		here: queries(Loop, { of: obj({ workspace: WorkspaceId }) }),
-		/** How many days a list keeps its sessions. */
-		keepDays: queries(int(), { of: obj({ list: LoopsId }) }),
 		/** Keeps a new list, in the commit that makes it. */
 		make: method(obj({ list: LoopsId, workspace: WorkspaceId })),
-		keepFor: method(obj({ list: LoopsId, days: int() })),
 		add: method(
 			obj({
 				list: LoopsId,
@@ -70,6 +57,10 @@ export const LoopStore = loopsPlugin.local("store", {
 		forget: method(obj({ list: LoopsId })),
 		/** Notes where a list is now. */
 		placed: method(obj({ list: LoopsId, workspace: WorkspaceId })),
+		/** Whether a loop in `workspace` that was given no model has one to think with. */
+		hasModel: method(obj({ workspace: WorkspaceId }), bool()),
+		/** Issues and pull requests for session `session`, without the words of strangers. */
+		lookAtGitHub: method(obj({ session: SessionId, asked: LookAtGitHub }), OnGitHub),
 		/** Whether a loop started session `session`. */
 		started: method(obj({ session: SessionId }), bool()),
 		/** Keeps what session `session` hands in; `false`: its run is over. */

@@ -30,7 +30,7 @@ export const messages = dictatePlugin.messages({
 		standard: "Default",
 		noServer:
 			"Dictation and reading aloud show once a speech server answers. The page of this plugin, under Plugins, says how to get one.",
-		sample: (setting: string) => `Play a sample: ${setting}`,
+		sample: "Play a sample",
 		noSample: "No sample: the speech server isn't reachable or refused it.",
 	},
 });

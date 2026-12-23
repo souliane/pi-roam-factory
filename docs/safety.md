@@ -50,8 +50,8 @@ the web without asking you first, and its session has a shell. If it works as th
   is shown as an error, never as "nothing to do".
 - **Say in public what is private.** Pull requests, reviews and answers are posted by code, which first looks for
   secrets, your private words and what a ticket says: more than seven of its words in a row, or its title or whole text
-  from six words on. It is a net, no lock: the same thing in other words gets through. A weakness that a review finds is
-  told to you alone.
+  from six words on. It is a net, no lock: the same thing in other words gets through, and what a chat or a loop of your
+  own writes on GitHub isn't searched. A weakness that a review finds is told to you alone.
 - **Try for ever, or twice at once.** After two tries, or three rounds of repair, a card says that it is stuck.
 
 A ticket counts as yours, and no card asks about it: its text is the task itself. That holds too when an agent in one of
@@ -73,13 +73,35 @@ The same goes for [chats in the factory's project](work.md#chats-beside-it). The
 keeps a chat from quickly doing it itself; that is no lock against somebody who means harm. While the factory's part on
 the server doesn't answer, a chat it knows stays closed, but a new one can change code.
 
+[A message to your phone](../plugins/phone/README.md) says only how many things wait for you. Still, whoever runs the ntfy
+server sees that, when, and the address of your Pi in the link. Where that server lets anybody in, so does everyone who
+knows your topic.
+
 [A set of skills](settings.md#skills) is text your agents follow, so take only sets you trust. Whoever changes its
 repository later reaches your agents only once you take the newer commit. Agents that work on a public repository read
 your private sets, too, and nothing searches their pull requests for words from them: use a factory of its own for
-public work then.
-
-How strangers and a protected branch are dealt with is held by tests that play GitHub. Nobody has tried it yet with a
-real stranger's account, or where a rule demands somebody else's approval. Nor has a real agent worked with a set of
-skills yet, or done the look before building, which is off as shipped.
+public work then. At least write the names of such sets, and of skills whose names tell something, into **Private
+words**.
 
 A way around one of the promises on this page is a weakness: [report it privately](../SECURITY.md).
+
+## What nobody has tried yet
+
+Tests hold all of this, but they play GitHub and the model. So watch it the first times:
+
+- **People without write access, for want of a second GitHub account:** their issues, pull requests and comments, a text
+  that they change again and again, somebody who loses write access while an agent works, and whether the tool of a loop
+  leaves their texts out.
+- **A branch where a rule demands somebody else's approval.**
+- **In a public repository:** the card before an update by Dependabot.
+- **The look at a changed page:** it found text that is too pale. Something cut off, or out of the keyboard's reach,
+  hasn't come up yet.
+- **The second look at files you marked:** it ran twice and found nothing, where nothing was. Nobody has tried it on a
+  real mistake, nor the card for a change of the list itself.
+- **What asks before a merge:** a moved workflow and a link inside `.factory` did. A moved hook, moved settings of a
+  check, and a link in the place of a whole folder weren't tried.
+- **Smaller things:** "Do this first" and "On hold" for a whole ticket, a card with more to say than fits on it, a setup
+  that fails among what waits for you, and the sample in Dictation's settings.
+
+Sets of skills were tried with a real agent in two small repositories: it had read what was required before it worked,
+and followed it. When one that a step always reads was missing, only that work waited, and the page said which.

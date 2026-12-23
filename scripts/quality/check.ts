@@ -10,8 +10,9 @@ import { pluginFolders, ROOT } from "./repository.ts";
 const CHECKS: Readonly<Record<string, readonly string[]>> = {
 	"types (TypeScript)": ["tsc", "-p", "."],
 	"every file is looked at (TypeScript)": ["node", "scripts/quality/all-typed.ts"],
-	"lint and format (Biome)": ["node", "scripts/quality/lint.ts"],
+	"lint and format (Biome)": ["biome", "check", "--error-on-warnings", "."],
 	"nothing unused (knip)": ["knip", "--no-progress"],
+	"nothing unwired": ["node", "scripts/quality/unwired.ts"],
 	"who imports whom (dependency-cruiser)": ["depcruise", "plugins", "scripts"],
 	"borders between the plugins (dependency-cruiser)": [
 		"depcruise",
@@ -20,7 +21,9 @@ const CHECKS: Readonly<Record<string, readonly string[]>> = {
 		"plugins",
 	],
 	"nothing copied (jscpd)": ["jscpd", "plugins", "scripts"],
+	"git's hooks are there": ["node", "scripts/quality/hooks.ts"],
 	"one Node version": ["node", "scripts/quality/node-version.ts"],
+	"one version of ours": ["node", "scripts/quality/one-version.ts"],
 	"links, pictures and the menu of the site": ["node", "scripts/site/site.ts", "check"],
 	...Object.fromEntries(
 		(await pluginFolders()).map((folder) => [`${folder} (Pi Roam)`, ["pi-roam", "plugin", "check", folder]]),

@@ -5,7 +5,7 @@
 import { arr, bool, equal, lit, nul, obj, opt, type Static, str, union } from "@earendil-works/pi-roam/v1";
 import { ModelChoiceOrNull } from "@earendil-works/pi-roam/v1/sessions";
 import { type Loop as OwnLoop, LoopName as OwnLoopName, WEEKDAYS, When } from "../loops/contract.ts";
-import { type FitsCode, type SetCode, SKILL_FIELDS, setsCode } from "./code-skills.ts";
+import { type SetCode, SetsCode, setsCode } from "./code-skills.ts";
 import {
 	AgentCount,
 	KeepDays,
@@ -14,7 +14,6 @@ import {
 	type Loop,
 	MergeRule,
 	Minutes,
-	PrivateWords,
 	type Repository,
 	RepositoryName,
 	type Settings,
@@ -37,7 +36,7 @@ const LoopFile = obj({ ...LoopFields, text: opt(union([TextFile, nul()])) });
 const OwnFields = { name: OwnLoopName, on: opt(bool()), when: When, model: opt(ModelChoiceOrNull) };
 
 /** The steps a factory's code speaks of: those that an agent does today, and what holds for all of them. */
-export const CODE_STEPS = ["default", "check", "code", "review", "ship"] as const satisfies readonly StepName[];
+export const CODE_STEPS = ["default", "code", "review", "ship"] as const satisfies readonly StepName[];
 
 /** A step in a factory's code (see `CODE_STEPS`). */
 export type CodeStepName = (typeof CODE_STEPS)[number];
@@ -46,9 +45,8 @@ export type CodeStepName = (typeof CODE_STEPS)[number];
 const { model, thinking, minutes, skills } = STEP_FIELDS;
 const StepFile = obj({ model, thinking, minutes, skills });
 const StepsCode = obj({
-	/** The model of every step, and its tries, are settings. */
+	/** The model of every step is a setting. */
 	default: opt(obj({ minutes, skills })),
-	check: opt(StepFile),
 	code: opt(StepFile),
 	review: opt(StepFile),
 	ship: opt(StepFile),
@@ -59,10 +57,8 @@ const SettingsCode = obj({
 	agents: opt(AgentCount),
 	tries: opt(Tries),
 	merge: opt(MergeRule),
-	check: opt(bool()),
 	label: opt(Label),
 	keepDays: opt(KeepDays),
-	privateWords: opt(PrivateWords),
 	chatsHandOver: opt(bool()),
 });
 
@@ -75,8 +71,7 @@ export const FactoryFile = obj({
 	loops: opt(obj({ code: opt(LoopFile), review: opt(LoopFile), ship: opt(LoopFile) })),
 	ownLoops: opt(arr(obj({ ...OwnFields, text: TextFile }), { max: 200 })),
 	repositories: opt(arr(RepositoryName, { max: 1000 })),
-	skillSets: opt(SKILL_FIELDS.sets),
-	skillFits: opt(SKILL_FIELDS.fits),
+	skillSets: opt(SetsCode),
 });
 
 /** `factory.json` (see `FactoryFile`). */
@@ -109,7 +104,6 @@ export type Code = {
 	/** As with `ownLoops`, in the order in which they count. */
 	readonly skillSets?: readonly SetCode[];
 	/** As with `ownLoops`. */
-	readonly skillFits?: readonly FitsCode[];
 };
 
 /** The part of a factory's state its code is made of. */
@@ -120,18 +114,16 @@ export type Now = {
 	readonly ownLoops: readonly OwnLoop[];
 	readonly repositories: readonly Repository[];
 	readonly skillSets: readonly SkillSet[];
-	readonly skillFits: readonly FitsCode[];
 };
 
 /** A factory as it is now, as code. */
 export function codeOf({
-	settings: { location: _here, ...settings },
+	settings: { location: _here, privateWords: _words, ...settings },
 	steps,
 	loops,
 	ownLoops,
 	repositories,
 	skillSets,
-	skillFits,
 }: Now): Code {
 	return {
 		settings,
@@ -145,7 +137,6 @@ export function codeOf({
 		ownLoops: ownLoops.map(({ name, on, when, model, instruction: text }) => ({ name, on, when, model, text })),
 		repositories: repositories.map(({ repository }) => repository),
 		skillSets: setsCode(skillSets),
-		skillFits,
 	};
 }
 
@@ -159,15 +150,16 @@ function stepsWith(set: (step: CodeStepName) => StepSettings | undefined): Code[
 	);
 }
 
+const { model: _own, ...SHIPPED_SETTINGS } = SHIPPED;
+
 /**
  * What is shipped. Nothing about what runs, which the presets are for, nor about what only a person can know: the
- * private words, the repositories, loops of one's own, the sets of skills.
+ * model, the repositories, loops of one's own, the sets of skills.
  */
 export const SHIPPED_CODE: Code = {
-	settings: SHIPPED,
+	settings: SHIPPED_SETTINGS,
 	steps: stepsWith(() => undefined),
 	loops: Object.fromEntries(LOOPS.map((loop) => [loop, { everyMinutes: SHIPPED_MINUTES, text: null }])),
-	skillFits: [],
 };
 
 /** The shipped text of `loop`. */

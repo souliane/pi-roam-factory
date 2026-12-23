@@ -1,5 +1,6 @@
 // Reading aloud in the person's settings, drawn from the plugin's own contributions: the voice, its language and its
 // speed with a sample each, whether the button shows, and one line instead of it all without a speech server.
+import "../../shared/test/red-page.ts";
 import assert from "node:assert/strict";
 import { afterEach, it } from "node:test";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
@@ -8,6 +9,7 @@ import { type PageStandIns, pageStandIns } from "@earendil-works/pi-roam/v1/test
 import { RowList, useMessageText, useRegistry } from "@earendil-works/pi-roam/v1/web";
 import { PreferenceViews } from "@earendil-works/pi-roam/v1/web/preferences";
 import { waitFor, within } from "@testing-library/dom";
+import { CHANGED, listed, rowsIn } from "../../shared/test/few-settings.ts";
 import { ReadingLanguage, ReadingVoice, ShowReading } from "../preferences.ts";
 import { pageVoice } from "../voice.ts";
 import dictatePage from "../web.tsx";
@@ -58,9 +60,8 @@ async function open({ reachable = true, voice = null as string | null, language 
 	page = p;
 	installFakes();
 	p.render(<Rows />);
-	const choice = (name: string) => p.screen.findByRole("combobox", { name });
-	const shows = (name: string, value: string) =>
-		waitFor(async () => assert.equal((await choice(name)).textContent, value));
+	const choice = (name: string) => p.screen.findByRole("combobox", { name: new RegExp(`^${name}`) });
+	const shows = (name: string, value: string) => p.screen.findByRole("combobox", { name: `${name} ${value}` });
 	/** The values offered; picks `value` when given. */
 	const offered = async (name: string, value?: string) => {
 		await p.user.click(await choice(name));
@@ -72,8 +73,7 @@ async function open({ reachable = true, voice = null as string | null, language 
 		await waitFor(() => assert.ok(p.screen.queryByRole("listbox") === null));
 		return labels;
 	};
-	const sample = async (name: string) =>
-		p.user.click(await p.screen.findByRole("button", { name: `Play a sample: ${name}` }));
+	const sample = async () => p.user.click(await p.screen.findByRole("button", { name: "Play a sample" }));
 	return { p, service, shows, offered, sample };
 }
 
@@ -101,20 +101,15 @@ it("leaves the language to the server when the new voice doesn't speak it", asyn
 	assert.deepEqual(await offered("Language"), ["Default", "English"]);
 });
 
-it("plays a sample of the settings as they are, at each of them", async () => {
+it("plays a sample of the settings as they are, one in place of the other", async () => {
 	const { service, shows, sample } = await open({ voice: "one-B", language: "de" });
 	await shows("Voice", "One, Ben");
-	for (const [index, name] of ["Voice", "Language", "Speed"].entries()) {
-		await sample(name);
-		await waitFor(() => assert.equal(Audio.playing.length, 1));
-		assert.deepEqual(service.samples[index], { voice: "one-B", language: "de", speed: 1 });
-		Audio.playing[0]!.heard();
-	}
-	await sample("Voice");
+	await sample();
 	await waitFor(() => assert.equal(Audio.playing.length, 1));
-	await sample("Speed");
-	await waitFor(() => assert.equal(service.samples.length, 5));
-	await waitFor(() => assert.equal(Audio.playing.length, 1, "one in place of the other"));
+	assert.deepEqual(service.samples, [{ voice: "one-B", language: "de", speed: 1 }]);
+	await sample();
+	await waitFor(() => assert.equal(service.samples.length, 2));
+	await waitFor(() => assert.equal(Audio.playing.length, 1));
 });
 
 it("hides the button for good", async () => {
@@ -143,7 +138,14 @@ it("says so when a sample can't be had", async () => {
 	// Each of the four rows has its answer: a later one would hide it.
 	await waitFor(() => assert.equal(service.asked, 4));
 	service.reachable = false;
-	await sample("Voice");
+	await sample();
 	await p.screen.findByText("No sample: the speech server isn't reachable or refused it.");
 	assert.equal(Audio.playing.length, 0);
+});
+
+it("has the rows that the list says", async () => {
+	const { p } = await open();
+	await p.screen.findByRole("combobox", { name: /^Voice/ });
+	const rows = await rowsIn(document.body, (fold) => p.user.click(fold));
+	assert.deepEqual(rows, listed("dictate: preferences", rows), CHANGED);
 });

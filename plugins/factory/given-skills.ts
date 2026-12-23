@@ -4,9 +4,9 @@ import type { GivenTo } from "./step-history.ts";
 
 /** The step an agent's task belongs to, on "How it works". */
 export const STEP_OF = {
-	check: "checking",
 	code: "building",
 	review: "reviewing",
+	second: "second-look",
 	ship: "fixing",
 } as const satisfies Record<GivenTo["task"], string>;
 

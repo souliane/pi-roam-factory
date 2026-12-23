@@ -7,13 +7,15 @@ import { OneThing } from "@earendil-works/pi-roam/v1/server";
 import type { PiUser } from "./engine/agents-user.ts";
 import type { RunProgram } from "./engine/run.ts";
 import { askEngine, cloneOf, type Engine, engineSettings } from "./engine-call.ts";
-import { type EngineFailure, type KeptCheck, keptCheck, keptRepositories, shownWarning } from "./engine-kept.ts";
+import { type EngineFailure, type KeptCheck, shownWarning } from "./engine-kept.ts";
 import { Check, Find } from "./jobs.ts";
 import { modelOf } from "./no-session.ts";
 import { crashed, MACHINE, machineLines } from "./rows.ts";
 import { placeKey } from "./schedule.ts";
+import { noteSignIn } from "./sign-in.ts";
 import { checkAgain } from "./store-acts.ts";
 import type { At, Parts } from "./store-parts.ts";
+import { stored } from "./stored-values.ts";
 import type { FactoryLine, RepositoryLine } from "./tables.ts";
 
 /** The job that checks a repository's setup, once more when what it goes by changed meanwhile. */
@@ -32,14 +34,14 @@ export function checkJob(parts: Parts) {
 				repository: repository.repository,
 				folder: cloneOf(factory, repository),
 				// A check merges nothing.
-				settings: engineSettings(factory, repository, null),
+				settings: engineSettings(factory, repository),
 				pi: await piUser(factory, ctx),
 			};
 			const look = async (use: Engine, run: RunProgram) => {
 				const seen = await use.check(run, input);
 				// By itself and not with the job's result: that would be another shape, and so a new version of the job.
 				await tx((own) => notePublic(parts, own, at, seen.isPublic), ctx);
-				return keptCheck(seen);
+				return stored({ warnings: seen.warnings, machine: seen.machine });
 			};
 			const said = await askEngine(reach, factory, look, ctx);
 			const model = await modelOf(factory, ctx);
@@ -57,6 +59,7 @@ export function checkJob(parts: Parts) {
 			if (row === undefined) return;
 			const said = outcome.kind === "done" ? outcome.result : crashed(outcome.error);
 			own.update(rows.repositories, at, { checking: false, checkedAt: epochNow(), ...found(row, said) });
+			await noteSignIn(parts, own, row, said);
 			const factory = await own.get(rows.factories, { factory: at.factory });
 			// Asked for while this one ran, a check was taken for this one: one runs at a time.
 			if (basis !== undefined && factory !== undefined && basis !== basisOf(factory)) checkAgain(parts, own, at);
@@ -104,7 +107,11 @@ export function findJob({ self, rows, reach, tx }: Parts) {
 		run: async ({ factory }, ctx) => {
 			const row = await tx((own) => own.get(rows.factories, { factory }), ctx);
 			if (row === undefined) return { kind: "failed", text: "This factory is gone.", retry: false } as const;
-			return askEngine(reach, row, async (use, run) => keptRepositories(await use.repositories(run)), ctx);
+			const list = async (use: Engine, run: RunProgram) => {
+				const found = (await use.repositories(run)).repositories;
+				return { repositories: found.map(({ url: _url, ...each }) => each) };
+			};
+			return askEngine(reach, row, list, ctx);
 		},
 		finish: async (outcome, own) => {
 			const { factory } = outcome.args;

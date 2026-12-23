@@ -12,8 +12,6 @@ import {
 import { CodingRailRows } from "@earendil-works/pi-roam/v1/web/coding";
 import { StatusParts } from "../status/contract.web.ts";
 import { FACTORY_SETTINGS, factoryRoute } from "./app-route.ts";
-import { CodeQuestionCard, CodeQuestionLine } from "./code-question-card.tsx";
-import { CodeQuestion } from "./code-sync.ts";
 import { factoryCommands } from "./commands.tsx";
 import { FactoryKind } from "./contract.ts";
 import { FactoryApp } from "./factories.ts";
@@ -23,6 +21,7 @@ import { FactorySettings, SETTINGS_READ } from "./factory-settings.tsx";
 import { FactoryScreen, VIEW_READ } from "./factory-view.tsx";
 import { mentionFactory } from "./mention-page.ts";
 import { messages } from "./messages.ts";
+import { OldQuestion } from "./old-question.ts";
 import { FactoryPlace } from "./place.ts";
 import { FactoryQuestion } from "./question.ts";
 import { QuestionCard, QuestionLine } from "./question-card.tsx";
@@ -65,6 +64,7 @@ export default defineFacet((_host, self) => {
 	factoryCommands(self);
 	self.contribute(StatusParts, FACTORY_PART);
 	requestForm(self, FactoryQuestion, QuestionCard, { icon: HowToVoteIcon, description: QuestionLine });
+	// With no form at all, Pi Roam says that this page can't show the card.
+	requestForm(self, OldQuestion, () => null, { icon: HowToVoteIcon });
 	mentionFactory(self);
-	requestForm(self, CodeQuestion, CodeQuestionCard, { icon: HowToVoteIcon, description: CodeQuestionLine });
 });

@@ -2,7 +2,7 @@
 
 import type { Context } from "@earendil-works/pi-roam/v1";
 import type { Access, Owned } from "@earendil-works/pi-roam/v1/web";
-import type { LoopId, LoopsKind, NewLoop } from "./contract.ts";
+import type { LoopsKind, NewLoop } from "./contract.ts";
 
 /** Switching a loop and running it now. */
 export type MaySwitch = Access<typeof LoopsKind.contract, "switch">;
@@ -14,12 +14,11 @@ export type MayConfigure = Access<typeof LoopsKind.contract, "configure">;
 export type Adder = {
 	/** The held object the adding belongs to. */
 	readonly owner: Owned;
-	/** Answers the new loop's id; `undefined`: it shows as soon as the place's new list does. */
-	readonly add: (loop: NewLoop, ctx: Context) => Promise<LoopId | undefined>;
+	readonly add: (loop: NewLoop, ctx: Context) => Promise<unknown>;
 };
 
 /** Adding to a list that is there. */
 export function adderOf(may: MayConfigure | undefined): Adder | undefined {
 	if (may === undefined) return undefined;
-	return { owner: may, add: async (loop, ctx) => (await may.addLoop(loop, ctx)).loop };
+	return { owner: may, add: (loop, ctx) => may.addLoop(loop, ctx) };
 }

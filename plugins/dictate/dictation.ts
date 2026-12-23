@@ -1,8 +1,8 @@
 // One composer's dictation on the page: the microphone, the socket, and the text as it comes. `start` is called from a
 // tap (the audio context is made before anything is awaited, as iOS needs); `stop` lets the last words arrive.
 
+import { objectIn, textOf } from "../shared/json.ts";
 import { closeSound, NOTHING_OWED, type Owed, owedAfter, settled, silence, toPcm16 } from "./audio.ts";
-import { objectIn, textOf } from "./json.ts";
 
 export type Phase = "idle" | "starting" | "listening" | "finishing";
 

@@ -19,14 +19,6 @@
 	border-block-end: 0;
 }
 
-.head {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	justify-content: space-between;
-	gap: var(--semantic-dimension-space-gap-small);
-}
-
 .what {
 	color: var(--semantic-color-text-primary);
 	font: var(--semantic-typography-ui-primary);
@@ -70,24 +62,14 @@
 	position: sticky;
 	inset-block-end: 0;
 	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
 	justify-content: flex-end;
+	gap: var(--semantic-dimension-space-gap-small);
 	padding-block: var(--semantic-dimension-space-padding-small);
 	background: var(--semantic-color-background-canvas);
 }
 
 .hidden {
 	display: none;
-}
-
-.source {
-	padding: var(--semantic-dimension-space-padding-small);
-}
-
-.pick {
-	min-block-size: var(--semantic-dimension-size-large);
-}
-
-/* Below the name, not below its box. */
-.picked {
-	padding-inline-start: 2rem;
 }

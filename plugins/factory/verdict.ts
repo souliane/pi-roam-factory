@@ -2,7 +2,7 @@
 // what is missing, so the agent goes on.
 
 import { forbidden, invalid } from "@earendil-works/pi-roam/v1";
-import { type Judged, type Lack, lackOf } from "./engine/pass.ts";
+import { type Judged, type Lack, lackOf, lackOfVerdict } from "./engine/pass.ts";
 import type { ReviewReport } from "./reports.ts";
 
 const MISSING: Readonly<Record<Lack["what"], (about: Lack["about"]) => string>> = {
@@ -25,6 +25,9 @@ const MISSING: Readonly<Record<Lack["what"], (about: Lack["about"]) => string>> 
 	"a look at the pages": () =>
 		"people see something of this change: say in `seen` how each page looks before and after, or in `not_seen` why " +
 		"there is nothing to see.",
+	"a check of the pages": (about) =>
+		`run the script \`page_check\` in these pages and name its answers in \`checked\` (${about.join("; ")}), or say in ` +
+		"`not_checked` why that isn't possible.",
 	"a proof": () =>
 		"no test in `proof` fails without the change: run the change's tests on the code without it and list what you " +
 		"see. If none fails there, a behaviour asked for has no test, and the verdict is `changes`; or say in " +
@@ -34,6 +37,12 @@ const MISSING: Readonly<Record<Lack["what"], (about: Lack["about"]) => string>> 
 /** What is missing for `report` to be taken; `undefined`: nothing. */
 export function missingIn(report: ReviewReport, change: Judged): string | undefined {
 	const lack = lackOf(report, change);
+	return lack === null ? undefined : MISSING[lack.what](lack.about);
+}
+
+/** The same for a second look, which only has to say whether there is a mistake. */
+export function missingInSecond(report: Parameters<typeof lackOfVerdict>[0]): string | undefined {
+	const lack = lackOfVerdict(report);
 	return lack === null ? undefined : MISSING[lack.what](lack.about);
 }
 

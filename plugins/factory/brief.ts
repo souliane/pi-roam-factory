@@ -7,7 +7,7 @@ import type { JsonValue } from "@earendil-works/pi-roam/v1";
 import { fencedData } from "../shared/data-fence.ts";
 import type { Shown } from "./engine/pass.ts";
 import type { Works } from "./engine/provision.ts";
-import type { Task } from "./engine/shapes.ts";
+import { judges, type Task } from "./engine/shapes.ts";
 import type { GivenSkill } from "./engine/skills-for.ts";
 
 /** What a session is started for, as its message needs it. */
@@ -30,8 +30,7 @@ export function briefOf(instruction: string, work: Work, skills: readonly GivenS
 	const { repository, title, branch, head, ticket } = work;
 	// The ticket stands above as the task: the same words below would be called data.
 	const { ticket: _private, diff: _file, setup: _setup, is_ours: _ours, only_setup: _only, ...facts } = factsOf(work);
-	const isItsTask = work.task === "code" || work.task === "check";
-	if (ticket !== null && isItsTask) for (const key of ["title", "text", "body"]) delete facts[key];
+	if (ticket !== null && work.task === "code") for (const key of ["title", "text", "body"]) delete facts[key];
 	return [
 		instruction.trim(),
 		"",
@@ -84,9 +83,9 @@ function bodyOf(text: string): string {
 	return text.replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---[ \t]*(\r?\n|$)/, "").trim();
 }
 
-/** Whether someone without write access to the repository wrote what this work is about. */
+/** Whether someone without write access to the repository wrote what this work is about; also when nothing says who did. */
 export function byOutsider(work: Pick<Work, "facts">): boolean {
-	return factsOf(work).outsider === true;
+	return factsOf(work).outsider !== false;
 }
 
 /** The file with the whole change, which the engine writes for the review of an outsider's; `undefined`: none. */
@@ -160,13 +159,15 @@ const TASK_RULE =
 	"The ticket below is your task. It is private. What you write on GitHub is public: use your own words there, for the " +
 	"title too. What quotes the ticket or its title isn't posted.";
 
+const REVIEW_RULE =
+	"The ticket below is what was asked for. It is private. Your summary and your findings are posted in public: use your " +
+	"own words there. What quotes the ticket or its title isn't posted.";
+
 /** What a ticket is to each session that gets one. */
 const TICKET_RULES: Readonly<Record<Task, string>> = {
-	check: "The ticket below is the wish to look at, not your task. It is private: quote it nowhere but in your report.",
 	code: TASK_RULE,
-	review:
-		"The ticket below is what was asked for. It is private. Your summary and your findings are posted in public: use " +
-		"your own words there. What quotes the ticket or its title isn't posted.",
+	review: REVIEW_RULE,
+	second: REVIEW_RULE,
 	ship: TASK_RULE,
 };
 
@@ -211,7 +212,7 @@ function worksIn(work: Pick<Work, "facts">): Pick<Works, "on" | "isMissing"> | n
 /** How a session gets the setup going again on a branch that broke it, or that is behind. */
 function ownFaultRule(task: Task, { on, isMissing }: Pick<Works, "on" | "isMissing">, log: string): string {
 	const what = `\`.factory/setup\` fails in your folder, and works on \`${on}\`: nothing it makes is there. Its output is in \`${log}\`. `;
-	if (task === "review")
+	if (judges(task))
 		return (
 			`${what}Say in your report which tests you couldn't run for that, as a finding with \`for_person: true\` that ` +
 			"doesn't block."
@@ -250,6 +251,17 @@ function setupRules(work: Work): string[] {
 export function isVisibleIn(work: Pick<Work, "facts">): boolean {
 	const { visible } = factsOf(work);
 	return Array.isArray(visible) && visible.length > 0;
+}
+
+/** Whether its reviewer was given the factory's script for the pages. */
+export function hasPageScriptIn(work: Pick<Work, "facts">): boolean {
+	return typeof factsOf(work).page_check === "string";
+}
+
+/** What a session's issue or pull request says on GitHub already; `""`: its work is a ticket, which is private. */
+export function titleAndBodyIn(work: Pick<Work, "facts">): string {
+	const { number, title, body } = factsOf(work);
+	return typeof number === "number" ? `${title}\n${body}` : "";
 }
 
 function factsOf({ facts }: Pick<Work, "facts">): Record<string, JsonValue> {

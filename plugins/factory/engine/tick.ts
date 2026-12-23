@@ -4,17 +4,20 @@ import { runCancelledAgain } from "./cancelled.ts";
 import { protectionWarnings } from "./check.ts";
 import { cleanUp } from "./cleanup.ts";
 import { Decision, type MergeToDo, privateFor, type Unposted } from "./decide.ts";
-import { TASKS } from "./flow.ts";
+import { refusalOf, TASKS } from "./flow.ts";
 import { gitMustBeNewEnough } from "./gh.ts";
 import { merge, openPull, readChangedFiles, readPullNow } from "./github.ts";
 import { keyOf } from "./identity.ts";
+import { ruleIn } from "./lessons.ts";
 import { look } from "./look.ts";
+import { readMarks } from "./look-twice.ts";
 import { ownNames } from "./own-names.ts";
 import { showsOnGitHub } from "./pictures.ts";
 import { whyNotToPost } from "./privacy.ts";
 import { postWhatSessionsSay } from "./replies.ts";
 import { postReview } from "./review.ts";
 import type { RunProgram } from "./run.ts";
+import { sensitiveIn } from "./sensitive.ts";
 import {
 	DONE,
 	type Item,
@@ -28,7 +31,7 @@ import { type Issue, isPull, type Pull, type PullNow } from "./things.ts";
 import { DAY } from "./time.ts";
 import { says, Trouble } from "./trouble.ts";
 import { whatPeopleSee } from "./visible.ts";
-import { whatIsWeakened } from "./weakened.ts";
+import { mayBeALink, whatIsWeakened } from "./weakened.ts";
 import { nameOf } from "./words.ts";
 import { Clone } from "./worktree.ts";
 
@@ -118,7 +121,7 @@ class Tick {
 			const trouble =
 				found === null
 					? await troubleOf(openPull(this.#run, this.#seen.repository, pull))
-					: new Trouble(`Its pull request isn't opened: the text holds ${found}.`);
+					: new Trouble(`Its pull request isn't opened: the text holds ${found}.`, { isOurs: true });
 			if (trouble && !says(trouble, "already exists")) this.#refused(pull.item, trouble);
 		}
 		if (pulls.length > 0) await this.#wait();
@@ -201,8 +204,9 @@ class Tick {
 		const facts = {
 			...start.facts,
 			...(note === null ? {} : { folder_note: note }),
-			...(await this.#lookThroughTheChange(start)),
+			...(await this.#lookThroughTheChange(start, folder)),
 			...(await this.#showAStrangersChange(start, folder)),
+			...(await this.#helpToCheckPages(start, folder)),
 		};
 		return { ...start, folder, facts, env: ownNames(folder) };
 	}
@@ -214,22 +218,34 @@ class Tick {
 		return { diff: await this.#clone.writeChange(folder, pull) };
 	}
 
+	/** What its reviewer runs in the pages. Nothing of a stranger's change is opened. */
+	async #helpToCheckPages({ key, task }: Start, folder: string): Promise<Start["facts"]> {
+		const pull = this.#things.get(key);
+		const isSeen = (this.#decision.items.get(key)?.visible.length ?? 0) > 0;
+		if (task !== "review" || !isSeen || !pull || !isPull(pull) || !pull.trusted) return {};
+		return { page_check: await this.#clone.writePageScript(folder) };
+	}
+
 	/** What a review has to give reasons for, and to look at. The item keeps it: the verdict is held against it. */
-	async #lookThroughTheChange({ key, task }: Start): Promise<Start["facts"]> {
+	async #lookThroughTheChange({ key, task }: Start, folder: string): Promise<Start["facts"]> {
 		const item = this.#decision.items.get(key);
 		const pull = this.#things.get(key);
 		if (task !== "review" || !item || !pull || !isPull(pull)) return {};
 		const files = await readChangedFiles(this.#run, this.#seen.repository, pull.number);
-		const weakened = whatIsWeakened(files, pull.isUpdate);
+		const links = await this.#clone.linksIn(folder, files.filter(mayBeALink));
+		const known = files.map((file) => (links.has(file.name) ? { ...file, isLink: true as const } : file));
+		const weakened = whatIsWeakened(known, pull.isUpdate);
 		const visible = whatPeopleSee(files);
-		this.#decision.items.set(key, { ...item, weakened, visible });
+		const sensitive = sensitiveIn(files, (await readMarks(this.#run, this.#seen.repository)).patterns);
+		const rule = item.taught.length === 0 ? null : ruleIn(files);
+		this.#decision.items.set(key, { ...item, weakened, visible, sensitive, rule });
 		return { weakened: weakened.map((what, i) => ({ id: i + 1, what })), visible };
 	}
 
 	/** A failure that may pass ends the tick, and nothing of it is stored. Any other is this item's alone. */
 	#refused(item: Item, trouble: Trouble): void {
 		if (trouble.retry) throw trouble;
-		this.#step("GitHub or git refused", item, trouble.message);
+		this.#step(refusalOf(trouble), item, trouble.message);
 	}
 
 	#step(event: Parameters<Decision["step"]>[0], { key }: Item, refusal = "", thing = this.#things.get(key)): void {

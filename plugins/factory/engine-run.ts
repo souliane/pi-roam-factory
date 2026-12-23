@@ -5,15 +5,16 @@ import { checkValue, type Schema, type Static } from "@earendil-works/pi-roam/v1
 import { none } from "../shared/none.ts";
 import { isOursIn, setupFailureIn, setupWorkedIn } from "./brief.ts";
 import type { Run } from "./engine/shapes.ts";
-import { Answers, CheckReport, NothingBuilt, PullRequest, ReviewReport } from "./reports.ts";
+import { fits } from "./fits.ts";
+import { Answers, KeptReview, NothingBuilt, PullRequest, SecondReport } from "./reports.ts";
 import type { SessionLine } from "./tables.ts";
 
 const NONE = none<SessionLine["session"]>();
 
 /** What each tool's report is kept as. */
 export type Kept = {
-	readonly review: ReviewReport;
-	readonly check: Static<typeof CheckReport>;
+	readonly review: Static<typeof KeptReview>;
+	readonly second: Static<typeof SecondReport>;
 	readonly code: Static<typeof NothingBuilt> | Static<typeof PullRequest>;
 	readonly ship: Static<typeof Answers>;
 };
@@ -28,10 +29,10 @@ export function engineRun({ key, task, head, ended, report, facts, session }: Se
 				return { ...run, task, report: { kind: "nothing to do", reason: said.nothing_to_do } };
 			if (fits(PullRequest, said)) return { ...run, task, report: { kind: "pull request", ...said } };
 			return { ...run, task, ...readAs(PullRequest, said), report: null };
-		case "check":
-			return { ...run, task, ...readAs(CheckReport, said) };
 		case "review":
-			return { ...run, task, ...readAs(ReviewReport, said), ...neverBegun({ facts, session, ended }) };
+			return { ...run, task, ...readAs(KeptReview, said), ...neverBegun({ facts, session, ended }) };
+		case "second":
+			return { ...run, task, ...readAs(SecondReport, said) };
 		case "ship":
 			return {
 				...run,
@@ -61,8 +62,4 @@ type Read<T> = { readonly report: T | null; readonly unreadable?: string };
 function readAs<S extends Schema<unknown>>(shape: S, said: unknown): Read<Static<S>> {
 	if (said === null || fits(shape, said)) return { report: said };
 	return { report: null, unreadable: `Its report can't be read: ${checkValue(shape, said)}.` };
-}
-
-function fits<S extends Schema<unknown>>(shape: S, said: unknown): said is Static<S> {
-	return checkValue(shape, said) === undefined;
 }

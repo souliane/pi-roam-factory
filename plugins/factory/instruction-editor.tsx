@@ -23,13 +23,11 @@ const LONGEST = 20_000;
 export function InstructionRow({
 	loop,
 	name,
-	note,
 	may,
 }: {
 	readonly loop: Loop;
 	readonly name: string;
 	/** Adds to the row's sentence where the text comes from. */
-	readonly note: (line: string) => string;
 	readonly may: MayConfigure | undefined;
 }) {
 	const { t } = useMessages(messages);
@@ -40,7 +38,7 @@ export function InstructionRow({
 		<>
 			<ValueRow
 				data={{ "data-factory-instruction": loop.loop }}
-				description={changed ? t("unsaved") : note(t(loop.shipped ? "instructionShipped" : "instructionChanged"))}
+				description={changed ? t("unsaved") : t(loop.shipped ? "instructionShipped" : "instructionChanged")}
 				label={t("instruction")}
 				onChoose={() => sheet.open(EDITOR)}
 			/>

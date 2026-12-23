@@ -3,7 +3,8 @@
 import { type EpochMs, NO_TIME, NO_WORKSPACE } from "@earendil-works/pi-roam/v1";
 import { DONE } from "./engine/shapes.ts";
 import { DAY } from "./engine/time.ts";
-import type { FactoryLine, ItemLine, SessionLine } from "./tables.ts";
+import type { ItemLine } from "./item-tables.ts";
+import type { FactoryLine, SessionLine } from "./tables.ts";
 
 /** Whether `item` is over: nobody works on it any more. */
 export function isDone({ item }: Pick<ItemLine, "item">): boolean {
@@ -28,7 +29,7 @@ export function isDue({ over, session }: SessionLine, keepDays: number | undefin
 	return over !== NO_TIME && session !== NO_WORKSPACE && over + (keepDays ?? 0) * DAY <= now;
 }
 
-/** Where a session was made and for whom, which its deletion needs: sessions of the first version have it from their factory. */
+/** Where a session is made and for whom, which its deletion needs: its row knows neither until then. */
 export function placeOf(
 	{ person, workspace, machine }: SessionLine,
 	factory: FactoryLine | undefined,

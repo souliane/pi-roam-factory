@@ -5,7 +5,6 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, it } from "node:test";
-import { fileURLToPath } from "node:url";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
@@ -19,9 +18,8 @@ import {
 	TEST_MODEL_PROVIDER,
 	testModelProvider,
 } from "@earendil-works/pi-roam/v1/testing";
+import { REPOSITORY } from "../../shared/test/repository.ts";
 import { fakeSpeech, restoreEnv, setEnv } from "./server-kit.ts";
-
-const ROOT = fileURLToPath(new URL("../", import.meta.url));
 
 let page: OpenedPage;
 let folder: string;
@@ -32,7 +30,7 @@ before(async () => {
 	folder = await mkdtemp(join(tmpdir(), "reading-browser-"));
 	speech = await fakeSpeech("token");
 	await setEnv(folder, speech.env);
-	page = await openPage({ plugins: [ROOT, TEST_MODEL_PROVIDER], as: owner, viewport: PHONE }, context);
+	page = await openPage({ plugins: [REPOSITORY, TEST_MODEL_PROVIDER], as: owner, viewport: PHONE }, context);
 });
 after(async () => {
 	restoreEnv();

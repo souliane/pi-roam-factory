@@ -2,6 +2,8 @@
 
 import {
 	anOutsiderWroteItAndNobodySaidYes,
+	anotherCardWaits,
+	anUpdateIsToBeAllowed,
 	type Case,
 	faultOfReport,
 	hindrancesOf,
@@ -13,50 +15,40 @@ import {
 	theReviewTellsOfOthersWork,
 	verdictOf,
 } from "./case.ts";
-import type { Groundwork, Loop, State } from "./shapes.ts";
-import { isPull, type Pull } from "./things.ts";
+import type { Loop, State } from "./shapes.ts";
+import { isPull, type Pull, strangersThreads } from "./things.ts";
 
 const PLAIN_NOTES: Partial<Record<State, string>> = {
-	asked: "Someone without write access wrote this: may an agent work on it?",
-	checking: "An agent looks whether it still makes sense, before anyone builds it.",
 	building: "An agent builds it.",
 	proposed: "Its pull request is open.",
 	reviewing: "An agent reviews it.",
+	"second-look": "It passed. A second agent looks for mistakes with security and money alone.",
 	fixing: "An agent repairs it.",
-	"asked-to-merge": "Reviewed and ready: may it be merged?",
 	merging: "It is being merged.",
 	merged: "Merged.",
 	declined: "A person said no.",
 };
-
-const DOUBTS: Readonly<Record<Groundwork["verdict"], string>> = {
-	go: "Nothing speaks against it.",
-	done: "It seems to be done already.",
-	differently: "Another way may be better.",
-	wait: "Something else should come first.",
-	unclear: "It isn't clear what is wanted.",
-};
-
-/** What its check has against a wish, in general words: the reasons are for the card. */
-export function doubtOf(groundwork: Groundwork | null): string {
-	return DOUBTS[groundwork?.verdict ?? "unclear"];
-}
 
 /** `#12`, or a ticket's title. */
 export function nameOf({ number, title }: Case["item"]): string {
 	return number === null ? `“${title}”` : `#${number}`;
 }
 
+const WAITS_FOR_A_LOOP: readonly State[] = ["found", "findings", "ready"];
+
 /** One sentence for the board. */
 export function noteOf(about: Case): string {
 	const { state } = about.item;
+	if (about.isOnHold && WAITS_FOR_A_LOOP.includes(state)) return "On hold, until somebody lets it go on.";
 	switch (state) {
-		case "asked-to-build":
-			return doubtOf(about.item.groundwork);
+		case "asked":
+			return whatIsAsked(about);
 		case "found":
 			return whatFoundWaitsFor(about);
 		case "ready":
-			return whatReadyWaitsFor(about);
+			return `${whatReadyWaitsFor(about)}${strangersComments(pullOf(about))}`;
+		case "asked-to-merge":
+			return `Reviewed and ready: may it be merged?${strangersComments(pullOf(about))}`;
 		case "findings":
 			return whatFindingsWaitFor(about);
 		case "closed": {
@@ -67,6 +59,19 @@ export function noteOf(about: Case): string {
 		default:
 			return PLAIN_NOTES[state] ?? about.item.note;
 	}
+}
+
+const MOST_NAMES = 3;
+
+/** Whose comments on lines of it are open, though a merge doesn't wait for them; empty: nobody's. */
+export function strangersComments(pull: Pull): string {
+	const authors = strangersThreads(pull).map(({ comments }) => `@${comments[0]?.author ?? "ghost"}`);
+	if (authors.length === 0) return "";
+	const names = [...new Set(authors)];
+	const more = names.length > MOST_NAMES ? ` and ${names.length - MOST_NAMES} more` : "";
+	const what = authors.length === 1 ? "a comment" : `${authors.length} comments`;
+	const who = names.length === 1 ? "somebody" : "people";
+	return ` Still open: ${what} by ${who} without write access, ${names.slice(0, MOST_NAMES).join(", ")}${more}.`;
 }
 
 /** `about` is how things stood when it happened; `refusal`: what GitHub or git said. */
@@ -100,9 +105,9 @@ function whatRepairsDidNotSolve(about: Case): string {
 }
 
 const BROUGHT_NOTHING: Partial<Record<State, string>> = {
-	checking: "ended without saying whether to build it",
 	building: "ended without a pull request",
 	reviewing: "ended without a verdict",
+	"second-look": "ended without a verdict",
 };
 
 function whatTheSessionsBrought(about: Case): string {
@@ -111,12 +116,25 @@ function whatTheSessionsBrought(about: Case): string {
 	return `${sessions} ${BROUGHT_NOTHING[state] ?? "ended and left it as it was"}. ${faultOfReport(about)}`.trim();
 }
 
+function whatIsAsked(about: Case): string {
+	if (anotherCardWaits(about))
+		return "Its author changed it after you were asked. A yes to the old text only brings you the new one.";
+	const { thing } = about;
+	return thing !== null && isPull(thing) && thing.isUpdate
+		? "An update by Dependabot: may an agent try its new packages?"
+		: "Someone without write access wrote this: may an agent work on it?";
+}
+
+const UPDATE_WAITS = "An update by Dependabot. Other such questions are to be answered first.";
+
 function whatFoundWaitsFor(about: Case): string {
 	const { item, thing, freeAgents } = about;
 	const itself = thing !== null && isPull(thing) ? whatThePullWaitsFor(thing) : null;
 	if (itself !== null) return itself;
+	if (anotherCardWaits(about)) return "You were asked about it already. The next card comes a day after the last one.";
 	if (anOutsiderWroteItAndNobodySaidYes(about))
 		return "Someone without write access wrote this. Other such questions are to be answered first.";
+	if (anUpdateIsToBeAllowed(about)) return UPDATE_WAITS;
 	if (freeAgents <= 0) return "Waits for a free agent.";
 	return item.kind === "pull" ? waitsFor("review", about) : waitsFor("code", about);
 }
@@ -138,6 +156,7 @@ function waitsFor(loop: Loop, { loopsOn }: Case): string {
 
 function whatFindingsWaitFor(about: Case): string {
 	if (!pullOf(about).ours) return "The review found something. It isn't the factory's own, so its author repairs it.";
+	if (anUpdateIsToBeAllowed(about) && about.freeCards <= 0) return UPDATE_WAITS;
 	const what =
 		about.item.setupFails === null
 			? "Something is to be repaired."

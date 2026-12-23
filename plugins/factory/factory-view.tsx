@@ -8,7 +8,6 @@ import { Board } from "./board.tsx";
 import type { FactoryKind } from "./contract.ts";
 import { FactoryAt } from "./factory-at.ts";
 import { FactoryHead } from "./factory-head.tsx";
-import { BeforeNotice } from "./from-before.tsx";
 import { HowPage } from "./how-it-works.tsx";
 import { useRemembered } from "./last-factory.ts";
 import look from "./look.module.css";
@@ -114,7 +113,6 @@ function Top({
 			/>
 			{pause === null ? null : <PauseNotice pause={pause} />}
 			<SkillNotice board={board.rows} settingsHref={configure === undefined ? undefined : settingsHref} />
-			{configure === undefined ? null : <BeforeNotice may={configure} settingsHref={settingsHref} />}
 			{/* A factory of own loops alone needs no repository, so nothing is missing. */}
 			{repositories.length === 0 && hasLoops ? null : (
 				<SetupNotices

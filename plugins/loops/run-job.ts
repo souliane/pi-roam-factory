@@ -1,7 +1,8 @@
 // The job of one run: its session, then its document, then what the loop's line says about it.
 
-import { type EpochMs, epochNow, NO_TIME, type Tx } from "@earendil-works/pi-roam/v1";
-import { type Ended, restAfter } from "../shared/session-watch.ts";
+import { type EpochMs, epochNow, epochPlus, NO_TIME, type Tx } from "@earendil-works/pi-roam/v1";
+import { pauseAfter } from "../shared/pause-after.ts";
+import type { Ended } from "../shared/session-watch.ts";
 import { keepResult } from "./document.ts";
 import { Run } from "./jobs.ts";
 import { type Desk, runLoop } from "./run.ts";
@@ -91,7 +92,7 @@ function deskOf({ rows, tx, machines }: Parts, run: string): Desk {
 			withRow(own, { times: Number.POSITIVE_INFINITY, until: NO_TIME }, (at, { retries }) => {
 				const times = retries + 1;
 				at.update(rows.runs, { run }, { retries: times });
-				return { times, until: restAfter(times) };
+				return { times, until: epochPlus(epochNow(), pauseAfter(times)) };
 			}),
 		// Each loop waits by itself, so there is no pause of all to end.
 		reached: () => Promise.resolve(),

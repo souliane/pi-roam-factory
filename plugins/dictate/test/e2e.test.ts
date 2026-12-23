@@ -6,12 +6,12 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
-import { fileURLToPath } from "node:url";
 import type { Host } from "@earendil-works/chord";
 import { type Ctx, BACKGROUND_CONTEXT as context, type PiRoamPrincipal, sessionOf } from "@earendil-works/pi-roam/v1";
 import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { owner, type TestServer, testServer } from "@earendil-works/pi-roam/v1/testing";
+import { REPOSITORY } from "../../shared/test/repository.ts";
 import { silence, TARGET_RATE, toPcm16 } from "../audio.ts";
 import { isCommand } from "../bridge.ts";
 import { DictationService, LISTEN_PATH } from "../contract.ts";
@@ -19,7 +19,6 @@ import { Dictation, type Phase, type Problem } from "../dictation.ts";
 import { readSpeech } from "../speech-config.ts";
 import { fakeSpeech, listen, type Message, restoreEnv, setEnv, signedIn } from "./server-kit.ts";
 
-const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const FIRST = "Please remind me to water the plants on Friday morning.";
 const SECOND = "Then send the report to the whole team.";
 
@@ -42,7 +41,7 @@ let folder: string;
 
 before(async () => {
 	folder = await mkdtemp(join(tmpdir(), "dictate-e2e-"));
-	t = await testServer({ plugins: [ROOT] }, context);
+	t = await testServer({ plugins: [REPOSITORY] }, context);
 	client = await signedIn(t, await owner(t, context));
 });
 after(async () => {

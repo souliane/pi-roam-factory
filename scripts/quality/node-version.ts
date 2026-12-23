@@ -40,8 +40,8 @@ async function read(name: string): Promise<Text> {
 
 async function filesToRead(): Promise<readonly string[]> {
 	const names = [...(await packageFiles())];
-	// What was true of an older version stays in the changelog. The evals' shop is a project of its own.
-	const exclude = ["**/node_modules/**", "**/CHANGELOG.md", "evals/**", "coverage/**", ".site/**"];
+	// What was true of an older version stays in the changelog.
+	const exclude = ["**/node_modules/**", "**/CHANGELOG.md", "coverage/**", ".site/**"];
 	for await (const name of glob(["**/*.md", ".github/workflows/*.yml"], { cwd: ROOT, exclude })) names.push(name);
 	return names;
 }

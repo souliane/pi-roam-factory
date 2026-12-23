@@ -216,7 +216,7 @@ describe("the guard", () => {
 		const folder = shop.started.get("acme/shop#12")?.folder ?? "";
 		commit(folder, "two");
 
-		assert.throws(() => push(folder, "origin", "HEAD:voucher"), refused(/only reads and pushes nothing/));
+		assert.throws(() => push(folder, "origin", "HEAD:voucher"), refused(/review pushes nothing/));
 	});
 
 	it("lets no hook out of the change run in the folder of its review", async (t) => {

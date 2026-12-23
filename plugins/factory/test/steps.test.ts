@@ -20,14 +20,14 @@ const SMALL = { provider: "p1" as ProviderId, model: "small" as ModelId };
 const LARGE = { provider: "p1" as ProviderId, model: "large" as ModelId };
 
 describe("what holds for a step", () => {
-	const settings = { ...SETTINGS, model: { ...SMALL, thinking: "low" as const }, tries: 3 };
+	const settings = { ...SETTINGS, model: { ...SMALL, thinking: "low" as const } };
 
 	it("is its own, else the default's, else the shipped one", () => {
-		const skills = ["ac-python" as SkillName];
+		const skills = ["python" as SkillName];
 		const steps = stepsOf(
 			[
 				{ ...unset("default"), minutes: 60, skills },
-				{ ...unset("review"), model: LARGE, thinking: "high", tries: 1 },
+				{ ...unset("review"), model: LARGE, thinking: "high" },
 				{ ...unset("ship"), minutes: 30, skills: [] },
 			],
 			settings,
@@ -35,22 +35,30 @@ describe("what holds for a step", () => {
 		assert.deepEqual(inEffect(steps, "code"), {
 			model: { ...SMALL, thinking: "low" },
 			minutes: 60,
-			tries: 3,
 			skills,
 		});
 		assert.deepEqual(inEffect(steps, "review"), {
 			model: { ...LARGE, thinking: "high" },
 			minutes: 60,
-			tries: 1,
 			skills,
 		});
 		assert.deepEqual(inEffect(steps, "ship"), {
 			model: { ...SMALL, thinking: "low" },
 			minutes: 30,
-			tries: 3,
 			skills: [],
 		});
-		assert.deepEqual(inEffect(stepsOf([], SETTINGS), "check"), { model: null, minutes: 240, tries: 2, skills: [] });
+		assert.deepEqual(inEffect(stepsOf([], SETTINGS), "code"), { model: null, minutes: 240, skills: [] });
+	});
+
+	it("is the review's for a second look", () => {
+		const steps = stepsOf(
+			[
+				{ ...unset("code"), minutes: 30 },
+				{ ...unset("review"), model: LARGE },
+			],
+			settings,
+		);
+		assert.deepEqual(inEffect(steps, "second"), inEffect(steps, "review"));
 	});
 
 	it("is listed for every step, in one order", () => {
@@ -61,7 +69,7 @@ describe("what holds for a step", () => {
 	});
 });
 
-it("a reason that an earlier version stored as letters is shown as none", () => {
+it("a reason that the table doesn't know is shown as none", () => {
 	const line = { factory: THING, name: "acme/shop", key: "acme/shop#12", at: epochOf(1), order: 0, note: "" };
 	const step = {
 		...line,
@@ -72,26 +80,7 @@ it("a reason that an earlier version stored as letters is shown as none", () => 
 		session: "",
 	} as const;
 	const shown = (only: string) => takenStep({ ...step, only, session: "" as SessionId }).only;
-	assert.equal(shown("an agent may start"), "it needs no check and an agent may start", "it was called so before");
 	assert.deepEqual([" eo", "_o", "the review passed", ""].map(shown), ["", "", "the review passed", ""]);
-});
-
-it("a loop is called as on every page, also in a history from before", () => {
-	const line = {
-		factory: THING,
-		name: "acme/shop",
-		key: "acme/shop#12",
-		at: epochOf(1),
-		order: 0,
-		note: "",
-		only: "",
-	};
-	const step = { ...line, from: "found", to: "reviewing", by: "factory", session: "" as SessionId } as const;
-	const shown = ["the code loop is due", "the review loop is due", "the ship loop is due", "a person says yes"];
-	assert.deepEqual(
-		shown.map((when) => takenStep({ ...step, when }).when),
-		["Coding is due", "Reviewing is due", "Shipping is due", "a person says yes"],
-	);
 });
 
 describe("on a server", () => {
@@ -103,19 +92,19 @@ describe("on a server", () => {
 	});
 	after(() => world?.close());
 
-	it("a step is changed field by field, and the default's model and tries are the settings' own", async () => {
+	it("a step is changed field by field, and the default's model is the settings' own", async () => {
 		await world.with(factory, async (held, ctx) => {
 			await held.changeStep!({ step: "review", model: LARGE, minutes: 45 }, ctx);
-			await held.changeStep!({ step: "review", minutes: null, tries: 1 }, ctx);
-			await held.changeStep!({ step: "default", model: SMALL, tries: 4, minutes: 90 }, ctx);
+			await held.changeStep!({ step: "review", minutes: null, thinking: "low" }, ctx);
+			await held.changeStep!({ step: "default", model: SMALL, minutes: 90 }, ctx);
 			const steps = await until(
 				held.steps!,
-				([first, , , review]) => first?.minutes === 90 && review?.tries === 1,
+				([first, , review]) => first?.minutes === 90 && review?.thinking === "low",
 				within("the changed steps", ctx),
 			);
-			assert.deepEqual(steps[0], { ...unset("default"), model: SMALL, thinking: "off", tries: 4, minutes: 90 });
-			assert.deepEqual(steps[3], { ...unset("review"), model: LARGE, tries: 1 });
-			const settings = await until(held.settings!, ({ tries }) => tries === 4, within("the settings", ctx));
+			assert.deepEqual(steps[0], { ...unset("default"), model: SMALL, thinking: "off", minutes: 90 });
+			assert.deepEqual(steps[2], { ...unset("review"), model: LARGE, thinking: "low" });
+			const settings = await until(held.settings!, ({ model }) => model !== null, within("the settings", ctx));
 			assert.deepEqual(settings.model, { ...SMALL, thinking: "off" });
 		});
 	});

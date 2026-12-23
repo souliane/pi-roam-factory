@@ -16,7 +16,6 @@ export const messages = factoryPlugin.messages({
 		tickSwitch: "Switch loops, run them now and close tickets",
 		tickConfigure: "Change the settings and answer what the factory asks",
 		tickReport: "Report what a review found",
-		tickResult: "Hand in the result of a loop",
 		// A repository that can't be made or changed so.
 		twice: "This repository is on the list already.",
 		setNotTaken: (why: string) => `The set wasn't taken: ${why}`,
@@ -29,15 +28,15 @@ export const messages = factoryPlugin.messages({
 		modelFirst: "Choose a model first, in the settings: the agents can't work without one.",
 		noLoop: "There is no such loop.",
 		notStuck: "It isn't waiting for another try: read it first.",
+		notOpen: "There is no open work of that name any more.",
 		notAtWork: "No agent works on it now.",
 		noPreset: "There is no such preset.",
 		reviewOver: "This session's work is over: nothing more is taken from it.",
 		// A question's title in the Inbox.
 		cardTitle: "The factory asks",
-		// A loop of one's own.
-		pressReview: "Press review",
-		noZone: (zone: string) => `There is no time zone called ${zone}.`,
+		oldQuestion: "Settings from a repository",
 		noPicture: "At most 24 views of pages, each a PNG, JPEG or WebP of at most 3 MB.",
+		factoryGone: "This factory is gone.",
 		pictureGone: "This picture is no longer kept.",
 		notLetIn: "You may not see this factory.",
 		notOffered: "Pick one of the offered answers.",

@@ -5,7 +5,6 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, beforeEach, describe, it } from "node:test";
-import { fileURLToPath } from "node:url";
 import type { Host } from "@earendil-works/chord";
 import {
 	BACKGROUND_CONTEXT as context,
@@ -26,11 +25,11 @@ import {
 	testServer,
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
+import { REPOSITORY } from "../../shared/test/repository.ts";
 import { askedOf } from "../bridge.ts";
 import { DictationService, SPEAK_MAX, SPEAK_PATH } from "../contract.ts";
 import { fakeSpeech, listen, restoreEnv, setEnv, signedIn } from "./server-kit.ts";
 
-const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const TOKEN = "the-token-no-page-may-see";
 const PLAIN = { voice: null, language: null, speed: 1 };
 
@@ -46,7 +45,7 @@ let annPage: Host<PiRoamPrincipal>;
 before(async () => {
 	folder = await mkdtemp(join(tmpdir(), "reading-"));
 	speech = await fakeSpeech(TOKEN);
-	t = await testServer({ plugins: [ROOT] }, context);
+	t = await testServer({ plugins: [REPOSITORY] }, context);
 	boss = await owner(t, context);
 	ann = await person(t, { name: "Ann" }, context);
 	session = await t.host.root(async (ctx) => {

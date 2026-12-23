@@ -10,7 +10,7 @@ export const StepStore = factoryPlugin.local("step-store", {
 	version: 1,
 	params: {},
 	members: {
-		/** The steps for which something is set. The default's model and tries are the settings' own (`FactoryStore`). */
+		/** The steps for which something is set. The default's model is the settings' own (`FactoryStore`). */
 		set: queries(StepSettings, { of: obj({ factory: FactoryId }) }),
 		change: method(obj({ factory: FactoryId, change: StepChange })),
 		/** Forgets what a factory set. Safe to repeat. */

@@ -4,7 +4,7 @@ import { Button, Stack, Text } from "@earendil-works/elanor-react";
 import { RowHeading, SheetFrame, useMessages, useSheet } from "@earendil-works/pi-roam/v1/web";
 import { useState } from "react";
 import type { Adder } from "./access.ts";
-import type { Loop, LoopId } from "./contract.ts";
+import { LOOP_TEMPLATES, type Loop, type LoopId, type LoopTemplate } from "./contract.ts";
 import type { Unsaved } from "./draft.ts";
 import { Editing } from "./loop-editing.tsx";
 import { LoopSection, type Reader } from "./loop-section.tsx";
@@ -15,25 +15,36 @@ import { ReadyMade } from "./ready-made.tsx";
 const FORM = "loop";
 const READY_MADE = "ready-made";
 
-/** The draft of a loop not made yet, among those of the loops. */
+/** The draft of a loop not made yet, among those of the loops: an empty one, or one of each ready-made one. */
 const NEW = "";
+type NewOne = typeof NEW | LoopTemplate["template"];
+
+/** What was saved last, in words. Kept above the list: the first loop of a place comes with another list. */
+export type Saying = {
+	readonly said: string | undefined;
+	readonly say: (words: string | undefined) => void;
+};
 
 export function LoopsList({
 	loops,
 	adder,
+	said,
+	say,
 	...reader
-}: Reader & { readonly loops: readonly Loop[]; readonly adder: Adder | undefined }) {
+}: Reader & Saying & { readonly loops: readonly Loop[]; readonly adder: Adder | undefined }) {
 	const { t } = useMessages(messages);
 	const { workspace, may, mayConfigure } = reader;
 	const sheet = useSheet();
-	const [open, setOpen] = useState<LoopId | typeof NEW>(NEW);
+	const [open, setOpen] = useState<LoopId | NewOne>(NEW);
 	// What is typed and not saved, by loop: closing the sheet loses nothing.
 	const [drafts, setDrafts] = useState<Readonly<Record<string, Unsaved>>>({});
-	const edit = (loop: LoopId | typeof NEW) => {
+	const edit = (loop: LoopId | NewOne) => {
+		say(undefined);
 		setOpen(loop);
 		sheet.open(FORM);
 	};
-	const shown = open === NEW ? undefined : loops.find(({ loop }) => loop === open);
+	const shown = loops.find(({ loop }) => loop === open);
+	const isNew = open === NEW || LOOP_TEMPLATES.some(({ template }) => template === open);
 	return (
 		<section aria-label={t("yourLoops")} data-loops="">
 			<RowHeading>{t("yourLoops")}</RowHeading>
@@ -52,6 +63,7 @@ export function LoopsList({
 						workspace={workspace}
 					/>
 				))}
+				<Text role="status">{said}</Text>
 				{adder === undefined ? null : (
 					<Stack direction="row" gap="small" wrap="wrap">
 						<Button hierarchy="secondary" onClick={() => edit(NEW)}>
@@ -66,15 +78,15 @@ export function LoopsList({
 			{adder !== undefined && sheet.isOpen(READY_MADE) ? (
 				<SheetFrame onClose={sheet.close} title={t("readyMade")}>
 					<ReadyMade
-						adder={adder}
-						onAdded={(loop) => {
-							if (loop === undefined) sheet.close();
-							else edit(loop);
+						onPick={(template, draft) => {
+							// What was written into it before and not saved is still there.
+							setDrafts((all) => ({ [template]: { draft, before: draft }, ...all }));
+							edit(template);
 						}}
 					/>
 				</SheetFrame>
 			) : null}
-			{adder !== undefined && sheet.isOpen(FORM) && (open === NEW || shown !== undefined) ? (
+			{adder !== undefined && sheet.isOpen(FORM) && (isNew || shown !== undefined) ? (
 				<SheetFrame onClose={sheet.close} title={shown?.name ?? t("newLoop")}>
 					<Editing
 						unsaved={drafts[open]}
@@ -82,8 +94,10 @@ export function LoopsList({
 						loop={shown}
 						adder={adder}
 						may={mayConfigure}
-						onSaved={() => {
-							if (sheet.isOpen(FORM)) sheet.close();
+						onSaved={(name) => {
+							say(t(isNew ? "savedOff" : "saved", name));
+							// The list of the ready-made ones may be open below it: that is done with, too.
+							while (sheet.isOpen(FORM) || sheet.isOpen(READY_MADE)) sheet.close();
 						}}
 						setUnsaved={(unsaved) =>
 							setDrafts(({ [open]: _before, ...others }) =>

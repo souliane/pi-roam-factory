@@ -4,11 +4,22 @@
 
 import { createHash } from "node:crypto";
 import { posix } from "node:path";
-import { BARE_SIGN_IN, clone, exists, git, holdsSomething, isClean, removeFolder, signInWithGh } from "./gh.ts";
+import {
+	BARE_SIGN_IN,
+	clone,
+	exists,
+	git,
+	holdsSomething,
+	isClean,
+	removeFolder,
+	signInWithGh,
+	writeText,
+} from "./gh.ts";
 import { guard, writeGuard } from "./guard.ts";
+import { PAGE_SCRIPT } from "./page-script.generated.ts";
 import { removeBeside, tearDown } from "./provision.ts";
 import type { RunProgram } from "./run.ts";
-import type { Item, Start, Task } from "./shapes.ts";
+import { type Item, judges, type Start, type Task } from "./shapes.ts";
 import type { Pull, PullBehind, Repository } from "./things.ts";
 import { says, Trouble } from "./trouble.ts";
 
@@ -49,14 +60,14 @@ export class Clone {
 		return exists(this.#run, this.folder);
 	}
 
-	/** A check and a review have folders of their own. A branch has one, whether it is built or repaired. */
+	/** A branch has one folder, whether it is built or repaired. No branch can get the folder of a review. */
 	folderOf({ key, number, branch }: Pick<Work, "key" | "number" | "branch">, task: Task): string {
 		const all = `${posix.dirname(this.folder)}/.factory-worktrees/${this.#github.name}`;
-		if (task === "review") return `${all}/review-${number}`;
+		if (judges(task)) return `${all}/review-${number}`;
 		const name = branch ?? key;
 		// Two branches may differ only in what a folder's name can't hold.
 		const own = createHash("sha256").update(name).digest("hex").slice(0, 8);
-		return `${all}/${task === "check" ? "check" : "work"}-${name.replace(/[^\p{L}\p{N}_.-]+/gu, "-").slice(0, 80)}-${own}`;
+		return `${all}/work-${name.replace(/[^\p{L}\p{N}_.-]+/gu, "-").slice(0, 80)}-${own}`;
 	}
 
 	async makeReady(): Promise<void> {
@@ -77,21 +88,23 @@ export class Clone {
 
 	async prepare({ task, head }: Pick<Start, "task" | "head">, work: Work): Promise<Place> {
 		const folder = this.folderOf(work, task);
-		if (task === "review") {
+		if (judges(task)) {
 			await this.#checkOutHead(folder, work.number, head ?? "");
-			await guard(this.#run, folder, null);
-			return { folder, note: null };
-		}
-		if (work.kind !== "pull") await this.removeCheck(work);
-		if (task === "check") {
-			await this.#git("fetch", "--prune", "origin");
-			await this.#addWorktree(folder, "--detach", folder, `origin/${this.#github.defaultBranch}`);
 			await guard(this.#run, folder, null);
 			return { folder, note: null };
 		}
 		const note = await this.#checkOutBranch(folder, work.branch ?? "");
 		await guard(this.#run, folder, work.branch);
 		return { folder, note };
+	}
+
+	/** The names of those of `files` that are links at the commit in `folder`. */
+	async linksIn(folder: string, files: readonly { readonly name: string }[]): Promise<ReadonlySet<string>> {
+		if (files.length === 0) return new Set();
+		const names = files.map(({ name }) => name);
+		const listed = (await git(this.#run, folder, "ls-tree", "-z", "HEAD", "--", ...names)).split("\0");
+		const links = listed.filter((line) => line.startsWith("120000 "));
+		return new Set(links.map((line) => line.slice(line.indexOf("\t") + 1)));
 	}
 
 	/** The whole change as a file beside the folder of its review, never inside it: the change could bring one of that name. */
@@ -102,6 +115,13 @@ export class Clone {
 		await this.#git("diff", ...plain, `refs/remotes/origin/${base}...${head}`, "--");
 		if (!(await holdsSomething(this.#run, file)))
 			throw new Trouble(`#${number} changes nothing against ${base}, so there is nothing to review.`);
+		return file;
+	}
+
+	/** The script that looks for faults in a page, beside the folder of the review for the same reason. */
+	async writePageScript(folder: string): Promise<string> {
+		const file = pageScriptBeside(folder);
+		await writeText(this.#run, file, PAGE_SCRIPT);
 		return file;
 	}
 
@@ -125,11 +145,6 @@ export class Clone {
 		const refs = kept.split("\n").filter((ref) => ref !== "" && (evenIfUnsaved || ref === reviewedOf(number)));
 		for (const ref of refs) await this.#git("update-ref", "-d", ref);
 		return evenIfUnsaved || !kept.includes(keptOf(number));
-	}
-
-	/** A check only reads: nothing in its folder is worth keeping. */
-	async removeCheck(work: Work): Promise<void> {
-		await this.#throwAway(this.folderOf(work, "check"));
 	}
 
 	hasFolderFor(work: Work): Promise<boolean> {
@@ -260,6 +275,7 @@ export class Clone {
 	async #throwReviewAway(number: number | null): Promise<void> {
 		const folder = this.folderOf({ key: "", number, branch: null }, "review");
 		await removeFolder(this.#run, changeBeside(folder));
+		await removeFolder(this.#run, pageScriptBeside(folder));
 		if (!(await this.#isOurs(folder))) return;
 		const commit = await this.#commitIn(folder);
 		const known = await this.#git("for-each-ref", "--format=%(refname)", reviewedOf(number));
@@ -336,6 +352,10 @@ function madeByUs(branch: string): string {
 
 function changeBeside(folder: string): string {
 	return `${folder}.diff`;
+}
+
+function pageScriptBeside(folder: string): string {
+	return `${folder}.pages.js`;
 }
 
 /** The commit a review was started for. */

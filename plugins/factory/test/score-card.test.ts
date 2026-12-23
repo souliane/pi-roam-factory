@@ -35,7 +35,6 @@ function merged(ended: ReturnType<typeof noon>, change: Partial<Count> = {}): Sc
 		tries: 0,
 		rounds: 0,
 		idleRounds: 0,
-		reviews: 1,
 		findings: 0,
 		firstPassed: true,
 		cost: 0,
@@ -46,7 +45,7 @@ function merged(ended: ReturnType<typeof noon>, change: Partial<Count> = {}): Sc
 }
 
 describe("the score card", () => {
-	it("puts each merge into its month, and the newest first", () => {
+	it("puts each merge into its month", () => {
 		const card = scoreCard(
 			[merged(noon(12, 1)), merged(noon(11, 30)), merged(noon(12, 20)), merged(noon(10, 30))],
 			NOW,
@@ -55,10 +54,6 @@ describe("the score card", () => {
 			[card.now.month, card.now.merged, card.before.month, card.before.merged],
 			["2026-12", 2, "2026-11", 1],
 		);
-		assert.deepEqual(
-			card.pieces.map(({ merged: when }) => when),
-			[noon(12, 20), noon(12, 1), noon(11, 30), noon(10, 30)],
-		);
 	});
 
 	it("takes the month before January from the old year", () => {
@@ -66,30 +61,20 @@ describe("the score card", () => {
 	});
 
 	it("counts an issue and its pull request as one piece, from the issue's beginning", () => {
-		const pull = merged(noon(12, 20), { waited: HOUR, cards: 1, cost: 1, models: { review: null } });
+		const pull = merged(noon(12, 20), { cost: 1 });
 		const origin = merged(noon(12, 20, 1), {
 			kind: "issue",
 			branch: pull.count.branch,
 			began: noon(12, 19),
-			waited: HOUR,
-			cards: 1,
-			tries: 1,
 			cost: 2,
 			firstPassed: null,
-			models: { code: { model: "m-1", effort: "high" } },
 		});
-		const { now, pieces } = scoreCard([origin, pull], NOW);
+		const { now } = scoreCard([origin, pull], NOW);
 		assert.deepEqual([now.merged, now.minutes, now.cost, now.firstPassed], [1, 24 * 60, 3, { hits: 1, of: 1 }]);
-		assert.equal(pieces.length, 1);
-		assert.deepEqual(pieces[0]!.way, { minutes: 24 * 60, waited: 120, tries: 1, rounds: 0, findings: 0, cards: 2 });
-		assert.deepEqual(pieces[0]!.steps, [
-			{ task: "code", model: "m-1", effort: "high" },
-			{ task: "review", model: null, effort: "" },
-		]);
 	});
 
 	it("says what isn't known instead of a zero, and leaves it out of the figures", () => {
-		const { now, pieces } = scoreCard([merged(noon(12, 20), { whole: false, firstPassed: null })], NOW);
+		const { now } = scoreCard([merged(noon(12, 20), { whole: false, firstPassed: null })], NOW);
 		assert.deepEqual(now, {
 			month: "2026-12",
 			merged: 1,
@@ -101,7 +86,6 @@ describe("the score card", () => {
 			cost: null,
 			priced: 0,
 		});
-		assert.deepEqual([pieces[0]!.way, pieces[0]!.cost], [null, null]);
 	});
 
 	it("takes the middle time, and the average cost of those that have one", () => {

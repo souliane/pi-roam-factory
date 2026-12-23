@@ -1,4 +1,5 @@
-// The engine as it runs in Pi: built, which shortens the names of functions and classes. Its words must not come from them.
+// What Pi makes of the plugins as they are installed, the whole repository at once. All of them are built for the page;
+// and the engine runs built, which shortens the names of functions and classes. Its words must not come from them.
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -23,6 +24,15 @@ export default defineFacet((host) => {
 	});
 });
 `;
+
+it("every plugin is built for the page, too", async (t) => {
+	const server = await testServer({ plugins: [REPOSITORY] }, context);
+	t.after(() => server.close(context));
+	// Pi builds a page's part when somebody asks for the page: until then a fault in it shows nowhere.
+	const page = await (await fetch(`http://127.0.0.1:${server.port}/`)).text();
+	assert.match(page, /~plugins~factory\./, "our plugins are among what was built");
+	assert.deepEqual(server.errors, []);
+});
 
 it("the built engine gives each step's reason in words", async (t) => {
 	const folder = mkdtempSync(join(tmpdir(), "built-engine-"));
@@ -57,7 +67,7 @@ it("the built engine gives each step's reason in words", async (t) => {
 	assert.deepEqual(
 		steps.map(({ from, to, only }) => `${from} > ${to}: ${only}`),
 		[
-			"found > building: it needs no check and an agent may start",
+			"found > building: an agent may start",
 			"building > proposed: its pull is open",
 			"found > reviewing: its checks are fine and an agent may start",
 			"reviewing > ready: the review passed",

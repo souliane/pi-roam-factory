@@ -6,6 +6,7 @@ import { check } from "../../engine/check.ts";
 import { repositories } from "../../engine/repositories.ts";
 import type { RunProgram } from "../../engine/run.ts";
 import { PlayedGitHub } from "./played-github.ts";
+import { SETTINGS } from "./samples.ts";
 
 let github: PlayedGitHub;
 beforeEach(() => {
@@ -14,21 +15,10 @@ beforeEach(() => {
 afterEach(() => github.remove());
 
 function checkShop() {
-	const settings = {
-		merge: "ask",
-		settingsIn: null,
-		label: "factory",
-		agents: 2,
-		tries: 2,
-		check: false,
-		picturesOnGitHub: true,
-		keepDays: 3,
-		privateWords: [],
-	} as const;
 	// What the agents' user may do is the machine's own (`agents-user.test.ts`): here it is shut in.
 	const run: RunProgram = (program) =>
 		program.program === "sh" ? Promise.resolve({ code: 0, stdout: "uid 1004\n", stderr: "" }) : github.run(program);
-	return check(run, { repository: "acme/shop", folder: github.clone, settings, pi: null });
+	return check(run, { repository: "acme/shop", folder: github.clone, settings: SETTINGS, pi: null });
 }
 
 describe("the check", () => {

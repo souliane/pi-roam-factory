@@ -21,14 +21,12 @@ import type { SetUp, Works } from "./engine/provision.ts";
 import type { Task } from "./engine/shapes.ts";
 import { machineOf } from "./engine-call.ts";
 import { programsOn } from "./programs.ts";
+import { SETUP } from "./question-keys.ts";
 import { AGAIN, REPAIR, repairTicket, setupCard, WITHOUT } from "./setup-card.ts";
 import { NONE, putQuestion, takeBack, tellSoon, writeTicket } from "./store-acts.ts";
 import type { At, Parts } from "./store-parts.ts";
 import type { QuestionLine, RepositoryLine, SessionLine } from "./tables.ts";
 import { NO_REQUEST } from "./ticks.ts";
-
-/** The key of a repository's question about its setup, where another question has its piece of work's. */
-export const SETUP = "setup";
 
 /** How long nothing starts in a repository after its setup failed; then it is tried again. */
 const HOLD_MS = 30 * 60_000;
@@ -50,8 +48,8 @@ export async function folderReady(parts: Parts, run: string, ctx: Own): Promise<
 		const factory = row === undefined ? undefined : await own.get(rows.factories, { factory: row.factory });
 		return row === undefined || factory === undefined ? undefined : { row, factory };
 	}, ctx);
-	// Gone or made already: what follows sees to that. A stranger's setup is never run, and a check runs nothing.
-	if (found === undefined || found.row.session !== NONE || found.row.task === "check") return true;
+	// Gone or made already: what follows sees to that. A stranger's setup is never run.
+	if (found === undefined || found.row.session !== NONE) return true;
 	if (found.row.task === "review" && byOutsider(found.row)) return true;
 
 	const machine = await machineOf(reach, found.factory, ctx);
@@ -229,14 +227,7 @@ export async function setupAnswered(
 		const why = said.replace(FAILS, "").trim();
 		const ticket = repairTicket(repository.repository, { why });
 		const warnings = withWarning(repository, `${await repairWords(parts, tx, repository)} ${why}`);
-		const setupRepair = await writeTicket(parts, tx, {
-			factory,
-			by: "Factory",
-			chosen: [repository],
-			// Nothing else starts there until it is done.
-			asItIs: true,
-			...ticket,
-		});
+		const setupRepair = await writeTicket(parts, tx, { factory, by: "Factory", chosen: [repository], ...ticket });
 		tx.update(rows.repositories, at, { setupRepair, setupUntil: epochPlus(epochNow(), HOLD_MS), warnings });
 	}
 	pulse.beat();
@@ -248,8 +239,7 @@ async function worksAgain(parts: Parts, tx: Tx, at: At): Promise<void> {
 	if (repository === undefined) return;
 	const { setupFailedAt, setupUntil, withoutSetup } = repository;
 	const isWell = setupFailedAt === NO_TIME && setupUntil === NO_TIME && !withoutSetup;
-	// Before version 4 of the table a failure left only the warning, once somebody had answered its card.
-	if (isWell && repository.warnings[SETUP] === undefined) return;
+	if (isWell) return;
 	const { [SETUP]: _failed, ...warnings } = repository.warnings;
 	tx.update(rows.repositories, at, {
 		setupUntil: NO_TIME,

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.0.3]
+
+Nothing changed here: all plugins of this repository carry the same number.
+
 ## [0.0.2]
 
 ### Added

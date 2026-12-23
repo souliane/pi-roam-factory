@@ -1,0 +1,98 @@
+dictate: preferences | Reading button
+dictate: preferences | Voice
+dictate: preferences | Language
+dictate: preferences | Speed
+dictate: preferences | Play a sample
+dictate: preferences | Detail level
+factory: factory.json | format
+factory: factory.json | version
+factory: factory.json | settings.model.provider
+factory: factory.json | settings.model.model
+factory: factory.json | settings.model.thinking
+factory: factory.json | settings.agents
+factory: factory.json | settings.tries
+factory: factory.json | settings.merge
+factory: factory.json | settings.label
+factory: factory.json | settings.keepDays
+factory: factory.json | settings.chatsHandOver
+factory: factory.json | steps.default.minutes
+factory: factory.json | steps.default.skills[]
+factory: factory.json | steps.code.model.provider
+factory: factory.json | steps.code.model.model
+factory: factory.json | steps.code.thinking
+factory: factory.json | steps.code.minutes
+factory: factory.json | steps.code.skills[]
+factory: factory.json | steps.review.model.provider
+factory: factory.json | steps.review.model.model
+factory: factory.json | steps.review.thinking
+factory: factory.json | steps.review.minutes
+factory: factory.json | steps.review.skills[]
+factory: factory.json | steps.ship.model.provider
+factory: factory.json | steps.ship.model.model
+factory: factory.json | steps.ship.thinking
+factory: factory.json | steps.ship.minutes
+factory: factory.json | steps.ship.skills[]
+factory: factory.json | loops.code.on
+factory: factory.json | loops.code.everyMinutes
+factory: factory.json | loops.code.text
+factory: factory.json | loops.review.on
+factory: factory.json | loops.review.everyMinutes
+factory: factory.json | loops.review.text
+factory: factory.json | loops.ship.on
+factory: factory.json | loops.ship.everyMinutes
+factory: factory.json | loops.ship.text
+factory: factory.json | ownLoops[].name
+factory: factory.json | ownLoops[].on
+factory: factory.json | ownLoops[].when.kind
+factory: factory.json | ownLoops[].when.minutes
+factory: factory.json | ownLoops[].when.days[]
+factory: factory.json | ownLoops[].when.at
+factory: factory.json | ownLoops[].when.zone
+factory: factory.json | ownLoops[].model.provider
+factory: factory.json | ownLoops[].model.model
+factory: factory.json | ownLoops[].model.thinking
+factory: factory.json | ownLoops[].text
+factory: factory.json | repositories[]
+factory: factory.json | skillSets[].repository
+factory: factory.json | skillSets[].commit
+factory: page | Not as shipped
+factory: page | Folder for the clones
+factory: page | Model
+factory: page | Repositories > acme/shop
+factory: page | Repositories > Add repositories
+factory: page | Repositories > Pictures on GitHub > acme/shop
+factory: page | How much Factory does by itself
+factory: page | Steps > Every step > Model
+factory: page | Steps > Every step > Longest time
+factory: page | Steps > Every step > Tries
+factory: page | Steps > Coding > Model
+factory: page | Steps > Coding > Longest time
+factory: page | Steps > Coding > Instruction
+factory: page | Steps > Reviewing > Model
+factory: page | Steps > Reviewing > Longest time
+factory: page | Steps > Reviewing > Instruction
+factory: page | Steps > Shipping > Model
+factory: page | Steps > Shipping > Longest time
+factory: page | Steps > Shipping > Instruction
+factory: page | Skills > style
+factory: page | Skills > Add a set
+factory: page | How often each loop looks at GitHub > Coding
+factory: page | How often each loop looks at GitHub > Reviewing
+factory: page | How often each loop looks at GitHub > Shipping
+factory: page | Agents at once
+factory: page | Label
+factory: page | Delete sessions after
+factory: page | Chats here hand their work to Factory
+factory: page | Private words
+factory: page | As files > Save as files
+factory: page | As files > Read from files
+factory: page | As files > Choose the archive, or factory.json with its texts
+factory: page | How it works
+factory: page | Score
+factory: page | Skills > See the set as of then
+factory: page | Skills > Look for a newer one
+factory: page | Skills > Remove the set
+phone: mine | Topic
+phone: mine | Send a test
+phone: server | ntfy server
+phone: server | Access token

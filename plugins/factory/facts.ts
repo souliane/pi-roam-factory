@@ -3,7 +3,6 @@
 
 import {
 	type Attention,
-	type Context,
 	type Ctx,
 	epochNow,
 	type FacetHost,
@@ -15,10 +14,10 @@ import {
 	type SelectionRow,
 	type SelectionRowKey,
 	until,
-	type Watchable,
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { setRowFacts, Things, WorkspaceKindOf } from "@earendil-works/pi-roam/v1/server";
+import { eachChange } from "../shared/each-change.ts";
 import { FactoryKind, type FactorySummary } from "./contract.ts";
 import { Factories } from "./factories.ts";
 import { figuresOf, isFigures, sameFigures } from "./figures.ts";
@@ -50,8 +49,9 @@ export function serveFacts(host: FacetHost<PiRoamPrincipal>): void {
 		const listed = self.get(SelectionList, { workspace: PI_WORKSPACE, selection: Factories.name, screen: "facts" });
 		const works = self.liveQuery(store.works.all, {}, { first: ROWS_MAX });
 		const fails = self.liveQuery(store.fails.all, {}, { first: ROWS_MAX });
-		const factories = self.derive([listed.list, works, fails], ([{ rows, moreAfter }, work, fail]) => ({
-			rows: rows.map((row) => factoryOf(row, work.rows, fail.rows)),
+		const asks = self.liveQuery(store.asks.all, {}, { first: ROWS_MAX });
+		const factories = self.derive([listed.list, works, fails, asks], ([{ rows, moreAfter }, work, fail, ask]) => ({
+			rows: rows.map((row) => factoryOf(row, { works: work.rows, fails: fail.rows, asks: ask.rows })),
 			moreAfter,
 		}));
 		self.onLive((ctx) =>
@@ -68,24 +68,16 @@ export function serveFacts(host: FacetHost<PiRoamPrincipal>): void {
 	});
 }
 
-/** Runs `act` on what `source` says now and after each change, until `ctx` ends. */
-async function eachChange<T>(source: Watchable<T>, act: (now: T) => Promise<void>, ctx: Context): Promise<void> {
-	// Followed all the time: what nobody follows is another object at each look.
-	const following = await source.watch(ctx);
-	try {
-		while (true) {
-			const now = source.value;
-			await act(now);
-			await until(source, (next) => next !== now, ctx);
-		}
-	} finally {
-		await following.stop();
-	}
-}
+type Everything = {
+	readonly works: readonly Work[];
+	readonly fails: readonly Fail[];
+	readonly asks: readonly { readonly factory: string }[];
+};
 
-function factoryOf({ row, parent, summary }: SelectionRow, works: readonly Work[], fails: readonly Fail[]): Factory {
+function factoryOf({ row, parent, summary }: SelectionRow, { works, fails, asks }: Everything): Factory {
 	const its = ({ factory }: { readonly factory: string }) => factory === row;
-	return { thing: row, workspace: parent, figures: figuresOf(works.filter(its), fails.filter(its)), said: summary };
+	const figures = figuresOf(works.filter(its), fails.filter(its), asks.filter(its).length);
+	return { thing: row, workspace: parent, figures, said: summary };
 }
 
 /** Publishes what a factory's row says, and its own place's, where the lists say something else. */

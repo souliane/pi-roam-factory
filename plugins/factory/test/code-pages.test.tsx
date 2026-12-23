@@ -2,25 +2,18 @@
 
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { BACKGROUND_CONTEXT as context, type RequestId } from "@earendil-works/pi-roam/v1";
-import { ids } from "@earendil-works/pi-roam/v1/testing";
-import { waitFor, within } from "@testing-library/dom";
+import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
+import { waitFor } from "@testing-library/dom";
 import type { Loop as OwnLoop } from "../../loops/contract.ts";
 import { loop as ownLoop } from "../../loops/test/sample.ts";
-import type { Code } from "../code.ts";
 import { codeOf } from "../code.ts";
-import type { Change } from "../code-change.ts";
 import { filesOf } from "../code-files.ts";
-import { CodeQuestionCard, CodeQuestionLine } from "../code-question-card.tsx";
-import { changesOut, codeOut } from "../code-stored.ts";
-import type { CodeSource } from "../code-sync.ts";
 import { SHIPPED, SHIPPED_MINUTES } from "../shipped.ts";
-import { stepsOf } from "../step-members.ts";
-import { unset } from "../step-store.ts";
-import type { StepSettings } from "../steps.ts";
+import type { SkillSet } from "../skill-sync.ts";
 import { unzipped, zipped } from "../zip.ts";
+import { SONNET, withModels } from "./models-kit.ts";
 import { type Shown, type State, shown, state, VIEWER } from "./page-kit.tsx";
-import { ago, loops, repository, SETTINGS } from "./sample.ts";
+import { loops, repository, SETTINGS } from "./sample.ts";
 
 let on: Shown | undefined;
 afterEach(async () => {
@@ -35,6 +28,10 @@ function shipped(over: Partial<State> = {}): State {
 		loops: loops().map((loop) => ({ ...loop, everyMinutes: SHIPPED_MINUTES })),
 		...over,
 	});
+}
+
+function skillSet(repository: string, commit: string): SkillSet {
+	return { repository, commit, looking: false, failure: null, skills: [], newer: null };
 }
 
 async function open(now: State, options: Parameters<typeof shown>[1] = {}): Promise<Shown> {
@@ -54,95 +51,59 @@ const chosen = (...files: readonly File[]) =>
 const planned = () => document.querySelector<HTMLElement>("[data-factory-planned]")!;
 
 describe("what differs from what is shipped", () => {
-	it("says nothing where nothing does", async () => {
-		const { page } = await open(shipped());
-		assert.equal(page.screen.queryByText(/as shipped/), null);
-		assert.equal(page.screen.queryByText(/Shipped:/), null);
-	});
-
-	it("is one line, with each thing's shipped value and a way back behind it", async () => {
-		const own = shipped().loops.map((loop) =>
+	const texts = () =>
+		shipped().loops.map((loop) =>
 			loop.loop === "ship" ? { ...loop, instruction: "Be quick.", shipped: false } : loop,
 		);
-		const { page, sent } = await open(shipped({ settings: { ...SETTINGS, ...SHIPPED, agents: 4 }, loops: own }));
-		await page.screen.findByText("Together, over all your repositories. Shipped: 2.");
-		await press(/^2 things aren't as shipped/);
-		await page.screen.findByText("Now: 4. Shipped: 2.");
-		await press("Back to shipped: Agents at once");
-		await waitFor(() => assert.deepEqual(sent(), [["changeSettings", { agents: 2 }]]));
-		await press("Show the lines: Shipping: Instruction");
-		await page.screen.findByText("Be quick.");
-		await press("Back to shipped: Shipping: Instruction");
-		await page.screen.findByText("Your own text is gone then.");
-		await press("Back to shipped");
-		await waitFor(() => assert.deepEqual(sent()[1], ["changeLoop", { loop: "ship", instruction: null }]));
+
+	it("says nothing where nothing does", async () => {
+		const { page } = await open(shipped());
+		assert.ok(page.screen.queryByText("Not as shipped") === null);
 	});
 
-	it("tells a switch in words, and takes it back", async () => {
-		const settings = { ...SETTINGS, ...SHIPPED, chatsHandOver: false };
-		const { page, sent } = await open(shipped({ settings }));
-		await press(/^1 thing isn't as shipped/);
-		await page.screen.findByText("Now: Off. Shipped: On.");
-		await press("Back to shipped: Chats here hand their work to Factory");
+	it("is one line that names it, with the lines of the files and one way back behind it", async () => {
+		const { page, sent } = await open(shipped({ settings: { ...SETTINGS, ...SHIPPED, agents: 4 }, loops: texts() }));
+		await press(/^Not as shipped.*Settings and Shipping/);
+		assert.match(planned().textContent, /factory\.json.*Goes: settings › "agents": 4.*Comes: settings › "agents": 2/);
+		assert.match(planned().textContent, /loops\/shipping\.md.*Goes: Be quick\./);
+		await page.screen.findByText("This changes: Settings and Shipping. All else stays as it is.");
+		await press("Back to shipped");
+		await page.screen.findByText(
+			"This changes: Settings and Shipping. All else stays as it is. Your own instruction for Shipping goes, too, and can't be brought back.",
+		);
+		assert.deepEqual(sent(), []);
+		await page.user.click(page.screen.getAllByRole("button", { name: "Back to shipped" }).at(-1)!);
+		await waitFor(() =>
+			assert.deepEqual(sent(), [
+				["changeSettings", { agents: 2 }],
+				["changeLoop", { loop: "ship", instruction: null }],
+			]),
+		);
+	});
+
+	it("asks also where no text of one's own is lost, and changes nothing before the yes", async () => {
+		const { page, sent } = await open(shipped({ settings: { ...SETTINGS, ...SHIPPED, chatsHandOver: false } }));
+		await press(/^Not as shipped/);
+		await press("Back to shipped");
+		await page.screen.findByText("Back to shipped?");
+		assert.equal(page.screen.getAllByText("This changes: Settings. All else stays as it is.").length, 2);
+		assert.ok(page.screen.queryByText(/can't be brought back/) === null);
+		assert.deepEqual(sent(), []);
+		await page.user.click(page.screen.getAllByRole("button", { name: "Back to shipped" }).at(-1)!);
 		await waitFor(() => assert.deepEqual(sent(), [["changeSettings", { chatsHandOver: true }]]));
 	});
 
 	it("is seen by a reader, who can take nothing back", async () => {
 		const { page } = await open(shipped({ settings: { ...SETTINGS, ...SHIPPED, tries: 5 } }), { ticks: VIEWER });
-		await press(/^1 thing isn't as shipped/);
-		await page.screen.findByText("Now: 5. Shipped: 2.");
-		assert.equal(page.screen.queryByRole("button", { name: /^Back to shipped/ }), null);
-		assert.equal(page.screen.queryByText("As files"), null);
-	});
-});
-
-describe("the settings from before", () => {
-	const left = (settings: Code["settings"]) => ({ code: codeOut({ settings, loops: {} }), at: ago(3) });
-	const copy = () => ({ writtenAt: ago(5), failure: null });
-
-	it("are shown one by one and taken over, and then nobody speaks of them any more", async () => {
-		const { page, sent } = await open(shipped({ copy: copy(), before: left({ agents: 5 }) }));
-		await page.screen.findByText(
-			"A factory that was in this folder before left its settings, written 3 minutes ago. Its history isn't in them.",
-		);
-		await press("Look at them");
-		await within(planned()).findByText("Agents at once");
-		assert.deepEqual(sent(), []);
-		await press("Make this change");
-		await waitFor(() => assert.equal(sent().at(-1)?.[0], "leaveBefore"));
-		assert.deepEqual(sent()[0], ["changeSettings", { agents: 5 }]);
-	});
-
-	it("are left alone", async () => {
-		const { sent } = await open(shipped({ copy: copy(), before: left({ agents: 5 }) }));
-		await press("Leave them");
-		await waitFor(() =>
-			assert.deepEqual(
-				sent().map(([method]) => method),
-				["leaveBefore"],
-			),
-		);
-	});
-
-	it("aren't mentioned where they say the same; that a copy is kept is said below", async () => {
-		const { page } = await open(shipped({ copy: copy(), before: left({}) }));
-		await page.screen.findByText(/^A copy of all this is kept beside the clones, .* Written 5 minutes ago\.$/);
-		assert.equal(page.screen.queryByText(/left its settings/), null);
-	});
-
-	it("are nothing for somebody who may only look", async () => {
-		const { page } = await open(shipped({ copy: copy(), before: left({ agents: 5 }) }), { ticks: ["read"] });
-		assert.equal(page.screen.queryByText(/left its settings/), null);
-	});
-
-	it("tell why no copy could be written", async () => {
-		const { page } = await open(shipped({ copy: { writtenAt: null, failure: "The disk is full." } }));
-		await page.screen.findByText("The copy beside the clones could not be written: The disk is full.");
+		await press(/^Not as shipped/);
+		assert.match(planned().textContent, /"tries": 5.*"tries": 2/);
+		assert.ok(page.screen.queryByRole("button", { name: "Back to shipped" }) === null);
+		assert.ok(page.screen.queryByText("As files") === null);
 	});
 });
 
 describe("a factory as files", () => {
-	it("is saved, with repositories and private words only when a person says so", async () => {
+	it("is saved, with repositories only when a person says so, and never with the private words", async () => {
 		const settings = { ...SETTINGS, ...SHIPPED, privateWords: ["Initech"] };
 		const { page } = await open(shipped({ settings }), { own: [ownLoop({ instruction: "Read about Initech." })] });
 		await press(/^Save as files/);
@@ -158,13 +119,12 @@ describe("a factory as files", () => {
 		await page.user.click(
 			page.screen.getByRole("checkbox", { name: "With the names of the repositories, and with the skills" }),
 		);
-		await page.user.click(page.screen.getByRole("checkbox", { name: "With the private words" }));
 		const whole = await saved();
 		assert.deepEqual(whole.repositories, ["acme/shop"]);
-		assert.ok("privateWords" in whole.settings);
+		assert.ok(!("privateWords" in whole.settings));
 	});
 
-	it("is read in: what would change shows first, then each change is made", async () => {
+	it("is read in: what would change shows first, and merging by itself is asked about", async () => {
 		const { page, sent } = await open(shipped(), { own: [] });
 		const ownLoops = [ownLoop({ when: { kind: "every", minutes: 60 } })];
 		const from = shipped({
@@ -172,11 +132,12 @@ describe("a factory as files", () => {
 			repositories: [repository("acme/shop"), repository("acme/search")],
 		});
 		await chosen(new File([zipped(filesOf(codeOf({ ...from, ownLoops })))], "factory.zip"));
-		await page.screen.findByText("Ask me → Merge by itself");
-		await within(planned()).findByText("New loop: Press review");
-		await within(planned()).findByText("New repository: acme/search");
+		await page.screen.findByText("This changes: Settings, Press review, and acme/search. All else stays as it is.");
+		assert.match(planned().textContent, /"merge": "ask".*"merge": "by-itself"/);
+		await press("Take them");
+		await page.screen.findByText("Let Factory merge by itself?");
 		assert.deepEqual(sent(), []);
-		await press("Make these 3 changes");
+		await page.user.click(page.screen.getAllByRole("button", { name: "Take them" }).at(-1)!);
 		await waitFor(() =>
 			assert.deepEqual(sent(), [
 				["changeSettings", { merge: "by-itself" }],
@@ -200,7 +161,7 @@ describe("a factory as files", () => {
 		const { sent } = await open(shipped(), { own });
 		const ownLoops = [ownLoop({ on: false, instruction: "Read less." })];
 		await chosen(new File([zipped(filesOf(codeOf({ ...shipped(), ownLoops })))], "factory.zip"));
-		await press("Make these 2 changes");
+		await press("Take them");
 		await waitFor(() =>
 			assert.deepEqual(sent(), [
 				["switchLoop", { loop: "l1", on: false }],
@@ -209,14 +170,48 @@ describe("a factory as files", () => {
 		);
 	});
 
+	it("leads to what is new in a set of skills, and takes each set at the commit of the file", async () => {
+		const [old, newer, other] = ["a", "b", "c"].map((digit) => digit.repeat(40)) as [string, string, string];
+		const { page, sent } = await open(shipped({ skillSets: [skillSet("acme/skills", old)] }));
+		const skillSets = [skillSet("acme/skills", newer), skillSet("acme/more", other)];
+		await chosen(new File([zipped(filesOf(codeOf({ ...shipped({ skillSets }), ownLoops: [] })))], "factory.zip"));
+		const links = async (name: string) => (await page.screen.findByRole("link", { name })).getAttribute("href");
+		assert.equal(await links("See the changes"), `https://github.com/acme/skills/compare/${old}...${newer}`);
+		assert.equal(await links("See the set as of then"), `https://github.com/acme/more/tree/${other}`);
+		await press("Take them");
+		await waitFor(() =>
+			assert.deepEqual(sent(), [
+				["addSkillSet", { repository: "acme/skills", commit: newer }],
+				["addSkillSet", { repository: "acme/more", commit: other }],
+			]),
+		);
+	});
+
+	it("takes a model that this Pi offers, and names one that it doesn't", async () => {
+		const { serve } = withModels({ offered: [SONNET], byDefault: null });
+		const { page, sent } = await open(shipped(), { serve });
+		const { provider, model, thinking } = SONNET;
+		const steps = {
+			code: { model: { provider, model }, thinking },
+			review: { model: { provider, model: "gone-1" } },
+			ship: { model: { provider: "nobody", model } },
+		};
+		await chosen(new File([JSON.stringify({ format: "souliane.factory", version: 1, steps })], "factory.json"));
+		await page.screen.findByText("This Pi doesn't offer the model gone-1: what names it keeps its own.");
+		await press("Take them");
+		await waitFor(() =>
+			assert.deepEqual(sent(), [["changeStep", { step: "code", model: { provider, model }, thinking }]]),
+		);
+	});
+
 	it("goes on after a change that is refused, and says why", async () => {
 		const refuse = ({ method }: { method: string }) => method === "changeSettings";
-		const { sent } = await open(shipped(), { refuse });
+		const { page, sent } = await open(shipped(), { refuse });
 		const settings = { ...SETTINGS, ...SHIPPED, agents: 5 };
 		const from = shipped({ settings, repositories: [repository("acme/search")] });
 		await chosen(new File([zipped(filesOf(codeOf({ ...from, ownLoops: [] })))], "factory.zip"));
-		await press("Make these 2 changes");
-		await within(planned()).findByText("refused");
+		await press("Take them");
+		await page.screen.findByText("Settings: refused");
 		assert.deepEqual(
 			sent().map(([method]) => method),
 			["changeSettings", "addRepository"],
@@ -228,7 +223,17 @@ describe("a factory as files", () => {
 		const factory = '{\n"format": "souliane.factory",\n"version": 1,\n"settings": { "agents": 50, "tries": 3 }\n}';
 		await chosen(new File([factory], "factory.json"));
 		await page.screen.findByText("factory.json, line 4, settings.agents: write a whole number from 1 to 10.");
-		await within(planned()).findByText("Tries");
+		assert.match(planned().textContent, /"tries": 3/);
+	});
+
+	it("from 0.0.2 with the private words is read, and says that they are left out", async () => {
+		const { page } = await open(shipped());
+		const settings = { agents: 3, privateWords: ["Initech"] };
+		await chosen(new File([JSON.stringify({ format: "souliane.factory", version: 1, settings })], "factory.json"));
+		await page.screen.findByText(
+			"factory.json, line 1, settings.privateWords: left out: private words are kept on the page alone, in no file.",
+		);
+		assert.match(planned().textContent, /"agents": 3/);
 	});
 
 	it("that isn't one changes nothing and says so", async () => {
@@ -238,123 +243,6 @@ describe("a factory as files", () => {
 		await chosen(new File(["nothing"], "factory.zip"));
 		await page.screen.findByText("This archive can't be opened.");
 		assert.equal(planned(), null);
-	});
-});
-
-describe("the repository with the factory's code", () => {
-	const code = (settings: Code["settings"]) => codeOut({ settings, loops: {} });
-	const SOURCE: CodeSource = {
-		repository: "acme/factory",
-		looking: false,
-		lookedAt: null,
-		commit: { head: "c1", url: "https://github.com/acme/factory/commit/c1" },
-		took: ["Tries: 3"],
-		problems: [],
-		failure: null,
-		there: code({ agents: 2 }),
-		said: code({ agents: 2 }),
-		owed: [],
-		asking: 0,
-		cannot: [],
-		isPublic: false,
-		proposing: false,
-		proposed: null,
-	};
-
-	it("tells how long ago it was looked at, as time goes by", async (t) => {
-		t.mock.timers.enable({ apis: ["setInterval"] });
-		const { page } = await open(shipped({ code: { ...SOURCE, lookedAt: ago(0) } }));
-		await page.screen.findByText("Looked just now.");
-		const later = Date.now() + 3 * 60_000;
-		t.mock.method(Date, "now", () => later);
-		t.mock.timers.tick(30_000);
-		await page.screen.findByText("Looked 3 minutes ago.");
-	});
-
-	it("goes back to the repository it had when Escape is pressed", async () => {
-		const { page, sent } = await open(shipped({ code: SOURCE }));
-		const field = await page.screen.findByRole("textbox", { name: "The factory's repository" });
-		await page.user.type(field, "-new{Escape}");
-		assert.equal((field as HTMLInputElement).value, "acme/factory");
-		assert.deepEqual(sent(), []);
-	});
-
-	it("is chosen by its name or its address, and given up by an empty one", async () => {
-		const { page, sent } = await open(shipped());
-		const field = await page.screen.findByRole("textbox", { name: "The factory's repository" });
-		await page.user.type(field, "https://github.com/acme/factory{Enter}");
-		await waitFor(() => assert.deepEqual(sent(), [["followCode", { repository: "acme/factory" }]]));
-	});
-
-	it("says what it changed and what was changed here only, which can be proposed", async () => {
-		const settings = { ...SETTINGS, ...SHIPPED, agents: 4 };
-		const { page, sent } = await open(shipped({ settings, code: { ...SOURCE, lookedAt: ago(3) } }));
-		await page.screen.findByText("Looked 3 minutes ago.");
-		await page.screen.findByText("Tries: 3");
-		await page.screen.findByText("1 thing was changed here only");
-		await page.screen.findByText("Together, over all your repositories. Shipped: 2. Changed here.");
-		await press("Propose to the repository");
-		await press("Look now");
-		await waitFor(() =>
-			assert.deepEqual(
-				sent().map(([method]) => method),
-				["proposeCode", "lookAtCode"],
-			),
-		);
-	});
-
-	it("offers no second pull request while one is open", async () => {
-		const proposed = "https://github.com/acme/factory/pull/7";
-		const { page } = await open(shipped({ code: { ...SOURCE, there: "", said: "", proposed } }));
-		await page.screen.findByText("Your changes wait in a pull request. Merge or close it, then look again.");
-		assert.equal((await page.screen.findByRole("link", { name: "The pull request" })).getAttribute("href"), proposed);
-		assert.equal(page.screen.queryByRole("button", { name: "Propose to the repository" }), null);
-	});
-
-	it("says what can't be taken, and what the file there says nothing about", async () => {
-		const settings = { ...SETTINGS, ...SHIPPED, label: "robot" };
-		const cannot = ["Model: clever-1 isn't offered here."];
-		const { page } = await open(shipped({ settings, code: { ...SOURCE, cannot } }));
-		await page.screen.findByText(cannot[0]!);
-		await page.screen.findByText("Changed here, and the repository's file says nothing about it");
-		assert.equal(page.screen.queryByRole("button", { name: "Propose to the repository" }), null);
-	});
-
-	it("proposes no private repository's name where everybody reads", async () => {
-		const there = codeOut({ settings: { agents: 2 }, loops: {}, repositories: [] });
-		const repositories = [repository("acme/secret", { public: false }), repository("acme/shop", { public: true })];
-		const { page } = await open(shipped({ repositories, code: { ...SOURCE, there, said: there, isPublic: true } }));
-		await page.screen.findByText("1 thing was changed here only");
-		await page.screen.findByText("New repository: acme/shop");
-		await page.screen.findByText("Not proposed, since everybody could read these names there");
-	});
-
-	it("says under the model of a step that it comes from there", async () => {
-		const model = { provider: "p1", model: "careful-2" } as unknown as NonNullable<StepSettings["model"]>;
-		const steps = stepsOf([{ ...unset("review"), model }], SETTINGS);
-		const there = codeOut({ settings: {}, steps: { review: { model } }, loops: {} });
-		await open(shipped({ steps, code: { ...SOURCE, there, said: there } }));
-		const review = document.querySelector<HTMLElement>('[data-factory-step-settings="review"]')!;
-		await on!.page.user.click(within(review).getAllByRole("button")[0]!);
-		await within(review).findByText("Shipped: as in every step. From acme/factory.");
-	});
-
-	it("says that new things there wait for an answer", async () => {
-		const { page } = await open(shipped({ code: { ...SOURCE, there: code({ agents: 6 }), asking: 1 } }));
-		await page.screen.findByText("1 new thing waits for your answer in the Inbox.");
-	});
-
-	it("names what is wrong there", async () => {
-		const problems = ["factory.json, line 5, settings.agents: write a whole number from 1 to 10."];
-		const { page } = await open(shipped({ code: { ...SOURCE, problems } }));
-		await page.screen.findByText("Nothing was taken over, since this is wrong there");
-		await page.screen.findByText(problems[0]!);
-		assert.equal(page.screen.queryByRole("button", { name: "Propose to the repository" }), null);
-	});
-
-	it("without a factory.json yet can be filled with what stands here", async () => {
-		await open(shipped({ code: { ...SOURCE, there: "", said: "", took: [] } }));
-		assert.ok(await button("Propose to the repository"));
 	});
 });
 
@@ -375,127 +263,5 @@ describe("a file that is read in", () => {
 			/loops\.deploy/,
 		])
 			await page.screen.findByText(text);
-	});
-});
-
-describe("the card about new values", () => {
-	it("asks in one line, for one thing and for more, from the repository and from an update", async () => {
-		const { page } = await open(shipped());
-		const line = (about: "repository" | "shipped", count: number) => {
-			const input = { about, repository: "acme/factory", url: "", changes: Array.from({ length: count }, () => "") };
-			return (
-				<p key={`${about}${count}`}>
-					<CodeQuestionLine input={input} />
-				</p>
-			);
-		};
-		page.render([line("repository", 1), line("repository", 2), line("shipped", 1), line("shipped", 2)]);
-		for (const text of [
-			"1 thing is new in acme/factory. Take it over?",
-			"2 things are new in acme/factory. Take them over?",
-			"This update brings a new text for a loop where you have your own. Take it over?",
-			"This update brings 2 new texts for loops where you have your own. Take them over?",
-		])
-			await page.screen.findByText(text);
-	});
-
-	const CHANGES: Change[] = [
-		{ kind: "setting", name: "agents", from: 2, to: 6 },
-		{ kind: "loop", loop: "ship", field: "text", from: "My way.\nSlowly.", to: null },
-	];
-
-	async function card(changes = CHANGES, over: Partial<Parameters<typeof CodeQuestionCard>[0]> = {}) {
-		const { page } = await open(shipped());
-		const answers: unknown[] = [];
-		page.render(
-			<CodeQuestionCard
-				answer={async (answer) => {
-					answers.push(answer);
-				}}
-				asker="Factory"
-				canAnswer
-				compact={false}
-				decline={() => Promise.resolve()}
-				draft={undefined}
-				failed={false}
-				input={{
-					about: "repository",
-					repository: "acme/factory",
-					url: "https://github.com/acme/factory/commit/c2",
-					changes: changesOut(changes),
-				}}
-				mine={undefined}
-				openSheet={() => undefined}
-				pending={false}
-				place="Shop"
-				progress={{ answered: 0, declined: 0, of: 1 }}
-				refreshing={false}
-				request={"r1" as RequestId}
-				setDraft={() => undefined}
-				status="open"
-				why=""
-				workspace={ids.workspace("pi")}
-				{...over}
-			/>,
-		);
-		return { page, answers };
-	}
-
-	it("says how much was taken once you answered, and that an answer didn't arrive", async () => {
-		const { page } = await card(CHANGES, {
-			status: "resolved",
-			canAnswer: false,
-			mine: { take: ["settings.agents"] },
-		});
-		await page.screen.findByText("You took 1.");
-		assert.equal(page.screen.queryByRole("button", { name: "Take all" }), null);
-		await on!.page.close(context);
-		await card(CHANGES, { failed: true });
-		await on!.page.screen.findByText("Your answer didn't arrive. Try again.");
-	});
-
-	it("shows each value here and there, and takes all", async () => {
-		const { page, answers } = await card();
-		await page.screen.findByText("2 → 6");
-		await press("Show the lines: Shipping: Instruction");
-		await page.screen.findByText("Slowly.");
-		await press("Take all");
-		assert.deepEqual(answers, [{ take: ["settings.agents", "loops.ship.text"] }]);
-	});
-
-	it("leads to what a set of skills says there, and to what is new in it, before anybody says yes", async () => {
-		const [from, to] = ["a".repeat(40), "b".repeat(40)];
-		const { page } = await card([
-			{ kind: "skill-set", repository: "acme/skills", from, to },
-			{ kind: "skill-set", repository: "acme/more", from: null, to },
-			{ kind: "skill-order", from: ["acme/skills", "acme/more"], to: ["acme/more", "acme/skills"] },
-		]);
-		await page.screen.findByText("acme/skills and acme/more → acme/more and acme/skills");
-		const hrefs = async (name: string) => (await page.screen.findByRole("link", { name })).getAttribute("href");
-		assert.equal(await hrefs("See the changes"), `https://github.com/acme/skills/compare/${from}...${to}`);
-		assert.equal(await hrefs("See the set as of then"), `https://github.com/acme/more/tree/${to}`);
-	});
-
-	it("names each model's provider, also that of a new loop", async () => {
-		const model = (provider: string) =>
-			({ provider, model: "clever-1", thinking: "high" }) as unknown as NonNullable<Code["settings"]["model"]>;
-		const { page } = await card([
-			{ kind: "setting", name: "model", from: model("p1"), to: model("p2") },
-			{
-				kind: "new-own",
-				made: { name: "Night", on: true, when: { kind: "every", minutes: 60 }, model: model("p3"), text: "Look." },
-			},
-		]);
-		await page.screen.findByText("clever-1 from p1, thinking high → clever-1 from p2, thinking high");
-		await page.screen.findByText("Every 1 hour, on; clever-1 from p3, thinking high");
-	});
-
-	it("takes only what is chosen, or nothing", async () => {
-		const { page, answers } = await card();
-		await press("Choose");
-		await page.user.click(await page.screen.findByRole("checkbox", { name: "Agents at once" }));
-		await press("Take the chosen ones (1)");
-		await press("Keep mine");
-		assert.deepEqual(answers, [{ take: ["settings.agents"] }, { take: [] }]);
 	});
 });

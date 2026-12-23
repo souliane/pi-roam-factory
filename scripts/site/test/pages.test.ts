@@ -15,9 +15,8 @@ describe("the links of a text", () => {
 	});
 
 	it("name a heading as GitHub does", () => {
-		const text =
-			"# What it can't do yet\n\n## `.factory/setup` and more\n\n## [Loops](a.md)\n\n## Loops\n\n```\n# none\n```\n";
-		assert.deepEqual([...anchorsIn(text)], ["what-it-cant-do-yet", "factorysetup-and-more", "loops", "loops-1"]);
+		const text = "# What it can't do yet\n\n## `.factory/setup` and more\n\n## [Loops](a.md)\n\n```\n# none\n```\n";
+		assert.deepEqual([...anchorsIn(text)], ["what-it-cant-do-yet", "factorysetup-and-more", "loops"]);
 	});
 });
 
@@ -25,7 +24,7 @@ describe("a page", () => {
 	it("is made of the README, what lies in docs/ and each plugin's README", () => {
 		const files = ["README.md", "docs/a.md", "plugins/x/README.md", "plugins/x/engine/README.md", "SECURITY.md"];
 		assert.deepEqual(files.map(pageOf), ["index.md", "a.md", "plugins/x.md", "plugins/x-engine.md", "security.md"]);
-		assert.deepEqual(["LICENSE", "docs/a.png", "evals/README.md"].map(pageOf), [null, null, null]);
+		assert.deepEqual(["LICENSE", "docs/a.png", "notes/README.md"].map(pageOf), [null, null, null]);
 	});
 
 	it("links to other pages, to its pictures, and to the repository for the rest", () => {

@@ -1,14 +1,14 @@
 // What a tick's answer does to the rows.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { epochOf, type RequestId } from "@earendil-works/pi-roam/v1";
+import type { RequestId } from "@earendil-works/pi-roam/v1";
 import { ids } from "@earendil-works/pi-roam/v1/testing";
 import { FactoryKind } from "../contract.ts";
 import type { TickOutput } from "../engine/shapes.ts";
 import type { QuestionLine } from "../tables.ts";
-import { applied, type Before, storedItem } from "../ticks.ts";
+import { applied, type Before } from "../ticks.ts";
 import { SHOP, issue as written } from "./kit.ts";
-import { repositoryLine } from "./rows.ts";
+import { itemLine, repositoryLine } from "./rows.ts";
 
 const factory = ids.thing("t1", FactoryKind);
 /** An issue as a job keeps it. */
@@ -16,7 +16,6 @@ const issue = (change: Parameters<typeof written>[0] = {}) => {
 	const item = written(change);
 	return { ...item, weakened: [...item.weakened] };
 };
-const NOW = epochOf(Date.parse("2026-12-22T10:05:00Z"));
 const none = { sessions: [], questions: [] };
 const before: Before = {
 	repository: repositoryLine({ factory, name: SHOP, repository: SHOP, public: true }),
@@ -52,7 +51,6 @@ function apply(answer: Partial<TickOutput>, rows: Partial<Before> = {}, told = n
 		{ ...before, ...rows },
 		{ items: [], actions: [], log: [], warnings: [], steps: [], ...answer },
 		told,
-		NOW,
 		() => `new-${++made}`,
 	);
 }
@@ -87,16 +85,22 @@ describe("a tick's answer", () => {
 		assert.deepEqual([again.halted.length, again.starts.length], [1, 1]);
 	});
 
-	it("keeps what a check found as the engine said it", () => {
-		const groundwork = {
-			verdict: "wait",
-			why: "The till comes first.",
-			instead: "After #3.",
-			context: [{ from: "#3", what: "It moves the till.", url: null }],
-			couldNotRead: ["#4"],
-			decision: null,
-		} as const;
-		assert.deepEqual(storedItem(written({ groundwork, checked: "1a" })), written({ groundwork, checked: "1a" }));
+	it("keeps whose turn a person said it is, gives it to the pull request of the same branch, and drops it at the end", () => {
+		const row = (change: Parameters<typeof issue>[0], turn: "" | "first" | "hold") => ({
+			...itemLine(written(change)),
+			key: written(change).key,
+			turn,
+		});
+		const pull = { key: `${SHOP}#12`, kind: "pull", number: 12, state: "found" } as const;
+		const turns = (answer: Partial<TickOutput>, items: Before["items"]) =>
+			apply(answer, { items }).items.map(({ key, turn }) => `${key.slice(SHOP.length)} ${turn}`);
+		const held = row({}, "hold");
+		assert.deepEqual(turns({ items: [issue(), issue(pull)] }, [held]), ["#7 hold", "#12 hold"]);
+		assert.deepEqual(turns({ items: [issue(), issue(pull)] }, [held, row(pull, "")]), ["#7 hold", "#12 "]);
+		assert.deepEqual(turns({ items: [issue({ ...pull, branch: "theirs" })] }, [held]), ["#12 "]);
+		assert.deepEqual(turns({ items: [issue({ state: "merged" })] }, [held]), ["#7 "]);
+		const none = { key: `${SHOP}#8`, branch: null } as const;
+		assert.deepEqual(turns({ items: [issue(none)] }, [row({ branch: null }, "first")]), ["#8 "]);
 	});
 
 	it("asks once per piece of work, and takes back only what is open", () => {

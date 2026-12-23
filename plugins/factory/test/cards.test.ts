@@ -58,10 +58,10 @@ describe("a question", () => {
 	});
 
 	it("that somebody took back has no answer: it is asked again, and nothing is declined", async () => {
-		const doubt = issue({ state: "asked-to-build", branch: null });
-		const choices = ["Do it as proposed", "Do it as written", "Leave it"];
+		const doubt = issue({ state: "stuck", branch: null });
+		const choices = ["Try again", "Leave it"];
 		const factory = await world.factory([]);
-		world.says({ answer: { ...nothing, items: [doubt], actions: [ask(doubt, { card: "check", choices })] } });
+		world.says({ answer: { ...nothing, items: [doubt], actions: [ask(doubt, { card: "stuck", choices })] } });
 		await world.only(factory, "code");
 		const [card] = await world.cards(1);
 		// Pi lets only the person take it back, in whose name the factory asks.
@@ -71,8 +71,8 @@ describe("a question", () => {
 		assert.deepEqual(again!.input, card!.input);
 		await world.ran(factory, "code");
 		assert.deepEqual(await world.picked(0), []);
-		await world.settle(again!.request, "Do it as written");
-		assert.deepEqual(await world.picked(1), [{ key: doubt.key, card: "check", answer: "Do it as written" }]);
+		await world.settle(again!.request, "Leave it");
+		assert.deepEqual(await world.picked(1), [{ key: doubt.key, card: "stuck", answer: "Leave it" }]);
 	});
 
 	it("is no agent's to take back", async () => {

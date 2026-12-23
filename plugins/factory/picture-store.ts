@@ -7,17 +7,16 @@ import {
 	epochOf,
 	eq,
 	type FacetHost,
-	invalid,
 	type PiRoamPrincipal,
 	str,
 	type Tx,
 	uuidv7,
 } from "@earendil-works/pi-roam/v1";
 import { FactoryId } from "./contract.ts";
-import { messages } from "./messages.ts";
 import { PictureStore } from "./picture-store.server.ts";
 import { PICTURE_BYTES_MAX, type PictureId, pictureKind, SEEN_MAX } from "./pictures.ts";
 import { factoryPlugin } from "./plugin.ts";
+import { refused } from "./refused.ts";
 
 export const Pictures = factoryPlugin.table("pictures", {
 	version: 1,
@@ -47,7 +46,7 @@ export function servePictureStore(facet: FacetHost<PiRoamPrincipal>): void {
 			);
 		return {
 			keep: async ({ seen, ...work }, ctx) => {
-				if (seen.length > SEEN_MAX) throw notTaken();
+				if (seen.length > SEEN_MAX) throw refused("noPicture");
 				const kept = seen.map(({ before, after, ...page }) => ({
 					...page,
 					before: before === null ? null : pictureRow(before),
@@ -94,14 +93,8 @@ type PictureRow = { readonly picture: PictureId; readonly mime: string; readonly
 /** `content` as it is kept; refused when it is no picture of a kind that is taken, or too large. */
 function pictureRow(content: Uint8Array): PictureRow {
 	const mime = pictureKind(content);
-	if (mime === undefined || content.byteLength > PICTURE_BYTES_MAX) throw notTaken();
+	if (mime === undefined || content.byteLength > PICTURE_BYTES_MAX) throw refused("noPicture");
 	// biome-ignore lint/nursery/noUnsafeTypeAssertion: a new id is made here and nowhere else
 	const picture = uuidv7() as PictureId;
 	return { picture, mime, content: Buffer.from(content).toString("base64") };
-}
-
-function notTaken() {
-	return invalid("args", "souliane.factory: at most 24 pages, each a PNG, JPEG or WebP of at most 3 MB", {
-		message: messages.message("noPicture"),
-	});
 }

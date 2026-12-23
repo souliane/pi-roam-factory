@@ -1,7 +1,7 @@
 // What the server asks the speech service itself, for a person's settings: its voices, and a sample of one.
 
+import { fits, isObject, objectIn } from "../shared/json.ts";
 import { type Manner, Voices } from "./contract.ts";
-import { fits, isObject, objectIn } from "./json.ts";
 import { readSpeech } from "./speech-config.ts";
 
 /** How long the service may take to list its voices, and to speak a sample. */

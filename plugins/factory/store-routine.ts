@@ -6,6 +6,8 @@ import { type Ctx, epochNow, epochPlus, NO_TIME, type PiRoamPrincipal, type Tx }
 import { cleanUp, recheck } from "./end-jobs.ts";
 import { machineOf } from "./engine-call.ts";
 import { repairKeys } from "./folder-setup.ts";
+import { clearTheLook } from "./gone-look.ts";
+import type { ItemLine } from "./item-tables.ts";
 import { type Full, Patience } from "./room.ts";
 import { dueLoops, placeKey, startable } from "./schedule.ts";
 import { checkAgain } from "./store-acts.ts";
@@ -22,6 +24,7 @@ const DAY_MS = 24 * 60 * 60_000;
 /** Runs until the store ends. */
 export function keepGoing(parts: Parts): void {
 	parts.self.onLive(async (ctx) => {
+		await parts.tx((tx) => clearTheLook(parts, tx), ctx);
 		const patience = new Patience();
 		for (let cleaned = NO_TIME; ; await parts.pulse.next(LOOK_MS, ctx)) {
 			await parts.tx((tx) => startTicks(parts, tx), ctx);
@@ -63,7 +66,8 @@ async function startSessions(parts: Parts, tx: Tx, full: ReadonlyMap<string, str
 	const failing = (await rows.everyRepository(tx)).filter(({ setupUntil }) => setupUntil > now);
 	const held = new Map<string, ReadonlySet<string>>();
 	for (const each of failing) held.set(placeKey(each), await repairKeys(parts, tx, each));
-	const starts = startable(waiting, working, factories, await rows.everyLoop(tx), { full, held, now });
+	const turns = await turnsOf(parts, tx, waiting);
+	const starts = startable(waiting, working, factories, await rows.everyLoop(tx), { full, held, turns, now });
 	for (const { run, factory, name, key } of starts.now) {
 		tx.update(rows.sessions, { run }, { status: "working" });
 		tx.update(rows.items, { factory, name, key }, { waits: "" });
@@ -74,6 +78,18 @@ async function startSessions(parts: Parts, tx: Tx, full: ReadonlyMap<string, str
 		const item = await tx.get(rows.items, { factory, name, key });
 		if (item?.waits !== waits || item.busy !== busy) tx.update(rows.items, { factory, name, key }, { waits, busy });
 	}
+}
+
+/** By session: what a person said about the turn of its work. */
+async function turnsOf(
+	{ rows }: Parts,
+	tx: Tx,
+	waiting: readonly SessionLine[],
+): Promise<ReadonlyMap<string, ItemLine["turn"]>> {
+	const turns = new Map<string, ItemLine["turn"]>();
+	for (const { run, factory, name, key } of waiting)
+		turns.set(run, (await tx.get(rows.items, { factory, name, key }))?.turn ?? "");
+	return turns;
 }
 
 /** `waiting` without those whose skills could not be loaded a moment ago: they say so themselves (`skills-ready.ts`). */

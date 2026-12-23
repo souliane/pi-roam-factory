@@ -61,6 +61,6 @@ Whether a chat message answers a question is the agent's judgement. What it can'
 
 ## Develop
 
-How this repository's Pi Roam plugins are laid out, built and tested: [`docs/plugins.md`](../../docs/plugins.md).
+The set-up and the commands: [`CONTRIBUTING.md`](../../CONTRIBUTING.md).
 `npm test` runs the pure tests, the server tests and the end-to-end tests on a real server with real session workers;
 `npm run test:page` the card's.

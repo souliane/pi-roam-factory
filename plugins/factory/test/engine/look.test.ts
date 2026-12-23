@@ -5,6 +5,7 @@ import { look } from "../../engine/look.ts";
 import type { RunProgram } from "../../engine/run.ts";
 import type { Item, TickInput } from "../../engine/shapes.ts";
 import { PlayedGitHub, type PlayedPull } from "./played-github.ts";
+import { ITEM, SETTINGS } from "./samples.ts";
 import { Shop } from "./shop.ts";
 
 let github: PlayedGitHub;
@@ -24,26 +25,21 @@ function see(loop: TickInput["loop"], values: Partial<TickInput> = {}, run: RunP
 		loop,
 		now: "2026-12-22T10:10:00Z",
 		settings: {
-			merge: "ask",
-			settingsIn: null,
-			label: "factory",
-			agents: 2,
-			tries: 2,
-			check: false,
-			picturesOnGitHub: true,
-			keepDays: 3,
-			privateWords: [],
+			...SETTINGS,
 		},
 		items: [],
 		tickets: [],
 		answers: [],
 		runs: [],
+		first: [],
+		onHold: [],
 		...values,
 	});
 }
 
 function item(number: number | null, values: Partial<Item> = {}): Item {
 	return {
+		...ITEM,
 		key: `acme/shop#${number}`,
 		kind: "issue",
 		number,
@@ -53,21 +49,7 @@ function item(number: number | null, values: Partial<Item> = {}): Item {
 		head: null,
 		branch: null,
 		tries: 0,
-		rounds: 0,
-		shown: null,
-		checked: null,
-		groundwork: null,
 		since: "2026-12-22T10:00:00Z",
-		note: "",
-		weakened: [],
-		visible: [],
-		secret: null,
-		setupFails: null,
-		told: null,
-		forPerson: null,
-		isByOutsider: false,
-		repairedHead: null,
-		leftovers: null,
 		...values,
 	};
 }

@@ -1,6 +1,7 @@
 // A place with a list of loops on page stand-ins: its loops as the test sets them, its ticks for the reader, and the calls
 // the page made.
 
+import "../../shared/test/red-page.ts";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import { ThisDevice } from "@earendil-works/pi-roam/v1/environments";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
@@ -21,7 +22,7 @@ const LIST = ids.thing("list", LoopsKind);
 export const VIEWER = ["read"] as const;
 const EDITOR = ["read", "switch", "configure"] as const;
 
-const METHODS = ["switchLoop", "runLoop", "changeLoop", "removeLoop", "keepFor"] as const;
+const METHODS = ["switchLoop", "runLoop", "changeLoop", "removeLoop"] as const;
 
 const ANSWERS: Readonly<Record<string, object>> = { addLoop: { loop: NEW_LOOP }, makeThing: { thing: LIST } };
 
@@ -71,7 +72,6 @@ export async function shown(loops: readonly Loop[] | undefined, options: Options
 			serve: [
 				standIn(LoopsKind, ({ self, answer }) => ({
 					loops: () => now.watch(self),
-					keepDays: () => standInValue(3).watch(self),
 					...(Object.fromEntries(
 						METHODS.map((method) => [method, (args: never, ctx: never) => answer(method, args, ctx)]),
 					) as object as Record<(typeof METHODS)[number], () => Promise<null>>),

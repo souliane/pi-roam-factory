@@ -37,11 +37,10 @@ type Draft = {
 	readonly text: string;
 	readonly where: Where;
 	readonly chosen: readonly string[];
-	readonly asItIs: boolean;
 };
 
 /** Nothing chosen for the person: a press on Start alone never reaches every repository. */
-const EMPTY: Draft = { title: "", text: "", where: "chosen", chosen: [], asItIs: false };
+const EMPTY: Draft = { title: "", text: "", where: "chosen", chosen: [] };
 
 /** What a ticket's form needs to know and be allowed. */
 type TicketFor = {
@@ -49,8 +48,6 @@ type TicketFor = {
 	/** How many agents work at once. */
 	readonly agents: number;
 	readonly codingOn: boolean;
-	/** Whether a ticket is looked at before it is built. */
-	readonly checks: boolean;
 	readonly may: MayWrite;
 };
 
@@ -64,7 +61,7 @@ export function ticketFor({
 }: Pick<Held<typeof FactoryKind.contract, typeof TICKET_READ>, "data" | "can">): TicketFor | undefined {
 	if (write === undefined || repositories.length === 0) return undefined;
 	const codingOn = loops.some(({ loop, on }) => loop === "code" && on);
-	return { repositories, agents: settings.agents, checks: settings.check, codingOn, may: write };
+	return { repositories, agents: settings.agents, codingOn, may: write };
 }
 
 export function NewTicket({ ticket }: { readonly ticket: TicketFor }) {
@@ -105,7 +102,6 @@ export function useTicketSheet(
 function Form({
 	repositories,
 	agents,
-	checks,
 	codingOn,
 	may,
 	draft,
@@ -124,12 +120,7 @@ function Form({
 	const start = async () => {
 		const result = await action.run((ctx) =>
 			may.createTicket(
-				{
-					title: draft.title.trim(),
-					text: draft.text.trim(),
-					repositories: targets.repositories,
-					...(checks && draft.asItIs ? { asItIs: true } : {}),
-				},
+				{ title: draft.title.trim(), text: draft.text.trim(), repositories: targets.repositories },
 				ctx,
 			),
 		);
@@ -152,17 +143,6 @@ function Form({
 				<TextArea onValueChange={(text: string) => change({ text })} rows={8} value={draft.text} />
 			</Field.Root>
 			{repositories.length === 1 ? null : <WhereChoice change={change} draft={draft} repositories={repositories} />}
-			{checks ? (
-				<SelectionControlAndLabel
-					control={
-						<Checkbox.Root checked={draft.asItIs} onCheckedChange={(asItIs: boolean) => change({ asItIs })}>
-							<Checkbox.Indicator />
-						</Checkbox.Root>
-					}
-				>
-					{t("ticketAsItIs")}
-				</SelectionControlAndLabel>
-			) : null}
 			<Text className={styles.quiet}>{t("ticketPrivate")}</Text>
 			{codingOn ? null : <Text>{t("ticketCodingOff")}</Text>}
 			<ErrorLine text={action.error} />

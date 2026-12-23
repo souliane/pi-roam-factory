@@ -1,23 +1,15 @@
 // Asking the engine for a factory: finds its machine in the name of the person it works for, gives the engine the way to
 // start programs there, and answers what it said. Every way this can go wrong is a failure in plain words, never a throw.
 
-import { type Context, type Reference, sleep, type WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { type ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
-import {
-	checkMachine,
-	type MachineHost,
-	type MachineKeep,
-	machineAnswer,
-	reachMachine,
-} from "@earendil-works/pi-roam/v1/server/environments";
-import { isClosed, letDown } from "../shared/fence/close.ts";
+import type { Context } from "@earendil-works/pi-roam/v1";
+import type { ServerRuntime } from "@earendil-works/pi-roam/v1/server";
+import type { MachineHost, MachineKeep } from "@earendil-works/pi-roam/v1/server/environments";
+import { machineFor } from "../shared/programs.ts";
 import { check } from "./engine/check.ts";
-import { lookAtCode, proposeCode } from "./engine/code-repository.ts";
 import { setUp } from "./engine/provision.ts";
 import { readOnGitHub } from "./engine/read-work.ts";
 import { repositories } from "./engine/repositories.ts";
 import type { RunProgram } from "./engine/run.ts";
-import { newestCopy, writeCopy } from "./engine/settings-copy.ts";
 import type { Settings } from "./engine/shapes.ts";
 import { newestSkillSet, readSkillSet } from "./engine/skill-set.ts";
 import { skillsFor } from "./engine/skills-for.ts";
@@ -39,12 +31,6 @@ export type Engine = {
 	readonly onGitHub: typeof readOnGitHub;
 	/** Whether the machine has room for another session. */
 	readonly fullness: typeof fullness;
-	/** The repository that holds a factory's code. */
-	readonly lookAtCode: typeof lookAtCode;
-	readonly proposeCode: typeof proposeCode;
-	/** The copy of its settings a factory keeps beside its clones. */
-	readonly writeCopy: typeof writeCopy;
-	readonly newestCopy: typeof newestCopy;
 	/** Sets of skills, and what a session gets of them. */
 	readonly newestSkillSet: typeof newestSkillSet;
 	readonly readSkillSet: typeof readSkillSet;
@@ -60,10 +46,6 @@ export const ENGINE: Engine = {
 	repositories,
 	onGitHub: readOnGitHub,
 	fullness,
-	lookAtCode,
-	proposeCode,
-	writeCopy,
-	newestCopy,
 	newestSkillSet,
 	readSkillSet,
 	skillsFor,
@@ -105,55 +87,29 @@ export async function askEngine<T>(
  * `factory`'s machine, reached in the name of the person it works for, who must still be allowed to use it; `undefined`:
  * none is chosen, or it can't be reached.
  */
-export function machineOf(
+export async function machineOf(
 	{ host, keep }: Pick<Reach, "host" | "keep">,
 	{ location, workspace, person }: At,
 	context: Context,
 ): Promise<MachineHost | undefined> {
-	return host().root(async (ctx) => {
-		if (location === null) return undefined;
-		const things = await ctx.get(Things, {});
-		await untilThere(things, workspace, ctx);
-		const caller = { kind: "person", person } as const;
-		let answer = await machineAnswer(things, workspace, location.machine, caller, ctx);
-		if (answer === undefined && (await isClosed(workspace, ctx))) {
-			// A closed place shows its machine only once somebody let it down: here, for a factory made with its place.
-			await letDown(workspace, [location.machine], ctx);
-			answer = await machineAnswer(things, workspace, location.machine, caller, ctx);
-		}
-		checkMachine(location.machine, caller, answer);
-		return reachMachine(things, keep(), workspace, location.machine, ctx);
-	}, context);
+	if (location === null) return undefined;
+	return machineFor(host(), keep(), { workspace, person, machine: location.machine }, context);
 }
 
-/**
- * Waits, a few seconds at most, until `workspace` is there: a factory made together with its place is written down, and
- * looks at its repositories, a moment before the place is.
- */
-async function untilThere(things: Reference<typeof Things>, workspace: WorkspaceId, context: Context): Promise<void> {
-	for (let looks = 0; looks < 50; looks += 1) {
-		if ((await things.archivedOf({ workspaces: [workspace] }, context)).length > 0) return;
-		await sleep(200, context);
-	}
-}
-
-/** The settings the engine decides by. `settingsIn`: the repository they are kept in, if any. */
+/** The settings the engine decides by. */
 export function engineSettings(
 	row: FactoryLine,
 	{ picturesOnGitHub }: Pick<RepositoryLine, "picturesOnGitHub">,
-	settingsIn: string | null,
 ): Settings {
-	const { merge, check, label, agents, tries, keepDays, privateWords } = row;
+	const { merge, label, agents, tries, keepDays, privateWords } = row;
 	return {
 		merge,
-		check,
 		label,
 		agents,
 		tries,
 		keepDays,
 		privateWords,
 		picturesOnGitHub: picturesOnGitHub ?? null,
-		settingsIn,
 	};
 }
 

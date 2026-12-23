@@ -12,16 +12,13 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { type ChangeEvent, useRef, useState } from "react";
 import type { LoopsHere } from "../loops/contract.ts";
-import { useNow } from "../shared/now.ts";
 import type { MayConfigure } from "./access.ts";
-import { agoIn } from "./ago.ts";
 import styles from "./code.module.css";
 import type { Now } from "./code.ts";
 import { ExportSheet } from "./code-export-sheet.tsx";
 import type { CodeFile } from "./code-files.ts";
 import { ImportSheet } from "./code-import-sheet.tsx";
 import { type Read, readCode } from "./code-read.ts";
-import type { SettingsCopy } from "./copy-sync.ts";
 import { messages } from "./messages.ts";
 import { refusalWords } from "./problem-words.ts";
 import { unzipped } from "./zip.ts";
@@ -30,13 +27,11 @@ const SAVE = "code-save";
 const READ = "code-read";
 
 export function AsFiles({
-	copy,
 	now,
 	own,
 	workspace,
 	may,
 }: {
-	readonly copy: SettingsCopy;
 	readonly now: Now;
 	readonly own: LoopsHere;
 	readonly workspace: WorkspaceId;
@@ -51,19 +46,10 @@ export function AsFiles({
 				<ValueRow description={t("fileSaveLine")} label={t("fileSave")} onChoose={() => sheet.open(SAVE)} />
 				<ReadRow may={may} now={now} own={own} workspace={workspace} />
 			</RowList>
-			<Kept copy={copy} />
+			<RowNote>{t("fileKeep")}</RowNote>
 			{sheet.isOpen(SAVE) ? <ExportSheet now={now} onClose={sheet.close} /> : null}
 		</section>
 	);
-}
-
-/** The copy that is kept without anybody asking for it. */
-function Kept({ copy: { writtenAt, failure } }: { readonly copy: SettingsCopy }) {
-	const texts = useMessages(messages);
-	const { t } = texts;
-	const now = useNow();
-	if (failure !== null) return <ErrorLine text={t("copyFailed", failure)} />;
-	return writtenAt === null ? null : <RowNote>{t("copyKept", agoIn(writtenAt, now, texts))}</RowNote>;
 }
 
 function ReadRow({

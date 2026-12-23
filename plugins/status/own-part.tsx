@@ -4,14 +4,14 @@ import { Text } from "@earendil-works/elanor-react";
 import { idOf, PI_WORKSPACE } from "@earendil-works/pi-roam/v1";
 import { useMessages, useThing, useThings } from "@earendil-works/pi-roam/v1/web";
 import type { ReactNode } from "react";
-import { inWords } from "../shared/when.ts";
+import { clockInWords, inWords } from "../shared/when.ts";
 import { type Allowance, type AllowanceProblem, type Login, type Room, type StatusId, StatusKind } from "./contract.ts";
 import type { Said, StatusPart } from "./contract.web.ts";
 import { leftTone, roomTones, whyUnknown } from "./figures.ts";
 import { messages } from "./messages.ts";
 import { Part, Row } from "./row.tsx";
 import styles from "./status.module.css";
-import { allowanceFigures, leftInWords, loadInWords, roomFigures, type Say, shareInWords, shortTime } from "./words.ts";
+import { allowanceFigures, leftInWords, loadInWords, roomFigures, type Say, shareInWords } from "./words.ts";
 
 type Props = { readonly now: number; readonly children: (said: Said) => ReactNode };
 
@@ -105,7 +105,6 @@ function loadWords({ load, processors }: Room, { t, locale }: Say): string {
 
 const PROBLEMS = {
 	away: "allowanceAway",
-	missing: "allowanceMissing",
 	form: "allowanceForm",
 	old: "allowanceOld",
 } as const satisfies Record<AllowanceProblem | "old", string>;
@@ -132,7 +131,7 @@ function LoginRow({ login: { name, left, backAt, seenAt }, now }: { readonly log
 	const { t, locale } = useSay(now);
 	if (left === null) return <Row label={name} note={t("leftUnknown")} share={null} tone="calm" value="" />;
 	const notes = [
-		...(backAt === null || left === 1 ? [] : [t("back", shortTime(backAt, now, locale))]),
+		...(backAt === null || left === 1 ? [] : [t("back", clockInWords(backAt, now, locale, "short"))]),
 		...(now - seenAt > SEEN_OLD_MS ? [t("seen", inWords(seenAt, now, locale))] : []),
 	];
 	return (
