@@ -30,7 +30,7 @@ for (const fault of faults) console.error(fault);
 if (faults.length > 0) process.exitCode = 1;
 else if (process.argv[2] !== "check") await build();
 
-/** Without what was made or fetched here. The evals' repositories are made to be worked on, and say what they like. */
+/** Without what was made or fetched here. */
 async function filesOfTheRepository(): Promise<Files> {
 	const files = new Map<string, string | null>();
 	const exclude = ["**/node_modules", ".git", ".site", "coverage", ".stryker-tmp"];
@@ -38,7 +38,7 @@ async function filesOfTheRepository(): Promise<Files> {
 		if (!entry.isFile()) continue;
 		const at = join(entry.parentPath, entry.name);
 		const name = relative(ROOT, at);
-		const isText = name.endsWith(".md") && !/^evals\/.+\//.test(name);
+		const isText = name.endsWith(".md");
 		files.set(name, isText ? await readFile(at, "utf8") : null);
 	}
 	return files;
@@ -54,7 +54,7 @@ async function build(): Promise<void> {
 		await writeFile(at, pageText(file, text));
 	}
 	await cp(join(ROOT, "docs/pictures"), join(OUT, "docs/pictures"), { recursive: true });
-	for (const icon of ["mark.png", "favicon.png"]) await cp(join(ROOT, "scripts/site", icon), join(OUT, "docs", icon));
+	await cp(join(ROOT, "plugins/factory/mark.png"), join(OUT, "docs/mark.png"));
 	await writeFile(join(OUT, "docs/mermaid.min.js"), await mermaid());
 	await writeFile(join(OUT, "zensical.toml"), settings);
 	const args = [...ZENSICAL, "build", "--strict", "--clean", "--config-file", join(OUT, "zensical.toml")];

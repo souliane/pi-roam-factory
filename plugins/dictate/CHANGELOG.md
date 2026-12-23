@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.0.3]
+
+### Changed
+
+- Your settings, Reading aloud: one button plays the sample, in place of the same button at each of three rows.
+
 ## [0.0.2]
 
 Nothing changed here: all plugins of this repository carry the same number.

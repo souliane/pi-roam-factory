@@ -20,10 +20,11 @@ import { none } from "../shared/none.ts";
 import { giveName, makeSession, type NewSession, tell } from "../shared/session.ts";
 import { type Ended, followed, type WatchDesk } from "../shared/session-watch.ts";
 import { briefOf, byOutsider } from "./brief.ts";
+import { judges } from "./engine/shapes.ts";
 import type { GivenSkill } from "./engine/skills-for.ts";
 import { STRANGER_REVIEW } from "./instructions.generated.ts";
 import { factoryPlugin } from "./plugin.ts";
-import { CheckKind, CodeKind, ReviewKind, ShipKind } from "./reports.ts";
+import { CodeKind, ReviewKind, SecondReviewKind, ShipKind } from "./reports.ts";
 import type { StepInEffect } from "./steps.ts";
 import { StrangerReviewKind } from "./stranger-review.ts";
 import type { FactoryLine, SessionLine } from "./tables.ts";
@@ -83,7 +84,7 @@ export async function runSession(host: ServerRuntime["host"], desk: Desk, ctx: C
 function newSession({ row, factory, step }: Asked): NewSession {
 	const { person, workspace, location } = factory;
 	if (location === null) throw new Error(NO_PLACE);
-	const folder = row.task === "review" ? (parentPath(row.folder) ?? row.folder) : row.folder;
+	const folder = judges(row.task) ? (parentPath(row.folder) ?? row.folder) : row.folder;
 	const at = { machine: location.machine, folder };
 	return { person, workspace, title: row.title, location: at, model: step.model, run: row.run };
 }
@@ -96,7 +97,7 @@ function isStrangers({ row }: Asked): boolean {
 /** Puts the thing that takes the agent's report into the session, once. */
 async function giveReport(asked: Asked, session: SessionId, ctx: Ctx<PiRoamPrincipal>): Promise<void> {
 	const { row, factory } = asked;
-	const own = { check: CheckKind, code: CodeKind, review: ReviewKind, ship: ShipKind }[row.task];
+	const own = { code: CodeKind, review: ReviewKind, second: SecondReviewKind, ship: ShipKind }[row.task];
 	const kind = isStrangers(asked) ? StrangerReviewKind : own;
 	const workspace: WorkspaceId = session;
 	const by = { kind: "person", person: factory.person } as const;

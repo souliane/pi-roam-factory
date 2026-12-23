@@ -23,7 +23,7 @@ export function Editing({
 	readonly may: MayConfigure | undefined;
 	readonly unsaved: Unsaved | undefined;
 	readonly setUnsaved: (unsaved: Unsaved | undefined) => void;
-	readonly onSaved: () => void;
+	readonly onSaved: (name: string) => void;
 }) {
 	const action = useAction(may ?? adder.owner);
 	const now = loop === undefined ? EMPTY : draftOf(loop);
@@ -39,7 +39,7 @@ export function Editing({
 		});
 		if (result.kind !== "done") return;
 		setUnsaved(undefined);
-		onSaved();
+		onSaved(draft.name.trim());
 	};
 	return (
 		<LoopForm

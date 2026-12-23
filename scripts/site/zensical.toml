@@ -27,6 +27,7 @@ nav = [
     { "All plugins" = "plugins.md" },
     { "Inbox" = "plugins/inbox.md" },
     { "Loops" = "plugins/loops.md" },
+    { "Phone" = "plugins/phone.md" },
     { "Status line" = "plugins/status.md" },
     { "Dictation" = "plugins/dictate.md" },
     { "To-do list" = "plugins/todo.md" },
@@ -42,7 +43,7 @@ nav = [
 [project.theme]
 language = "en"
 logo = "mark.png"
-favicon = "favicon.png"
+favicon = "mark.png"
 font = false
 features = [
   "content.code.copy",
@@ -71,10 +72,8 @@ toggle.icon = "lucide/moon"
 toggle.name = "As the system"
 
 [project.markdown_extensions]
-md_in_html = {}
 tables = {}
 toc.permalink = true
-pymdownx.highlight.pygments_lang_class = true
 pymdownx.superfences.custom_fences = [
   { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
 ]

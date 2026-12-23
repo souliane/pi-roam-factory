@@ -6,7 +6,6 @@ import {
 	type Ctx,
 	type EpochMs,
 	epochNow,
-	epochPlus,
 	idOf,
 	type PiRoamPrincipal,
 	type SessionId,
@@ -287,9 +286,4 @@ function asksSomebody(host: ServerRuntime["host"], session: SessionId, ctx: Own)
 		ctx,
 		{ principal: { kind: "worker", session } },
 	);
-}
-
-/** Until when nothing more is asked of a model that could not be reached for the `times`th time in a row. */
-export function restAfter(times: number): EpochMs {
-	return epochPlus(epochNow(), Math.min(60, 2 ** (Math.min(times, 7) - 1)) * 60_000);
 }

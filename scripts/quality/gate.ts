@@ -1,15 +1,14 @@
 // Nothing red gets into `main`. git asks this before the branch moves, however it moves: by a merge, a commit or a reset
-// (`npm run gate:install` puts the hook in, for all worktrees of the clone). `npm run gate` asks the same about the branch
+// (`npm run hooks:install` puts the hook in, for all worktrees of the clone). `npm run gate` asks the same about the branch
 // one is on, as it would be once merged into main.
 
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { closeSync, existsSync, openSync } from "node:fs";
-import { chmod, copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { type Faults, refusal } from "./faults.ts";
-import { ROOT } from "./repository.ts";
 import { waitForTurn } from "./turn.ts";
 
 /** What people install. */
@@ -37,8 +36,7 @@ const CLONE = process.env.GATE_CLONE ?? git(process.cwd(), "rev-parse", "--path-
 const FOLDER = join(process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache"), "factory-gate");
 
 const [what = "", ...rest] = process.argv.slice(2);
-if (what === "install") await install();
-else if (what === "moves") await judge(rest[0] ?? "", rest[1] ?? "", rest[1] ?? "");
+if (what === "moves") await judge(rest[0] ?? "", rest[1] ?? "", rest[1] ?? "");
 else {
 	const head = git(process.cwd(), "rev-parse", "HEAD");
 	const [merged = ""] = git(process.cwd(), "merge-tree", "--write-tree", GUARDED, head).split("\n");
@@ -134,36 +132,6 @@ function withoutReason(folder: string, old: string, commit: string): readonly st
 		env: { ...process.env, GIT_DIR: CLONE },
 	});
 	return status === 0 ? [] : stderr.trim().split("\n");
-}
-
-/** One small hook, since git asks it at every move of every branch: only for ours it starts Node. */
-async function install(): Promise<void> {
-	const hook = join(CLONE, "hooks", "reference-transaction");
-	const mark = "# The gate of main (scripts/quality/gate.ts).";
-	if (existsSync(hook) && !(await readFile(hook, "utf8")).includes(mark))
-		throw new Error(`There is another hook already: ${hook}`);
-	const home = join(FOLDER, "gate");
-	await mkdir(home, { recursive: true });
-	for (const name of ["gate.ts", "faults.ts", "repository.ts", "turn.ts"])
-		await copyFile(join(ROOT, "scripts/quality", name), join(home, name));
-	await writeFile(
-		hook,
-		`#!/bin/sh
-${mark}
-[ "$1" = prepared ] || exit 0
-while read -r _ new ref; do
-  case "$ref" in
-    refs/heads/main) branch=\${ref#refs/heads/} commit=$new ;;
-  esac
-done
-[ -n "$commit" ] || exit 0
-clone=$(git rev-parse --path-format=absolute --git-common-dir)
-unset $(git rev-parse --local-env-vars)
-PATH="${join(process.execPath, "..")}:$PATH" GATE_CLONE="$clone" exec nice -n 19 node "${home}/gate.ts" moves "$branch" "$commit"
-`,
-	);
-	await chmod(hook, 0o755);
-	console.log(`The gate stands: ${hook}`);
 }
 
 function git(cwd: string, ...args: readonly string[]): string {

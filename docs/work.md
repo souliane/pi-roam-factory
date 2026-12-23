@@ -6,7 +6,8 @@ Give an open issue the label `factory`. When somebody wrote it who can't write t
 text first, and no agent reads it before your yes.
 
 A pull request from a branch of the repository gets repaired and merged like the factory's own when you give it the same
-label. Updates by Dependabot are reviewed and merged without one. Every other pull request is only reviewed.
+label. Updates by Dependabot are reviewed and merged without one. In a public repository a card asks you before an agent
+tries one, since that runs the new packages. Every other pull request is only reviewed.
 
 ## A ticket for many repositories
 
@@ -23,15 +24,13 @@ worked on side by side, so a change that has to wait for another repository isn'
 A good wish says what should be different, and how one sees that it is done. An example helps more than a long
 explanation.
 
-## A look before it is built
+## Whose turn it is
 
-Switch on **Look before building** in the settings, under "Steps", "Checking". Then an agent first looks whether an
-issue or a ticket still makes sense: is it there already, does something else come first, is there a clearly better way,
-can it mean two things? It is told to change nothing, and a push from its folder is refused. When nothing speaks against
-it, the building starts at once and gets what was found. Otherwise a card tells you the reason, and you choose: as
-proposed, as written, leave it, or built the way you say there. That wins over the text of the issue, for the agent that
-builds it and for the one that reviews it. A new ticket can say that it is to be built as it is. No real agent has done
-this look yet, so watch the first ones.
+On each line of the Board, and for a whole ticket, you can say two things under "More". **Do this first** gives it the
+next free agent, before everything else that waits, also in your other repositories. **On hold** lets nothing new begin
+for it: no agent, no new question, no merge by itself. An agent that is at work finishes, and a question that is open
+already still counts when you answer it. **Go on**, on the line itself, ends the hold. What is first stands on top of
+its column. An issue and its pull request always have the same.
 
 ## What a change looks like
 
@@ -40,6 +39,11 @@ phone and on a desktop, and looks for new errors in the browser. The pictures st
 card that asks you for the merge. In a private repository they also stand in a comment beside the review on the pull
 request; in a public one only once you switch that on for this repository in the settings, since a picture can't be
 taken off GitHub again. Of a stranger's change there are none, since nothing of it is run.
+
+In the same pages Factory looks by itself, before and after, for what a machine can see: text or buttons that are cut off,
+text too pale to read, and what the keyboard or a screen reader can't reach. Only what is new with the change counts. The
+review says it under "Worth a look", and it holds no merge up. The part for contrast and the keyboard is
+[axe-core](https://github.com/dequelabs/axe-core).
 
 ## Chats beside it
 
@@ -59,12 +63,11 @@ a name, an instruction and a time: every so many minutes, or on chosen weekdays 
 does it and gets the last three results, so that it needn't repeat itself. The result is a document in Pi Roam, with a
 notice in your Inbox when there is something new.
 
-If the switch of a loop says "Choose a model first", nobody has chosen one for new sessions in your Pi yet, even if its
-first page shows one. Choose it there, under **Session defaults**, or for this loop alone: press **Change** on it and
-pick one under **Model**.
+A loop thinks with the default you chose for new sessions in your Pi, else with the first model your Pi offers. To give
+it one of its own, press **Change** on it and pick one under **Model**. Without any model in your Pi it can't be
+switched on.
 
 Ready-made ones come along, off until you switch them on: the [press
 review](../plugins/loops/templates/press-review.md), with the subjects and sources as two short lists for you to change,
 and six for a repository, such as a bug hunt or a look at whether its docs are still right. Those six are told to only
-propose, and to close, delete and merge nothing. With a real model, the press review and two of the six have run so far:
-"Docs still right" and "Tidy issues".
+propose, and to close, delete and merge nothing. Each of the seven has run with a real model.

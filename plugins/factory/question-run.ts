@@ -48,24 +48,13 @@ export async function raise({ row, factory }: ToAsk, ctx: Ctx<PiRoamPrincipal>):
 	return request;
 }
 
-/** How a card ended: with an answer, declined, or without anybody saying anything. */
-type Settled =
-	{ readonly kind: "answered"; readonly result: unknown } | { readonly kind: "declined" } | { readonly kind: "none" };
-
-/** Waits for the card's end. */
-export async function outcomeOf(request: RequestId, ctx: Ctx<PiRoamPrincipal>): Promise<Settled> {
-	const { outcome } = await ctx.get(RequestOutcomeOf, { request });
-	const settled = await until(outcome, ({ kind }) => kind !== "open", ctx);
-	if (settled.kind === "declined") return { kind: "declined" };
-	// Run out, closed or taken back, by whomever: nobody said anything, least of all no.
-	return settled.kind === "resolved" ? { kind: "answered", result: settled.result } : { kind: "none" };
-}
-
 /** Waits for the card's end; answers the picked choice or `DECLINED`; `null`: nobody answered, so it is asked again. */
 export async function answerOf(request: RequestId, ctx: Ctx<PiRoamPrincipal>): Promise<string | null> {
-	const settled = await outcomeOf(request, ctx);
-	if (settled.kind === "none") return null;
+	const { outcome } = await ctx.get(RequestOutcomeOf, { request });
+	const settled = await until(outcome, ({ kind }) => kind !== "open", ctx);
 	if (settled.kind === "declined") return DECLINED;
+	// Run out, closed or taken back, by whomever: nobody said anything, least of all no.
+	if (settled.kind !== "resolved") return null;
 	// biome-ignore lint/nursery/noUnsafeTypeAssertion: the request's own type checked the answer before it settled
 	return (settled.result as { choice: string }).choice;
 }

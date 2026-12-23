@@ -23,24 +23,40 @@ import { factoryPlugin } from "./plugin.ts";
 /** The names the session starts everything under, for its shell's environment (`names-hook.ts`). */
 const NAMES = { names: map(str()) };
 
+/** What the agent of such a session may do with it. */
+const HANDS_IN = {
+	report: { label: messages.message("tickReport"), for: "agents", gives: ["handIn", "names"], atLeast: editor },
+} as const;
+
 /** Twelve pages, each on a phone and on a desktop. */
 const MOST_LOOKS = 24;
 
-/** Pages as the reviewer saw them, the pictures as files in its folder; `before` left out: a new page. */
-export const Looks = arr(
-	obj({
-		page: str({ min: 1, max: 300 }),
-		what: str({ min: 1, max: 500 }),
-		/** In pixels. */
-		width: int({ min: 100, max: 4000 }),
-		before: opt(str({ min: 1, max: 1000 })),
-		after: str({ min: 1, max: 1000 }),
-	}),
-	{ max: MOST_LOOKS },
-);
+const FileInFolder = str({ min: 1, max: 1000 });
 
-/** What is wrong with a change, at a place in it or in the whole of it. */
-export const Finding = obj({
+/** A page as the reviewer saw it, the pictures as files in its folder; `before` left out: a new page. */
+const LOOK = {
+	page: str({ min: 1, max: 300 }),
+	what: str({ min: 1, max: 500 }),
+	/** In pixels. */
+	width: int({ min: 100, max: 4000 }),
+	before: opt(FileInFolder),
+	after: FileInFolder,
+};
+
+const Looks = arr(obj(LOOK), { max: MOST_LOOKS });
+
+/** The answers of the factory's script in a page, as files in the folder of the review. */
+const Checked = obj({ before: FileInFolder, after: FileInFolder });
+
+/** `checked`: what the factory's script said in this page, as files; `before` for a new page: in one that was there. */
+export const CheckedLooks = arr(obj({ ...LOOK, checked: opt(Checked) }), {
+	max: MOST_LOOKS,
+});
+
+/** Faults the change brings to its pages (`engine/page-faults.ts`). */
+export const NewFaults = arr(obj({ page: str(), width: int(), rule: str(), count: int(), at: arr(str()) }));
+
+const FINDING = {
 	file: opt(union([str({ max: 1000 }), nul()])),
 	line: opt(union([int({ min: 1 }), nul()])),
 	text: str({ min: 1, max: 8000 }),
@@ -49,7 +65,10 @@ export const Finding = obj({
 	private: opt(bool()),
 	/** No commit can repair it, only a person on GitHub: the description, a label, a setting. It never blocks. */
 	for_person: opt(bool()),
-});
+};
+
+/** What is wrong with a change, at a place in it or in the whole of it. */
+export const Finding = obj(FINDING);
 
 /** The whole new text of a pull request that the factory opened; `null`: the old one still holds, or isn't the factory's. */
 const Description = union([str({ min: 1, max: 60_000 }), nul()]);
@@ -87,20 +106,45 @@ const FOUND = {
 export const StrangersReport = obj(FOUND);
 
 /** What a review found; `description` left out: the text of the pull request still holds, or isn't the factory's. */
-export const ReviewReport = obj({ ...FOUND, description: opt(Description) });
+const REVIEWED = {
+	...FOUND,
+	/** `again`: the earlier finding in another pull request, by its id in the facts, that is the same kind of mistake. */
+	findings: arr(obj({ ...FINDING, again: opt(union([str({ max: 100 }), nul()])) }), { max: 100 }),
+	seen: opt(CheckedLooks),
+	/** Why the factory's script could not run in the pages. */
+	not_checked: opt(str({ min: 1, max: 2000 })),
+	description: opt(Description),
+};
+
+export const ReviewReport = obj(REVIEWED);
+
+/** The same as it is kept, with what the pages have that they didn't have before: counted here, never by its agent. */
+export const KeptReview = obj({ ...REVIEWED, page_faults: opt(NewFaults) });
 
 /** What a review found (see `ReviewReport`). */
 export type ReviewReport = Static<typeof ReviewReport>;
 
 /** In a review session: hands in its verdict. A later one replaces it until the session's run ended. */
 export const ReviewKind = factoryPlugin.thing("review", {
-	version: 4,
+	version: 5,
 	input: obj({}),
 	state: NAMES,
 	methods: { handIn: method(ReviewReport) },
-	ticks: {
-		report: { label: messages.message("tickReport"), for: "agents", gives: ["handIn", "names"], atLeast: editor },
-	},
+	ticks: HANDS_IN,
+});
+
+const { verdict, summary, findings } = FOUND;
+
+/** What a second look found: it goes for mistakes with security and money alone. */
+export const SecondReport = obj({ verdict, summary, findings });
+
+/** In the session of a second look: hands in its verdict. */
+export const SecondReviewKind = factoryPlugin.thing("second-review", {
+	version: 1,
+	input: obj({}),
+	state: NAMES,
+	methods: { handIn: method(SecondReport) },
+	ticks: HANDS_IN,
 });
 
 /** Why there is nothing to build. */
@@ -128,35 +172,6 @@ export const CodeKind = factoryPlugin.thing("code", {
 	},
 });
 
-/** What a check before building found: whether the wish still makes sense, and what its builder should know. */
-export const CheckReport = obj({
-	verdict: oneOf("go", "done", "differently", "wait", "unclear"),
-	/** One or two sentences a person can decide by. */
-	why: str({ min: 1, max: 1500 }),
-	/** The other way, or what comes first. */
-	instead: opt(union([str({ max: 1000 }), nul()])),
-	context: arr(
-		obj({
-			from: str({ min: 1, max: 300 }),
-			what: str({ min: 1, max: 1000 }),
-			url: opt(union([str({ max: 2000 }), nul()])),
-		}),
-		{ max: 10 },
-	),
-	could_not_read: arr(str({ min: 1, max: 500 }), { max: 20 }),
-});
-
-/** In a session that looks at a wish before anyone builds it: hands in what it found. */
-export const CheckKind = factoryPlugin.thing("check", {
-	version: 1,
-	input: obj({}),
-	state: NAMES,
-	methods: { handIn: method(CheckReport) },
-	ticks: {
-		report: { label: messages.message("tickReport"), for: "agents", gives: ["handIn", "names"], atLeast: editor },
-	},
-});
-
 const AnswerList = arr(obj({ thread: union([str({ max: 300 }), nul()]), text: str({ min: 1, max: 8000 }) }), {
 	max: 200,
 });
@@ -177,7 +192,5 @@ export const ShipKind = factoryPlugin.thing("ship", {
 	input: obj({}),
 	state: NAMES,
 	methods: { handIn: method(RepairReport) },
-	ticks: {
-		report: { label: messages.message("tickReport"), for: "agents", gives: ["handIn", "names"], atLeast: editor },
-	},
+	ticks: HANDS_IN,
 });

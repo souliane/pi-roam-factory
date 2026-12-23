@@ -35,7 +35,6 @@ const LOOP_NAMES: Readonly<Record<string, Word>> = {
 /** What each line of the steps in the settings is called; a loop's step as its loop. */
 export const SETTING_WORDS: Readonly<Record<StepName, Word>> = {
 	default: "stepAll",
-	check: "stepChecking",
 	code: "loopCode",
 	review: "loopReview",
 	ship: "loopShip",
@@ -52,11 +51,10 @@ export const LANE_WORDS: Record<Exclude<Lane, "done">, Named & { readonly empty:
 export const STEP_WORDS: Record<WorkState, Named> = {
 	found: { name: "stepFound", line: "stepFoundLine" },
 	asked: { name: "stepAsked", line: "stepAskedLine" },
-	checking: { name: "stepChecking", line: "stepCheckingLine" },
-	"asked-to-build": { name: "stepAskedToBuild", line: "stepAskedToBuildLine" },
 	building: { name: "stepBuilding", line: "stepBuildingLine" },
 	proposed: { name: "stepProposed", line: "stepProposedLine" },
 	reviewing: { name: "stepReviewing", line: "stepReviewingLine" },
+	"second-look": { name: "stepSecondLook", line: "stepSecondLookLine" },
 	findings: { name: "stepFindings", line: "stepFindingsLine" },
 	fixing: { name: "stepFixing", line: "stepFixingLine" },
 	ready: { name: "stepReady", line: "stepReadyLine" },
@@ -74,6 +72,7 @@ const WAIT_WORDS = {
 	place: "waitsPlace",
 	off: "waitsOff",
 	setup: "waitsSetup",
+	hold: "waitsHold",
 } as const satisfies Record<Exclude<WorkItem["waits"], "busy" | "skills" | null>, Word>;
 
 /** Why a line is where it is: what its session waits for, else the engine's own sentence. */

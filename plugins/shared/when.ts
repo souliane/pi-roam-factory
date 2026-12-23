@@ -16,10 +16,15 @@ export function inWords(at: number, now: number, locale: string | undefined): st
 }
 
 /** `at` by the clock, with the day of the week unless it is today. */
-export function clockInWords(at: number, now: number, locale: string | undefined): string {
+export function clockInWords(
+	at: number,
+	now: number,
+	locale: string | undefined,
+	weekday: "long" | "short" = "long",
+): string {
 	const today = new Date(at).toDateString() === new Date(now).toDateString();
 	return new Intl.DateTimeFormat(locale, {
-		...(today ? {} : { weekday: "long" }),
+		...(today ? {} : { weekday }),
 		hour: "numeric",
 		minute: "2-digit",
 	}).format(at);

@@ -2,14 +2,11 @@
 // ticket on the same branch.
 
 import { type EpochMs, epochOf } from "@earendil-works/pi-roam/v1";
-import type { Month, Piece, Score } from "./score.ts";
+import type { Month, Score } from "./score.ts";
 import type { Count, ScoreLine } from "./score-tables.ts";
 
 const MINUTE = 60_000;
 const TWO_WEEKS = 14 * 24 * 60 * MINUTE;
-
-/** How many pieces the page lists. */
-const LISTED = 30;
 
 type Joined = Count & { readonly key: string; readonly ended: EpochMs };
 
@@ -27,7 +24,6 @@ export function scoreCard(lines: readonly ScoreLine[], now: EpochMs): Score {
 	return {
 		now: of(nameOfMonth(today)),
 		before: of(nameOfMonth(new Date(today.getFullYear(), today.getMonth() - 1, 1))),
-		pieces: merged.slice(0, LISTED).map(pieceOf),
 	};
 }
 
@@ -58,7 +54,7 @@ function mergedOf({ key, count }: ScoreLine): Joined[] {
 	return count.ending === "merged" && count.ended !== null ? [{ ...count, key, ended: count.ended }] : [];
 }
 
-/** A pull request's counts with those of the work it came from. */
+/** A pull request's counts with those of the work it came from, as far as a figure reads them. */
 function sum(pull: Count, origin: Count | undefined): Count {
 	if (origin === undefined) return pull;
 	return {
@@ -66,11 +62,7 @@ function sum(pull: Count, origin: Count | undefined): Count {
 		began: epochOf(Math.min(origin.began, pull.began)),
 		whole: pull.whole && origin.whole,
 		cameBack: pull.cameBack ?? origin.cameBack,
-		waited: pull.waited + origin.waited,
-		cards: pull.cards + origin.cards,
-		tries: pull.tries + origin.tries,
 		cost: pull.cost + origin.cost,
-		models: { ...origin.models, ...pull.models },
 	};
 }
 
@@ -109,27 +101,6 @@ function monthOf(month: string, pieces: readonly Joined[], isBack: (piece: Joine
 		cameBack: { hits: pieces.filter(isBack).length, of: pieces.length },
 		cost: priced.length === 0 ? null : total(({ cost }) => cost) / priced.length,
 		priced: priced.length,
-	};
-}
-
-function pieceOf(piece: Joined): Piece {
-	const { repository, key, number, title, url, ended, whole, waited, tries, rounds, findings, cards, cost } = piece;
-	const way = { minutes: minutesOf(piece), waited: Math.round(waited / MINUTE), tries, rounds, findings, cards };
-	const steps = Object.entries(piece.models).map(([task, used]) => ({
-		task,
-		model: used?.model ?? null,
-		effort: used?.effort ?? "",
-	}));
-	return {
-		repository,
-		key,
-		number,
-		title,
-		url,
-		merged: ended,
-		way: whole ? way : null,
-		cost: cost > 0 ? cost : null,
-		steps,
 	};
 }
 

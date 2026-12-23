@@ -1,17 +1,14 @@
-// The AI allowance as a file or an address tells it: the newest word about each sign-in's fullest window, and what can't
+// The AI allowance as a file tells it: the newest word about each sign-in's fullest window, and what can't
 // be read said as that.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { createServer, type ServerResponse } from "node:http";
-import type { AddressInfo } from "node:net";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, before, describe, it } from "node:test";
-import { BACKGROUND_CONTEXT as context, type EpochMs, type FolderPath } from "@earendil-works/pi-roam/v1";
+import { afterEach, beforeEach, describe, it } from "node:test";
+import { BACKGROUND_CONTEXT as context, type EpochMs } from "@earendil-works/pi-roam/v1";
 import { NodeExecutionEnv } from "@earendil-works/pi-roam/v1/server";
 import { allowanceIn, readAllowance } from "../allowance.ts";
-import { namesAPlace } from "../place-name.ts";
 
 const NOW = Date.parse("2026-12-22T12:00:00Z") as EpochMs;
 const at = (day: number, hour: number) => Date.UTC(2026, 11, day, hour) / 1000;
@@ -79,82 +76,41 @@ describe("what is told", () => {
 	});
 });
 
-describe("the place", () => {
+describe("the file in Pi's folder", () => {
 	let folder: string;
-	before(() => {
-		folder = mkdtempSync(join(tmpdir(), "factory-allowance-"));
-		writeFileSync(join(folder, "usage.json"), TEXT);
-		writeFileSync(join(folder, "long.json"), TEXT + " ".repeat(300_000));
+	beforeEach(() => {
+		folder = mkdtempSync(join(tmpdir(), "status-allowance-"));
+		mkdirSync(join(folder, "allowance"));
 	});
-	after(() => rmSync(folder, { recursive: true, force: true }));
+	afterEach(() => rmSync(folder, { recursive: true, force: true }));
 
-	const read = (from: string) =>
-		readAllowance(
-			{
-				env: new NodeExecutionEnv({ cwd: "/" }),
-				home: folder as FolderPath,
-				fetch: (input, init) => fetch(input, init),
-			},
-			from,
-			NOW,
-			context,
-		);
-	const problem = async (from: string) => (await read(from)).problem;
+	const file = () => join(folder, "allowance", "usage.json");
+	const read = () =>
+		readAllowance({ env: new NodeExecutionEnv({ cwd: "/" }), uploads: join(folder, "uploads") }, NOW, context);
 
-	it("is a file on the machine", async () => {
-		assert.deepEqual(await read(join(folder, "usage.json")), allowanceIn(TEXT, NOW));
-		assert.deepEqual(await read("~/usage.json"), allowanceIn(TEXT, NOW));
-		assert.equal(await problem("~/none.json"), "missing");
-		assert.equal(await problem("~/long.json"), "form");
-		assert.equal(await problem(folder), "away");
+	it("is read, also where a link leads to it", async () => {
+		assert.equal(await read(), null);
+		writeFileSync(join(folder, "elsewhere.json"), TEXT);
+		symlinkSync(join(folder, "elsewhere.json"), file());
+		assert.deepEqual(await read(), allowanceIn(TEXT, NOW));
 	});
 
-	it("may be a link to a file, and nothing that never ends", async () => {
-		symlinkSync(join(folder, "usage.json"), join(folder, "link.json"));
-		assert.deepEqual(await read("~/link.json"), allowanceIn(TEXT, NOW));
-		symlinkSync(join(folder, "long.json"), join(folder, "long-link.json"));
-		assert.equal(await problem("~/long-link.json"), "form");
-		symlinkSync("/dev/zero", join(folder, "zero.json"));
-		assert.equal(await problem("~/zero.json"), "away");
-		execFileSync("mkfifo", [join(folder, "pipe.json")]);
-		assert.equal(await problem("~/pipe.json"), "away");
+	it("says what is wrong with it", async () => {
+		writeFileSync(file(), "<html>");
+		assert.equal((await read())?.problem, "form");
+		writeFileSync(file(), TEXT + " ".repeat(300_000));
+		assert.equal((await read())?.problem, "form");
 	});
 
-	it("is a web address", async () => {
-		const answers: Readonly<Record<string, (response: ServerResponse) => unknown>> = {
-			"/usage": (response) => response.end(TEXT),
-			"/long": (response) => response.end(TEXT + " ".repeat(300_000)),
-			"/elsewhere": (response) => response.writeHead(302, { location: "/usage" }).end(),
-			"/none": (response) => response.writeHead(404).end(),
-			"/broken": (response) => response.writeHead(500).end("a secret in an error"),
-		};
-		const server = createServer((request, response) => answers[request.url ?? ""]?.(response));
-		await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-		const { port } = server.address() as AddressInfo;
-		const from = (path: string) => `http://127.0.0.1:${port}${path}`;
-		try {
-			assert.deepEqual(await read(from("/usage")), allowanceIn(TEXT, NOW));
-			assert.equal(await problem(from("/long")), "form");
-			assert.equal(await problem(from("/elsewhere")), "away");
-			assert.equal(await problem(from("/none")), "missing");
-			assert.deepEqual(await read(from("/broken")), { at: null, problem: "away", logins: [] });
-		} finally {
-			server.closeAllConnections();
-			await new Promise((resolve) => server.close(resolve));
+	it("is nothing that never ends", async () => {
+		for (const make of [
+			() => mkdirSync(file()),
+			() => symlinkSync("/dev/zero", file()),
+			() => execFileSync("mkfifo", [file()]),
+		]) {
+			make();
+			assert.equal((await read())?.problem, "away");
+			rmSync(file(), { recursive: true });
 		}
-		assert.equal(await problem(from("/usage")), "away");
-	});
-
-	it("is named by an address or a full path", () => {
-		for (const text of [
-			"",
-			"https://acme.example/usage",
-			"http://10.0.0.1:80/u.json",
-			"/srv/usage.json",
-			"~/usage.json",
-		])
-			assert.ok(namesAPlace(text), text);
-		for (const text of ["usage.json", "ftp://acme.example/u", "https://", "http://a b", "~", "/", "~ada/usage.json"])
-			assert.ok(!namesAPlace(text), text);
 	});
 });

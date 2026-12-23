@@ -1,13 +1,16 @@
 // The store's lists as others read them: each a named query over one table, found by its factory.
 
-import { and, eq, query } from "@earendil-works/pi-roam/v1";
+import { and, eq, inArray, query } from "@earendil-works/pi-roam/v1";
 import type { FactoryId } from "./contract.ts";
 import { INSTRUCTIONS } from "./instructions.generated.ts";
+import { Items } from "./item-tables.ts";
+import { SETUP, SIGN_IN } from "./question-keys.ts";
 import { boardLine, catalogOf, machineOf, pauseOf, settingsOf, takenStep, timeOrNull, warningsOf } from "./rows.ts";
 import { Scores } from "./score-tables.ts";
 import { SessionSkills } from "./skill-tables.ts";
 import type { Parts } from "./store-parts.ts";
 import * as tables from "./tables.ts";
+import { ofFactory, ofWork, type Work } from "./whose.ts";
 
 type One = { readonly factory: FactoryId };
 
@@ -22,7 +25,7 @@ function settingsReads({ self, rows }: Parts) {
 		kept: self.queries(
 			rows.factories,
 			{ map: (row) => ({ settings: settingsOf(row), catalog: catalogOf(row), pause: pauseOf(row) }) },
-			{ one: ({ factory }: One) => query(tables.Factories).where((row) => eq(row.factory, factory)) },
+			{ one: ({ factory }: One) => query(tables.Factories).where(ofFactory(factory)) },
 		),
 		loops: self.queries(
 			rows.loops,
@@ -35,7 +38,7 @@ function settingsReads({ self, rows }: Parts) {
 					shipped: instruction === "",
 				}),
 			},
-			{ of: ({ factory }: One) => query(tables.Loops).where((row) => eq(row.factory, factory)) },
+			{ of: ({ factory }: One) => query(tables.Loops).where(ofFactory(factory)) },
 		),
 		repositories: self.queries(
 			rows.repositories,
@@ -53,7 +56,7 @@ function settingsReads({ self, rows }: Parts) {
 					picturesOnGitHub: picturesOnGitHub ?? shown === false,
 				}),
 			},
-			{ of: ({ factory }: One) => query(tables.Repositories).where((row) => eq(row.factory, factory)) },
+			{ of: ({ factory }: One) => query(tables.Repositories).where(ofFactory(factory)) },
 		),
 		runs: self.queries(
 			rows.loopRuns,
@@ -68,7 +71,7 @@ function settingsReads({ self, rows }: Parts) {
 					failure,
 				}),
 			},
-			{ of: ({ factory }: One) => query(tables.LoopRuns).where((row) => eq(row.factory, factory)) },
+			{ of: ({ factory }: One) => query(tables.LoopRuns).where(ofFactory(factory)) },
 		),
 	};
 }
@@ -82,7 +85,7 @@ function boardReads({ self, rows }: Parts) {
 			{
 				of: ({ factory }: One) =>
 					query(tables.Tickets)
-						.where((row) => eq(row.factory, factory))
+						.where(ofFactory(factory))
 						.orderBy((row) => row.ticket, "desc"),
 			},
 		),
@@ -91,10 +94,7 @@ function boardReads({ self, rows }: Parts) {
 			{ map: takenStep },
 			{
 				// The key: by age, then by place.
-				of: ({ factory, name, key }: One & { readonly name: string; readonly key: string }) =>
-					query(tables.TakenSteps).where((row) =>
-						and(eq(row.factory, factory), eq(row.name, name), eq(row.key, key)),
-					),
+				of: (work: Work) => query(tables.TakenSteps).where(ofWork(work)),
 			},
 		),
 		given: self.queries(
@@ -102,9 +102,9 @@ function boardReads({ self, rows }: Parts) {
 			{ map: ({ run, task, at, skills }) => ({ run, task, at, skills }) },
 			{
 				// by_work
-				of: ({ factory, name, key }: One & { readonly name: string; readonly key: string }) =>
+				of: (work: Work) =>
 					query(SessionSkills)
-						.where((row) => and(eq(row.factory, factory), eq(row.name, name), eq(row.key, key)))
+						.where(ofWork(work))
 						.orderBy((row) => row.at),
 			},
 		),
@@ -114,8 +114,8 @@ function boardReads({ self, rows }: Parts) {
 			{
 				// by_since
 				of: ({ factory }: One) =>
-					query(tables.Items)
-						.where((row) => eq(row.factory, factory))
+					query(Items)
+						.where(ofFactory(factory))
 						.orderBy((row) => row.since, "desc"),
 			},
 		),
@@ -130,26 +130,39 @@ function boardReads({ self, rows }: Parts) {
 	};
 }
 
+/** The open questions that no piece of work on the Board stands for. */
+const ABOUT_NO_WORK = query(tables.Questions).where((row) =>
+	and(eq(row.answer, ""), inArray(row.key, [SETUP, SIGN_IN])),
+);
+
 /** The figures over all of it. */
 function figureReads({ self, rows }: Parts) {
 	return {
 		scores: self.queries(
 			rows.scores,
 			{ map: (line) => line },
-			{ of: ({ factory }: One) => query(Scores).where((row) => eq(row.factory, factory)) },
+			{ of: ({ factory }: One) => query(Scores).where(ofFactory(factory)) },
 		),
 		works: self.queries(
 			rows.items,
 			{ map: ({ factory, item, waits }) => ({ factory, state: item.state, waits: waits === "" ? null : waits }) },
 			{
-				all: (_all: Record<never, never>) => query(tables.Items),
-				of: ({ factory }: One) => query(tables.Items).where((row) => eq(row.factory, factory)),
+				all: (_all: Record<never, never>) => query(Items),
+				of: ({ factory }: One) => query(Items).where(ofFactory(factory)),
 			},
 		),
 		fails: self.queries(
 			rows.loopRuns,
 			{ map: ({ factory, failure }) => ({ factory, failing: failure !== null }) },
 			{ all: (_all: Record<never, never>) => query(tables.LoopRuns) },
+		),
+		asks: self.queries(
+			rows.questions,
+			{ map: ({ factory }) => ({ factory }) },
+			{
+				all: (_all: Record<never, never>) => ABOUT_NO_WORK,
+				of: ({ factory }: One) => ABOUT_NO_WORK.where(ofFactory(factory)),
+			},
 		),
 	};
 }

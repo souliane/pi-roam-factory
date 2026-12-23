@@ -30,6 +30,7 @@ const skill = (name: string, tree = "t1", over: Partial<SetSkill> = {}): SetSkil
 	name,
 	description: `How ${name} is done here.`,
 	requires: [],
+	paths: [],
 	path: `${name}/SKILL.md`,
 	tree,
 	problem: null,
@@ -47,21 +48,35 @@ const add = (factory: FactoryId, repository: string) =>
 describe("the sets of a factory", () => {
 	it("stay at the commit somebody took, and say what a newer one changes before it is taken", async () => {
 		const factory = await world.factory([], []);
-		world.engine.skillSet = { commit: FIRST, skills: [skill("ac-python"), skill("style"), skill("old")] };
+		world.engine.skillSet = {
+			commit: FIRST,
+			skills: [skill("python"), skill("style", "t1", { paths: ["*.css"] }), skill("old")],
+		};
 		await add(factory, "acme/skills");
 		const [set] = await setsOf(factory, "the set", ([one]) => one?.commit === FIRST && !one.looking);
 		assert.deepEqual(
-			set?.skills.map(({ name, fits }) => [name, fits]),
+			set?.skills.map(({ name, paths }) => [name, paths]),
 			[
-				["ac-python", ["pyproject.toml"]],
-				["style", []],
+				["python", []],
+				["style", ["*.css"]],
 				["old", []],
 			],
 		);
-		world.engine.skillSet = { commit: SECOND, skills: [skill("ac-python"), skill("style", "t2"), skill("new")] };
+		world.engine.skillSet = {
+			commit: SECOND,
+			skills: [skill("python"), skill("style", "t2"), skill("new", "t3", { paths: ["a", "b"] })],
+		};
 		await world.with(factory, (held, ctx) => held.lookAtSkillSet!({ repository: "acme/skills" }, ctx));
 		const [seen] = await setsOf(factory, "the newer one", ([one]) => one?.newer !== null);
-		assert.deepEqual([seen?.commit, seen?.newer], [FIRST, { commit: SECOND, changed: ["style", "new", "old"] }]);
+		assert.equal(seen?.commit, FIRST);
+		assert.deepEqual(seen.newer, {
+			commit: SECOND,
+			changed: ["style", "new", "old"],
+			paths: [
+				{ name: "style", before: ["*.css"], after: [] },
+				{ name: "new", before: [], after: ["a", "b"] },
+			],
+		});
 		await assert.rejects(
 			world.with(factory, (held, ctx) =>
 				held.takeNewerSkills!({ repository: "acme/skills", commit: "c".repeat(40) }, ctx),
@@ -72,7 +87,7 @@ describe("the sets of a factory", () => {
 			held.takeNewerSkills!({ repository: "acme/skills", commit: SECOND }, ctx),
 		);
 		const [taken] = await setsOf(factory, "the taken one", ([one]) => one?.commit === SECOND);
-		assert.deepEqual([taken?.newer, taken?.skills.map(({ name }) => name)], [null, ["ac-python", "style", "new"]]);
+		assert.deepEqual([taken?.newer, taken?.skills.map(({ name }) => name)], [null, ["python", "style", "new"]]);
 	});
 
 	it("come at the commit that a file names, also over one that is there, and then see what is newer", async () => {
@@ -94,6 +109,21 @@ describe("the sets of a factory", () => {
 		await at(SECOND);
 	});
 
+	it("from before a skill could name files are looked at once by themselves, at the commit somebody took", async () => {
+		const factory = await world.factory([], []);
+		world.engine.skillSet = { commit: FIRST, skills: [skill("style", "t1", { paths: ["*.css"] })] };
+		await add(factory, "acme/skills");
+		await setsOf(factory, "the set", ([one]) => one?.commit === FIRST && !one.looking);
+		world.engine.skillSet = { commit: SECOND, skills: [skill("style", "t2")] };
+		const store = await openNodeSqliteDatabase(join(world.server.dataDir, "server", "store.sqlite"));
+		const table = '"souliane.factory.skill-store:souliane.factory.skill-sets"';
+		await store.exec(`UPDATE ${table} SET "skills" = replace("skills", '["*.css"]', 'null')`);
+		await store.close();
+		await world.restart();
+		const [set] = await setsOf(factory, "the look", ([one]) => one?.newer?.commit === SECOND);
+		assert.deepEqual([set?.commit, set?.skills.map(({ paths }) => paths)], [FIRST, [["*.css"]]]);
+	});
+
 	it("are changed only by who may change the settings", async () => {
 		const factory = await world.factory([], []);
 		for (const [role, may] of [
@@ -105,16 +135,8 @@ describe("the sets of a factory", () => {
 			const there = await world.as(async (ctx) => {
 				const held = await world.hold(factory, ctx);
 				await until(held.skillSets!, () => true, within("the sets", ctx));
-				const { addSkillSet, removeSkillSet, orderSkillSets, lookAtSkillSet, takeNewerSkills, changeSkillFits } =
-					held;
-				const methods = [
-					addSkillSet,
-					removeSkillSet,
-					orderSkillSets,
-					lookAtSkillSet,
-					takeNewerSkills,
-					changeSkillFits,
-				];
+				const { addSkillSet, removeSkillSet, orderSkillSets, lookAtSkillSet, takeNewerSkills } = held;
+				const methods = [addSkillSet, removeSkillSet, orderSkillSets, lookAtSkillSet, takeNewerSkills];
 				return methods.map((method) => method !== undefined);
 			}, who);
 			assert.deepEqual(new Set(there), new Set([may]), role);
@@ -162,7 +184,7 @@ describe("the sets of a factory", () => {
 /** A factory with a set that builds two issues, one at a time. */
 async function building(): Promise<FactoryId> {
 	const factory = await world.factory(["Done."]);
-	world.engine.skillSet = { commit: FIRST, skills: [skill("style"), skill("ac-django")] };
+	world.engine.skillSet = { commit: FIRST, skills: [skill("style"), skill("django")] };
 	await add(factory, "acme/skills");
 	await setsOf(factory, "the set", ([one]) => one?.commit === FIRST);
 	await world.with(factory, (held, ctx) => held.changeStep!({ step: "default", skills: ["style" as SkillName] }, ctx));
@@ -224,7 +246,6 @@ describe("a session", () => {
 			folder: `${world.clones}/7`,
 			sets: [{ repository: "acme/skills", commit: FIRST }],
 			always: ["style"],
-			fits: [{ skill: "ac-django", files: ["manage.py"] }],
 		});
 		await world.with(factory, (held, ctx) => held.removeRepository!({ repository: SHOP }, ctx));
 		await world.as(async (ctx) =>
@@ -252,7 +273,7 @@ describe("a session", () => {
 		}));
 		assert.equal(pause, null);
 		world.engine.given = [];
-		await world.with(factory, (held, ctx) => held.changeSkillFits!({ skill: "style" as SkillName, fits: [] }, ctx));
+		await world.with(factory, (held, ctx) => held.lookAtSkillSet!({ repository: "acme/skills" }, ctx));
 		await world.board(factory, "a session", (rows) => rows.some(({ building: at }) => at !== null));
 	});
 

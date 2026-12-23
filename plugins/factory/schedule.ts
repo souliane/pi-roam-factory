@@ -2,7 +2,9 @@
 // name.
 
 import { compareText, type EpochMs, epochPlus, NO_TIME } from "@earendil-works/pi-roam/v1";
+import { pauseAfter } from "../shared/pause-after.ts";
 import type { Loop, Task } from "./engine/shapes.ts";
+import type { ItemLine } from "./item-tables.ts";
 import type { FactoryLine, LoopLine, LoopRunLine, RepositoryLine, SessionLine } from "./tables.ts";
 
 /** How many engine processes may run at once, over all repositories. */
@@ -34,20 +36,20 @@ export function dueLoops(runs: readonly LoopRunLine[], now: EpochMs): Due[] {
 }
 
 /** What is started first: what is nearest to its end. */
-const ORDER: readonly Task[] = ["ship", "review", "code", "check"];
+const ORDER: readonly Task[] = ["ship", "second", "review", "code"];
 
 /** Whether `loop` is one of the shipped ones, which the engine runs. */
 export function isShippedLoop(loop: string): loop is Loop {
-	return loop !== "check" && ORDER.some((task) => task === loop);
+	return loop === "code" || loop === "review" || loop === "ship";
 }
 
-/** The loop a session belongs to: a check before building is a part of Coding. */
+/** The loop a session belongs to: a second look is a part of Reviewing. */
 export function loopOf(task: Task): Loop {
-	return task === "check" ? "code" : task;
+	return task === "second" ? "review" : task;
 }
 
 /** What a waiting session waits for (`ItemLine.waits`). */
-export type WaitsFor = "place" | "off" | "busy" | "setup";
+export type WaitsFor = "place" | "off" | "busy" | "setup" | "hold";
 
 /** The waiting sessions that start now, and what every other one waits for. */
 export type Starts = {
@@ -67,22 +69,24 @@ export type Starts = {
 export type Circumstances = {
 	readonly full: ReadonlyMap<string, string>;
 	readonly held: ReadonlyMap<string, ReadonlySet<string>>;
+	/** By session: what a person said about the turn of its work, where they did. */
+	readonly turns: ReadonlyMap<string, ItemLine["turn"]>;
 	readonly now: EpochMs;
 };
 
 /**
  * The one count of agents at work over all repositories (the engine only keeps the queue of each short).
  *
- * The waiting sessions that find a free place now: repairs first, then reviews, then new work, the oldest first in each. A
+ * The waiting sessions that find a free place now: what a person wants first, then repairs, then reviews, then new work, the oldest first in each. A
  * factory has room while fewer sessions work, over every factory here, than it allows, its machine isn't full (`full`)
- * and it doesn't pause. One of a loop that is off waits until it is on, unless a person ran it by hand.
+ * and it doesn't pause. One on hold waits until that is taken back, and one of a loop that is off waits until it is on, unless a person ran it by hand.
  */
 export function startable(
 	waiting: readonly SessionLine[],
 	working: number,
 	factories: readonly Pick<FactoryLine, "factory" | "agents" | "pausedUntil">[],
 	loops: readonly Pick<LoopLine, "factory" | "loop" | "on">[],
-	{ full, held, now }: Circumstances,
+	{ full, held, turns, now }: Circumstances,
 ): Starts {
 	const limits = new Map(
 		factories.map(({ factory, agents, pausedUntil }) => [factory, pausedUntil > now ? 0 : agents]),
@@ -91,19 +95,34 @@ export function startable(
 	const chosen: SessionLine[] = [];
 	const later: Starts["later"][number][] = [];
 	const waitsFor = (row: SessionLine): WaitsFor | undefined => {
-		if (!row.byHand && !on.has(`${row.factory} ${loopOf(row.task)}`)) return "off";
-		if (held.get(placeKey(row))?.has(row.key) === false) return "setup";
+		const mayNot = whyNotYet(row, on, { held, turns });
+		if (mayNot !== undefined) return mayNot;
 		const isRoom = working + chosen.length < (limits.get(row.factory) ?? 0);
 		if (!isRoom) return "place";
 		return full.has(row.factory) ? "busy" : undefined;
 	};
-	const rank = ({ task }: SessionLine) => ORDER.indexOf(task);
-	for (const row of [...waiting].sort((a, b) => rank(a) - rank(b) || compareText(a.run, b.run))) {
+	for (const row of inOrder(waiting, turns)) {
 		const waits = waitsFor(row);
 		if (waits === undefined) chosen.push(row);
 		else later.push({ row, waits, busy: waits === "busy" ? (full.get(row.factory) ?? "") : "" });
 	}
 	return { now: chosen, later };
+}
+
+/** What keeps a session from starting however much room there is. */
+function whyNotYet(
+	row: SessionLine,
+	on: ReadonlySet<string>,
+	{ held, turns }: Pick<Circumstances, "held" | "turns">,
+): WaitsFor | undefined {
+	if (turns.get(row.run) === "hold") return "hold";
+	if (!row.byHand && !on.has(`${row.factory} ${loopOf(row.task)}`)) return "off";
+	return held.get(placeKey(row))?.has(row.key) === false ? "setup" : undefined;
+}
+
+function inOrder(waiting: readonly SessionLine[], turns: Circumstances["turns"]): readonly SessionLine[] {
+	const rank = ({ run, task }: SessionLine) => (turns.get(run) === "first" ? -1 : ORDER.indexOf(task));
+	return [...waiting].sort((a, b) => rank(a) - rank(b) || compareText(a.run, b.run));
 }
 
 /** How long after its last check a repository with something to put right is checked again. */
@@ -124,8 +143,8 @@ export function wantsAnotherCheck(
 
 /** When a loop runs next after it ended at `now`; `failures` in a row that trying again may help: sooner, then slower. */
 export function nextRun(now: EpochMs, everyMinutes: number, failures: number): EpochMs {
-	const minutes = failures === 0 ? everyMinutes : Math.min(everyMinutes, 2 ** (failures - 1));
-	return epochPlus(now, minutes * MINUTE);
+	const usual = everyMinutes * MINUTE;
+	return epochPlus(now, failures === 0 ? usual : Math.min(usual, pauseAfter(failures)));
 }
 
 /** A repository of a factory, as one text. */

@@ -1,10 +1,11 @@
 // What people change in a factory: its making and its end, its loops, its repositories, its tickets and its settings. Each is
 // one transaction, after which the routine looks at once.
 
-import { type Context, epochNow, eq, type Implementation, invalid, NO_TIME, type Tx } from "@earendil-works/pi-roam/v1";
+import { type Context, epochNow, eq, type Implementation, NO_TIME, type Tx } from "@earendil-works/pi-roam/v1";
 import { type FactoryId, LOOPS, type Settings } from "./contract.ts";
 import type { FactoryStore } from "./own.server.ts";
-import { chosenOf, loopsOn, notListed, refusal, settingsOf } from "./rows.ts";
+import { refused } from "./refused.ts";
+import { chosenOf, loopsOn, settingsOf } from "./rows.ts";
 import { nextRun } from "./schedule.ts";
 import { forgetScores } from "./score-note.ts";
 import { SHIPPED, SHIPPED_MINUTES } from "./shipped.ts";
@@ -35,7 +36,7 @@ async function change<T>(
 	try {
 		return await tx(async (own) => {
 			const row = await own.get(rows.factories, { factory });
-			if (row === undefined) throw invalid("args", "souliane.factory: this factory is gone");
+			if (row === undefined) throw refused("factoryGone");
 			return fn(own, row);
 		}, ctx);
 	} finally {
@@ -142,7 +143,7 @@ export function loopChanges(parts: Parts): Pick<Members, "choosePreset" | "switc
 	const { rows } = parts;
 	const loopThere = async (tx: Tx, factory: FactoryId, loop: string): Promise<LoopLine> => {
 		const line = await tx.get(rows.loops, { factory, loop });
-		if (line === undefined) throw refusal("noLoop");
+		if (line === undefined) throw refused("noLoop");
 		return line;
 	};
 	return {
@@ -170,7 +171,7 @@ export function loopChanges(parts: Parts): Pick<Members, "choosePreset" | "switc
 					const runs = (await rows.loopRunsOf(tx, factory)).filter(
 						(row) => row.loop === loop && (only === undefined || row.name === only),
 					);
-					if (repository !== undefined && runs.length === 0) throw notListed(repository);
+					if (repository !== undefined && runs.length === 0) throw refused("notListed", repository);
 					for (const { name } of runs) tx.update(rows.loopRuns, { factory, name, loop }, { wanted: "hand" });
 					return null;
 				},
@@ -233,7 +234,7 @@ function onListed(
 		factory,
 		async (tx) => {
 			const at = { factory, name: repository.toLowerCase() };
-			if ((await tx.get(parts.rows.repositories, at)) === undefined) throw notListed(repository);
+			if ((await tx.get(parts.rows.repositories, at)) === undefined) throw refused("notListed", repository);
 			act(tx, at);
 			return null;
 		},
@@ -249,13 +250,8 @@ export function repositoryChanges(
 	return {
 		check: ({ factory, repository }, ctx) =>
 			onListed(parts, { factory, repository }, (tx, at) => checkAgain(parts, tx, at), ctx),
-		changeRepository: ({ factory, repository, picturesOnGitHub }, ctx) =>
-			onListed(
-				parts,
-				{ factory, repository },
-				(tx, at) => tx.update(rows.repositories, at, { picturesOnGitHub }),
-				ctx,
-			),
+		changeRepository: ({ factory, repository, ...changed }, ctx) =>
+			onListed(parts, { factory, repository }, (tx, at) => tx.update(rows.repositories, at, changed), ctx),
 		find: ({ factory }, ctx) =>
 			change(
 				parts,
@@ -272,7 +268,7 @@ export function repositoryChanges(
 				factory,
 				async (tx, { found, location }) => {
 					const name = repository.toLowerCase();
-					if ((await tx.get(rows.repositories, { factory, name })) !== undefined) throw refusal("twice");
+					if ((await tx.get(rows.repositories, { factory, name })) !== undefined) throw refused("twice");
 					const own = folderFor(repository, await rows.everyRepository(tx), factory);
 					const shown = found.find((each) => each.repository.toLowerCase() === name)?.public ?? null;
 					const loops = await rows.loopsOf(tx, factory);
@@ -312,7 +308,6 @@ export function ticketChanges(parts: Parts): Pick<Members, "createTicket" | "clo
 						chosen,
 						title: written.title,
 						text: written.text,
-						asItIs: written.asItIs ?? false,
 					});
 					const repositories = chosen.map(({ repository }) => repository);
 					return { ticket, repositories };
@@ -346,7 +341,7 @@ export function ticketChanges(parts: Parts): Pick<Members, "createTicket" | "clo
  * Refused while another factory works on the repository.
  */
 function folderFor(repository: string, listed: readonly RepositoryLine[], factory: FactoryId): string {
-	if (listed.some(({ name }) => name === repository.toLowerCase())) throw refusal("elsewhere");
+	if (listed.some(({ name }) => name === repository.toLowerCase())) throw refused("elsewhere");
 	const [owner = "", short = ""] = repository.split("/");
 	const taken = listed.some((each) => each.factory === factory && each.name.endsWith(`/${short.toLowerCase()}`));
 	return taken ? `${owner}-${short}` : "";

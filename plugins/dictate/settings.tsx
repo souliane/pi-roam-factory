@@ -1,19 +1,13 @@
-// Reading aloud in the person's own settings: whether its button shows, and the voice, its language and its speed, each
-// with a sample to play. While no speech server answers, one line says how to get one, and nothing else shows.
+// Reading aloud in the person's own settings: whether its button shows, the voice, its language and its speed, and a
+// sample of them to play. While no speech server answers, one line says how to get one, and nothing else shows.
 
-import { Dropdown, IconButton, Text } from "@earendil-works/elanor-react";
+import { Text } from "@earendil-works/elanor-react";
 import type { Context } from "@earendil-works/pi-roam/v1";
-import {
-	ErrorLine,
-	SwitchRow,
-	useAction,
-	useHeld,
-	useMessages,
-	usePopup,
-	ValueRow,
-} from "@earendil-works/pi-roam/v1/web";
+import { ActionRow, PickRow, useAction, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { type PreferenceControlProps, usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
 import { type ReactNode, useState } from "react";
+import { OnSwitch } from "../shared/on-switch.tsx";
+import { RowError } from "../shared/row-error.tsx";
 import { DictationService, type Voices } from "./contract.ts";
 import { PlayIcon } from "./icons.tsx";
 import { messages } from "./messages.ts";
@@ -43,31 +37,16 @@ export const LanguageRow = served(Language);
 export const SpeedRow = served(Speed);
 
 /** The first of the rows: without a speech server it says how to get one. */
-export function ShowReadingRow(named: PreferenceControlProps) {
+export function ShowReadingRow({ label, description }: PreferenceControlProps) {
 	const { t } = useMessages(messages);
 	const voices = useVoices();
+	const [shown, setShown] = usePreference(ShowReading);
 	if (voices === undefined) return null;
-	if (voices !== null) return <ShowReadingSwitch {...named} />;
+	if (voices !== null) return <OnSwitch line={description} name={label} on={shown} turn={setShown} />;
 	return (
 		<li>
 			<Text>{t("noServer")}</Text>
 		</li>
-	);
-}
-
-function ShowReadingSwitch({ label, description }: PreferenceControlProps) {
-	const [shown, setShown] = usePreference(ShowReading);
-	const action = useAction();
-	return (
-		<>
-			<SwitchRow
-				checked={shown}
-				description={description}
-				label={label}
-				onChange={(next) => void action.overlap((ctx) => setShown(next, ctx))}
-			/>
-			<Failure text={action.error} />
-		</>
 	);
 }
 
@@ -85,7 +64,7 @@ function Voice({ voices, ...named }: RowProps) {
 	const options = voices.engines.flatMap((engine) =>
 		engine.voices.map(({ id, name }) => ({ value: id, label: `${engine.name}, ${name}` })),
 	);
-	return <Choice {...named} onPick={pick} options={leftTo(t("standard"), options)} value={voice} />;
+	return <Choice {...named} onPick={pick} options={leftTo(t("standard"), options)} value={voice ?? SERVERS} />;
 }
 
 function Language({ voices, ...named }: RowProps) {
@@ -98,103 +77,54 @@ function Language({ voices, ...named }: RowProps) {
 			{...named}
 			onPick={(next, ctx) => setLanguage(next === SERVERS ? null : next, ctx)}
 			options={leftTo(t("standard"), options)}
-			value={language}
+			value={language ?? SERVERS}
 		/>
 	);
 }
 
+/** The speed, and under it, the last of the rows, a sample of all of them. */
 function Speed({ voices: _, ...named }: RowProps) {
 	const { t } = useMessages(messages);
 	const [speed, setSpeed] = usePreference(ReadingSpeed);
+	const sample = useSample();
 	const options = SPEEDS.map((each) => ({ value: String(each), label: t("speedOf", each) }));
 	return (
-		<Choice {...named} onPick={(next, ctx) => setSpeed(Number(next), ctx)} options={options} value={String(speed)} />
+		<>
+			<Choice
+				{...named}
+				onPick={(next, ctx) => setSpeed(Number(next), ctx)}
+				options={options}
+				value={String(speed)}
+			/>
+			<ActionRow disabled={sample.playing} Icon={PlayIcon} label={t("sample")} onChoose={sample.play} />
+			<RowError text={sample.failed ? t("noSample") : undefined} />
+		</>
 	);
 }
 
 type Option = { readonly value: string; readonly label: string };
 
-/** A setting's row: its values, and a sample of how it all sounds now. */
+/** A setting's row: its values, kept at once. */
 function Choice({
-	label,
-	description,
-	value,
-	options,
 	onPick,
+	...row
 }: PreferenceControlProps & {
-	readonly value: string | null;
+	readonly value: string;
 	readonly options: readonly Option[];
 	readonly onPick: (value: string, ctx: Context) => Promise<void>;
 }) {
-	const { t } = useMessages(messages);
-	const popup = usePopup();
 	const action = useAction();
-	const chosen = value ?? SERVERS;
-	// A value that isn't offered (now) still shows.
-	const items = options.some((option) => option.value === chosen)
-		? options
-		: [...options, { value: chosen, label: chosen }];
-	const picker = (
-		<Dropdown.Root<string>
-			items={items}
-			onOpenChange={popup.onOpenChange}
-			onValueChange={(next) => {
-				if (next !== null && next !== chosen) void action.overlap((ctx) => onPick(next, ctx));
-			}}
-			open={popup.open}
-			value={chosen}
-		>
-			<Dropdown.Trigger aria-label={label} variant="ghost">
-				<Dropdown.Value />
-				<Dropdown.Icon />
-			</Dropdown.Trigger>
-			<Dropdown.Portal>
-				<Dropdown.Positioner align="end">
-					<Dropdown.Popup>
-						<Dropdown.List>
-							{items.map((item) => (
-								<Dropdown.Item key={item.value} value={item.value}>
-									<Dropdown.ItemText>{item.label}</Dropdown.ItemText>
-									<Dropdown.ItemIndicator />
-								</Dropdown.Item>
-							))}
-						</Dropdown.List>
-					</Dropdown.Popup>
-				</Dropdown.Positioner>
-			</Dropdown.Portal>
-		</Dropdown.Root>
-	);
-	const sample = useSample();
 	return (
 		<>
-			<ValueRow
-				control={
-					<>
-						{picker}
-						<IconButton
-							aria-label={t("sample", label)}
-							disabled={sample.playing}
-							hierarchy="tertiary"
-							onClick={sample.play}
-							title={t("sample", label)}
-						>
-							<PlayIcon />
-						</IconButton>
-					</>
-				}
-				description={description}
-				label={label}
+			<PickRow
+				{...row}
+				onPick={(next) => void action.overlap((ctx) => onPick(next, ctx))}
+				// A value that isn't offered (now) still shows.
+				placeholder={row.value}
+				presentation="dropdown"
 			/>
-			<Failure text={action.error ?? (sample.failed ? t("noSample") : undefined)} />
+			<RowError text={action.error} />
 		</>
-	);
-}
-
-function Failure({ text }: { readonly text: string | undefined }) {
-	return text === undefined ? null : (
-		<li>
-			<ErrorLine text={text} />
-		</li>
 	);
 }
 

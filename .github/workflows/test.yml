@@ -11,17 +11,21 @@ on:
 permissions:
   contents: read
 
+# A run by hand takes long and has a lane of its own: a push doesn't end it.
 concurrency:
-  group: test-${{ github.ref }}
+  group: test-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && 'by-hand' || 'by-itself' }}
   cancel-in-progress: true
 
 env:
   # Where the change begins that is judged; a scheduled run judges the whole alone.
   BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
 
+# Only this repository, by its name, uses GitHub's machines. A copy, a fork too, runs on a machine of its owner's (the
+# variable RUNNER); without one its runs wait, and cost nothing. The name and not "private": a scheduled run doesn't know.
 jobs:
   quality:
-    runs-on: ubuntu-latest
+    if: ${{ github.event_name != 'schedule' || github.repository == 'souliane/pi-roam-factory' }}
+    runs-on: ${{ github.repository == 'souliane/pi-roam-factory' && 'ubuntu-latest' || vars.RUNNER || 'none' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -41,8 +45,27 @@ jobs:
       - name: Known holes, signatures, nothing newer than a week
         run: npm run packages
 
+  # The pull requests of a copy: not all tests, and its name and its summary say so. The whole run is started by
+  # hand there.
+  quick:
+    if: ${{ github.event_name == 'pull_request' && github.repository != 'souliane/pi-roam-factory' }}
+    runs-on: ${{ github.repository == 'souliane/pi-roam-factory' && 'ubuntu-latest' || vars.RUNNER || 'none' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - run: npm ci --ignore-scripts
+      - run: npm run test:scripts
+      - run: npm run quick -- "$BASE"
+
   tests:
-    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'workflow_dispatch' || github.repository == 'souliane/pi-roam-factory' }}
+    runs-on: ${{ github.repository == 'souliane/pi-roam-factory' && 'ubuntu-latest' || vars.RUNNER || 'none' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -54,12 +77,13 @@ jobs:
           node-version-file: .node-version
       - run: npm ci --ignore-scripts
       - run: npm run coverage
-      - name: The evals' shop begins with green tests
-        run: npm test --prefix evals/shop
+      - name: The tests that need a browser
+        if: ${{ github.repository != 'souliane/pi-roam-factory' }}
+        run: npm run browser
 
   mutation:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.repository == 'souliane/pi-roam-factory' }}
+    runs-on: ${{ github.repository == 'souliane/pi-roam-factory' && 'ubuntu-latest' || vars.RUNNER || 'none' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

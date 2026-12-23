@@ -41,7 +41,7 @@ export type TakenStep = Static<typeof TakenStep>;
 /** The skills one agent was given. */
 export const GivenTo = obj({
 	run: str(),
-	task: oneOf("check", "code", "review", "ship"),
+	task: oneOf("code", "review", "second", "ship"),
 	at: EpochMs,
 	/** In the order it was told them: those it had to read, then those only offered. */
 	skills: arr(obj({ name: str(), set: str(), commit: str(), why: oneOf("always", "fits", "needed", "offered") })),

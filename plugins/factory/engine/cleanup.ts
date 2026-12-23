@@ -15,10 +15,7 @@ type Circumstances = {
 };
 
 /** What it needs of a clone. */
-export type Cleaned = Pick<
-	Clone,
-	"folderOf" | "hasFolderFor" | "removeCheck" | "removeFromGitHub" | "removeReview" | "removeWork"
->;
+export type Cleaned = Pick<Clone, "folderOf" | "hasFolderFor" | "removeFromGitHub" | "removeReview" | "removeWork">;
 
 /** `left`: what is still there afterwards and why, in one sentence; `null`: nothing. Call it again until it is `null`. */
 export type CleanedUp = { readonly left: string | null; readonly failed: boolean };
@@ -46,7 +43,7 @@ async function removeAll(
 	{ keptUntil, isBuiltOn }: Circumstances,
 ): Promise<string | null> {
 	const evenIfUnsaved = keptUntil === null;
-	if (!(await removeWhereItWasRead(clone, item, evenIfUnsaved)))
+	if (item.kind === "pull" && !(await clone.removeReview(item, { evenIfUnsaved })))
 		return `Somebody committed something in the folder of its review. It is kept in the clone until ${keptUntil}.`;
 
 	const { branch } = item;
@@ -59,13 +56,6 @@ async function removeAll(
 		return `The folder ${clone.folderOf(item, "code")} holds work that is not on GitHub. It is kept until ${keptUntil}.`;
 	if (item.state !== "merged" || pull === null || pull.author !== repository.viewer) return null;
 	return removeMergedBranch(clone, { item, branch, pull, isBuiltOn });
-}
-
-/** The folder of its review, or of its check. `false`: somebody committed something there. */
-async function removeWhereItWasRead(clone: Cleaned, item: Item, evenIfUnsaved: boolean): Promise<boolean> {
-	if (item.kind === "pull") return clone.removeReview(item, { evenIfUnsaved });
-	await clone.removeCheck(item);
-	return true;
 }
 
 function isNamedByUs(branch: string): boolean {

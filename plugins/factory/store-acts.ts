@@ -1,10 +1,8 @@
 // What more than one of the store's jobs and methods does to its rows, each inside the caller's transaction.
 
 import {
-	and,
 	epochNow,
 	epochPlus,
-	eq,
 	NO_TIME,
 	NO_WORKSPACE,
 	type SessionId,
@@ -12,12 +10,15 @@ import {
 	uuidv7,
 } from "@earendil-works/pi-roam/v1";
 import { none } from "../shared/none.ts";
+import { pauseAfter } from "../shared/pause-after.ts";
 import type { FactoryId, TicketId } from "./contract.ts";
-import { overIn, placeOf } from "./endings.ts";
+import { overIn } from "./endings.ts";
+import type { ItemLine } from "./item-tables.ts";
 import { newTicketLine } from "./rows.ts";
 import type { At, Parts } from "./store-parts.ts";
-import type { ItemLine, LoopLine, QuestionLine, RepositoryLine, SessionLine, TicketLine } from "./tables.ts";
+import type { LoopLine, QuestionLine, RepositoryLine, SessionLine, TicketLine } from "./tables.ts";
 import { NO_REQUEST } from "./ticks.ts";
+import { ofWork, type Work } from "./whose.ts";
 
 /** No session. */
 export const NONE = none<SessionId>();
@@ -37,15 +38,12 @@ export const NEW_REPOSITORY = {
 	setupRepair: none<TicketId>(),
 };
 
-/** The longest a factory stands still before it looks again, in minutes. */
-const HOLD_MAX = 60;
-
 /**
  * Lets nothing new start in a factory, for `pause`: its model can't be reached, or no session can be made. No try is used
  * up and nobody is asked. A minute the first time (`times` 1), then twice that. Answers until when.
  */
 export function hold({ rows }: Parts, tx: Tx, factory: FactoryId, pause: string, times: number) {
-	const until = epochPlus(epochNow(), Math.min(HOLD_MAX, 2 ** (Math.min(times, 7) - 1)) * 60_000);
+	const until = epochPlus(epochNow(), pauseAfter(times));
 	tx.update(rows.factories, { factory }, { pause, pausedUntil: until });
 	return until;
 }
@@ -58,6 +56,15 @@ export function goOn({ rows }: Parts, tx: Tx, factory: FactoryId): void {
 /** Why everything stands still while the agents' model gives no answer, which its provider explains as `why`. */
 export function unreachable(why: string): string {
 	return `The agents' model can't be reached, or its allowance is used up (${why.slice(0, 300)}).`;
+}
+
+/** Says on a repository what is to be looked at, under a `mark` of its own, or (`undefined`) no longer. */
+export async function sayOn({ rows }: Parts, tx: Tx, { factory, name }: At, mark: string, text: string | undefined) {
+	const row = await tx.get(rows.repositories, { factory, name });
+	if (row === undefined) return;
+	const { [mark]: _before, ...others } = row.warnings;
+	const warnings = text === undefined ? others : { ...others, [mark]: [{ text }] };
+	tx.update(rows.repositories, { factory, name }, { warnings });
 }
 
 /** Has `loop` run in one repository as soon as it can: there is something to tell the engine. */
@@ -81,18 +88,17 @@ export function halt({ rows }: Parts, tx: Tx, row: SessionLine): void {
  * Notes which of a repository's sessions have done their work, as its rows will be: these leave the lists now and are
  * deleted after the days people chose. One whose work began again (an issue opened anew) is kept.
  */
-export async function retire(
+export function retire(
 	{ rows, jobs }: Parts,
 	tx: Tx,
 	sessions: readonly SessionLine[],
 	left: readonly ItemLine[],
-): Promise<void> {
+): void {
 	const over = new Set(overIn(sessions, left).map(({ run }) => run));
 	for (const row of sessions) {
 		const { run, session } = row;
 		if (over.has(run) === (row.over !== NO_TIME)) continue;
-		const at = placeOf(row, await tx.get(rows.factories, { factory: row.factory }));
-		tx.update(rows.sessions, { run }, { ...at, over: over.has(run) ? epochNow() : NO_TIME });
+		tx.update(rows.sessions, { run }, { over: over.has(run) ? epochNow() : NO_TIME });
 		if (over.has(run) && session !== NO_WORKSPACE) tx.start(jobs.archive, { session }, { key: session });
 	}
 }
@@ -115,7 +121,7 @@ export async function takeBack({ rows, jobs }: Parts, tx: Tx, row: QuestionLine)
 }
 
 /** A ticket to write, for the repositories `chosen`. */
-type NewTicketRow = Pick<TicketLine, "factory" | "title" | "text" | "by" | "asItIs"> & {
+type NewTicketRow = Pick<TicketLine, "factory" | "title" | "text" | "by"> & {
 	readonly chosen: readonly Pick<RepositoryLine, "name" | "repository">[];
 };
 
@@ -123,13 +129,13 @@ type NewTicketRow = Pick<TicketLine, "factory" | "title" | "text" | "by" | "asIt
 export async function writeTicket(
 	{ rows }: Parts,
 	tx: Tx,
-	{ factory, title, text, by, chosen, asItIs }: NewTicketRow,
+	{ factory, title, text, by, chosen }: NewTicketRow,
 ): Promise<TicketId> {
 	const now = epochNow();
 	// biome-ignore lint/nursery/noUnsafeTypeAssertion: this makes the ticket's id.
 	const ticket = uuidv7() as TicketId;
 	const repositories = chosen.map(({ repository }) => repository);
-	tx.put(rows.tickets, { factory, ticket, title, text, createdAt: now, by, repositories, asItIs });
+	tx.put(rows.tickets, { factory, ticket, title, text, createdAt: now, by, repositories });
 	const isOn = (await tx.get(rows.loops, { factory, loop: "code" }))?.on;
 	for (const { name, repository } of chosen) {
 		tx.put(rows.items, newTicketLine({ factory, name, repository, ticket, title, now }));
@@ -187,11 +193,12 @@ export function list(
 }
 
 /** Takes a piece of work off the Board, with its history and its pictures. */
-export function forgetItem({ rows, jobs }: Parts, tx: Tx, { factory, name, key }: At & { readonly key: string }): void {
-	tx.delete(rows.items, { factory, name, key });
-	tx.deleteWhere(rows.takenSteps, (row) => and(eq(row.factory, factory), eq(row.name, name), eq(row.key, key)));
-	tx.deleteWhere(rows.sessionSkills, (row) => and(eq(row.factory, factory), eq(row.name, name), eq(row.key, key)));
-	tx.start(jobs.forgetPictures, { factory, name, key }, { key: `${factory} ${name} ${key}` });
+export function forgetItem({ rows, jobs }: Parts, tx: Tx, { factory, name, key }: Work): void {
+	const work = { factory, name, key };
+	tx.delete(rows.items, work);
+	tx.deleteWhere(rows.takenSteps, ofWork(work));
+	tx.deleteWhere(rows.sessionSkills, ofWork(work));
+	tx.start(jobs.forgetPictures, work, { key: `${factory} ${name} ${key}` });
 }
 
 /** Takes a repository off the list, with all that is kept of it. */
@@ -200,7 +207,7 @@ export async function unlist(parts: Parts, tx: Tx, at: At): Promise<void> {
 	for (const row of await rows.questionsAt(tx, at)) await takeBack(parts, tx, row);
 	const sessions = await rows.sessionsAt(tx, at);
 	for (const row of sessions) if (row.status !== "told") halt(parts, tx, row);
-	await retire(parts, tx, sessions.map(haltedRow), []);
+	retire(parts, tx, sessions.map(haltedRow), []);
 	for (const { loop } of await rows.loopsOf(tx, at.factory)) tx.delete(rows.loopRuns, { ...at, loop });
 	for (const { key } of await rows.itemsAt(tx, at)) forgetItem(parts, tx, { ...at, key });
 	tx.delete(rows.repositories, at);

@@ -7,23 +7,20 @@ import {
 	type PiRoamPrincipal,
 	SelectionList,
 	sleep,
-	until,
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { Things, workspaceServer } from "@earendil-works/pi-roam/v1/server";
 import { LoopsKind } from "../loops/contract.ts";
+import { eachChange } from "../shared/each-change.ts";
 import { FENCE, isClosed, letDown } from "../shared/fence/close.ts";
 import { startFolder, usable } from "../shared/machine-use.ts";
-import { CodeStore } from "./code-store.server.ts";
 import { type FactoryId, FactoryKind } from "./contract.ts";
-import { CopyStore } from "./copy-store.server.ts";
 import { Factories, FactoryApp } from "./factories.ts";
-import { INSTRUCTIONS } from "./instructions.generated.ts";
-import { noMachine } from "./no-machine.ts";
 import { mustHaveModels } from "./no-session.ts";
 import { FactoryStore } from "./own.server.ts";
 import { FactoryPlace } from "./place.ts";
 import { factoryPlugin } from "./plugin.ts";
+import { refused } from "./refused.ts";
 import { loopsOn } from "./rows.ts";
 
 /** How often it is looked for something new that the places need. */
@@ -43,7 +40,7 @@ export function servePlace(host: FacetHost<PiRoamPrincipal>): void {
 				input.location === undefined
 					? await startFolder(parent, caller, ctx)
 					: await usable(parent, input.location, caller, ctx);
-			if (location === undefined) throw noMachine();
+			if (location === undefined) throw refused("noMachine");
 			if (loopsOn(input.preset ?? "off").length > 0) await mustHaveModels(parent, [input.model ?? null], ctx);
 			return {
 				opensWith: { kind: "app", app: FactoryApp },
@@ -63,7 +60,7 @@ export function servePlace(host: FacetHost<PiRoamPrincipal>): void {
 	});
 }
 
-/** Tells the stores where each factory is, also after a person moved it. */
+/** Tells the store where each factory is, also after a person moved it. */
 async function followFactories(ctx: Ctx<PiRoamPrincipal>): Promise<void> {
 	const pi = await (await ctx.get(Things, {})).pi({}, ctx);
 	const factories = await ctx.get(SelectionList, {
@@ -71,28 +68,20 @@ async function followFactories(ctx: Ctx<PiRoamPrincipal>): Promise<void> {
 		selection: Factories.name,
 		screen: "factory-places",
 	});
-	// Followed all the time: a list nobody follows is another object at each look.
-	const following = await factories.list.watch(ctx);
-	try {
-		while (true) {
-			const now = factories.list.value;
-			for (const { row, parent } of now.rows) await placed(row, parent, ctx);
-			if (now.moreAfter) await factories.more(ctx);
-			await until(factories.list, (next) => next !== now, ctx);
-		}
-	} finally {
-		await following.stop();
-	}
+	await eachChange(
+		factories.list,
+		async ({ rows, moreAfter }) => {
+			for (const { row, parent } of rows) await placed(row, parent, ctx);
+			if (moreAfter) await factories.more(ctx);
+		},
+		ctx,
+	);
 }
 
 async function placed(row: string, workspace: WorkspaceId, ctx: Ctx<PiRoamPrincipal>): Promise<void> {
 	// biome-ignore lint/nursery/noUnsafeTypeAssertion: the Selection lists factories only.
 	const at = { factory: row as FactoryId, workspace };
 	await (await ctx.get(FactoryStore, {})).placed(at, ctx);
-	await (await ctx.get(CopyStore, {})).placed(at, ctx);
-	const code = await ctx.get(CodeStore, {});
-	await code.placed(at, ctx);
-	await code.shippedNow({ factory: at.factory, texts: INSTRUCTIONS }, ctx);
 }
 
 /** What a person adds further up later, such as a model, has to be let down before a closed place has it. */

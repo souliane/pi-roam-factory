@@ -5,7 +5,6 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, it } from "node:test";
-import { fileURLToPath } from "node:url";
 import type { Host } from "@earendil-works/chord";
 import {
 	type Ctx,
@@ -32,13 +31,12 @@ import {
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
 import type { ConversationView } from "@earendil-works/pi-roam/v1/web";
+import { REPOSITORY } from "../../shared/test/repository.ts";
 import { DictationService } from "../contract.ts";
 import { Reading, type ReadingProblem } from "../reading.ts";
 import { Voice } from "../voice.ts";
 import { Audio } from "./fakes.ts";
 import { fakeSpeech, restoreEnv, setEnv, signedIn } from "./server-kit.ts";
-
-const ROOT = fileURLToPath(new URL("../", import.meta.url));
 
 let t: TestServer;
 let folder: string;
@@ -50,7 +48,7 @@ before(async () => {
 	folder = await mkdtemp(join(tmpdir(), "reading-session-"));
 	speech = await fakeSpeech("token");
 	await setEnv(folder, speech.env);
-	t = await testServer({ plugins: [ROOT, TEST_MODEL_PROVIDER] }, context);
+	t = await testServer({ plugins: [REPOSITORY, TEST_MODEL_PROVIDER] }, context);
 	const boss = await owner(t, context);
 	const home = await t.host.root(async (ctx) => (await ctx.get(Things, {})).pi({}, ctx), context);
 	const script = [

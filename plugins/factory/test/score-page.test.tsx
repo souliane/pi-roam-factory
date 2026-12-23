@@ -35,24 +35,10 @@ describe("the score card", () => {
 	it("shows both months of each figure to a reader, and leads back to the Board", async (t) => {
 		on = await open(SCORE, { address: ADDRESS, ticks: VIEWER });
 		await on.page.screen.findByRole("heading", { name: "Score" });
-		await on.page.screen.findByText("Merged lately");
+		await on.page.screen.findByText("Cost of each");
 		t.assert.snapshot([...document.querySelectorAll("[data-factory-figure]")].map(lines));
 		await on.page.user.click(on.page.screen.getByRole("button", { name: "Back to the Board" }));
 		await waitFor(() => assert.ok(part("view", "board") !== null));
-	});
-
-	it("shows what happened on the way of each merged piece, or that nobody knows", async (t) => {
-		on = await open(SCORE, { address: ADDRESS });
-		await on.page.screen.findByText("Merged lately");
-		t.assert.snapshot([...document.querySelectorAll("[data-factory-piece]")].map(lines));
-		const link = on.page.screen.getByRole("link", { name: "Show the delivery date" });
-		assert.equal(link.getAttribute("href"), "https://github.com/acme/shop/pull/48");
-		assert.ok(on.page.screen.queryByRole("link", { name: "Round prices" }) === null);
-	});
-
-	it("says so while nothing was merged", async () => {
-		on = await open({ ...SCORE, pieces: [] }, { address: ADDRESS });
-		await on.page.screen.findByText("Nothing was merged since the factory counts.");
 	});
 
 	it("is reached from the settings", async () => {

@@ -1,0 +1,46 @@
+#!/bin/sh
+# Installs the packages this folder needs, for a session of Factory: docs/your-repository.md says when it runs. A second
+# run finds them there. One installs at a time, however many folders there are. Outside the folder it writes only git's hooks
+# of the clone, where they are missing or old, and only as the default branch has them.
+set -eu
+cd "$(dirname "$0")/.."
+want=$(cat .node-version)
+
+# The oldest of two versions is the wanted one: the other is as new or newer.
+new_enough() {
+	[ -x "$1/node" ] && [ "$(printf '%s\n%s\n' "$want" "$("$1/node" -p process.versions.node)" | sort -V | head -n 1)" = "$want" ]
+}
+
+bin=
+for each in "$(dirname "$(command -v node || echo /none/node)")" \
+	"${NVM_DIR:-$HOME/.nvm}/versions/node/v$want/bin" \
+	"${XDG_DATA_HOME:-$HOME/.local/share}/fnm/node-versions/v$want/installation/bin" \
+	"${XDG_DATA_HOME:-$HOME/.local/share}/mise/installs/node/$want/bin"; do
+	if new_enough "$each"; then
+		bin=$each
+		break
+	fi
+done
+if [ -z "$bin" ]; then
+	echo "Node $want or newer is needed here, on the PATH or installed with nvm, fnm or mise." >&2
+	exit 1
+fi
+PATH=$bin:$PATH
+export PATH
+[ -z "${FACTORY_ENV:-}" ] || echo "PATH=$PATH" >> "$FACTORY_ENV"
+
+installed="$(git hash-object package-lock.json) $(node -v)"
+if [ "$(cat node_modules/.installed-for 2> /dev/null || true)" = "$installed" ]; then
+	echo "The packages are there already."
+	npm run --silent hooks:install -- --if-merged
+	exit 0
+fi
+# Its turn: the folder that all worktrees of this clone share is only held, not written to. A Mac has no flock.
+if command -v flock > /dev/null; then
+	exec 9< "$(git rev-parse --git-common-dir)"
+	flock -w 900 9 || echo "Another one has been installing for 15 minutes: not waiting any longer."
+fi
+nice -n 19 npm ci --ignore-scripts --prefer-offline --no-audit --no-fund
+echo "$installed" > node_modules/.installed-for
+echo "The packages are installed."
+npm run --silent hooks:install -- --if-merged

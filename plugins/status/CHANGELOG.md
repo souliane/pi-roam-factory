@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.3]
+
+### Changed
+
+- The AI allowance shows as soon as `allowance/usage.json` is in Pi's folder, with nothing to set. A place you named
+  before is no longer read: write or copy what it says into that file.
+
 ## [0.0.2]
 
 Nothing changed here: all plugins of this repository carry the same number.

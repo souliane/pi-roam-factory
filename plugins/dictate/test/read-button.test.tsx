@@ -1,5 +1,6 @@
 // The reading button beside the microphone, on the real composer with the plugin's own page facet, in a session whose
 // agent the test writes for: its states, what is read and what never is, and what silences it.
+import "../../shared/test/red-page.ts";
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { allow, constant, BACKGROUND_CONTEXT as context, type JsonValue } from "@earendil-works/pi-roam/v1";

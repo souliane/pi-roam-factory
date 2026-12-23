@@ -204,6 +204,16 @@ export async function readChangedFiles(
 	}));
 }
 
+/** The files of the newest commit on the default branch; `null`: more than GitHub lists at once. */
+export async function readFileNames(
+	run: RunProgram,
+	{ name, newest }: Pick<Repository, "name" | "newest">,
+): Promise<readonly string[] | null> {
+	if (newest.head === "") return [];
+	const tree = await askRest(run, `repos/${name}/git/trees/${newest.head}?recursive=1`);
+	return tree.at("truncated").flag ? null : tree.at("tree").list.map((entry) => entry.at("path").text);
+}
+
 /** The places GitHub takes a review comment on, as "file:line": the lines of the new file that the change shows. */
 export async function readChangedLines(
 	run: RunProgram,

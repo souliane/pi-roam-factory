@@ -24,8 +24,8 @@ again to switch reading off. It is off until your first tap, and your choice is 
   conversation. The rest of that answer isn't read; the next one is.
 - **One page reads:** the one whose message box you used last. A page you open anew waits for a first press in its message
   box, as browsers let a page sound only after one; the button says so.
-- **Settings:** Your settings, Preferences, Reading aloud: the voice, its language and its speed, each with a sample to
-  play. The voice reads in the language chosen there; it doesn't follow the answer's. Pocket TTS voices know one speed.
+- **Settings:** Your settings, Preferences, Reading aloud: the voice, its language and its speed, and a sample of them
+  to play. The voice reads in the language chosen there; it doesn't follow the answer's. Pocket TTS voices know one speed.
 - **Never want it?** Switch off "Reading button" there: the button goes, and nothing is read.
 
 When the speech server goes while you use it, a sentence beside the button says so. Writing goes on as always, and the next
@@ -72,7 +72,7 @@ waiting, and reading goes on. `npm run test:page` runs against the real composer
 
 ## Develop
 
-How this repository's Pi Roam plugins are laid out, built and tested: [`docs/plugins.md`](../../docs/plugins.md).
+The set-up and the commands: [`CONTRIBUTING.md`](../../CONTRIBUTING.md).
 
 `npm test` runs on a stand-in speech server. The cases that speak and transcribe for real run where one answers and are
 skipped elsewhere. `test/browser.test.ts` runs in a real Chromium with `PI_ROAM_BROWSER_TESTS=1` and `CHROMIUM_BIN`.

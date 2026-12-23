@@ -3,7 +3,6 @@
 
 import { Link } from "@earendil-works/elanor-react";
 import { useMessages } from "@earendil-works/pi-roam/v1/web";
-import type { Change } from "./code-change.ts";
 import { messages } from "./messages.ts";
 
 type Move = { readonly repository: string; readonly from: string | null; readonly to: string | null };
@@ -18,9 +17,4 @@ export function SkillSetLink({ repository, from, to }: Move) {
 			{t(isMove ? "skillSetCompare" : "skillSetSee")}
 		</Link>
 	);
-}
-
-/** The same for a change of a set, wherever a person is asked about it; nothing for any other change. */
-export function ChangeLink({ change }: { readonly change: Change }) {
-	return change.kind === "skill-set" ? <SkillSetLink {...change} /> : null;
 }

@@ -8,7 +8,6 @@ import { lengthInWords } from "../shared/when.ts";
 import type { MayConfigure } from "./access.ts";
 import type { Settings } from "./contract.ts";
 import { HandOverRow } from "./hand-over-row.tsx";
-import type { Shipped } from "./loop-settings.tsx";
 import { messages } from "./messages.ts";
 import { PrivateWordsRow } from "./private-words.tsx";
 
@@ -21,11 +20,10 @@ const LABEL_MAX = 50;
 
 type Props = {
 	readonly settings: Settings;
-	readonly shipped: Shipped;
 	readonly may: MayConfigure | undefined;
 };
 
-export function GeneralRows({ settings, shipped, may, workspace }: Props & { readonly workspace: WorkspaceId }) {
+export function GeneralRows({ settings, may, workspace }: Props & { readonly workspace: WorkspaceId }) {
 	const { t } = useMessages(messages);
 	const action = useAction(may);
 	const pick = (agents: number) =>
@@ -35,30 +33,25 @@ export function GeneralRows({ settings, shipped, may, workspace }: Props & { rea
 			<RowList>
 				<PickRow
 					data={{ "data-factory-agents": "" }}
-					description={shipped("settings.agents", t("agentsLine"))}
+					description={t("agentsLine")}
 					label={t("agents")}
 					onPick={may === undefined ? undefined : (agents) => void pick(Number(agents))}
 					options={AGENTS}
 					value={String(settings.agents)}
 				/>
-				<LabelRow may={may} settings={settings} shipped={shipped} />
-				<KeepRow may={may} settings={settings} shipped={shipped} />
-				<HandOverRow
-					line={shipped("settings.chatsHandOver", t("chatsHandOverLine"))}
-					may={may}
-					on={settings.chatsHandOver}
-					workspace={workspace}
-				/>
-				<PrivateWordsRow may={may} note={shipped("settings.privateWords", "")} words={settings.privateWords} />
+				<LabelRow may={may} settings={settings} />
+				<KeepRow may={may} settings={settings} />
+				<HandOverRow line={t("chatsHandOverLine")} may={may} on={settings.chatsHandOver} workspace={workspace} />
+				<PrivateWordsRow may={may} words={settings.privateWords} />
 			</RowList>
 			<ErrorLine text={action.error} />
 		</>
 	);
 }
 
-function LabelRow({ settings: { label }, shipped, may }: Props) {
+function LabelRow({ settings: { label }, may }: Props) {
 	const { t } = useMessages(messages);
-	const line = shipped("settings.label", t("labelLine"));
+	const line = t("labelLine");
 	if (may === undefined) return <ValueRow description={line} label={t("label")} value={label} />;
 	return (
 		<SavedField
@@ -72,7 +65,7 @@ function LabelRow({ settings: { label }, shipped, may }: Props) {
 	);
 }
 
-function KeepRow({ settings: { keepDays }, shipped, may }: Props) {
+function KeepRow({ settings: { keepDays }, may }: Props) {
 	const { t, locale } = useMessages(messages);
 	const action = useAction(may);
 	const pick = (days: number) =>
@@ -81,7 +74,7 @@ function KeepRow({ settings: { keepDays }, shipped, may }: Props) {
 	return (
 		<PickRow
 			data={{ "data-factory-keep": "" }}
-			description={shipped("settings.keepDays", t("keepDaysLine"))}
+			description={t("keepDaysLine")}
 			label={t("keepDays")}
 			onPick={may === undefined ? undefined : (days) => void pick(Number(days))}
 			options={offered.map((days) => ({

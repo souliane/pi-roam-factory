@@ -37,11 +37,8 @@ const HEAD = `#!/bin/sh
 # The factory writes this file for the folders of its sessions.
 `;
 
-/**
- * For a session that only reads: a check or a review. The files of a review are the change itself, so no hook out of them
- * may run: an outsider could have written it.
- */
-const NO_PUSH = `echo 'The factory refuses this push: this session only reads and pushes nothing.' >&2
+/** The files of a review are the change itself, so no hook out of them may run: an outsider could have written it. */
+const NO_PUSH = `echo 'The factory refuses this push: the session of a review pushes nothing.' >&2
 exit 1
 `;
 

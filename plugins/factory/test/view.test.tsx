@@ -6,7 +6,6 @@ import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import { ids } from "@earendil-works/pi-roam/v1/testing";
 import { waitFor, within } from "@testing-library/dom";
 import { loop as ownLoop } from "../../loops/test/sample.ts";
-import { codeOut } from "../code-stored.ts";
 import { STATES } from "../engine/shapes.ts";
 import { messages } from "../messages.ts";
 import { controls, part, type Shown, type State, shown, state, VIEWER } from "./page-kit.tsx";
@@ -100,14 +99,6 @@ describe("what stands in the way", () => {
 		assert.match(link.href, /settings/);
 	});
 
-	it("settings from before, with the way to them, for who may take them over", async () => {
-		const before = { code: codeOut({ settings: { agents: 5 }, loops: {} }), at: ago(3) };
-		const { page } = await open(state({ before }));
-		await page.screen.findByText(/Settings from before are here/);
-		const link = (await page.screen.findByRole("link", { name: "Open the settings" })) as HTMLAnchorElement;
-		assert.match(link.href, /settings/);
-	});
-
 	it("no repository yet", async () => {
 		const { page } = await open(state({ repositories: [], runs: [] }));
 		await page.screen.findByText(/No repository is on the list yet/);
@@ -120,7 +111,7 @@ describe("what stands in the way", () => {
 		await page.screen.findByText(
 			"acme/shop: Nobody is signed in to GitHub on this machine. Fix this, then press Check again.",
 		);
-		await press("Check again");
+		await press(/^acme\/shop.*Check again|Check again.*acme\/shop/);
 		await waitFor(() => assert.deepEqual(sent(), [["checkRepository", { repository: "acme/shop" }]]));
 	});
 
@@ -355,7 +346,7 @@ describe("the Board", () => {
 		const own = { ticket: TICKET, kind: "ticket" } as const;
 		const board = [
 			item(1, "building", { ...own, key: "ticket:t1", repository: "acme/shop", number: null, url: null }),
-			item(7, "asked-to-merge", { ...own, key: "ticket:t1", repository: "acme/search", request: REQUEST }),
+			item(7, "stuck", { ...own, key: "ticket:t1", repository: "acme/search", request: REQUEST }),
 			item(3, "merged", { ...own, key: "ticket:t1", repository: "acme/emails" }),
 		];
 		const { page, sent } = await open(state({ board, tickets: [ticket()] }));
@@ -406,18 +397,6 @@ describe("a new ticket", () => {
 		await press("Start");
 		await waitFor(() =>
 			assert.deepEqual(sent(), [["createTicket", { title: "A", text: "B", repositories: ["acme/stock"] }]]),
-		);
-	});
-
-	it("may be built as it is, where tickets are looked at first", async () => {
-		const { page, sent } = await open(state({ settings: { ...SETTINGS, check: true } }));
-		await write("A", "B");
-		await page.user.click(page.screen.getByText("Build it as it is, without a look at it first"));
-		await press("Start");
-		await waitFor(() =>
-			assert.deepEqual(sent(), [
-				["createTicket", { title: "A", text: "B", repositories: ["acme/shop"], asItIs: true }],
-			]),
 		);
 	});
 

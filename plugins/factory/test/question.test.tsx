@@ -58,7 +58,12 @@ function question(over: Partial<RequestView> = {}): RequestView {
 }
 
 /** Opens the question of a line on the Board; what was answered goes to `answers`. */
-async function asked(view: RequestView, answers: unknown[] = [], sessions = [SESSION]): Promise<Shown> {
+async function asked(
+	view: RequestView,
+	answers: unknown[] = [],
+	sessions = [SESSION],
+	outdated = false,
+): Promise<Shown> {
 	const revision = standInValue("1");
 	const serve: StandIn = {
 		serve: (host) => {
@@ -87,7 +92,10 @@ async function asked(view: RequestView, answers: unknown[] = [], sessions = [SES
 			);
 		},
 	};
-	on = await shown(state({ board: [item(12, "asked-to-merge", { request: REQUEST })] }), { serve: [serve], sessions });
+	on = await shown(state({ board: [item(12, "asked-to-merge", { request: REQUEST, outdated })] }), {
+		serve: [serve],
+		sessions,
+	});
 	const { page } = on;
 	await page.user.click(await page.screen.findByRole("button", { name: "Answer: acme/shop #12" }));
 	await page.screen.findByText(TEXT);
@@ -95,22 +103,6 @@ async function asked(view: RequestView, answers: unknown[] = [], sessions = [SES
 }
 
 describe("a question", () => {
-	it("about a wish takes the person's own words, too; any other one doesn't", async () => {
-		const answers: unknown[] = [];
-		const input = { ...(question().input as object), card: "check", choices: ["Do it as written"] } as never;
-		const { page } = await asked(question({ input }), answers);
-		const send = await page.screen.findByRole("button", { name: "Build it like this" });
-		assert.equal((send as HTMLButtonElement).disabled, true);
-		await page.user.type(page.screen.getByRole("textbox"), " Only for vouchers over 50 euros. ");
-		await page.user.click(send);
-		await waitFor(() => assert.deepEqual(answers, [{ choice: "Only for vouchers over 50 euros." }]));
-		await page.close(context);
-
-		on = undefined;
-		const other = await asked(question());
-		assert.ok(other.page.screen.queryByRole("textbox") === null);
-	});
-
 	it("opens from its line with its link, and sends the choice pressed", async () => {
 		const answers: unknown[] = [];
 		const { page } = await asked(question(), answers);
@@ -152,6 +144,21 @@ describe("a question", () => {
 		const change = await page.screen.findByRole("link", { name: "See the change" });
 		assert.match(change.getAttribute("href")!, new RegExp(`${SESSION}.*pi\\.vcs\\.changes`));
 	});
+
+	for (const [when, outdated, outcome, says] of [
+		["while it is open", true, null, 1],
+		["not while the text is the same", false, null, 0],
+		["not once it is over", true, { request: REQUEST, at: ids.epochMs(3), kind: "closed", why: "withdrawn" }, 0],
+	] as const)
+		it(`says that a stranger's text has changed since: ${when}`, async () => {
+			const own = question().input as Static<typeof FactoryQuestion.input>;
+			const input = { ...own, card: "outsider", factory: THING } as const;
+			const { page } = await asked(question({ input, outcome }), [], [SESSION], outdated);
+			await page.screen.findByRole("link", { name: "The pull request" });
+			await waitFor(() =>
+				assert.equal(page.screen.queryAllByText(/^Its author changed this after you were asked/).length, says),
+			);
+		});
 
 	it("leads to no session that is gone", async () => {
 		const input = question().input as Static<typeof FactoryQuestion.input>;

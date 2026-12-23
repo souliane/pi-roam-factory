@@ -10,7 +10,7 @@ import { createHost, type Host, webSocketLink } from "@earendil-works/chord";
 import { BACKGROUND_CONTEXT as context, type PiRoamPrincipal } from "@earendil-works/pi-roam/v1";
 import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
 import type { PagePerson, TestServer } from "@earendil-works/pi-roam/v1/testing";
-import { objectIn } from "../json.ts";
+import { objectIn } from "../../shared/json.ts";
 
 export type Message = {
 	readonly type: string;

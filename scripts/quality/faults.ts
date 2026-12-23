@@ -14,6 +14,8 @@ function counted(program: string, said: string): number {
 			return said.match(/error TS\d+/g)?.length ?? 1;
 		case "node":
 			return sum(said, /^Found (\d+) errors\./gm) || (said.match(/^TypeScript doesn't look at /gm)?.length ?? 1);
+		case "biome":
+			return sum(said, /^Found (\d+) (?:error|warning)s?\./gm);
 		case "knip":
 			return sum(said, /^[A-Z].* \((\d+)\)$/gm);
 		case "depcruise":

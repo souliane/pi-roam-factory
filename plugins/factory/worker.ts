@@ -1,7 +1,17 @@
 // The plugin on a session's worker: the report tools, each only while its thing is held, which is only in a session
 // the factory started for that; and the tool that writes a ticket, for a person who tells their agent to.
 
-import { agentTool, arr, defineFacet, forbidden, obj, type Reference, Workspace } from "@earendil-works/pi-roam/v1";
+import {
+	agentTool,
+	arr,
+	type Context,
+	defineFacet,
+	forbidden,
+	obj,
+	type Reference,
+	type Schema,
+	Workspace,
+} from "@earendil-works/pi-roam/v1";
 import { chord } from "@earendil-works/pi-roam/v1/worker";
 import {
 	answered,
@@ -16,14 +26,14 @@ import { FactoryId, FactoryKind, NEW_TICKET, RepositoryName, TicketId } from "./
 import { closeChats } from "./hand-over-worker.ts";
 import { namesHook } from "./names-hook.ts";
 import {
-	CheckKind,
-	CheckReport,
 	CodeKind,
 	NothingToDo,
 	PullRequest,
 	RepairReport,
 	ReviewKind,
 	ReviewReport,
+	SecondReport,
+	SecondReviewKind,
 	ShipKind,
 	StrangersReport,
 } from "./reports.ts";
@@ -31,9 +41,9 @@ import { mentionStatus, statusTool } from "./status-tool.ts";
 import { LOOK_LIMITS, Look, Seen, StrangerReviewKind } from "./stranger-review.ts";
 
 const REPORT = agentTool(ReviewKind.name, "report");
+const SECOND = agentTool(SecondReviewKind.name, "report");
 const LOOK = agentTool(StrangerReviewKind.name, "look");
 const STRANGER_REPORT = agentTool(StrangerReviewKind.name, "report");
-const CHECKED = agentTool(CheckKind.name, "report");
 const PULL_REQUEST = agentTool(CodeKind.name, "pull-request");
 const NOTHING_TO_DO = agentTool(CodeKind.name, "nothing-to-do");
 const ANSWERS = agentTool(ShipKind.name, "answers");
@@ -49,6 +59,15 @@ export default defineFacet((host, self) => {
 			tools: [reportTool(REPORT, ReviewReport, held.ref)],
 		};
 	});
+	thingHarness(self, SecondReviewKind, (things) => {
+		const held = things.at(-1);
+		if (held === undefined) return {};
+		return {
+			hooks: [namesHook(() => held.ref.names?.value ?? {}), onlyTools(SECOND)],
+			description: "Hands in the verdict of the second look this session was started for.",
+			tools: [secondTool(held.ref)],
+		};
+	});
 	thingHarness(self, StrangerReviewKind, (things) => {
 		const held = things.at(-1);
 		if (held === undefined) return {};
@@ -56,15 +75,6 @@ export default defineFacet((host, self) => {
 			hooks: [onlyThese(LOOK, STRANGER_REPORT)],
 			description: "Shows the change this session was started to review, and hands in the verdict.",
 			tools: [reportTool(STRANGER_REPORT, StrangersReport, held.ref), lookTool(held.ref)],
-		};
-	});
-	thingHarness(self, CheckKind, (things) => {
-		const held = things.at(-1);
-		if (held === undefined) return {};
-		return {
-			hooks: [namesHook(() => held.ref.names?.value ?? {}), onlyTools(CHECKED)],
-			description: "Hands in what the look before building found, which this session was started for.",
-			tools: [checkedTool(held.ref)],
 		};
 	});
 	thingHarness(self, CodeKind, (things) => {
@@ -93,21 +103,21 @@ export default defineFacet((host, self) => {
 	});
 });
 
-/** Hands in what a check before building found. */
-function checkedTool(ref: Partial<Pick<Reference<typeof CheckKind.contract>, "handIn">>) {
+/** A tool whose arguments are handed in as they are. */
+function handInTool<Report extends object>(
+	name: string,
+	description: string,
+	parameters: Schema<Report>,
+	handIn: ((report: Report, ctx: Context) => Promise<null>) | undefined,
+) {
 	return defineTool({
-		name: CHECKED,
-		description:
-			"Hands in what you found out about the wish you were given. Call it once, as your last step; a second call " +
-			"replaces the first. `verdict` is `go` unless you can show a reason for another. `differently` needs " +
-			"`instead`: the better way. `context`: what the builder should know and where it stands, at most ten lines. " +
-			"`could_not_read`: what you wanted to read and couldn't. The builder gets it, and with any verdict but `go` a " +
-			"person; nothing of it is posted.",
-		parameters: CheckReport,
+		name,
+		description,
+		parameters,
 		structuredOutputSchema: obj({}),
 		direct: true,
-		execute: async (found, _api, context) => {
-			await granted(ref.handIn)(found, context);
+		execute: async (report, _api, context) => {
+			await granted(handIn)(report, context);
 			return answered({});
 		},
 	});
@@ -115,20 +125,11 @@ function checkedTool(ref: Partial<Pick<Reference<typeof CheckKind.contract>, "ha
 
 /** Hands in a built pull request. */
 function pullRequestTool(ref: Partial<Pick<Reference<typeof CodeKind.contract>, "handIn">>) {
-	return defineTool({
-		name: PULL_REQUEST,
-		description:
-			"Hands in the title and the text of your pull request, once your branch is pushed. The factory opens it: " +
-			"never open it or write on GitHub yourself. The text is public Markdown; `Closes #…` is added for you. " +
-			"Call it as your last step; a second call replaces the first.",
-		parameters: PullRequest,
-		structuredOutputSchema: obj({}),
-		direct: true,
-		execute: async (pull, _api, context) => {
-			await granted(ref.handIn)(pull, context);
-			return answered({});
-		},
-	});
+	const description =
+		"Hands in the title and the text of your pull request, once your branch is pushed. The factory opens it: " +
+		"never open it or write on GitHub yourself. The text is public Markdown; `Closes #…` is added for you. " +
+		"Call it as your last step; a second call replaces the first.";
+	return handInTool(PULL_REQUEST, description, PullRequest, ref.handIn);
 }
 
 /** Says that a repository needs no change. */
@@ -150,21 +151,12 @@ function nothingToDoTool(ref: Partial<Pick<Reference<typeof CodeKind.contract>, 
 
 /** Hands in what a repair answers to the findings. */
 function answersTool(ref: Partial<Pick<Reference<typeof ShipKind.contract>, "handIn">>) {
-	return defineTool({
-		name: ANSWERS,
-		description:
-			"Hands in an answer to each of the facts' `findings` (`thread`: its id) and `remarks` (`thread`: null), " +
-			"once your repair is pushed: fixed, or not changed and why. `description`: the whole new text of the pull " +
-			"request when `body_is_ours` and the old one no longer holds; null: it still holds. The factory posts all of " +
-			"it: never write on GitHub yourself. Call it as your last step; a second call replaces the first.",
-		parameters: RepairReport,
-		structuredOutputSchema: obj({}),
-		direct: true,
-		execute: async (answers, _api, context) => {
-			await granted(ref.handIn)(answers, context);
-			return answered({});
-		},
-	});
+	const description =
+		"Hands in an answer to each of the facts' `findings` (`thread`: its id) and `remarks` (`thread`: null), " +
+		"once your repair is pushed: fixed, or not changed and why. `description`: the whole new text of the pull " +
+		"request when `body_is_ours` and the old one no longer holds; null: it still holds. The factory posts all of " +
+		"it: never write on GitHub yourself. Call it as your last step; a second call replaces the first.";
+	return handInTool(ANSWERS, description, RepairReport, ref.handIn);
 }
 
 /** A member of the session's own thing; a call without it says so instead of ending as a crash. */
@@ -223,6 +215,16 @@ function reportTool(
 			return answered({});
 		},
 	});
+}
+
+/** Hands in what a second look found. */
+function secondTool(ref: Partial<Pick<Reference<typeof SecondReviewKind.contract>, "handIn">>) {
+	const description =
+		"Hands in what you found out about the commit you were given: mistakes with security and money alone. Call it " +
+		"once, as your last step; a second call replaces the first. The factory posts it on GitHub: never post it " +
+		"yourself. `verdict` is `changes` when a finding is `blocking`, else `pass`. A finding that describes a security " +
+		"weakness or exposed data is `private`: say it there only, never in `summary`.";
+	return handInTool(SECOND, description, SecondReport, ref.handIn);
 }
 
 /** Shows a stranger's change. */

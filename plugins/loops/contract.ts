@@ -139,19 +139,15 @@ export type LoopChange = Static<typeof LoopChange>;
 
 const One = { loop: LoopId };
 
-const KeepDays = int({ min: 0, max: 365 });
-
 /** A list of loops, in the place it lives in: their sessions and results go there. A new one is empty. */
 export const LoopsKind = loopsPlugin.thing("loops", {
-	version: 1,
+	version: 2,
 	make: { atLeast: editor, for: "people" },
 	/** `loops`: what it starts with. */
 	input: obj({ loops: opt(arr(NewLoop, { max: 100 })) }),
 	state: {
 		/** The oldest first. */
 		loops: arr(Loop),
-		/** How many days the session of a run is kept after its end before it is deleted for good; 0: not at all. */
-		keepDays: KeepDays,
 	},
 	methods: {
 		switchLoop: method(obj({ ...One, on: bool() })),
@@ -162,10 +158,9 @@ export const LoopsKind = loopsPlugin.thing("loops", {
 		changeLoop: method(obj({ ...One, change: LoopChange })),
 		/** Stops it and forgets it. Its results stay as documents; its sessions go as those of older runs do. */
 		removeLoop: method(obj(One)),
-		keepFor: method(obj({ days: KeepDays })),
 	},
 	ticks: {
-		read: { label: messages.message("tickRead"), gives: ["loops", "keepDays"], atLeast: viewer },
+		read: { label: messages.message("tickRead"), gives: ["loops"], atLeast: viewer },
 		switch: {
 			label: messages.message("tickSwitch"),
 			for: "people",
@@ -175,7 +170,7 @@ export const LoopsKind = loopsPlugin.thing("loops", {
 		configure: {
 			label: messages.message("tickConfigure"),
 			for: "people",
-			gives: ["switch", "addLoop", "changeLoop", "removeLoop", "keepFor"],
+			gives: ["switch", "addLoop", "changeLoop", "removeLoop"],
 			atLeast: editor,
 		},
 	},

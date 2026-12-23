@@ -1,4 +1,4 @@
-// A factory's steps as its holders see them: what is set for each, the default's model and tries being the settings' own,
+// A factory's steps as its holders see them: what is set for each, the default's model being the settings' own,
 // and the change of one.
 
 import type { Ctx, PiRoamPrincipal, Reference } from "@earendil-works/pi-roam/v1";
@@ -9,21 +9,21 @@ import { unset } from "./step-store.ts";
 import { STEPS, type StepChange, type StepSettings } from "./steps.ts";
 
 /** One of each step in their order, from what is set and the factory's settings. */
-export function stepsOf(set: readonly StepSettings[], { model, tries }: Settings): StepSettings[] {
+export function stepsOf(set: readonly StepSettings[], { model }: Settings): StepSettings[] {
 	const defaults =
 		model === null
 			? { model: null, thinking: null }
 			: { model: { provider: model.provider, model: model.model }, thinking: model.thinking };
 	return STEPS.map((step) => {
 		const own = set.find((each) => each.step === step) ?? unset(step);
-		return step === "default" ? { ...own, ...defaults, tries } : own;
+		return step === "default" ? { ...own, ...defaults } : own;
 	});
 }
 
 type At = { readonly factory: FactoryId; readonly settings: Settings };
 type Stores = { readonly factory: Reference<typeof FactoryStore>; readonly steps: Reference<typeof StepStore> };
 
-/** Changes a step: the default's model, effort and tries go into the settings, everything else into the step's own row. */
+/** Changes a step: the default's model and effort go into the settings, everything else into the step's own row. */
 export async function changeStep(
 	{ factory, settings }: At,
 	{ step, ...change }: StepChange,
@@ -41,8 +41,8 @@ async function changeDefault(
 	stores: Stores,
 	ctx: Ctx<PiRoamPrincipal>,
 ): Promise<void> {
-	const { model, thinking, tries, ...own } = change;
-	const changed = { ...modelChange(settings, model, thinking), ...(typeof tries === "number" ? { tries } : {}) };
+	const { model, thinking, ...own } = change;
+	const changed = modelChange(settings, model, thinking);
 	if (Object.keys(changed).length > 0) await stores.factory.change({ factory, change: changed }, ctx);
 	if (Object.keys(own).length > 0) await stores.steps.change({ factory, change: { step: "default", ...own } }, ctx);
 }

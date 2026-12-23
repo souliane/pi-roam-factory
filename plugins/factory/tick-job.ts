@@ -9,21 +9,23 @@ import {
 	type Tx,
 	uuidv7,
 } from "@earendil-works/pi-roam/v1";
-import { CodeStore } from "./code-store.server.ts";
+import { isInReview } from "./contract.ts";
 import type { Loop, TickInput, TickOutput } from "./engine/shapes.ts";
 import { askEngine, cloneOf, engineSettings } from "./engine-call.ts";
 import { type EngineFailure, shownWarning, tickAnswer } from "./engine-kept.ts";
 import { engineRun } from "./engine-run.ts";
 import { repairOver } from "./folder-setup.ts";
+import type { ItemLine } from "./item-tables.ts";
 import { Tick } from "./jobs.ts";
 import { crashed } from "./rows.ts";
 import { isShippedLoop, loopOf, nextRun } from "./schedule.ts";
 import { noteScore } from "./score-note.ts";
-import { printedIn } from "./setup-card.ts";
+import { noteSignIn } from "./sign-in.ts";
 import { forgetItem, halt, haltedRow, NONE, putQuestion, retire, takeBack } from "./store-acts.ts";
 import type { At, Parts } from "./store-parts.ts";
-import type { FactoryLine, ItemLine, LoopLine, LoopRunLine, RepositoryLine, TakenStepLine } from "./tables.ts";
+import type { FactoryLine, LoopLine, LoopRunLine, RepositoryLine, TakenStepLine } from "./tables.ts";
 import { type After, applied, type Before, type Told } from "./ticks.ts";
+import { ticketsFor } from "./to-post.ts";
 
 type Run = JobImplementation<
 	{ factory: At["factory"]; name: string; loop: Loop; byHand: boolean },
@@ -46,8 +48,7 @@ type Ending = {
 export function tickJob(parts: Parts) {
 	const { self, reach, tx } = parts;
 	const run: Run["run"] = async ({ byHand, ...at }, ctx) => {
-		const settingsIn = await (await ctx.get(CodeStore, {})).repositoryOf({ factory: at.factory }, ctx);
-		const told = await tx((own) => toTell(parts, own, at, { byHand, settingsIn }), ctx);
+		const told = await tx((own) => toTell(parts, own, at, byHand), ctx);
 		if (told === undefined) return { kind: "failed", text: "This repository is gone.", retry: false };
 		const { factory, input, ...rest } = told;
 		const said = await askEngine(reach, factory, async (use, go) => JSON.stringify(await use.tick(go, input)), ctx);
@@ -62,6 +63,7 @@ export function tickJob(parts: Parts) {
 		if (repository === undefined || loop === undefined || line === undefined) return;
 		const ending = { at, loop, run: line, repository, byHand, now: epochNow() };
 		const said = outcome.kind === "done" ? outcome.result : crashed(outcome.error);
+		await noteSignIn(parts, own, repository, said);
 		if (said.kind === "failed") return failed(parts, own, ending, said);
 		await answered(parts, own, ending, tickAnswer(said.answer), said.told);
 	};
@@ -73,7 +75,7 @@ async function toTell(
 	{ rows }: Parts,
 	tx: Tx,
 	{ loop, ...at }: At & { readonly loop: Loop },
-	{ byHand, settingsIn }: { readonly byHand: boolean; readonly settingsIn: string | null },
+	byHand: boolean,
 ): Promise<{ factory: FactoryLine; input: TickInput; told: { sessions: string[]; questions: string[] } } | undefined> {
 	const factory = await tx.get(rows.factories, { factory: at.factory });
 	const repository = await tx.get(rows.repositories, at);
@@ -86,9 +88,8 @@ async function toTell(
 	const ended = (await rows.sessionsAt(tx, at)).filter(
 		(each) => loopOf(each.task) === loop && each.status === "ended",
 	);
-	const tickets = (await rows.ticketsOf(tx, at.factory)).filter((each) =>
-		each.repositories.some((other) => other.toLowerCase() === at.name),
-	);
+	const lines = await rows.itemsAt(tx, at);
+	const keysWith = (turn: ItemLine["turn"]) => lines.filter((line) => line.turn === turn).map(({ key }) => key);
 	return {
 		factory,
 		told: { sessions: ended.map(({ run }) => run), questions: answers.map(({ question }) => question) },
@@ -100,16 +101,12 @@ async function toTell(
 			loopIsOn: on.includes(loop) || byHand,
 			loopsOn: byHand && !on.includes(loop) ? [...on, loop] : on,
 			now: new Date(epochNow()).toISOString(),
-			settings: engineSettings(factory, repository, settingsIn),
-			items: (await rows.itemsAt(tx, at)).map(({ item }) => item),
-			tickets: tickets.map(({ ticket, title, text, asItIs }) => ({
-				key: `ticket:${ticket}`,
-				title,
-				text,
-				...(asItIs ? { asItIs } : {}),
-				...(ticket === repository.setupRepair ? { unquotable: printedIn(text) } : {}),
-			})),
-			answers: answers.map(({ key, card, answer }) => ({ key, card, answer })),
+			settings: engineSettings(factory, repository),
+			items: lines.map(({ item }) => item),
+			first: keysWith("first"),
+			onHold: keysWith("hold"),
+			tickets: await ticketsFor(rows, tx, at, repository.setupRepair),
+			answers: answers.flatMap(({ key, card, answer }) => (card === "check" ? [] : [{ key, card, answer }])),
 			runs: ended.map(engineRun),
 		},
 	};
@@ -138,7 +135,7 @@ async function answered(parts: Parts, tx: Tx, ending: Ending, answer: TickOutput
 		sessions: sessions.filter(({ status }) => status !== "told" && status !== "halting"),
 		questions: await rows.questionsAt(tx, at),
 	};
-	const after = applied(before, answer, told, now, uuidv7);
+	const after = applied(before, answer, told, uuidv7);
 	await noteScore(tx, rows.scores, at, { before, after, told, now });
 	// Before the items: they name the cards.
 	for (const row of after.withdrawn) await takeBack(parts, tx, row);
@@ -148,7 +145,7 @@ async function answered(parts: Parts, tx: Tx, ending: Ending, answer: TickOutput
 		if (heard.has(row.run)) return { ...row, status: "told" } as const;
 		return halted.has(row.run) ? haltedRow(row) : row;
 	});
-	await retire(parts, tx, [...later, ...after.starts], after.items);
+	retire(parts, tx, [...later, ...after.starts], after.items);
 	for (const key of after.gone) forgetItem(parts, tx, { ...at, key });
 	for (const item of after.items) tx.put(rows.items, item);
 	await repairOver(parts, tx, at);
@@ -175,7 +172,7 @@ function stepLines(
 	return steps.flatMap(({ key, from, to, when, only, by, note }, order) => {
 		const item = known.get(key);
 		if (item === undefined) return [];
-		const worked = from === "reviewing" ? item.review : item.building;
+		const worked = isInReview(from) ? item.review : item.building;
 		const session = by === "agent" ? worked : NONE;
 		return [{ ...at, key, at: now, order, from, to, when, only, by, note, session }];
 	});

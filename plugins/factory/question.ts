@@ -1,14 +1,14 @@
 // The question the factory asks a person in the Inbox. Data only: every facet imports it.
 
-import { arr, editor, invalid, obj, oneOf, opt, SessionId, type Static, str } from "@earendil-works/pi-roam/v1";
+import { arr, editor, obj, oneOf, opt, SessionId, type Static, str } from "@earendil-works/pi-roam/v1";
 import { FactoryId } from "./contract.ts";
-import { CARD_KINDS } from "./engine/shapes.ts";
 import { messages } from "./messages.ts";
 import { SeenPages } from "./pictures.ts";
 import { factoryPlugin } from "./plugin.ts";
+import { refused } from "./refused.ts";
 
-/** What a question is about. */
-export const Card = oneOf(...CARD_KINDS);
+/** What a question is about. `check`: nothing any more, but such cards are stored. */
+export const Card = oneOf("merge", "outsider", "check", "stuck");
 
 /** What a question is about (see `Card`). */
 export type Card = Static<typeof Card>;
@@ -34,15 +34,10 @@ const QuestionInput = obj({
 	seen: opt(SeenPages),
 });
 
-/** One of the choices; to a doubt about a wish also what the person says instead. */
+/** One of the choices. Version 3 took more, for a card there is no more: its answers are stored. */
 const Answer = obj({ choice: str({ min: 1, max: 2000 }) });
 
-/** Whether a question about `card` takes a person's own words, too. */
-export function takesWords(card: Card): boolean {
-	return card === "check";
-}
-
-/** A question the factory asks in the Inbox: one of `choices`, or own words where it takes them. The first answer settles it. */
+/** A question the factory asks in the Inbox: one of `choices`. The first answer settles it. */
 export const FactoryQuestion = factoryPlugin.request("question", {
 	version: 3,
 	input: QuestionInput,
@@ -61,15 +56,7 @@ export const FactoryQuestion = factoryPlugin.request("question", {
 	title: messages.message("cardTitle"),
 	describe: ({ text }) => text,
 	waiting: "Waiting for an answer",
-	validateAnswer: ({ card, choices }, { choice }) => {
-		const isOwn = takesWords(card) && choice.trim() !== "";
-		if (!isOwn && !choices.includes(choice)) throw notOffered();
+	validateAnswer: ({ choices }, { choice }) => {
+		if (!choices.includes(choice)) throw refused("notOffered");
 	},
 });
-
-/** The refusal of an answer the question did not offer. */
-function notOffered() {
-	return invalid("args", "souliane.factory: answer with one of the offered choices", {
-		message: messages.message("notOffered"),
-	});
-}

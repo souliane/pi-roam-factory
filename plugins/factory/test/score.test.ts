@@ -6,7 +6,9 @@ import { BACKGROUND_CONTEXT as context, until } from "@earendil-works/pi-roam/v1
 import { person, within } from "@earendil-works/pi-roam/v1/testing";
 import type { FactoryId } from "../contract.ts";
 import type { Item } from "../engine/shapes.ts";
+import { FactoryStore } from "../own.server.ts";
 import { type Score, ScoreCard } from "../score.ts";
+import type { Count } from "../score-tables.ts";
 import { issue, nothing, SHOP, start, World } from "./kit.ts";
 
 let world: World;
@@ -28,6 +30,14 @@ function score(factory: FactoryId, what: string, done: (score: Score) => boolean
 		const card = await ctx.get(ScoreCard, { workspace: world.pi, thing: factory });
 		return until(card.score, done, within(what, ctx));
 	});
+}
+
+/** What the store keeps of each piece of work. */
+function stored(factory: FactoryId): Promise<readonly Count[]> {
+	return world.server.host.root(async (ctx) => {
+		const { scores } = await ctx.get(FactoryStore, {});
+		return (await scores.of.page({ factory }, 10, ctx)).items.map(({ count }) => count);
+	}, context);
 }
 
 it("counts a pull request from the first look to the merge, and keeps it when its line is gone", async () => {
@@ -58,11 +68,11 @@ it("counts a pull request from the first look to the merge, and keeps it when it
 	await world.board(factory, "an empty Board", (rows) => rows.length === 0);
 
 	await world.restart();
-	const { now, pieces } = await score(factory, "the merged piece", ({ pieces: listed }) => listed.length === 1);
+	const { now } = await score(factory, "the merged piece", ({ now: { merged } }) => merged === 1);
 	assert.deepEqual([now.merged, now.firstPassed, now.cost], [1, { hits: 1, of: 1 }, null]);
-	const [piece] = pieces;
-	assert.deepEqual([piece!.key, piece!.way?.findings, piece!.way?.tries], [KEY, 0, 0]);
-	assert.deepEqual(piece!.steps, [{ task: "review", model: "faux-1", effort: "off" }]);
+	const [count] = await stored(factory);
+	assert.deepEqual([count!.findings, count!.tries], [0, 0]);
+	assert.deepEqual(count!.models, { review: { model: "faux-1", effort: "off" } });
 });
 
 it("lets nobody see the card who may not see the factory", async () => {
@@ -79,5 +89,5 @@ it("leaves out what was over before anybody counted", async () => {
 	world.says({ answer: { ...nothing, items: [pull("merged", new Date().toISOString())] } });
 	await world.only(factory, "review");
 	await world.ran(factory, "review");
-	assert.deepEqual((await score(factory, "the card", () => true)).pieces, []);
+	assert.equal((await score(factory, "the card", () => true)).now.merged, 0);
 });

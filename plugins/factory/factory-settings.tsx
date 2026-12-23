@@ -16,11 +16,9 @@ import { useLoopsAt } from "../loops/contract.web.ts";
 import { ModelRows } from "../shared/model-rows.tsx";
 import type { MayConfigure } from "./access.ts";
 import { HOW, SCORE } from "./app-links.ts";
-import { Differences, useOriginNote } from "./code-differences.tsx";
+import { Differences } from "./code-differences.tsx";
 import { AsFiles } from "./code-rows.tsx";
-import { AsCode } from "./code-source.tsx";
 import type { FactoryKind, Settings } from "./contract.ts";
-import { FromBefore } from "./from-before.tsx";
 import { GeneralRows } from "./general-rows.tsx";
 import look from "./look.module.css";
 import { LoopTimes } from "./loop-settings.tsx";
@@ -32,17 +30,7 @@ import { StartAppLine } from "./start-app.tsx";
 import { StepList } from "./step-settings.tsx";
 
 /** What the settings read. */
-export const SETTINGS_READ = [
-	"settings",
-	"loops",
-	"repositories",
-	"catalog",
-	"steps",
-	"code",
-	"copy",
-	"skillSets",
-	"skillFits",
-] as const;
+export const SETTINGS_READ = ["settings", "loops", "repositories", "catalog", "steps", "skillSets"] as const;
 
 /** While they load. */
 const NO_LOOPS: LoopsHere = { loops: [] };
@@ -59,33 +47,20 @@ export function FactorySettings({
 	const loaded = useLoopsAt(workspace);
 	const own = loaded ?? NO_LOOPS;
 	const now = { ...held.data, ownLoops: own.loops };
-	const note = useOriginNote(now, held.data.code);
 	const may = readOnly ? undefined : held.can.configure;
 	return (
 		<div className={look.look} data-factory-settings="">
 			<Differences may={may} now={now} own={own} />
-			{may === undefined || loaded === undefined ? null : (
-				<FromBefore may={may} now={now} own={own} workspace={workspace} />
-			)}
 			<PlaceRow location={settings.location} may={may} workspace={workspace} />
 			<ModelRow may={may} model={settings.model} workspace={workspace} />
 			<Repositories catalog={catalog} located={settings.location !== null} may={may} repositories={repositories} />
-			<StepList
-				checks={settings.check}
-				loops={loops}
-				may={may}
-				note={note}
-				sets={skillSets}
-				steps={steps}
-				workspace={workspace}
-			/>
+			<MergeRule may={may} repositories={repositories} rule={settings.merge} />
+			<StepList loops={loops} may={may} steps={steps} tries={settings.tries} workspace={workspace} />
 			<SkillSets may={may} sets={skillSets} />
-			<LoopTimes loops={loops} may={may} shipped={note} />
-			<MergeRule may={may} repositories={repositories} rule={settings.merge} shipped={note("settings.merge", "")} />
-			<GeneralRows may={may} settings={settings} shipped={note} workspace={workspace} />
-			{loaded === undefined ? null : <AsCode may={may} now={now} source={held.data.code} />}
+			<LoopTimes loops={loops} may={may} />
+			<GeneralRows may={may} settings={settings} workspace={workspace} />
 			{may === undefined || loaded === undefined ? null : (
-				<AsFiles copy={held.data.copy} may={may} now={now} own={own} workspace={workspace} />
+				<AsFiles may={may} now={now} own={own} workspace={workspace} />
 			)}
 			<RowList>
 				<ValueRow href={links.href({ kind: "thing", workspace, thing }, HOW)} label={t("how")} />

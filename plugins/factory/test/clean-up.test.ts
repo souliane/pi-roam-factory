@@ -1,11 +1,13 @@
 // What finished work leaves behind, on a real server: its sessions leave the lists at once and are deleted after the days
 // people chose, never while anything they worked on is open; and what waits says why.
 import assert from "node:assert/strict";
+import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
 import { BACKGROUND_CONTEXT as context, type SessionId, until } from "@earendil-works/pi-roam/v1";
-import { openNodeSqliteDatabase, Things } from "@earendil-works/pi-roam/v1/server";
+import { Things } from "@earendil-works/pi-roam/v1/server";
+import { MachineConnections, reachMachine } from "@earendil-works/pi-roam/v1/server/environments";
 import { ids, within } from "@earendil-works/pi-roam/v1/testing";
 import type { FactoryId } from "../contract.ts";
 import type { Item } from "../engine/shapes.ts";
@@ -20,6 +22,16 @@ afterEach(async () => {
 	assert.deepEqual(world?.server.errors, []);
 	await world?.close();
 });
+
+async function machineOf({ server, pi, machine }: World) {
+	const keep = (await server.host.registry(MachineConnections, context)).value;
+	const reached = await server.host.root(
+		async (ctx) => reachMachine(await ctx.get(Things, {}), keep, pi, machine, ctx),
+		context,
+	);
+	assert.ok(reached !== undefined);
+	return reached;
+}
 
 /** The step of a session that built #7. */
 const BUILT = {
@@ -70,24 +82,37 @@ describe("the session of finished work", () => {
 		assert.deepEqual(await sessionsIn(factory), [null], "its history too, without a link that leads nowhere");
 	});
 
-	it("goes too when the first version made it, which kept nothing about where and for whom", async () => {
-		const { factory, session } = await built(0, [issue({ state: "closed" })]);
-		const store = await openNodeSqliteDatabase(join(world.server.dataDir, "server", "store.sqlite"));
-		await store.exec(
-			`UPDATE "souliane.factory.store:souliane.factory.sessions" SET "person" = '', "workspace" = '', "machine" = ''`,
-		);
-		await store.close();
-		await world.restart();
-		await world.ran(factory, "code");
-		await world.becomes(session, "gone");
-	});
-
 	it("stays while the pull request on its branch is open", async () => {
 		const pull = issue({ key: `${SHOP}#12`, kind: "pull", number: 12, state: "stuck" });
 		const { factory, session } = await built(0, [issue({ state: "closed" }), pull]);
 		await world.ran(factory, "code");
 		await pause(3000);
 		assert.equal(await world.stateOf(session), "live");
+	});
+
+	it("is said on its repository while it can't be deleted, and goes once that works", async () => {
+		const { factory, session } = await built(0, [issue({ state: "closed" })]);
+		const { uploads } = await machineOf(world);
+		const its = join(uploads, session);
+		mkdirSync(its, { recursive: true });
+		writeFileSync(join(its, "basket.png"), "x");
+		chmodSync(its, 0o500);
+		const said = (what: string, done: (texts: readonly string[]) => boolean) =>
+			world.with(factory, (held, ctx) =>
+				until(held.repositories!, ([row]) => done(row!.warnings.map(({ text }) => text)), within(what, ctx)),
+			);
+		try {
+			await world.ran(factory, "code");
+			const [row] = await said("why it is still there", ([text]) => text !== undefined);
+			assert.match(row!.warnings[0]!.text, /^A finished session could not be deleted: .+ It is tried again\.$/);
+		} finally {
+			chmodSync(its, 0o700);
+		}
+		// The next try would come after a minute; a server that starts tries at once.
+		await world.restart();
+		await world.becomes(session, "gone");
+		while (existsSync(its)) await pause(50);
+		await said("nothing left to say", (texts) => texts.length === 0);
 	});
 
 	it("goes with its repository, and with its factory", async () => {

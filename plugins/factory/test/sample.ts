@@ -30,7 +30,6 @@ export const SETTINGS: Settings = {
 	agents: 2,
 	tries: 2,
 	merge: "ask",
-	check: false,
 	label: "factory",
 	keepDays: 3,
 	privateWords: [],
@@ -87,6 +86,7 @@ export function item(number: number, state: WorkState, over: Partial<WorkItem> =
 		since: ago(12),
 		note: "",
 		waits: null,
+		turn: null,
 		busy: null,
 		building: null,
 		review: null,
@@ -95,6 +95,7 @@ export function item(number: number, state: WorkState, over: Partial<WorkItem> =
 		request: null,
 		seen: [],
 		isByOutsider: false,
+		outdated: false,
 	} as const satisfies WorkItem;
 	const all: WorkItem = { ...made, ...over };
 	return { ...all, note: over.note ?? noteFor(all, state) };
@@ -122,7 +123,6 @@ export function ticket(over: Partial<Ticket> = {}): Ticket {
 		createdAt: ago(90),
 		by: "Ada",
 		repositories: ["acme/shop", "acme/search", "acme/emails"],
-		asItIs: false,
 		...over,
 	};
 }
@@ -170,31 +170,4 @@ export const SCORE: Score = {
 		cost: 1.2,
 		priced: 20,
 	},
-	pieces: [
-		{
-			repository: "acme/shop",
-			key: "acme/shop#48",
-			number: 48,
-			title: "Show the delivery date",
-			url: "https://github.com/acme/shop/pull/48",
-			merged: ago(60),
-			way: { minutes: 185, waited: 20, tries: 0, rounds: 1, findings: 2, cards: 1 },
-			cost: 0.42,
-			steps: [
-				{ task: "code", model: "m-1", effort: "high" },
-				{ task: "review", model: null, effort: "" },
-			],
-		},
-		{
-			repository: "acme/shop",
-			key: "acme/shop#40",
-			number: 40,
-			title: "Round prices",
-			url: null,
-			merged: ago(3000),
-			way: null,
-			cost: null,
-			steps: [],
-		},
-	],
 };

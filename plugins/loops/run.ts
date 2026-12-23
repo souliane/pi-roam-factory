@@ -15,6 +15,7 @@ import { loopsPlugin } from "./plugin.ts";
 import { ResultKind } from "./result.ts";
 import { dropFolder, makeFolder } from "./run-folder.ts";
 import type { LoopLine, RunLine } from "./tables.ts";
+import { thinksWith } from "./thinks-with.ts";
 
 /** Who speaks to the sessions. */
 const LOOPS = { plugin: loopsPlugin.name, name: "Loops" };
@@ -46,7 +47,8 @@ export async function runLoop(host: ServerRuntime["host"], desk: Desk, ctx: Ctx<
 	let { session, machine } = run;
 	const named = { person: run.person, title: loop.name, run: run.run };
 	if (session === NO_WORKSPACE) {
-		const { location, model } = loop;
+		const { location } = loop;
+		const model = loop.model ?? (await thinksWith(run.workspace, ctx));
 		machine = location?.machine ?? (await startMachine(run, ctx));
 		if (location === null && (await isClosed(run.workspace, ctx))) await letDown(run.workspace, [machine], ctx);
 		session = await makeSession(host, { ...named, workspace: run.workspace, location, model }, ctx);

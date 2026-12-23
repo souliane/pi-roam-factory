@@ -6,30 +6,40 @@ import { join } from "node:path";
 import { it } from "node:test";
 import {
 	arr,
+	bool,
 	BACKGROUND_CONTEXT as context,
 	defineFacet,
+	EpochMs,
+	int,
+	json,
+	map,
 	method,
+	nul,
+	num,
 	obj,
 	query,
 	str,
+	union,
 	unknown,
 } from "@earendil-works/pi-roam/v1";
 import { onStore } from "../../shared/test/on-store.ts";
+import { FactoryId } from "../contract.ts";
+import { FirstItems, Items } from "../item-tables.ts";
 import { factoryPlugin } from "../plugin.ts";
+import { type Count, Scores } from "../score-tables.ts";
 import {
 	Factories,
 	FirstFactories,
-	FirstItems,
 	FirstQuestions,
 	FirstRepositories,
 	FirstSessions,
-	Items,
 	Questions,
 	Repositories,
 	Sessions,
 } from "../tables.ts";
-import { issue } from "./kit.ts";
+import { issue, SHOP } from "./kit.ts";
 import { factoryLine, itemLine, questionLine, repositoryLine, sessionLine, THING } from "./rows.ts";
+import { ago } from "./sample.ts";
 
 // The store's own name: so its tables are the plugin's.
 const Store = factoryPlugin.local("store", {
@@ -38,7 +48,7 @@ const Store = factoryPlugin.local("store", {
 	members: { write: method(), read: method(obj({}), arr(unknown())) },
 });
 
-const { busy: _busy, cost: _cost, item: newest, ...line } = itemLine(issue());
+const { busy: _busy, cost: _cost, turn: _turn, item: newest, ...line } = itemLine(issue());
 const {
 	told: _told,
 	forPerson: _forPerson,
@@ -46,13 +56,18 @@ const {
 	visible: _visible,
 	isByOutsider: _isBy,
 	setupFails: _setupFails,
-	checked: _checked,
-	groundwork: _groundwork,
+	sensitive: _sensitive,
+	passedHead: _passedHead,
+	found: _found,
+	taught: _taught,
+	rule: _rule,
+	askedAt: _askedAt,
+	outdated: _outdated,
 	...item
 } = newest;
 const itemV1 = { ...line, item };
 const { env: _env, person: _p, workspace: _w, machine: _m, over: _o, archived: _a, ...sessionV1 } = sessionLine();
-const { pause: _pause, pausedUntil: _until, chatsHandOver: _chats, check: _check, ...factoryV1 } = factoryLine();
+const { pause: _pause, pausedUntil: _until, chatsHandOver: _chats, ...factoryV1 } = factoryLine();
 
 const { session: _session, request: _request, ...questionV1 } = questionLine();
 const { setupUntil: _setup, withoutSetup: _without, ...repositoryV3 } = repositoryLine();
@@ -67,6 +82,62 @@ const {
 /** A table this plugin had once, and has no more: the loops people made are a plugin of their own now. */
 const Gone = factoryPlugin.table("own-loops", { version: 2, columns: { loop: str(), name: str() }, key: ["loop"] });
 
+const counted = {
+	repository: SHOP,
+	kind: "pull",
+	number: 8,
+	title: "Add a gift card",
+	url: null,
+	branch: "factory/7-x",
+	began: ago(90),
+	whole: true,
+	ending: "merged",
+	ended: ago(5),
+	cameBack: null,
+	waitingSince: null,
+	waited: 60_000,
+	cards: 1,
+	tries: 2,
+	rounds: 3,
+	idleRounds: 1,
+	findings: 4,
+	firstPassed: false,
+	cost: 0.5,
+	models: { code: { model: "m-1", effort: "high" }, review: null },
+} as const satisfies Count;
+
+/** Version 1 of the counts for the score, as 0.0.2 wrote them: with how many reviews there were. */
+const FirstCount = obj({
+	repository: str(),
+	kind: str(),
+	number: union([int(), nul()]),
+	title: str(),
+	url: union([str(), nul()]),
+	branch: union([str(), nul()]),
+	began: EpochMs,
+	whole: bool(),
+	ending: str(),
+	ended: union([EpochMs, nul()]),
+	cameBack: union([EpochMs, nul()]),
+	waitingSince: union([EpochMs, nul()]),
+	waited: int(),
+	cards: int(),
+	tries: int(),
+	rounds: int(),
+	idleRounds: int(),
+	reviews: int(),
+	findings: int(),
+	firstPassed: union([bool(), nul()]),
+	cost: num(),
+	models: map(union([obj({ model: str(), effort: str() }), nul()])),
+});
+const FirstScores = factoryPlugin.table("scores", {
+	version: 1,
+	columns: { factory: FactoryId, name: str(), key: str(), count: json(FirstCount, { version: 1 }) },
+	key: ["factory", "name", "key"],
+});
+const scored = { factory: THING, name: SHOP, key: `${SHOP}#8` };
+
 const old = defineFacet((host) => {
 	host.serve(Store, (_params, self) => {
 		const [factories, items, sessions] = [
@@ -75,7 +146,7 @@ const old = defineFacet((host) => {
 			self.table(FirstSessions),
 		];
 		const [questions, repositories] = [self.table(FirstQuestions), self.table(FirstRepositories)];
-		const gone = self.table(Gone);
+		const [gone, scores] = [self.table(Gone), self.table(FirstScores)];
 		return {
 			write: (ctx) =>
 				self.tx(async (tx) => {
@@ -85,6 +156,7 @@ const old = defineFacet((host) => {
 					tx.put(sessions, sessionV1);
 					tx.put(questions, questionV1);
 					tx.put(repositories, repositoryV1);
+					tx.put(scores, { ...scored, count: { ...counted, reviews: 3 } });
 					return null;
 				}, ctx),
 			read: async () => [],
@@ -95,7 +167,7 @@ const old = defineFacet((host) => {
 const now = defineFacet((host) => {
 	host.serve(Store, (_params, self) => {
 		const [factories, items, sessions] = [self.table(Factories), self.table(Items), self.table(Sessions)];
-		const [questions, repositories] = [self.table(Questions), self.table(Repositories)];
+		const [questions, repositories, scores] = [self.table(Questions), self.table(Repositories), self.table(Scores)];
 		return {
 			write: async () => null,
 			read: (_args, ctx) =>
@@ -106,6 +178,7 @@ const now = defineFacet((host) => {
 						...(await tx.page(sessions, query(Sessions), 10)).items,
 						...(await tx.page(questions, query(Questions), 10)).items,
 						...(await tx.page(repositories, query(Repositories), 10)).items,
+						...(await tx.page(scores, query(Scores), 10)).items,
 					],
 					ctx,
 				),
@@ -127,6 +200,7 @@ it("opens what version 1 stored", async () => {
 			sessionLine(),
 			questionLine(),
 			repositoryLine(),
+			{ ...scored, count: counted },
 		]);
 	} finally {
 		rmSync(folder, { recursive: true, force: true });

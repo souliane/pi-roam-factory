@@ -1,8 +1,7 @@
-# Runs before each commit (`npm run quality:install`, once) and in CI over everything (`npm run quality`).
+# Runs before each commit (`npm run hooks:install`, once) and in CI over everything (`npm run quality`).
 default_install_hook_types: [pre-commit, commit-msg]
 default_stages: [pre-commit]
-# The shop is what the evals' agents work on, and a patch has spaces where it needs them.
-exclude: ^(package-lock\.json|evals/shop/.*|.*\.(snapshot|patch))$
+exclude: ^(package-lock\.json|plugins/factory/engine/axe-core\.LICENSE.*|.*\.snapshot)$
 
 repos:
   - repo: local

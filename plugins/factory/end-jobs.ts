@@ -14,12 +14,13 @@ import {
 	sleep,
 	type Tx,
 } from "@earendil-works/pi-roam/v1";
+import { pauseAfter } from "../shared/pause-after.ts";
 import { archiveSession, removeSession } from "../shared/session-end.ts";
 import { isDone, isDue } from "./endings.ts";
 import { wordsOf } from "./engine-call.ts";
 import { Archive, Remove } from "./jobs.ts";
 import { wantsAnotherCheck } from "./schedule.ts";
-import { checkAgain, NONE } from "./store-acts.ts";
+import { checkAgain, NONE, sayOn } from "./store-acts.ts";
 import type { At, Parts } from "./store-parts.ts";
 
 type Own = Ctx<PiRoamPrincipal>;
@@ -91,13 +92,14 @@ async function untilDone(
 	for (let failed = 0; await isOver(); failed += 1) {
 		try {
 			await act(ctx);
-			if (failed > 0) await tx((own) => warn(parts, own, session, undefined), ctx);
+			// Also at the first try: the failure may have been said before the server was started again.
+			await tx((own) => warn(parts, own, session, undefined), ctx);
 			return true;
 		} catch (error) {
 			ctx.abortSignal?.throwIfAborted();
 			const text = `A finished session could not be ${what}: ${wordsOf(error)} It is tried again.`;
 			await tx((own) => warn(parts, own, session, text), ctx);
-			await sleep(Math.min(2 ** failed, 60) * 60_000, ctx);
+			await sleep(pauseAfter(failed + 1), ctx);
 		}
 	}
 	await tx((own) => warn(parts, own, session, undefined), ctx);
@@ -105,14 +107,8 @@ async function untilDone(
 }
 
 /** Shows `text` on the session's repository, or takes it away. */
-async function warn({ rows }: Parts, tx: Tx, session: SessionId, text: string | undefined): Promise<void> {
-	for (const { factory, name } of await rows.runsOf(tx, session)) {
-		const row = await tx.get(rows.repositories, { factory, name });
-		if (row === undefined) continue;
-		const { [`session ${session}`]: _before, ...others } = row.warnings;
-		const warnings = text === undefined ? others : { ...others, [`session ${session}`]: [{ text }] };
-		tx.update(rows.repositories, { factory, name }, { warnings });
-	}
+async function warn(parts: Parts, tx: Tx, session: SessionId, text: string | undefined): Promise<void> {
+	for (const at of await parts.rows.runsOf(tx, session)) await sayOn(parts, tx, at, `session ${session}`, text);
 }
 
 /** Checks the repositories once more whose last check failed or warned: what a person repaired goes by itself. */

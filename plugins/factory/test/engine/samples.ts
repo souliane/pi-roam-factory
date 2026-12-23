@@ -1,0 +1,57 @@
+// A piece of work and the settings as they are when nothing happened yet: a test says what is different.
+import type { Item, Settings } from "../../engine/shapes.ts";
+
+export const ITEM: Item = {
+	key: "acme/shop#7",
+	kind: "issue",
+	number: 7,
+	title: "Add a gift card",
+	url: null,
+	state: "found",
+	head: null,
+	branch: null,
+	tries: 0,
+	rounds: 0,
+	shown: null,
+	askedAt: null,
+	outdated: false,
+	since: "2026-12-22T10:00:00Z",
+	note: "",
+	weakened: [],
+	visible: [],
+	sensitive: [],
+	passedHead: null,
+	found: [],
+	taught: [],
+	rule: null,
+	secret: null,
+	setupFails: null,
+	told: null,
+	forPerson: null,
+	isByOutsider: false,
+	repairedHead: null,
+	leftovers: null,
+};
+
+export const SETTINGS: Settings = {
+	merge: "ask",
+	label: "factory",
+	agents: 2,
+	tries: 2,
+	picturesOnGitHub: true,
+	keepDays: 3,
+	privateWords: [],
+};
+
+/** `.factory/look-twice` on the default branch of a played GitHub. */
+export function nameForASecondLook(
+	{ rest }: { readonly rest: Record<string, unknown> },
+	content: string | Buffer,
+): void {
+	const size = Buffer.byteLength(content);
+	rest[`contents/.factory?ref=${"a".repeat(40)}`] = [
+		{ name: "setup", type: "file", size: 10, sha: "setup" },
+		{ name: "look-twice", type: "file", size, sha: "look-twice" },
+	];
+	rest["git/blobs/look-twice"] = { content: Buffer.from(content).toString("base64") };
+}

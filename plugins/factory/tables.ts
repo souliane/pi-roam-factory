@@ -13,18 +13,13 @@ import {
 	json,
 	map,
 	NO_TIME,
-	nul,
-	num,
 	obj,
 	opt,
 	PersonId,
 	type RequestId,
 	type RowOf,
-	type Schema,
 	SessionId,
-	type Static,
 	str,
-	union,
 	WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import type { MachineId } from "@earendil-works/pi-roam/v1/environments";
@@ -32,12 +27,11 @@ import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import type { ModelId, ProviderId } from "@earendil-works/pi-roam/v1/providers";
 import { none } from "../shared/none.ts";
 import { FactoryId, TicketId, type WorkState } from "./contract.ts";
-import type { Groundwork, Item, Task } from "./engine/shapes.ts";
-import type { PictureId } from "./pictures.ts";
+import type { Task } from "./engine/shapes.ts";
+import { StoredSeen } from "./item-tables.ts";
 import { factoryPlugin } from "./plugin.ts";
 import type { Card } from "./question.ts";
-
-const noneOr = <T>(schema: Schema<T>) => union([schema, nul()]);
+import { noneOr, Texts } from "./stored-values.ts";
 
 const Location = obj({ machine: str<MachineId>(), folder: FolderColumn });
 const Model = obj({
@@ -47,7 +41,6 @@ const Model = obj({
 });
 const Failure = obj({ text: str(), at: EpochMs, retry: bool() });
 const Warning = obj({ text: str(), url: opt(str()) });
-const Texts = arr(str());
 
 /** A factory: its settings, and the repositories there are to pick from. */
 export const FirstFactories = factoryPlugin.table("factories", {
@@ -86,7 +79,10 @@ export const FactoriesWithChats = evolveTable(FactoriesWithPause, (t) =>
 );
 
 /** Version 4: whether a wish is checked before anyone builds it. */
-export const Factories = evolveTable(FactoriesWithChats, (t) => t.add("check", bool({ default: false })));
+export const FactoriesWithCheck = evolveTable(FactoriesWithChats, (t) => t.add("check", bool({ default: false })));
+
+/** Version 5: no wish is checked any more. */
+export const Factories = evolveTable(FactoriesWithCheck, (t) => t.drop("check"));
 
 /** A factory's row. */
 export type FactoryLine = RowOf<ColumnsOf<typeof Factories>>;
@@ -205,188 +201,13 @@ export const FirstTickets = factoryPlugin.table("tickets", {
 });
 
 /** Version 2: whether it is built as it is, without a check. */
-export const Tickets = evolveTable(FirstTickets, (t) => t.add("asItIs", bool({ default: false })));
+export const TicketsAsTheyAre = evolveTable(FirstTickets, (t) => t.add("asItIs", bool({ default: false })));
+
+/** Version 3: there is no check any more that somebody could want to leave out. */
+export const Tickets = evolveTable(TicketsAsTheyAre, (t) => t.drop("asItIs"));
 
 /** A ticket's row. */
 export type TicketLine = RowOf<ColumnsOf<typeof Tickets>>;
-
-/** A piece of work as the engine wrote it, stored without bounds. */
-const STORED_ITEM = {
-	key: str(),
-	kind: str<Item["kind"]>(),
-	number: noneOr(int()),
-	title: str(),
-	url: noneOr(str()),
-	state: str<WorkState>(),
-	head: noneOr(str()),
-	branch: noneOr(str()),
-	tries: int(),
-	rounds: int(),
-	shown: noneOr(str()),
-	weakened: Texts,
-	secret: noneOr(str()),
-	leftovers: noneOr(str()),
-	since: str(),
-	note: str(),
-};
-
-const FirstStoredItem = obj(STORED_ITEM);
-const SecondStoredItem = obj({ ...STORED_ITEM, told: noneOr(str()) });
-
-/** The engine's lists of work, a row per piece, with the sessions and the question we have for it. */
-export const FirstItems = factoryPlugin.table("items", {
-	version: 1,
-	columns: {
-		factory: FactoryId,
-		name: str(),
-		key: str(),
-		repository: str(),
-		item: json(FirstStoredItem, { version: 1 }),
-		since: EpochMs,
-		/** `""`: none. */
-		ticket: TicketId,
-		building: SessionId,
-		review: SessionId,
-		request: str<RequestId>(),
-		/** What its session waits for: a free place, or a person's answer in it. */
-		waits: str<"" | "place" | "off" | "busy" | "setup" | "skills" | "answer">(),
-	},
-	key: ["factory", "name", "key"],
-	indexes: { by_since: ["factory", "since", "name", "key"] },
-});
-
-/** Version 2: what its sessions cost, in US dollars. */
-export const ItemsWithCost = evolveTable(FirstItems, (t) => t.add("cost", num({ default: 0 })));
-
-/** What a change looks like, as `Seen` in `pictures.ts`, stored without bounds. */
-const StoredSeen = arr(
-	obj({
-		page: str(),
-		what: str(),
-		width: int(),
-		before: noneOr(str<PictureId>()),
-		after: str<PictureId>(),
-	}),
-);
-
-/**
- * Version 3: what a passed review told the owner only, and what it saw of the pages (`seen`, left out: nothing),
- * and how full the machine is it waits for (`busy`).
- */
-export const ItemsWithSeen = evolveTable(ItemsWithCost, (t) =>
-	t
-		.json(
-			"item",
-			json(SecondStoredItem, {
-				version: 2,
-				// biome-ignore lint/nursery/noUnsafeTypeAssertion: what the version before stored.
-				migrate: (old) => ({ ...(old as Static<typeof FirstStoredItem>), told: null }),
-			}),
-		)
-		.add("seen", opt(json(StoredSeen, { version: 1 })))
-		.add("busy", str({ default: "" })),
-);
-
-/** What version 4 added to a piece of work, for one from before it. */
-export const NEW_IN_ITEMS = { forPerson: null, repairedHead: null, visible: [] };
-
-/** Version 4: what people see of a change, and what a review left to a person. */
-const FOURTH_ITEM = {
-	...STORED_ITEM,
-	told: noneOr(str()),
-	forPerson: noneOr(str()),
-	repairedHead: noneOr(str()),
-	visible: Texts,
-};
-const FourthStoredItem = obj(FOURTH_ITEM);
-
-export const ItemsWithVisible = evolveTable(ItemsWithSeen, (t) =>
-	t.json(
-		"item",
-		json(FourthStoredItem, {
-			version: 3,
-			// biome-ignore lint/nursery/noUnsafeTypeAssertion: what the version before stored.
-			migrate: (old) => ({ told: null, ...(old as Static<typeof FirstStoredItem>), ...NEW_IN_ITEMS }),
-		}),
-	),
-);
-
-/**
- * Version 5: whether somebody without write access wrote it. Of what came from GitHub before, nobody knows: it counts as
- * such a person's until it is looked at again.
- */
-const FIFTH_ITEM = { ...FOURTH_ITEM, isByOutsider: bool() };
-
-export const ItemsWithAuthor = evolveTable(ItemsWithVisible, (t) =>
-	t.json(
-		"item",
-		json(obj(FIFTH_ITEM), {
-			version: 4,
-			migrate: (old) => {
-				// biome-ignore lint/nursery/noUnsafeTypeAssertion: what any version before stored; the first has the least.
-				const item = { told: null, ...NEW_IN_ITEMS, ...(old as Static<typeof FirstStoredItem>) };
-				return { ...item, isByOutsider: isFromGitHub(item) };
-			},
-		}),
-	),
-);
-
-/** What version 6 added to a piece of work, for one from before it. */
-export const NO_SETUP_FAILURE = { setupFails: null };
-
-/** Version 6: why its setup fails, though it works on the branch it goes to. */
-const SIXTH_ITEM = { ...FIFTH_ITEM, setupFails: noneOr(str()) };
-
-export const ItemsWithSetup = evolveTable(ItemsWithAuthor, (t) =>
-	t.json(
-		"item",
-		json(obj(SIXTH_ITEM), {
-			version: 5,
-			migrate: (old) => {
-				// biome-ignore lint/nursery/noUnsafeTypeAssertion: what any version before stored; the first has the least.
-				const known = old as Static<typeof FirstStoredItem> & { readonly isByOutsider?: boolean };
-				const item = { told: null, ...NEW_IN_ITEMS, ...NO_SETUP_FAILURE, ...known };
-				return { ...item, isByOutsider: known.isByOutsider ?? isFromGitHub(item) };
-			},
-		}),
-	),
-);
-
-/** What version 7 added to a piece of work, for one from before it. */
-export const NOT_CHECKED = { checked: null, groundwork: null };
-
-const StoredGroundwork = obj({
-	verdict: str<Groundwork["verdict"]>(),
-	why: str(),
-	instead: noneOr(str()),
-	context: arr(obj({ from: str(), what: str(), url: noneOr(str()) })),
-	couldNotRead: Texts,
-	decision: noneOr(str()),
-});
-
-/** Version 7: what its check found before anyone builds it, and of which text. */
-export const Items = evolveTable(ItemsWithSetup, (t) =>
-	t.json(
-		"item",
-		json(obj({ ...SIXTH_ITEM, checked: noneOr(str()), groundwork: noneOr(StoredGroundwork) }), {
-			version: 6,
-			migrate: (old) => {
-				// biome-ignore lint/nursery/noUnsafeTypeAssertion: what any version before stored; the first has the least.
-				const known = old as Static<typeof FirstStoredItem> & { readonly isByOutsider?: boolean };
-				const item = { told: null, ...NEW_IN_ITEMS, ...NO_SETUP_FAILURE, ...NOT_CHECKED, ...known };
-				return { ...item, isByOutsider: known.isByOutsider ?? isFromGitHub(item) };
-			},
-		}),
-	),
-);
-
-/** Whether other people can have written it: a ticket and the default branch's repair are the factory's own. */
-export function isFromGitHub({ kind }: Pick<Item, "kind">): boolean {
-	return kind === "issue" || kind === "pull";
-}
-
-/** A piece of work's row. */
-export type ItemLine = RowOf<ColumnsOf<typeof Items>>;
 
 /** The sessions the loops asked for. A row stays after its end: a session of the factory's own may never write a ticket. */
 export const FirstSessions = factoryPlugin.table("sessions", {

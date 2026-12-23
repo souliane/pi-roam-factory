@@ -1,5 +1,5 @@
-// What decides has no clock and asks nobody: the same input always gives the same answer. `.dependency-cruiser.mjs` has
-// the same list of files, and sees to it that they reach no program and no disk through another file either.
+// The engine has no clock and asks nobody but through gh.ts and run.ts: the same input always gives the same answer.
+// `.dependency-cruiser.mjs` sees to it that what decides reaches not even those.
 language js
 
 or {
@@ -13,6 +13,8 @@ or {
 	`process.$_`
 } as $reach where {
 	// A group that captures would match nothing here.
-	$filename <: r".*/engine/(?:decide|flow|flow-text|cards|case|words|facts|shapes|things|weakened|privacy|marks|red-main)\.ts$",
+	$filename <: r".*plugins/[^/]+/engine/[^/]+\.ts$",
+	// These two wait on purpose.
+	! $filename <: r".*/engine/(?:tick|in-page)\.ts$",
 	register_diagnostic(span=$reach, message="What decides reaches nothing outside: the time and the facts come in with the input.")
 }

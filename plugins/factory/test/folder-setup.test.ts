@@ -205,7 +205,7 @@ describe("a setup that fails", () => {
 		world.engine.setup = { ...FAILED, isOwn: true, works };
 		const factory = await world.factory(["Done."]);
 		const item = issue({ key: `${SHOP}#12`, kind: "pull", number: 12, state: "reviewing", head: "0a1b2c3d" });
-		const facts = { base: "main", is_ours: true };
+		const facts = { base: "main", is_ours: true, outsider: false };
 		const review = start(item, {
 			task: "review",
 			title: "Review #12",

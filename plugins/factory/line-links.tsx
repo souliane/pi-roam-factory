@@ -1,16 +1,18 @@
-// A line's links: the two that matter in its state in sight, with its pictures; the others behind "More".
+// A line's links: the two that matter in its state in sight, with its pictures; the others behind "More", with whose
+// turn it is.
 
 import { ButtonLink, Link, Menu } from "@earendil-works/elanor-react";
-import { SheetFrame, useLinks, useMessages, useSheet } from "@earendil-works/pi-roam/v1/web";
-import { type ReactNode, useState } from "react";
+import { ErrorLine, SheetFrame, useLinks, useMessages, useSheet } from "@earendil-works/pi-roam/v1/web";
+import type { MaySwitch } from "./access.ts";
 import { IN_CODING, ITS_CHANGE } from "./app-links.ts";
-import type { WorkItem } from "./contract.ts";
+import { isInReview, laneOf, type WorkItem } from "./contract.ts";
 import { useFactoryAt } from "./factory-at.ts";
 import look from "./look.module.css";
 import { messages } from "./messages.ts";
-import styles from "./pages.module.css";
 import { Pictures } from "./pictures.tsx";
 import { LineSteps } from "./steps-sheet.tsx";
+import { TextButton } from "./text-button.tsx";
+import { GoOn, MoreMenu, TurnItems, useTurn } from "./turn-parts.tsx";
 import { webAddress } from "./web-address.ts";
 
 type Named = {
@@ -21,12 +23,24 @@ type Named = {
 
 const IN_SIGHT = 2;
 
-export function LineLinks({ item, name }: Named) {
+export function LineLinks({
+	item,
+	name,
+	turnAbove,
+	maySwitch,
+}: Named & {
+	/** Whether its ticket shows whose turn it is, for all its lines. */
+	readonly turnAbove: boolean;
+	readonly maySwitch: MaySwitch | undefined;
+}) {
 	const { t } = useMessages(messages);
 	const links = useLineLinks({ item, name });
-	const rest = links.slice(IN_SIGHT);
 	const sheets = useSheet();
 	const at = useFactoryAt();
+	const { repository, key, turn } = item;
+	const { say, error } = useTurn(laneOf(item) === "done" ? undefined : maySwitch, (may, next, ctx) =>
+		may.setTurn({ repository, key, turn: next }, ctx),
+	);
 	return (
 		<>
 			{links.slice(0, IN_SIGHT).map(({ label, says, href, isOutside }) => (
@@ -39,7 +53,21 @@ export function LineLinks({ item, name }: Named) {
 					{t("picturesCount", item.seen.length)}
 				</TextButton>
 			)}
-			<More links={rest} name={name} onSteps={() => sheets.open(STEPS)} />
+			{turnAbove ? null : <GoOn name={name} say={say} turn={turn} />}
+			<MoreMenu name={name}>
+				<TurnItems name={name} say={say} turn={turn} />
+				<Menu.Group>
+					{links.slice(IN_SIGHT).map(({ label, says, href, isOutside }) => (
+						<Menu.LinkItem aria-label={says} closeOnClick href={href} key={label} {...(isOutside ? OUTSIDE : {})}>
+							{label}
+						</Menu.LinkItem>
+					))}
+					<Menu.Item aria-label={t("howLinkOf", name)} onClick={() => sheets.open(STEPS)}>
+						{t("howLink")}
+					</Menu.Item>
+				</Menu.Group>
+			</MoreMenu>
+			<ErrorLine text={error} />
 			{sheets.isOpen(PICTURES) ? (
 				<SheetFrame onClose={sheets.close} title={name}>
 					<Pictures at={at} seen={item.seen} />
@@ -94,69 +122,9 @@ function useLineLinks({ item: { url, building, review, state }, name }: Named): 
 }
 
 function orderIn(state: WorkItem["state"]) {
-	if (state === "reviewing") return ["review", "page", "change", "built"] as const;
-	if (state === "checking" || state === "building" || state === "fixing")
-		return ["built", "page", "change", "review"] as const;
+	if (isInReview(state)) return ["review", "page", "change", "built"] as const;
+	if (state === "building" || state === "fixing") return ["built", "page", "change", "review"] as const;
 	return ["change", "page", "review", "built"] as const;
-}
-
-/** The links not in sight, and the steps it took. */
-function More({
-	links,
-	name,
-	onSteps,
-}: {
-	readonly links: readonly LineLink[];
-	readonly name: string;
-	readonly onSteps: () => void;
-}) {
-	const { t } = useMessages(messages);
-	const [open, setOpen] = useState(false);
-	return (
-		<Menu.Root onOpenChange={setOpen} open={open}>
-			<Menu.Trigger aria-label={t("moreOf", name)} className={styles.textButton}>
-				{t("more")}
-			</Menu.Trigger>
-			<Menu.Portal>
-				<Menu.Positioner align="start" sideOffset={4}>
-					<Menu.Popup>
-						<Menu.Group>
-							{links.map(({ label, says, href, isOutside }) => (
-								<Menu.LinkItem
-									aria-label={says}
-									closeOnClick
-									href={href}
-									key={label}
-									{...(isOutside ? OUTSIDE : {})}
-								>
-									{label}
-								</Menu.LinkItem>
-							))}
-							<Menu.Item aria-label={t("howLinkOf", name)} onClick={onSteps}>
-								{t("howLink")}
-							</Menu.Item>
-						</Menu.Group>
-					</Menu.Popup>
-				</Menu.Positioner>
-			</Menu.Portal>
-		</Menu.Root>
-	);
-}
-
-function TextButton({
-	says,
-	onPress,
-	children,
-}: {
-	readonly says: string;
-	readonly onPress: () => void;
-	readonly children: ReactNode;
-}) {
-	return (
-		<button aria-label={says} className={styles.textButton} onClick={onPress} type="button">
-			{children}
-		</button>
-	);
 }
 
 /** The way into the session whose agent asks something; nothing while none does. */
@@ -164,7 +132,7 @@ export function AskingLink({ item: { waits, state, building, review }, name }: N
 	const { t } = useMessages(messages);
 	const links = useLinks();
 	// A review's session while it is reviewed, else the one that builds or repairs.
-	const asking = state === "reviewing" ? review : building;
+	const asking = isInReview(state) ? review : building;
 	if (waits !== "answer" || asking === null) return null;
 	return (
 		<ButtonLink

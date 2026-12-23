@@ -4,9 +4,9 @@ import { describe, it } from "node:test";
 import { type EpochMs, epochOf } from "@earendil-works/pi-roam/v1";
 import { ids } from "@earendil-works/pi-roam/v1/testing";
 import type { Item } from "../engine/shapes.ts";
+import type { ItemLine } from "../item-tables.ts";
 import { counted, isForgotten, type Ticked } from "../score-count.ts";
 import type { ScoreLine } from "../score-tables.ts";
-import type { ItemLine } from "../tables.ts";
 import { issue, SHOP } from "./kit.ts";
 import { itemLine, sessionLine } from "./rows.ts";
 
@@ -110,7 +110,6 @@ describe("the counts of a piece of work", () => {
 			tries: 0,
 			rounds: 1,
 			idleRounds: 0,
-			reviews: 2,
 			findings: 2,
 			firstPassed: false,
 			cost: 0.5,

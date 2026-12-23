@@ -2,13 +2,11 @@
 // that comes down to every place. Data only.
 
 import {
-	admin,
 	arr,
 	bool,
 	EpochMs,
 	type IdOf,
 	int,
-	method,
 	nul,
 	num,
 	obj,
@@ -19,7 +17,6 @@ import {
 	viewer,
 } from "@earendil-works/pi-roam/v1";
 import { messages } from "./messages.ts";
-import { PLACE_PATTERN } from "./place-name.ts";
 import { statusPlugin } from "./plugin.ts";
 
 // The plugin's message catalog, for translations (`translations`).
@@ -58,13 +55,13 @@ export const Login = obj({
 /** What is left for one sign-in (see `Login`). */
 export type Login = Static<typeof Login>;
 
-/** Why the allowance isn't known: the place can't be reached, nothing is there, or it isn't in the described form. */
-const AllowanceProblem = oneOf("away", "missing", "form");
+/** Why the allowance isn't known: the file can't be read, or it isn't in the described form. */
+const AllowanceProblem = oneOf("away", "form");
 
 /** Why the allowance isn't known (see `AllowanceProblem`). */
 export type AllowanceProblem = Static<typeof AllowanceProblem>;
 
-/** The allowance as the place named in the settings tells it. */
+/** The allowance as the file tells it. */
 export const Allowance = obj({
 	/** When it was written there; `null`: it couldn't be read. */
 	at: union([EpochMs, nul()]),
@@ -75,20 +72,15 @@ export const Allowance = obj({
 /** The allowance (see `Allowance`). */
 export type Allowance = Static<typeof Allowance>;
 
-/** Where the allowance is told: a web address or a file on Pi's machine; empty: nowhere. */
-const AllowanceFrom = str({ max: 1000, pattern: PLACE_PATTERN });
-
 /** The status line: one in every Pi, there from the start. */
 export const StatusKind = statusPlugin.thing("line", {
-	version: 1,
+	version: 2,
 	state: {
 		/** `null`: not looked at yet. */
 		room: union([Room, nul()]),
-		/** `null`: the settings name no place that tells it, or it wasn't looked at yet. */
+		/** `null`: nothing tells it, or it wasn't looked at yet. */
 		allowance: union([Allowance, nul()]),
-		allowanceFrom: AllowanceFrom,
 	},
-	methods: { readAllowanceFrom: method(obj({ from: AllowanceFrom })) },
 	ticks: {
 		read: {
 			label: messages.message("tickRead"),
@@ -96,19 +88,9 @@ export const StatusKind = statusPlugin.thing("line", {
 			gives: ["room", "allowance"],
 			atLeast: viewer,
 		},
-		/** It names a file on Pi's own machine, or an address that is asked from there and may have a key in it. */
-		configure: {
-			label: messages.message("tickConfigure"),
-			for: "people",
-			gives: ["read", "allowanceFrom", "readAllowanceFrom"],
-			atLeast: admin,
-		},
 	},
 	seed: { name: "Status line", input: {} },
 });
 
 /** The status line's id. */
 export type StatusId = IdOf<typeof StatusKind>;
-
-/** The status line's id. */
-export const StatusId = str<StatusId>();

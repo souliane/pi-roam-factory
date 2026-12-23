@@ -38,21 +38,3 @@ exports[`the score card > shows both months of each figure to a reader, and lead
   ]
 ]
 `;
-
-exports[`the score card > shows what happened on the way of each merged piece, or that nobody knows 1`] = `
-[
-  [
-    "acme/shop #48, merged 1 hour ago",
-    "Show the delivery date",
-    "3 hours from start to merge, 20 minutes of it waiting for you.",
-    "Rounds: 1 · Findings: 2 · Questions to you: 1 · Tries in vain: 0",
-    "Cost $0.42. Coding: m-1 (high) · Reviewing: the model of its place"
-  ],
-  [
-    "acme/shop #40, merged 2 days ago",
-    "Round prices",
-    "It was under way before the factory counted, so its way isn't known.",
-    "What it cost isn't known."
-  ]
-]
-`;

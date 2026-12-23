@@ -14,6 +14,7 @@ exports[`a review's report > is taken whole or refused with what it lacks 1`] = 
   "changes, nothing else said": null,
   "a weaker check without a reason": "the change weakens its own checks; say in \`weakened\` why that is right for each: 2.",
   "every weaker check with a reason": null,
+  "pages without the factory's own check": "run the script \`page_check\` in these pages and name its answers in \`checked\` (/basket), or say in \`not_checked\` why that isn't possible.",
   "a visible change nobody looked at": "people see something of this change: say in \`seen\` how each page looks before and after, or in \`not_seen\` why there is nothing to see.",
   "a visible change with a reason instead of a look": null,
   "what only a person can do, as if it blocked": "what only a person can do on GitHub never blocks: \\"It crashes.\\" is \`for_person\` and not \`blocking\`.",

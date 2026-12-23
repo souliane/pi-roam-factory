@@ -5,7 +5,6 @@ import {
 	agentTool,
 	BACKGROUND_CONTEXT,
 	type Context,
-	epochNow,
 	isChordError,
 	reportError,
 	sleep,
@@ -54,91 +53,75 @@ const AGAIN_MS = 250;
 /** How a question ends where the server isn't there, or this worker closes. */
 const AWAY: readonly string[] = ["unavailable", "released"];
 
-/** What the session is, and whether the server said so just now; `undefined`: nobody knows. */
-type Known = { readonly standing: Standing | undefined; readonly isFresh: boolean };
+const DONE = new Error("souliane.factory: the guard waits no longer");
 
 /**
- * Closes a chat where it is known that it hands its work over. The server's word counts, each time anew; while it says
- * nothing, what it said last does, which the session keeps also over a restart (`stored-standing.ts`). A session of which
- * nobody knows anything is left alone: a fault of ours must not stop other work. That is no lock against somebody who
- * means harm.
+ * Closes a chat where it is known that it hands its work over. The server is asked once a turn; while it says nothing,
+ * what it said last counts, which the session keeps also over a restart (`stored-standing.ts`). A session of which nobody
+ * knows anything is left alone: a fault of ours must not stop other work. That is no lock against somebody who means harm.
  */
 export class Guard {
 	readonly #ask: Ask;
 	readonly #waitMs: number;
 	#last: Standing | undefined;
+	/** Whether the server said so in this turn. */
+	#isFresh = false;
 	/** A call waited its whole time for a first word: the next one needn't. */
 	#isSilent = false;
 	#isReported = false;
-	/** The question that is under way: whether it brought a word. */
-	#question: Promise<boolean> | undefined;
+	/** The question under way. It outlives the call it was asked for: its answer counts whenever it comes. */
+	#question: Promise<void> | undefined;
 
 	constructor(ask: Ask, waitMs = WAIT_MS) {
 		this.#ask = ask;
 		this.#waitMs = waitMs;
 	}
 
-	/** For a call. `wasAChat` tells what the session keeps; it is only asked while the server never spoke. */
-	async known(wasAChat: () => Promise<boolean>, context: Context): Promise<Known> {
-		const began = epochNow();
-		let isFresh = await this.#hears(began + LATER_MS, context);
-		if (this.#last === undefined && (await wasAChat())) this.#last ??= "chat";
-		// Nothing to go by: a server that only is slow gets its time, but not at every call.
-		if (this.#last === undefined && !this.#isSilent) {
-			isFresh = await this.#hears(began + this.#waitMs, context);
-			this.#isSilent = !isFresh;
-		}
-		return { standing: this.#last, isFresh };
-	}
-
-	/** For a text, which waits a moment only. That it got no word says nothing about the server. */
-	async soon(wasAChat: () => Promise<boolean>, context: Context): Promise<Standing | undefined> {
-		await this.#hears(epochNow() + LATER_MS, context);
-		if (this.#last === undefined && (await wasAChat())) this.#last ??= "chat";
+	/** A turn begins: the server is asked anew. Its text waits a moment only. */
+	async turn(wasAChat: () => Promise<boolean>, context: Context): Promise<Standing | undefined> {
+		this.#isFresh = false;
+		await this.#hears(LATER_MS, wasAChat, context);
 		return this.#last;
 	}
 
-	/**
-	 * Waits for a word of the server until `end`; answers whether one came. Where the server isn't there, it asks again, but
-	 * only while there is nothing to go by.
-	 */
-	async #hears(end: number, context: Context): Promise<boolean> {
-		while (epochNow() < end) {
-			if (await inTime(this.#asked(), end - epochNow(), context)) return true;
-			if (this.#last !== undefined) return false;
-			await sleep(Math.min(AGAIN_MS, Math.max(1, end - epochNow())), context);
+	/** What the session is to a call of the turn; `undefined`: nobody knows. */
+	async #known(wasAChat: () => Promise<boolean>, context: Context): Promise<Standing | undefined> {
+		await this.#hears(LATER_MS, wasAChat, context);
+		// Nothing to go by: a server that only is slow gets its time, but not at every call.
+		if (this.#last === undefined && !this.#isSilent) {
+			await this.#hears(this.#waitMs - LATER_MS, wasAChat, context);
+			this.#isSilent = this.#last === undefined;
 		}
-		return false;
+		return this.#last;
 	}
 
-	/** Asks, unless a question is under way. It outlives the call it was asked for: its answer counts whenever it comes. */
-	#asked(): Promise<boolean> {
-		this.#question ??= this.#answered().finally(() => {
+	/** Waits so long for the server's word of this turn. `wasAChat`: what the session keeps, asked where it never spoke. */
+	async #hears(ms: number, wasAChat: () => Promise<boolean>, context: Context): Promise<void> {
+		if (this.#isFresh) return;
+		// One that ended without an answer is asked again by the next call: a turn may last for hours.
+		this.#question ??= this.#asked().finally(() => {
 			this.#question = undefined;
 		});
-		return this.#question;
+		const waiting = withCancel(context);
+		await Promise.race([this.#question, sleep(ms, waiting.context)]).finally(() => waiting.cancel(DONE));
+		if (this.#last === undefined && (await wasAChat())) this.#last ??= "chat";
 	}
 
-	/** Whether the server answers one question, also one that never would. */
-	async #answered(): Promise<boolean> {
+	/** Asks until the server answers, for as long as a first call waits. */
+	async #asked(): Promise<void> {
 		const asking = withCancel(BACKGROUND_CONTEXT);
-		try {
-			const late = sleep(this.#waitMs, asking.context).then(() => undefined);
-			const said = await Promise.race([this.#ask(asking.context), late]);
-			if (said === undefined) return false;
-			this.#last = said;
-			this.#isSilent = false;
-			return true;
-		} catch (error) {
-			this.#report(error);
-			return false;
-		} finally {
-			asking.cancel(new Error("souliane.factory: the guard asks no longer"));
+		const end = sleep(this.#waitMs, asking.context).then(() => "late" as const);
+		for (let said: Standing | "late" | undefined; said === undefined; ) {
+			// The end first: a server that refuses at once would else win each time.
+			said = await Promise.race([end, this.#ask(asking.context)]).catch((error) => this.#report(error));
+			if (said === undefined) await sleep(AGAIN_MS, asking.context);
+			else if (said !== "late") [this.#last, this.#isFresh, this.#isSilent] = [said, true, false];
 		}
+		asking.cancel(DONE);
 	}
 
-	/** A server that isn't there is what `known` answers for. Any other fault opens chats, so somebody has to see it, once. */
-	#report(error: unknown): void {
+	/** A server that isn't there is what `#known` answers for. Any other fault opens chats, so somebody has to see it, once. */
+	#report(error: unknown): undefined {
 		if (this.#isReported || (isChordError(error) && AWAY.includes(error.code))) return;
 		this.#isReported = true;
 		reportError("souliane.factory: whether chats hand their work over could not be asked", error, BACKGROUND_CONTEXT);
@@ -148,8 +131,8 @@ export class Guard {
 		return hook(ToolTask, {
 			beforeTool: async ({ name }, api, context) => {
 				if (isOpen(name)) return undefined;
-				const { standing, isFresh } = await this.known(() => kept(api, context), context);
-				return standing === "chat" ? { block: refusal(name, isFresh) } : undefined;
+				const standing = await this.#known(() => kept(api, context), context);
+				return standing === "chat" ? { block: refusal(name, this.#isFresh) } : undefined;
 			},
 		});
 	}
@@ -163,16 +146,6 @@ async function kept(api: Pick<HookApi, "entries">, context: Context): Promise<bo
 		context.abortSignal?.throwIfAborted();
 		reportError("souliane.factory: what a session keeps about its project could not be read", error, context);
 		return false;
-	}
-}
-
-/** `answer`, or `false` when it takes longer than `ms`. */
-async function inTime(answer: Promise<boolean>, ms: number, context: Context): Promise<boolean> {
-	const waiting = withCancel(context);
-	try {
-		return await Promise.race([answer, sleep(Math.max(1, ms), waiting.context).then(() => false)]);
-	} finally {
-		waiting.cancel(new Error("souliane.factory: waits no longer"));
 	}
 }
 

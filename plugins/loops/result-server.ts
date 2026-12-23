@@ -12,6 +12,7 @@ export function serveResults(host: FacetHost<PiRoamPrincipal>): void {
 		implement: ({ workspace, self }) => {
 			const store = self.get(LoopStore, {});
 			return {
+				lookAtGitHub: (asked, ctx) => store.lookAtGitHub({ session: sessionOf(workspace), asked }, ctx),
 				handIn: async (handed, ctx) => {
 					mustSaySomething(handed);
 					const { title, text, nothing_new: nothingNew = false } = handed;

@@ -7,8 +7,9 @@
 	"exclude": [
 		"**/test/**",
 		"**/node_modules/**",
-		"scripts/quality/{all-typed,browser,bundles,check,coverage,gate,keep-bundles,packages,lint,make-lock,repository,turn}.ts",
-		"scripts/site/site.ts"
+		"scripts/quality/{all-typed,browser,bundles,check,coverage,gate,keep-bundles,packages,make-lock,quick,repository,turn}.ts",
+		"scripts/site/site.ts",
+		"plugins/factory/engine/in-page.ts"
 	],
 	"excludeAfterRemap": true,
 	"skipFull": true,

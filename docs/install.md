@@ -28,12 +28,16 @@ It shows what it found and asks first. If it lists "requires souliane.loops (mis
 (missing)", that is as it should be: both come along with it. Or press **Add plugin** on the Plugins page, and paste the
 part from `git:` on.
 
-That is always the newest version. For a certain one, put `@` and its tag from the
-[releases](https://github.com/souliane/pi-roam-factory/releases) behind the address.
+Take it from GitHub only: it isn't on npm, and a package with its name there isn't ours.
+
+The line above takes the last released version, and so does each update you ask for; nothing updates by itself. To stay
+with a certain version, put `@` and its tag from the [releases](https://github.com/souliane/pi-roam-factory/releases)
+behind the address. Repairs come only with a newer one.
 
 The [other plugins of this repository](plugins.md) come with it. Factory needs two of them: Inbox, whose cards its
 agents ask you with, and Loops. The status line stands in the title bar of every page, and the to-do list below the
-message field of a session, once an agent or you made one. Dictation stays out of sight until you have a [speech
+message field of a session, once an agent or you made one. [Your phone](../plugins/phone/README.md) hears of what waits
+for you once an ntfy server is chosen. Dictation stays out of sight until you have a [speech
 server](../plugins/dictate/README.md#what-it-needs).
 
 ## Make a factory
@@ -46,7 +50,10 @@ server](../plugins/dictate/README.md#what-it-needs).
 4. Name your repositories, one or more, as on GitHub: `acme/shop`.
 5. Choose the model the agents think with. If your Pi has a default model for new sessions, that one is taken and you
    aren't asked. You can choose another one later in the settings.
-6. Choose **Off** for now.
+6. **Working** is chosen already. It builds the issues with the label `factory` and asks you before each merge. It also
+   reviews every open pull request of people who may write to these repositories, with or without the label, once it is
+   no draft, and posts the review on GitHub. That begins as soon as the factory is made. If you don't want that yet,
+   choose **Off**.
 
 It checks at once whether it can use each repository, makes its label there, and says what only you can put right, such as
 a missing right to write or a default branch that isn't protected.
@@ -60,7 +67,7 @@ An owner can have Pi open with Factory from now on: the line for it stands near 
 Before an update, [save your settings as files](settings.md#as-files), switch the factory **Off**, and wait until no
 chat is at work.
 
-Then take the newest version, and restart Pi Roam. Afterwards reload every page of Factory that is still open once.
+Then take the last released version, and restart Pi Roam. Afterwards reload every page of Factory that is still open once.
 
 ```sh
 pi-roam plugin update git:github.com/souliane/pi-roam-factory

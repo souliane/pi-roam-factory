@@ -48,21 +48,15 @@ export type Private = {
 	/** The private list. Empty where the repository isn't public. */
 	readonly words: readonly string[];
 	readonly tickets: readonly Ticket[];
-	/** What was found out or decided about a wish before it was built, as far as it is private. */
-	readonly passages: readonly string[];
 };
 
 /** Why `text` must not be posted, in a few words; `null`: it may. */
-export function whatIsPrivateIn(text: string, { words, tickets, passages }: Private): string | null {
+export function whatIsPrivateIn(text: string, { words, tickets }: Private): string | null {
 	if (new RegExp(SECRETS).test(text)) return "something that looks like a secret";
 	const word = wordsIn(words).find((each) => new RegExp(asWholeWords([each], "\\p{L}\\p{N}"), "iu").test(text));
 	if (word !== undefined) return `the word “${word}” from the private list`;
-	if (tickets.some((ticket) => quotes(text, ticket))) return "a passage of a private ticket";
-	const plain = withoutPaths(text);
-	const isAnswered = passages
-		.map(withoutPaths)
-		.some((said) => quotes(plain, { title: "", text: said, unquotable: said }));
-	return isAnswered ? "a passage of what was said about it before it was built" : null;
+	const passage = tickets.map((ticket) => quoted(text, ticket)).find((each) => each !== null);
+	return passage === undefined ? null : `a passage of a private ticket: “${passage}”`;
 }
 
 /** For `grep -Ei`: any of `words`, each as a whole word. `null`: there are none. */
@@ -79,31 +73,20 @@ function asWholeWords(words: readonly string[], letters: string): string {
 	return `(^|[^${letters}])(${plain.join("|")})([^${letters}]|$)`;
 }
 
-/** Whoever builds it has to name the same files: a path has many words and tells nothing private. An address may. */
-function withoutPaths(text: string): string {
-	return text
-		.split(/\s+/)
-		.filter((word) => word.includes("://") || !(word.includes("/") || FILE_NAME.test(word)))
-		.join(" ");
-}
-
-/** `basket.py`, also with a line and what a sentence puts around it. */
-const FILE_NAME = /[\w-]\.[a-z]\w{0,4}(:\d+)?[^\p{L}\p{N}]*$/u;
-
-/** A net, no lock: what is said in other words passes. */
-function quotes(text: string, ticket: Omit<Ticket, "key">): boolean {
+/** The passage of `ticket` that `text` repeats, in plain words; `null`: none. A net, no lock: what is said in other words passes. */
+function quoted(text: string, ticket: Ticket): string | null {
 	const said = ` ${plainWords(text).join(" ")} `;
 	const holds = (passage: readonly string[]) => said.includes(` ${passage.join(" ")} `);
 	const words = plainWords(ticket.unquotable ?? ticket.text);
 	const title = ticket.unquotable === undefined ? plainWords(ticket.title) : [];
-	const isWhole = [title, words].some((all) => all.length >= SHORTEST_WHOLE && holds(all));
-	return (
-		isWhole ||
-		words.some((_, start) => {
-			const passage = words.slice(start, start + LONGEST_SHARED + 1);
-			return passage.length > LONGEST_SHARED && holds(passage);
-		})
-	);
+	const whole = [title, words].find((all) => all.length >= SHORTEST_WHOLE && holds(all));
+	if (whole !== undefined) return whole.join(" ");
+	const start = words.findIndex((_, at) => at + LONGEST_SHARED < words.length && holds(passageAt(words, at)));
+	return start === -1 ? null : passageAt(words, start).join(" ");
+}
+
+function passageAt(words: readonly string[], start: number): readonly string[] {
+	return words.slice(start, start + LONGEST_SHARED + 1);
 }
 
 function plainWords(text: string): readonly string[] {

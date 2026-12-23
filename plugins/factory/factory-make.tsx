@@ -29,7 +29,7 @@ export function FactoryMake({ workspace, prefill, onState }: MakeProps<InputOf<t
 	// biome-ignore lint/nursery/noUnsafeTypeAssertion: shown only; the server finds the folder again when it makes it
 	const suggested = prefill?.location as Location | undefined;
 	const [location, setLocation] = useState<Location | null>(suggested ?? null);
-	const [preset, setPreset] = useState(prefill?.preset ?? "");
+	const [preset, setPreset] = useState(prefill?.preset ?? "working");
 	const model = useFirstModel(workspace, prefill?.model);
 	useMakeState(onState, () => stepState({ typed, location, preset, model }, (key) => t(key)), [
 		typed,
@@ -86,7 +86,7 @@ type Filled = {
 	readonly model: FirstModel;
 };
 
-type Missing = "placeMissing" | "repositoryInvalid" | "modelMissing" | "presetMissing";
+type Missing = "placeMissing" | "repositoryInvalid" | "modelMissing";
 
 /** What the step tells its frame: what is still missing, or what to make. */
 function stepState(
@@ -101,7 +101,6 @@ function stepState(
 	if (model.kind === "waiting") return { kind: "waiting" };
 	if (model.kind === "failed") return missing(model.why);
 	if (model.kind === "asked" && model.value === null) return missing(say("modelMissing"));
-	if (preset === "") return missing(say("presetMissing"));
 	return { kind: "ready", input: { location, preset, ...someOf(repositories), ...chosenIn(model) } };
 }
 

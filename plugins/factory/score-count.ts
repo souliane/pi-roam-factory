@@ -1,12 +1,14 @@
 // What one tick adds to the counts of a repository's work: a pure function from the rows before and after it. It counts
 // on the way, since tries and rounds begin again from zero and nobody can read them off a finished item.
 
-import { checkValue, type EpochMs } from "@earendil-works/pi-roam/v1";
+import type { EpochMs } from "@earendil-works/pi-roam/v1";
 import { isDone } from "./endings.ts";
 import { CARDS } from "./engine/flow.ts";
-import { ReviewReport } from "./reports.ts";
+import { fits } from "./fits.ts";
+import type { ItemLine } from "./item-tables.ts";
+import { KeptReview } from "./reports.ts";
 import type { Count, ScoreLine } from "./score-tables.ts";
-import type { ItemLine, SessionLine } from "./tables.ts";
+import type { SessionLine } from "./tables.ts";
 import type { After, Before, Told } from "./ticks.ts";
 
 /** A tick's end: the rows before it, what it writes, and what it was told. */
@@ -85,7 +87,6 @@ function first({ item, repository }: ItemLine, was: ItemLine | undefined, now: E
 		tries: 0,
 		rounds: 0,
 		idleRounds: 0,
-		reviews: 0,
 		findings: 0,
 		firstPassed: null,
 		cost: 0,
@@ -137,11 +138,10 @@ function rise(from: number | undefined, to: number): number {
 	return Math.max(0, to - (from ?? 0));
 }
 
-type Reviewed = Pick<Count, "reviews" | "findings" | "firstPassed">;
+type Reviewed = Pick<Count, "findings" | "firstPassed">;
 
-function reviewed({ reviews, findings, firstPassed }: Reviewed, reports: readonly Report[]): Reviewed {
+function reviewed({ findings, firstPassed }: Reviewed, reports: readonly Report[]): Reviewed {
 	return {
-		reviews: reviews + reports.length,
 		findings: reports.reduce((sum, report) => sum + report.findings, findings),
 		firstPassed: firstPassed ?? reports[0]?.passed ?? null,
 	};
@@ -159,9 +159,5 @@ function reviewsOf(key: string, { before, told }: Ticked): Report[] {
 /** A review's report; none when it handed in nothing. */
 function reportOf({ report }: SessionLine): Report[] {
 	const said: unknown = report === "" ? undefined : JSON.parse(report);
-	return isReview(said) ? [{ passed: said.verdict === "pass", findings: said.findings.length }] : [];
-}
-
-function isReview(said: unknown): said is ReviewReport {
-	return checkValue(ReviewReport, said) === undefined;
+	return fits(KeptReview, said) ? [{ passed: said.verdict === "pass", findings: said.findings.length }] : [];
 }

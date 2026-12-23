@@ -1,6 +1,6 @@
 // The stored rows as the pages and the engine see them, and the rows a new ticket makes: pure functions.
 
-import { type EpochMs, invalid, NO_TIME, NO_WORKSPACE } from "@earendil-works/pi-roam/v1";
+import { type EpochMs, NO_TIME, NO_WORKSPACE, type SessionId } from "@earendil-works/pi-roam/v1";
 import { none } from "../shared/none.ts";
 import type {
 	Catalog,
@@ -12,30 +12,24 @@ import type {
 	TicketId,
 	Warning,
 	WorkItem,
+	WorkState,
 } from "./contract.ts";
 import { PRESETS } from "./contract.ts";
 import { isDone } from "./endings.ts";
 import { pull, work } from "./engine/flow.generated.ts";
 import type { MachineWarning } from "./engine/shapes.ts";
 import type { EngineFailure } from "./engine-kept.ts";
-import { messages } from "./messages.ts";
+import { type ItemLine, SINCE_THE_FIRST, WAS_CHECKED } from "./item-tables.ts";
+import { refused } from "./refused.ts";
 import type { TakenStep } from "./step-history.ts";
-import {
-	type FactoryLine,
-	type ItemLine,
-	NEW_IN_ITEMS,
-	NO_SETUP_FAILURE,
-	NOT_CHECKED,
-	type RepositoryLine,
-	type TakenStepLine,
-} from "./tables.ts";
+import type { FactoryLine, RepositoryLine, TakenStepLine } from "./tables.ts";
 import { waitsForModel } from "./texts.ts";
 import { NO_REQUEST, ticketKey } from "./ticks.ts";
 
 /** A factory's settings. */
 export function settingsOf(row: FactoryLine): Settings {
-	const { location, model, agents, tries, merge, check, label, keepDays, privateWords, chatsHandOver } = row;
-	return { location, model, agents, tries, merge, check, label, keepDays, privateWords, chatsHandOver };
+	const { location, model, agents, tries, merge, label, keepDays, privateWords, chatsHandOver } = row;
+	return { location, model, agents, tries, merge, label, keepDays, privateWords, chatsHandOver };
 }
 
 /** The repositories to pick from, as last read. */
@@ -74,6 +68,10 @@ export function warningsOf({ warnings }: Pick<RepositoryLine, "warnings">): Warn
 	return [...said.values()];
 }
 
+function sessionOrNull(session: SessionId): SessionId | null {
+	return session === NO_WORKSPACE ? null : session;
+}
+
 /** A piece of work as a line of the Board. */
 export function boardLine({
 	repository,
@@ -87,8 +85,9 @@ export function boardLine({
 	busy,
 	cost,
 	seen,
+	turn,
 }: ItemLine): WorkItem {
-	const { key, kind, number, title, isByOutsider, url, state, note, leftovers } = item;
+	const { key, kind, number, title, isByOutsider, url, state, note, leftovers, outdated } = item;
 	return {
 		repository,
 		key,
@@ -102,42 +101,40 @@ export function boardLine({
 		since,
 		note,
 		waits: waits === "" ? null : waits,
+		turn: turn || null,
 		busy: waits === "busy" || waits === "skills" ? busy : null,
 		// While it goes on, its folder belongs there.
 		leftovers: isDone({ item }) ? leftovers : null,
 		cost: cost === 0 ? null : cost,
-		building: building === NO_WORKSPACE ? null : building,
-		review: review === NO_WORKSPACE ? null : review,
+		building: sessionOrNull(building),
+		review: sessionOrNull(review),
 		request: request === NO_REQUEST ? null : request,
+		outdated,
 		seen: seen ?? [],
 	};
 }
 
-/** The reasons there are. An earlier version stored letters for some: those are shown as none. */
+/** The reasons there are; another one, of an earlier version, is shown as none. */
 const REASONS = new Set([...work, ...pull].map(({ only }) => only));
 
-/** What earlier versions stored of a step whose words have changed: a loop whose turn it was, and a reason. */
-const CALLED_BEFORE: ReadonlyMap<string, string> = new Map([
-	["the code loop is due", "Coding is due"],
-	["the review loop is due", "Reviewing is due"],
-	["the ship loop is due", "Shipping is due"],
-	["an agent may start", "it needs no check and an agent may start"],
-]);
+/** A state as it is called now: what was looked at before it was built was found, and waited. */
+function stateNow(state: WorkState): WorkState {
+	return WAS_CHECKED.has(state) ? "found" : state;
+}
 
 /** A stored step as the page shows it. */
 export function takenStep({ at, order, from, to, when, only, by, note, session }: TakenStepLine): TakenStep {
-	const called = CALLED_BEFORE.get(only) ?? only;
-	const reason = REASONS.has(called) ? called : "";
+	const reason = REASONS.has(only) ? only : "";
 	return {
 		at,
 		order,
-		from,
-		to,
-		when: CALLED_BEFORE.get(when) ?? when,
+		from: stateNow(from),
+		to: stateNow(to),
+		when,
 		only: reason,
 		by,
 		note,
-		session: session === NO_WORKSPACE ? null : session,
+		session: sessionOrNull(session),
 	};
 }
 
@@ -145,21 +142,21 @@ export function takenStep({ at, order, from, to, when, only, by, note, session }
 export function chosenOf(listed: readonly RepositoryLine[], { repositories }: NewTicket): RepositoryLine[] {
 	if (repositories === "all") return someOf([...listed]);
 	if (repositories === "public") {
-		if (listed.some((row) => row.public === null)) throw refusal("publicUnknown");
+		if (listed.some((row) => row.public === null)) throw refused("publicUnknown");
 		return someOf(listed.filter((row) => row.public === true));
 	}
 	const names = new Map(repositories.map((each) => [each.toLowerCase(), each]));
 	return someOf(
 		[...names].map(([name, given]) => {
 			const row = listed.find((each) => each.name === name);
-			if (row === undefined) throw notListed(given);
+			if (row === undefined) throw refused("notListed", given);
 			return row;
 		}),
 	);
 }
 
 function someOf(rows: RepositoryLine[]): RepositoryLine[] {
-	if (rows.length === 0) throw refusal("noneChosen");
+	if (rows.length === 0) throw refused("noneChosen");
 	return rows;
 }
 
@@ -192,13 +189,7 @@ export function newTicketLine(made: {
 			tries: 0,
 			rounds: 0,
 			shown: null,
-			weakened: [],
-			secret: null,
-			told: null,
-			...NEW_IN_ITEMS,
-			...NO_SETUP_FAILURE,
-			...NOT_CHECKED,
-			leftovers: null,
+			...SINCE_THE_FIRST,
 			since: new Date(now).toISOString(),
 			note: "Waits for Coding.",
 		},
@@ -210,6 +201,7 @@ export function newTicketLine(made: {
 		waits: "",
 		busy: "",
 		cost: 0,
+		turn: "",
 	};
 }
 
@@ -219,30 +211,9 @@ export function crashed(error: { readonly kind: string; readonly error?: unknown
 	return { kind: "failed", text: `The factory could not finish this: ${why}`, retry: true };
 }
 
-/** The refusal of a request the store can't take as it is now. */
-export function refusal(
-	key: "modelFirst" | "twice" | "newerGone" | "elsewhere" | "noLoop" | "noPreset" | "noneChosen" | "publicUnknown",
-) {
-	const message = messages.message(key);
-	return invalid("args", `souliane.factory: ${messages.in(undefined).render(message)}`, { message });
-}
-
-/** The refusal of a set of skills that can't be had as it was asked for. */
-export function setNotTaken(why: string) {
-	const message = messages.message("setNotTaken", why);
-	return invalid("args", `souliane.factory: ${messages.in(undefined).render(message)}`, { message });
-}
-
-/** The refusal of a repository that isn't on the list. */
-export function notListed(repository: string) {
-	return invalid("args", `souliane.factory: ${repository} is not on the list: add it first`, {
-		message: messages.message("notListed", repository),
-	});
-}
-
 /** The loops a preset switches on. */
 export function loopsOn(preset: string): readonly string[] {
 	const chosen = PRESETS.find((each) => each.preset === preset);
-	if (chosen === undefined) throw refusal("noPreset");
+	if (chosen === undefined) throw refused("noPreset");
 	return chosen.loops;
 }

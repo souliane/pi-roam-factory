@@ -1,5 +1,6 @@
 // Sending while dictating, on the real composer with the plugin's own page facet: the last words are written first, then
 // the message is sent once, as it was asked (Enter, Send, Send's menu); if they don't come, nothing is sent.
+import "../../shared/test/red-page.ts";
 import assert from "node:assert/strict";
 import { afterEach, it } from "node:test";
 import { BACKGROUND_CONTEXT as context, type SessionId } from "@earendil-works/pi-roam/v1";

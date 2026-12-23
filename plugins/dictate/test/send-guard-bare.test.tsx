@@ -1,5 +1,6 @@
 // What the guard does with a send it held back when it can't be made again as it was asked: on a bare composer, since
 // the real one can't be brought into these states from outside.
+import "../../shared/test/red-page.ts";
 import assert from "node:assert/strict";
 import { afterEach, it } from "node:test";
 import "@earendil-works/pi-roam/v1/testing/page";

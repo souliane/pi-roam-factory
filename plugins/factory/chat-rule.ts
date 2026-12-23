@@ -1,6 +1,5 @@
 // Whether a session hands its work over to a factory: a chat in the project of one that wants it. The server alone knows
-// where a session is and who started it, so the session's worker asks it before each call that could change something
-// (`hand-over-worker.ts`).
+// where a session is and who started it, so the session's worker asks it at each turn (`hand-over-worker.ts`).
 
 import { method, obj, oneOf, Server, SessionId, type Static } from "@earendil-works/pi-roam/v1";
 import { factoryPlugin } from "./plugin.ts";

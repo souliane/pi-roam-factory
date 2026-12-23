@@ -11,11 +11,10 @@ import {
 	type PersonId,
 	type PiRoamPrincipal,
 	SelectionList,
-	until,
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { Things, thingServer } from "@earendil-works/pi-roam/v1/server";
-import { defaultModel } from "../shared/default-model.ts";
+import { eachChange } from "../shared/each-change.ts";
 import { usable } from "../shared/machine-use.ts";
 import { LoopsAnywhere } from "./contract.server.ts";
 import { type Loop, type LoopId, type LoopsId, LoopsKind, type NewLoop } from "./contract.ts";
@@ -34,10 +33,8 @@ export function serveLoops(host: FacetHost<PiRoamPrincipal>): void {
 		implement: ({ thing: list, workspace, caller, self }) => {
 			const store = self.get(LoopStore, {});
 			const loops = self.liveQuery(store.loops.of, { list }, { first: ROWS_MAX });
-			const days = self.liveQuery(store.keepDays.of, { list }, { first: 1 });
 			return {
 				loops: () => self.derive([loops], ([{ rows }]) => rows),
-				keepDays: () => self.derive([days], ([{ rows }]) => rows[0] ?? 0),
 				switchLoop: async ({ loop, on }, ctx) => {
 					if (on) await mustHaveModel(modelOf(loops.value.rows, loop), workspace, ctx);
 					return store.switch({ list, loop, on }, ctx);
@@ -63,7 +60,6 @@ export function serveLoops(host: FacetHost<PiRoamPrincipal>): void {
 					return store.change({ list, loop, person: personOf(caller), ...set }, ctx);
 				},
 				removeLoop: (args, ctx) => store.remove({ list, ...args }, ctx),
-				keepFor: (args, ctx) => store.keepFor({ list, ...args }, ctx),
 			};
 		},
 		making: async ({ thing: list, workspace, input: { loops = [] }, by }, ctx) => {
@@ -111,7 +107,7 @@ function modelOf(loops: readonly Loop[], loop: LoopId): Loop["model"] {
 
 /** Refuses to let a loop run that would have no model to think with. */
 async function mustHaveModel(model: Loop["model"], workspace: WorkspaceId, ctx: Ctx<PiRoamPrincipal>): Promise<void> {
-	if (model === null && (await defaultModel(workspace, ctx)) === null)
+	if (model === null && !(await (await ctx.get(LoopStore, {})).hasModel({ workspace }, ctx)))
 		throw invalid("args", "souliane.loops: a loop needs a model", { message: messages.message("modelFirst") });
 }
 
@@ -122,22 +118,18 @@ const Whereabouts = loopsPlugin.local("whereabouts", { version: 1, params: {}, m
 async function followLists(ctx: Ctx<PiRoamPrincipal>): Promise<void> {
 	const pi = await (await ctx.get(Things, {})).pi({}, ctx);
 	const every = await ctx.get(SelectionList, { workspace: pi, selection: EveryList.name, screen: "loops" });
-	// Followed all the time: a list nobody follows is another object at each look.
-	const following = await every.list.watch(ctx);
-	try {
-		while (true) {
-			const now = every.list.value;
-			for (const { row, parent } of now.rows) {
+	await eachChange(
+		every.list,
+		async ({ rows, moreAfter }) => {
+			for (const { row, parent } of rows) {
 				// biome-ignore lint/nursery/noUnsafeTypeAssertion: the Selection lists this kind only.
 				const list = row as LoopsId;
 				await (await ctx.get(LoopStore, {})).placed({ list, workspace: parent }, ctx);
 			}
-			if (now.moreAfter) await every.more(ctx);
-			await until(every.list, (next) => next !== now, ctx);
-		}
-	} finally {
-		await following.stop();
-	}
+			if (moreAfter) await every.more(ctx);
+		},
+		ctx,
+	);
 }
 
 function personOf(caller: Caller): PersonId {

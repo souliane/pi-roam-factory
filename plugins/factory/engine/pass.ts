@@ -14,6 +14,7 @@ export type Lack = {
 		| "a reason for a weaker check"
 		| "what a test holds"
 		| "a look at the pages"
+		| "a check of the pages"
 		| "a proof"
 		| "the end of the change"
 		| "what can't be shown";
@@ -29,24 +30,32 @@ export type Judged = {
 	/** People see something of it. */
 	readonly isVisible: boolean;
 	readonly weakened: readonly number[];
+	/** Its reviewer has the script that looks for faults in a page (`in-page.ts`); `false` also where that isn't known. */
+	readonly hasPageScript: boolean;
 	/** `null`: the reviewer read it by itself, or it isn't known here. */
 	readonly shown: Shown | null;
 };
 
 /** `null`: nothing. */
 export function lackOf(report: HandedIn["review"], change: Judged): Lack | null {
-	const blocks = report.findings.some(({ blocking }) => blocking);
+	const lacks = lackOfVerdict(report);
+	if (lacks !== null || report.verdict === "changes") return lacks;
+	const more = lackOfSight(change) ?? lackOfWishes(report) ?? lackOfReasons(report, change);
+	return more ?? (change.nothingWasRun ? null : (lackOfProof(report) ?? lackOfLooks(report, change)));
+}
+
+/** Whether its verdict fits what it found; the whole of what a second look has to say. */
+export function lackOfVerdict({ verdict, findings }: HandedIn["second"]): Lack | null {
+	const blocks = findings.some(({ blocking }) => blocking);
 	// The description, a label, a setting: no commit repairs it, so it would hold the work up for ever.
-	const unsettled = report.findings.filter((each) => each.for_person === true && each.blocking);
+	const unsettled = findings.filter((each) => each.for_person === true && each.blocking);
 	if (unsettled.length > 0)
 		return lack(
 			"a finding only a person can settle",
 			unsettled.map(({ text }) => text),
 		);
-	if (report.verdict === "changes") return blocks ? null : lack("a finding that blocks");
-	if (blocks) return lack("the verdict changes");
-	const lacks = lackOfSight(change) ?? lackOfWishes(report) ?? lackOfReasons(report, change);
-	return lacks ?? (change.nothingWasRun ? null : (lackOfProof(report) ?? lackOfLooks(report, change)));
+	if (verdict === "changes") return blocks ? null : lack("a finding that blocks");
+	return blocks ? lack("the verdict changes") : null;
 }
 
 function lack(what: Lack["what"], about: Lack["about"] = []): Lack {
@@ -78,6 +87,9 @@ function lackOfProof({ proof = [], no_proof: noProof }: HandedIn["review"]): Lac
 	return proof.some((each) => each.fails_without) || noProof ? null : lack("a proof");
 }
 
-function lackOfLooks({ seen = [], not_seen: notSeen }: HandedIn["review"], { isVisible }: Judged): Lack | null {
-	return !isVisible || seen.length > 0 || notSeen ? null : lack("a look at the pages");
+function lackOfLooks(report: HandedIn["review"], { isVisible, hasPageScript }: Judged): Lack | null {
+	const { seen = [], not_seen: notSeen, not_checked: notChecked } = report;
+	if (isVisible && seen.length === 0 && !notSeen) return lack("a look at the pages");
+	const unchecked = seen.filter(({ checked }) => checked === undefined).map(({ page }) => page);
+	return !hasPageScript || unchecked.length === 0 || notChecked ? null : lack("a check of the pages", unchecked);
 }

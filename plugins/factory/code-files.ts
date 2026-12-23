@@ -15,67 +15,30 @@ export const TEXTS = "loops/";
 
 const FILE_NAMES: Record<LoopName, string> = { code: "coding", review: "reviewing", ship: "shipping" };
 
-/** What a person may add to the files; without it a factory's code says nothing about them. */
-export type Extras = { readonly repositories: boolean; readonly privateWords: boolean };
-
-/** `code` with only those extras a person asked for. */
-export function shared(code: Code, extras: Extras): Code {
-	const { privateWords: _words, ...settings } = code.settings;
+/** `code` without the names of the repositories, and without the skills, whose sets are repositories too. */
+export function withoutNames(code: Code): Code {
 	const { repositories: _names, ...others } = withoutSkills(code);
-	return {
-		...(extras.repositories ? code : others),
-		settings: extras.privateWords ? code.settings : settings,
-	};
+	return others;
 }
 
-/** How a repository writes its files already. */
-export type Layout = {
-	/** The file of each text, by the name of its loop (`textKey`). */
-	readonly paths: ReadonlyMap<string, string>;
-	readonly indent: string;
-};
-
-const NEW_LAYOUT: Layout = { paths: new Map(), indent: "\t" };
-
-/** The key of a loop's text in a layout: a loop of one's own may be called as one the engine knows. */
-export function textKey(kind: "loop" | "own", name: string): string {
-	return `${kind} ${name}`;
-}
-
-/** `code` as its files, `factory.json` first; what `layout` knows keeps its name. */
-export function filesOf(
-	{ settings, steps, loops, ownLoops, repositories, skillSets, skillFits }: Code,
-	{ paths, indent }: Layout = NEW_LAYOUT,
-): CodeFile[] {
+/** `code` as its files, `factory.json` first. */
+export function filesOf({ settings, steps, loops, ownLoops, repositories, skillSets }: Code): CodeFile[] {
 	const texts: CodeFile[] = [];
-	const taken = new Set<string>([...Object.values(FILE_NAMES).map(pathOf), ...paths.values()]);
-	/** Several loops may share a file, as long as they say the same. */
-	const put = (name: string, known: string | undefined, said: string) => {
-		const text = `${said.trimEnd()}\n`;
-		const shares = texts.find(({ path }) => path === known);
-		if (known !== undefined && shares?.text === text) return known;
-		const path = known === undefined || shares !== undefined ? freePath(name, taken) : known;
-		texts.push({ path, text });
+	const taken = new Set<string>(Object.values(FILE_NAMES).map(pathOf));
+	const put = (path: string, said: string) => {
+		texts.push({ path, text: `${said.trimEnd()}\n` });
 		return path;
 	};
 	const named = LOOPS.flatMap((loop) => {
 		const code = loops[loop];
 		if (code === undefined) return [];
 		const { text, ...others } = code;
-		const file =
-			text === undefined
-				? {}
-				: {
-						text:
-							text === null
-								? null
-								: put(loop, paths.get(textKey("loop", loop)) ?? pathOf(FILE_NAMES[loop]), text),
-					};
+		const file = text === undefined ? {} : { text: text === null ? null : put(pathOf(FILE_NAMES[loop]), text) };
 		return [[loop, { ...others, ...file }] as const];
 	});
 	const own = ownLoops?.map(({ text, ...others }) => ({
 		...others,
-		text: put(others.name, paths.get(textKey("own", others.name)), text),
+		text: put(freePath(others.name, taken), text),
 	}));
 	const file = {
 		format: FORMAT,
@@ -86,9 +49,8 @@ export function filesOf(
 		ownLoops: own,
 		repositories,
 		skillSets,
-		skillFits,
 	};
-	return [{ path: FACTORY_FILE, text: `${JSON.stringify(file, null, indent)}\n` }, ...texts];
+	return [{ path: FACTORY_FILE, text: `${JSON.stringify(file, null, "\t")}\n` }, ...texts];
 }
 
 function pathOf(name: string): string {
@@ -110,7 +72,7 @@ function freePath(name: string, taken: Set<string>): string {
 	return free;
 }
 
-/** The private words that stand in what the files say, which goes in as it is. */
+/** The private words that stand in what the files say: a person's own texts go in as they are. */
 export function wordsInside(files: readonly CodeFile[], words: readonly string[]): string[] {
 	const all = files.map(({ text }) => text.toLowerCase());
 	return words.filter((word) => all.some((text) => text.includes(word.toLowerCase())));

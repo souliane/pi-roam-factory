@@ -1,12 +1,16 @@
 // Keeps what is set for each step, a row per step that says something.
 
 import {
+	and,
 	arr,
 	type ColumnsOf,
 	eq,
+	evolveTable,
 	type FacetHost,
+	inArray,
 	int,
 	json,
+	not,
 	nul,
 	obj,
 	type PiRoamPrincipal,
@@ -20,11 +24,11 @@ import type { ModelId, ProviderId } from "@earendil-works/pi-roam/v1/providers";
 import { FactoryId } from "./contract.ts";
 import { factoryPlugin } from "./plugin.ts";
 import { StepStore } from "./step-store.server.ts";
-import type { SkillName, StepName, StepSettings } from "./steps.ts";
+import { type SkillName, STEPS, type StepName, type StepSettings } from "./steps.ts";
 
 type Thinking = ModelChoice["thinking"];
 
-export const StepRows = factoryPlugin.table("step-settings", {
+const FirstStepRows = factoryPlugin.table("step-settings", {
 	version: 1,
 	columns: {
 		factory: FactoryId,
@@ -40,17 +44,25 @@ export const StepRows = factoryPlugin.table("step-settings", {
 	key: ["factory", "step"],
 });
 
+/** Version 2: the tries are one number for all steps, a setting. */
+export const StepRows = evolveTable(FirstStepRows, (t) => t.drop("tries"));
+
 type StepRow = RowOf<ColumnsOf<typeof StepRows>>;
 
 /** Serves `StepStore` on `facet`. */
 export function serveStepStore(facet: FacetHost<PiRoamPrincipal>): void {
 	facet.serve(StepStore, (_params, self) => {
 		const rows = self.table(StepRows);
+		// 0.0.2 had a step more.
+		self.onLive((ctx) => self.tx(async (tx) => tx.deleteWhere(rows, (row) => not(inArray(row.step, STEPS))), ctx));
 		return {
 			set: self.queries(
 				rows,
 				{ map: settingsOf },
-				{ of: ({ factory }) => query(StepRows).where((row) => eq(row.factory, factory)) },
+				{
+					of: ({ factory }) =>
+						query(StepRows).where((row) => and(eq(row.factory, factory), inArray(row.step, STEPS))),
+				},
 			),
 			change: ({ factory, change }, ctx) =>
 				self.tx(async (tx) => {
@@ -71,20 +83,19 @@ export function serveStepStore(facet: FacetHost<PiRoamPrincipal>): void {
 
 /** A step for which nothing is set. */
 export function unset(step: StepName): StepSettings {
-	return { step, model: null, thinking: null, minutes: null, tries: null, skills: null };
+	return { step, model: null, thinking: null, minutes: null, skills: null };
 }
 
-function settingsOf({ step, model, thinking, minutes, tries, skills }: StepRow): StepSettings {
+function settingsOf({ step, model, thinking, minutes, skills }: StepRow): StepSettings {
 	return {
 		step,
 		model,
 		thinking: thinking === "" ? null : thinking,
 		minutes: minutes === 0 ? null : minutes,
-		tries: tries === 0 ? null : tries,
 		skills,
 	};
 }
 
-function rowOf(factory: FactoryId, { step, model, thinking, minutes, tries, skills }: StepSettings): StepRow {
-	return { factory, step, model, thinking: thinking ?? "", minutes: minutes ?? 0, tries: tries ?? 0, skills };
+function rowOf(factory: FactoryId, { step, model, thinking, minutes, skills }: StepSettings): StepRow {
+	return { factory, step, model, thinking: thinking ?? "", minutes: minutes ?? 0, skills };
 }

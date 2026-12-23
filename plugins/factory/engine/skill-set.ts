@@ -105,10 +105,10 @@ function skillAt({ path, tree }: At, text: string, before: readonly SetSkill[]):
 	const head = headOf(text, path.split("/").at(-2) ?? "");
 	if (head.kind === "fault") {
 		const problem = `${path}, line ${head.line}: ${head.text}`;
-		return { name: path.split("/").at(-2) ?? "", description: "", requires: [], path, tree, problem };
+		return { name: path.split("/").at(-2) ?? "", description: "", requires: [], paths: [], path, tree, problem };
 	}
-	const { name, description, requires } = head;
+	const { name, description, requires, paths } = head;
 	const other = before.find(({ name: its }) => its === name);
 	const problem = other === undefined ? null : `${path} and ${other.path} have the same name`;
-	return { name, description, requires, path, tree, problem };
+	return { name, description, requires, paths, path, tree, problem };
 }

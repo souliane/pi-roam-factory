@@ -3,7 +3,7 @@
 import { Button, Heading, Text } from "@earendil-works/elanor-react";
 import { ConfirmPopover, useMessages } from "@earendil-works/pi-roam/v1/web";
 import type { MaySwitch } from "./access.ts";
-import { type Entry, nameKey } from "./board-lanes.ts";
+import { type Entry, nameKey, turnOf } from "./board-lanes.ts";
 import { type Answer, Row } from "./board-line.tsx";
 import { type Lane, laneOf, type Ticket, type WorkItem } from "./contract.ts";
 import { Fold } from "./fold.tsx";
@@ -11,7 +11,9 @@ import look from "./look.module.css";
 import { messages } from "./messages.ts";
 import { LANE_WORDS } from "./names.ts";
 import styles from "./pages.module.css";
+import { TicketTurn } from "./ticket-turn.tsx";
 import { LANE_TONES } from "./tones.ts";
+import { TurnMark } from "./turn-parts.tsx";
 
 type Shared = {
 	readonly now: number;
@@ -85,7 +87,7 @@ function Entries({ entries, ...shared }: Shared & { readonly entries: readonly E
 		<ul className={styles.cards}>
 			{entries.map((entry) =>
 				entry.kind === "line" ? (
-					<Row answer={shared.answer} item={entry.item} key={nameKey(entry.item)} now={shared.now} />
+					<Row item={entry.item} key={nameKey(entry.item)} {...shared} />
 				) : (
 					<TicketGroup items={entry.items} key={entry.ticket.ticket} ticket={entry.ticket} {...shared} />
 				),
@@ -98,36 +100,44 @@ function Entries({ entries, ...shared }: Shared & { readonly entries: readonly E
 function TicketGroup({
 	ticket,
 	items,
-	maySwitch,
 	...shared
 }: Shared & { readonly ticket: Ticket; readonly items: readonly WorkItem[] }) {
 	const { t } = useMessages(messages);
+	const { maySwitch } = shared;
 	const open = items.filter((item) => laneOf(item) !== "done");
+	const turn = turnOf(open);
 	const finished = items.filter((item) => laneOf(item) === "done");
 	return (
 		<li className={`${look.card} ${styles.ticket}`} data-factory-ticket={ticket.ticket}>
 			<div className={styles.ticketHead}>
 				<div className={styles.ticketWords}>
 					<Text className={styles.title}>{ticket.title}</Text>
-					<Text className={styles.quiet}>{t("ticketDone", finished.length, items.length)}</Text>
+					<Text className={styles.quiet}>
+						{t("ticketDone", finished.length, items.length)}
+						<TurnMark turn={turn} />
+						{turn === "hold" ? ` ${t("turnHoldTicket")}` : null}
+					</Text>
 				</div>
 				{maySwitch === undefined || open.length === 0 ? null : (
-					<ConfirmPopover
-						act={t("ticketStop")}
-						onConfirm={async (ctx) => {
-							await maySwitch.closeTicket({ ticket: ticket.ticket }, ctx);
-						}}
-						text={t("ticketStopWarning")}
-						title={t("ticketStopQuestion")}
-						trigger={
-							<Button density="compact" hierarchy="tertiary">
-								{t("ticketStop")}
-							</Button>
-						}
-					/>
+					<div className={styles.links}>
+						<TicketTurn may={maySwitch} ticket={ticket} turn={turn} />
+						<ConfirmPopover
+							act={t("ticketStop")}
+							onConfirm={async (ctx) => {
+								await maySwitch.closeTicket({ ticket: ticket.ticket }, ctx);
+							}}
+							text={t("ticketStopWarning")}
+							title={t("ticketStopQuestion")}
+							trigger={
+								<Button density="compact" hierarchy="tertiary">
+									{t("ticketStop")}
+								</Button>
+							}
+						/>
+					</div>
 				)}
 			</div>
-			{open.length === 0 ? null : <Rows items={open} {...shared} />}
+			{open.length === 0 ? null : <Rows items={open} turnAbove={turn !== null} {...shared} />}
 			{finished.length === 0 ? null : (
 				<Fold title={t("finishedLines", finished.length)}>
 					<Rows items={finished} {...shared} />
@@ -138,11 +148,18 @@ function TicketGroup({
 }
 
 /** A ticket's lines: each its repository, the title being the ticket's. */
-function Rows({ items, now, answer }: Omit<Shared, "maySwitch"> & { readonly items: readonly WorkItem[] }) {
+function Rows({
+	items,
+	...row
+}: Shared & {
+	readonly items: readonly WorkItem[];
+	/** Whether the ticket says whose turn it is, for all of them. */
+	readonly turnAbove?: boolean;
+}) {
 	return (
 		<ul className={styles.lines}>
 			{items.map((item) => (
-				<Row answer={answer} inTicket item={item} key={nameKey(item)} now={now} />
+				<Row inTicket item={item} key={nameKey(item)} {...row} />
 			))}
 		</ul>
 	);

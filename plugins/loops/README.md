@@ -23,6 +23,9 @@ agents obey such orders now and then. So know what a loop can do:
 - **On its machine: everything its user can.** It has a shell. Files, sign-ins, the network: what that user reaches,
   the loop reaches. Give loops a machine, or a user, of their own. If a loop works as the user that runs Pi, its line
   and its form say so.
+- **On GitHub: its own tool reads issues and pull requests** and leaves out what people wrote who may not write to the
+  repository. Its shell refuses the usual ways round that. That is no lock: with a script or a command put together
+  from pieces it can still get at such a text, and release notes, merged changes and web pages may carry one, too.
 - **In Pi: little.** It gets none of your private instructions and connected systems, can't reach other agents,
   installs nothing, and calls only a short list of tools. What earlier runs handed in is given to it as data.
 
@@ -32,7 +35,7 @@ For files a run needs only while it works, such as pages it downloads, its sessi
 use no other. It goes when the run ends.
 
 The last three results show on the line, the documents of the last ten runs stay. Sessions of older runs leave the
-lists, and are deleted after three days; the list's settings change that. When you delete the whole list, the sessions
+lists, and are deleted after three days. When you delete the whole list, the sessions
 go at once and the documents stay.
 
 What you made yours is never touched: a session you wrote in, moved or archived yourself, and a document you changed,

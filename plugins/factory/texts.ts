@@ -1,5 +1,6 @@
 // The texts of the factory's pages and cards (`messages.ts` holds the plugin's one catalog and takes them in).
 
+import { runTimeTexts } from "../shared/texts.ts";
 import { howTexts } from "./how-texts.ts";
 import { pictureTexts } from "./picture-texts.ts";
 import { scoreTexts } from "./score-texts.ts";
@@ -53,7 +54,9 @@ export const pageTexts = {
 	// The presets and what each does.
 	presets: "What runs",
 	presetWorking: "Working",
-	presetWorkingLine: "Every loop runs.",
+	/** Said where a factory is made, which has this label and asks before each merge. */
+	presetWorkingLine:
+		"Builds issues with the label factory, reviews every open pull request there and posts that on GitHub, asks you before each merge.",
 	presetReviews: "Reviews only",
 	presetReviewsLine: "Pull requests are reviewed; nothing is coded, repaired or merged.",
 	presetOff: "Off",
@@ -118,6 +121,7 @@ export const pageTexts = {
 	waitsPlace: "Waits for a free agent.",
 	waitsOff: "Its loop is off: switch it on, and this goes on.",
 	waitsBusy: (full: string) => `The machine is busy (${full}): this goes on when there is room.`,
+	waitsHold: "On hold, until somebody lets it go on.",
 	waitsSetup: "The setup of its repository fails: see the question in the Inbox.",
 	answer: "Answer",
 	answerOf: (name: string) => `Answer: ${name}`,
@@ -126,6 +130,15 @@ export const pageTexts = {
 	answerInSessionOf: (name: string) => `Answer in the session: ${name}`,
 	more: "More",
 	moreOf: (name: string) => `More about ${name}`,
+	turnFirst: "Do this first",
+	turnFirstMark: "First",
+	turnNotFirst: "Not first any more",
+	turnHold: "On hold",
+	turnGoOn: "Go on",
+	turnOf: (what: string, name: string) => `${what}: ${name}`,
+	/** After what goes on now. */
+	turnHoldLine: "Nothing new begins after that.",
+	turnHoldTicket: "Nothing new begins for it.",
 	/** Where a pull request is before its review: found alone would sound like the beginning. */
 	reviewNext: "Review next",
 	stepOf: (at: number, all: number) => ` · step ${at} of ${all}`,
@@ -150,10 +163,7 @@ export const pageTexts = {
 	on: "On",
 	off: "Off",
 	every: (length: string) => `Every ${length}`,
-	lastRun: (when: string) => `Last run ${when}`,
-	neverRan: "Hasn't run yet",
-	nextRun: (when: string) => `Next run ${when}`,
-	nextRunSoon: "Next run in a moment",
+	...runTimeTexts,
 	noNextRun: "Off: runs only when you press Run now",
 	noNextRunReader: "Off",
 	lookingNow: "Looking at GitHub…",
@@ -179,7 +189,6 @@ export const pageTexts = {
 		repositories === 1 ? "Starts in 1 repository." : `Starts in ${repositories} repositories, ${agents} at a time.`,
 	ticketCodingOff: "Coding is off, so this waits until you switch it on.",
 	ticketPrivate: "Your text stays here; the pull requests say it in their own words.",
-	ticketAsItIs: "Build it as it is, without a look at it first",
 	ticketMissing: "Write a title and what to do.",
 	ticketTooLong: "The text may have 20,000 characters at most.",
 	ticketSend: "Start",
@@ -212,7 +221,6 @@ export const pageTexts = {
 		`What a review saw, as a comment on its pull request: on in ${on} of ${all}`,
 	picturesPrivateLine: "Only who may see the repository sees them.",
 	picturesPublicLine: "The repository is public, so everybody sees them.",
-	actionsFor: (repository: string) => `Actions for ${repository}`,
 	remove: "Remove",
 	removeQuestion: (repository: string) => `Remove ${repository}?`,
 	removeWarning: "Its lines leave the Board. Its clone and its pull requests stay.",
@@ -229,9 +237,6 @@ export const pageTexts = {
 	noModel: "No model chosen: the agents take Pi's default for new sessions, and can't start without one.",
 	stepsTitle: "Steps",
 	stepsLine: "Who works on each step, and how long. What a step leaves open is as in every step.",
-	checkFirst: "Look before building",
-	checkFirstLine:
-		"Before an agent builds an issue or a ticket, another one looks whether it still makes sense. It asks you only when it has doubts.",
 	stepAll: "Every step",
 	stepAsAll: "As in every step",
 	stepNoModel: "No model chosen: as in every step.",
@@ -250,20 +255,26 @@ export const pageTexts = {
 	chatsHandOverLine:
 		"In this project, a chat's agent changes no code and runs no command: it writes tickets for the factory and watches over them.",
 	privateWords: "Private words",
-	privateWordsLine: "Such as the names of clients: they never get into a public repository.",
+	privateWordsLine:
+		"Such as the names of clients: Factory keeps them out of what it pushes and posts in a public repository.",
 	privateWordsCount: (count: number) => (count === 0 ? "None" : `${count}`),
 	privateWordsField: "One word or name on each line",
 	privateWordsTooMany: "At most 200 lines of 100 characters each.",
-	merging: "Merging",
+	merging: "How much Factory does by itself",
 	mergeAsk: "Ask me",
 	mergeAskLine: "A card asks you before each merge.",
-	mergeItself: "Merge by itself",
-	mergeItselfLine: "Merges when checks are green and the review passed.",
+	mergeItself: "By itself",
+	mergeItselfLine: "It merges when checks are green and the review passed.",
+	mergeHolds: (repositories: string) =>
+		repositories === "" ? "Holds for every repository you add." : `Holds for ${repositories}.`,
+	mergeHoldsAll: (count: number) => `Holds for all ${count} repositories.`,
+	/** The same as in docs/settings.md. */
+	mergeAlways:
+		"It always asks when a pull request has no checks or makes them weaker, changes what agents are told or given or the folder .factory, has an open comment on a line by somebody without write access, or has a review that told you something in private.",
 	mergeWarned: (repositories: string) => `Before it merges by itself, look at the warnings above: ${repositories}.`,
 	label: "Label",
 	labelLine: "Issues with this label are coded, and pull requests with it are shipped.",
 	labelInvalid: "Write a label of 1 to 50 characters.",
-	howOften: "How often",
 	oftenTitle: "How often each loop looks at GitHub",
 	instruction: "Instruction",
 	instructionLine: (loop: string) => `What an agent is told when ${loop} starts it.`,
@@ -285,7 +296,6 @@ export const pageTexts = {
 	makeCheck:
 		"Once it is made, the factory checks at once whether it can use the repositories, and says what is missing.",
 	makePreset: "What shall run?",
-	presetMissing: "Choose what shall run.",
 
 	// In the status line (the plugin Status).
 	statusWork: "Factory",
@@ -295,9 +305,9 @@ export const pageTexts = {
 	statusPaused: "Stands still",
 
 	// A question's card.
+	outdated:
+		"Its author changed this after you were asked. A yes doesn't count for the new text: it brings you a card with that.",
 	seeChange: "See the change",
 	answered: (choice: string) => `Your answer: ${choice}`,
 	answerFailed: "Your answer didn't arrive. Try again.",
-	answerOwn: "Or build it differently: say how",
-	answerSend: "Build it like this",
 } as const;

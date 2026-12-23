@@ -4,10 +4,10 @@
 
 import { type Ctx, epochNow, epochPlus, type PiRoamPrincipal } from "@earendil-works/pi-roam/v1";
 import { byOutsider } from "./brief.ts";
+import { setsCode } from "./code-skills.ts";
 import type { GivenSkill } from "./engine/skills-for.ts";
 import { askEngine } from "./engine-call.ts";
 import type { Asked } from "./session-run.ts";
-import { wishesOf } from "./skill-members.ts";
 import { SkillStore } from "./skill-store.server.ts";
 import { NONE } from "./store-acts.ts";
 import type { Parts } from "./store-parts.ts";
@@ -15,7 +15,7 @@ import type { Parts } from "./store-parts.ts";
 /** How long a session waits before its skills are looked for again. */
 const HOLD_MS = 10 * 60_000;
 
-/** More than anybody has of sets, or of rules. */
+/** More than anybody has of sets. */
 const ROWS_MAX = 1000;
 
 type Own = Ctx<PiRoamPrincipal>;
@@ -28,12 +28,10 @@ export type Skills =
 export async function skillsOf(parts: Parts, { factory, row, step }: Asked, ctx: Own): Promise<Skills> {
 	if (row.task === "review" && byOutsider(row)) return { kind: "ready", given: [] };
 	const store = await ctx.get(SkillStore, {});
-	const one = { factory: factory.factory };
-	const sets = (await store.sets.of.page(one, ROWS_MAX, ctx)).items;
-	const wishes = wishesOf(sets, (await store.fits.of.page(one, ROWS_MAX, ctx)).items);
-	if (wishes.sets.length === 0 && step.skills.length === 0) return { kind: "ready", given: [] };
+	const sets = setsCode((await store.sets.of.page({ factory: factory.factory }, ROWS_MAX, ctx)).items);
+	if (sets.length === 0 && step.skills.length === 0) return { kind: "ready", given: [] };
 	const wish = {
-		...wishes,
+		sets,
 		root: factory.location?.folder ?? "",
 		folder: row.folder,
 		always: step.skills,

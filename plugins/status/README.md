@@ -9,16 +9,18 @@ Only what needs you takes a colour. A press opens the details. On a phone it say
 
 - **Pi's machine:** load, memory and disk, every minute while a page is open somewhere. Nothing of it is stored. If your
   agents work on another machine, these figures say nothing about that one.
-- **The AI allowance,** if you name a place that tells it.
+- **The AI allowance,** if a file tells it.
 
-Whoever may see things in Pi sees the line and its details, the names of the sign-ins too. Only an admin sees and sets
-where the allowance is told, since that is a file on Pi's own machine or an address.
+Whoever may see things in Pi sees the line and its details, the names of the sign-ins too. There is nothing to set.
 
 ## The AI allowance
 
-Pi Roam doesn't say what is left of an allowance. So the settings of the status line can name a place that does: a web
-address, or a file on Pi's machine. It holds JSON in this form; anything else in it is ignored, and nothing but names,
-shares and times is taken from it.
+Pi Roam doesn't say what is left of an allowance. The line shows it as soon as a program of yours writes it into
+`allowance/usage.json` in Pi's folder on its machine, on Linux `~/.local/share/pi`. If you have it at a web address, copy
+it there every few minutes. Every Pi of the same user on that machine shows it.
+
+The file holds JSON in this form; anything else in it is ignored, and nothing but names, shares and times is taken from
+it.
 
 ```json
 {
@@ -45,7 +47,7 @@ shares and times is taken from it.
 - A window that began anew since it was observed is "not known", never "full again".
 - What was written more than 30 minutes ago isn't shown as if it were true now.
 - A window more than a year away is left out.
-- At most 256 KB, within 10 seconds, and an address may not send on to another one. It is asked without any sign-in.
+- At most 256 KB, read within 10 seconds.
 
 ## For other plugins
 

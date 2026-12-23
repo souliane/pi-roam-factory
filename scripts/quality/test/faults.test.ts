@@ -7,7 +7,8 @@ describe("the faults a check found", () => {
 	for (const [program, said, faults] of [
 		["tsc", "a.ts(1,2): error TS2322: no.\nb.ts(3,4): error TS7006: no.\n", 2],
 		["node", "TypeScript doesn't look at a.tsx: is there one?\nTypeScript doesn't look at b.tsx: is there one?\n", 2],
-		["node", "a.ts:1 lint/a: No.\nFound 13 errors.\n9 known faults are still to be repaired.\n", 13],
+		["biome", "Checked 9 files in 1s.\nFound 1 error.\nFound 12 warnings.\n", 13],
+		["node", "a.ts: no.\nFound 13 errors.\n", 13],
 		["knip", "Unused files (2)\na.ts\nb.ts\nUnused exports (3)\nc  d.ts:1:2\n", 5],
 		["depcruise", "x 2 dependency violations (1 errors, 1 warnings). 9 modules cruised.\n", 1],
 		["jscpd", "ERROR: jscpd found too many duplicates (3%) over threshold (1.5%)\n", 1],

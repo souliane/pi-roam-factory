@@ -6,7 +6,6 @@ import {
 	ActionRow,
 	AddIcon,
 	ConfirmPopover,
-	ErrorLine,
 	RowHeading,
 	RowList,
 	RowNote,
@@ -20,11 +19,11 @@ import { useNow } from "../shared/now.ts";
 import { inWords } from "../shared/when.ts";
 import type { MayConfigure } from "./access.ts";
 import { AddRepositories } from "./add-repositories.tsx";
-import type { Catalog, Failure, Repository } from "./contract.ts";
+import type { Catalog, Repository } from "./contract.ts";
 import { messages } from "./messages.ts";
 import styles from "./pages.module.css";
 import { PictureSwitches } from "./picture-switches.tsx";
-import { About, Told, Warnings, WhatNext } from "./setup-notices.tsx";
+import { CheckFailure, Warnings } from "./setup-notices.tsx";
 
 const ADD = "add";
 
@@ -104,7 +103,11 @@ function RepositoryRow({ repository, may }: RowProps) {
 				description={state}
 				label={name}
 			/>
-			{failure === null || checking ? null : <CheckFailed failure={failure} may={may} name={name} />}
+			{failure === null || checking ? null : (
+				<li className={styles.trouble}>
+					<CheckFailure may={may} repository={repository} />
+				</li>
+			)}
 			{warnings.length === 0 ? null : (
 				<li className={styles.trouble}>
 					<Warnings repository={repository} />
@@ -140,38 +143,5 @@ function RemoveButton({ name, may }: { readonly name: string; readonly may: MayC
 				</Button>
 			}
 		/>
-	);
-}
-
-function CheckFailed({
-	name,
-	failure,
-	may,
-}: {
-	readonly name: string;
-	readonly failure: Failure;
-	readonly may: MayConfigure | undefined;
-}) {
-	const { t } = useMessages(messages);
-	const action = useAction(may);
-	return (
-		<li className={styles.trouble}>
-			<Told semantic="negative">
-				<About repository={name} text={failure.text} />{" "}
-				<WhatNext failure={failure} fix={may === undefined ? undefined : t("fixThenCheck")} />
-			</Told>
-			{may === undefined ? null : (
-				<Button
-					aria-label={t("of", t("checkAgain"), name)}
-					density="compact"
-					hierarchy="secondary"
-					onClick={() => void action.run((ctx) => may.checkRepository({ repository: name }, ctx))}
-					pending={action.pending}
-				>
-					{t("checkAgain")}
-				</Button>
-			)}
-			<ErrorLine text={action.error} />
-		</li>
 	);
 }

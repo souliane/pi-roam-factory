@@ -10,38 +10,19 @@ import { messages } from "./messages.ts";
 /** The lengths offered, in minutes; one set elsewhere is offered beside them. */
 const MINUTES = [2, 5, 10, 15, 30, 60, 120, 240, 720, 1440];
 
-/** Adds to a row's sentence what is shipped, where the row's value differs. */
-export type Shipped = (key: string, line: string) => string;
-
-export function LoopTimes({
-	loops,
-	shipped,
-	may,
-}: {
-	readonly loops: readonly Loop[];
-	readonly shipped: Shipped;
-	readonly may: MayConfigure | undefined;
-}) {
+export function LoopTimes({ loops, may }: { readonly loops: readonly Loop[]; readonly may: MayConfigure | undefined }) {
 	const { t } = useMessages(messages);
 	return (
 		<section aria-label={t("oftenTitle")}>
 			<RowHeading>{t("oftenTitle")}</RowHeading>
 			{loops.map((loop) => (
-				<LoopTime key={loop.loop} loop={loop} may={may} note={shipped(`loops.${loop.loop}.everyMinutes`, "")} />
+				<LoopTime key={loop.loop} loop={loop} may={may} />
 			))}
 		</section>
 	);
 }
 
-function LoopTime({
-	loop,
-	note,
-	may,
-}: {
-	readonly loop: Loop;
-	readonly note: string;
-	readonly may: MayConfigure | undefined;
-}) {
+function LoopTime({ loop, may }: { readonly loop: Loop; readonly may: MayConfigure | undefined }) {
 	const { t, locale } = useMessages(messages);
 	const name = useLoopName(loop.loop);
 	const action = useAction(may);
@@ -53,7 +34,6 @@ function LoopTime({
 			<RowList>
 				<PickRow
 					data={{ "data-factory-every": loop.loop }}
-					description={note === "" ? undefined : note}
 					label={name}
 					onPick={may === undefined ? undefined : (minutes) => void pick(Number(minutes))}
 					options={lengths.map((minutes) => ({

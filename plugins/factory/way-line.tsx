@@ -15,6 +15,7 @@ const PULL_AT: Readonly<Partial<Record<WorkState, number>>> = {
 	found: 3,
 	asked: 3,
 	reviewing: 3,
+	"second-look": 3,
 	findings: 3,
 	fixing: 3,
 	stuck: 3,
@@ -28,8 +29,6 @@ const PULL_AT: Readonly<Partial<Record<WorkState, number>>> = {
 const WORK_AT: Readonly<Partial<Record<WorkState, number>>> = {
 	found: 1,
 	asked: 1,
-	checking: 1,
-	"asked-to-build": 1,
 	building: 2,
 	stuck: 2,
 	proposed: 3,

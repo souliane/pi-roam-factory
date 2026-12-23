@@ -19,31 +19,32 @@ import type { MayConfigure } from "./access.ts";
 import type { WorkItem } from "./contract.ts";
 import { Fold } from "./fold.tsx";
 import { messages } from "./messages.ts";
+import { namesTwice } from "./names-twice.ts";
 import { repositoryName } from "./repository-name.ts";
 import { Told } from "./setup-notices.tsx";
-import { movedUp } from "./skill-order.ts";
 import { SkillSetLink } from "./skill-set-link.tsx";
 import type { SkillSet } from "./skill-sync.ts";
-import type { SkillName } from "./steps.ts";
 
 const SHORT = 7;
 
 type Reader = { readonly may: MayConfigure | undefined };
 
 export function SkillSets({ sets, may }: Reader & { readonly sets: readonly SkillSet[] }) {
-	const { t } = useMessages(messages);
-	const shortly = ({ commit, skills, failure }: SkillSet) => {
-		if (commit !== null && skills.length > 0) return t("skillSetShort", skills.length, commit.slice(0, SHORT));
-		return failure ?? t("skillSetFetching");
+	const { t, locale } = useMessages(messages);
+	const twice = namesTwice(sets.flatMap(({ skills }) => [...new Set(skills.map(({ name }) => name))]));
+	const shortly = ({ commit, skills, failure, newer }: SkillSet) => {
+		if (commit === null || skills.length === 0) return failure ?? t("skillSetFetching");
+		const short = t("skillSetShort", skills.length, commit.slice(0, SHORT));
+		return newer === null ? short : t("skillSetHasNewer", short);
 	};
 	return (
 		<section aria-label={t("skills")} data-factory-skills="">
 			<RowHeading>{t("skills")}</RowHeading>
 			<RowNote>{t("skillsLine")}</RowNote>
-			{sets.length > 1 ? <RowNote>{t("skillOrderLine")}</RowNote> : null}
+			{twice.length === 0 ? null : <RowNote>{t("skillTwice", new Intl.ListFormat(locale).format(twice))}</RowNote>}
 			{sets.map((set) => (
 				<Fold key={set.repository} note={shortly(set)} title={set.repository}>
-					<OneSet may={may} set={set} up={movedUp(sets, set.repository)} />
+					<OneSet may={may} set={set} />
 				</Fold>
 			))}
 			{may === undefined ? null : (
@@ -65,13 +66,7 @@ export function SkillSets({ sets, may }: Reader & { readonly sets: readonly Skil
 	);
 }
 
-type Placed = {
-	readonly set: SkillSet;
-	/** The names of all sets once this one is a place further up; `null`: it is the first. */
-	readonly up: string[] | null;
-};
-
-function OneSet({ set, up, may }: Reader & Placed) {
+function OneSet({ set, may }: Reader & { readonly set: SkillSet }) {
 	const { repository, commit, failure, skills } = set;
 	return (
 		<Stack align="stretch" gap="small">
@@ -80,10 +75,10 @@ function OneSet({ set, up, may }: Reader & Placed) {
 			<Newer may={may} set={set} />
 			<RowList>
 				{skills.map((skill) => (
-					<SkillRow key={`${skill.name} ${skill.problem}`} may={may} skill={skill} />
+					<SkillRow key={`${skill.name} ${skill.problem}`} skill={skill} />
 				))}
 			</RowList>
-			{may === undefined ? null : <Acts may={may} set={set} up={up} />}
+			{may === undefined ? null : <Acts may={may} set={set} />}
 		</Stack>
 	);
 }
@@ -92,6 +87,7 @@ function OneSet({ set, up, may }: Reader & Placed) {
 function Newer({ set: { repository, commit, newer }, may }: Reader & { readonly set: SkillSet }) {
 	const { t, locale } = useMessages(messages);
 	const action = useAction(may);
+	const whereRead = useWhereRead();
 	if (newer === null || commit === null) return null;
 	const names = new Intl.ListFormat(locale).format(newer.changed);
 	return (
@@ -100,6 +96,9 @@ function Newer({ set: { repository, commit, newer }, may }: Reader & { readonly 
 				<Text>
 					{newer.changed.length === 0 ? t("skillSetNewerSame") : t("skillSetNewer", names)} {t("skillSetOthers")}
 				</Text>
+				{newer.paths.map(({ name, before, after }) => (
+					<Text key={name}>{t("skillSetPaths", name, whereRead(after), whereRead(before))}</Text>
+				))}
 				<SkillSetLink from={commit} repository={repository} to={newer.commit} />
 				{may === undefined ? null : (
 					<Button
@@ -117,7 +116,7 @@ function Newer({ set: { repository, commit, newer }, may }: Reader & { readonly 
 	);
 }
 
-function Acts({ set: { repository, looking }, up, may }: Placed & { readonly may: MayConfigure }) {
+function Acts({ set: { repository, looking }, may }: { readonly set: SkillSet; readonly may: MayConfigure }) {
 	const { t } = useMessages(messages);
 	const action = useAction(may);
 	return (
@@ -130,15 +129,6 @@ function Acts({ set: { repository, looking }, up, may }: Placed & { readonly may
 				>
 					{t("skillSetLook")}
 				</Button>
-				{up === null ? null : (
-					<Button
-						hierarchy="secondary"
-						onClick={() => void action.run((ctx) => may.orderSkillSets({ repositories: up }, ctx))}
-						pending={action.pending}
-					>
-						{t("skillSetUp")}
-					</Button>
-				)}
 				<ConfirmPopover
 					act={t("skillSetRemove")}
 					onConfirm={async (ctx) => {
@@ -156,17 +146,25 @@ function Acts({ set: { repository, looking }, up, may }: Placed & { readonly may
 
 type Skill = SkillSet["skills"][number];
 
-function SkillRow({ skill, may }: Reader & { readonly skill: Skill }) {
+/** Says where agents have to read a skill with these files. */
+function useWhereRead(): (paths: readonly string[] | null) => string {
 	const { t } = useMessages(messages);
+	return (paths) => {
+		if (paths === null) return t("skillNotRead");
+		return paths.length === 0 ? t("skillOffered") : t("skillFitsIn", paths.join(", "));
+	};
+}
+
+function SkillRow({ skill }: { readonly skill: Skill }) {
+	const whereRead = useWhereRead();
 	const sheet = useSheet();
-	const { name, description, problem, fits } = skill;
+	const { name, description, problem, paths } = skill;
 	const key = `skill-${name}`;
-	const files = fits.join(", ");
 	return (
 		<>
 			<ValueRow
 				data={{ "data-factory-skill": name }}
-				description={problem ?? (fits.length === 0 ? t("skillOffered") : t("skillFitsIn", files))}
+				description={problem ?? whereRead(paths)}
 				label={name}
 				onChoose={() => sheet.open(key)}
 			/>
@@ -175,52 +173,11 @@ function SkillRow({ skill, may }: Reader & { readonly skill: Skill }) {
 					<Stack align="stretch" gap="medium">
 						{problem === null ? null : <Told semantic="negative">{problem}</Told>}
 						<Text>{description}</Text>
-						{may === undefined ? null : <FitsField files={files} may={may} name={name} />}
 					</Stack>
 				</SheetFrame>
 			) : null}
 		</>
 	);
-}
-
-/** The files that make a skill one every agent has to read. */
-function FitsField({
-	name,
-	files,
-	may,
-}: {
-	readonly name: string;
-	readonly files: string;
-	readonly may: MayConfigure;
-}) {
-	const { t } = useMessages(messages);
-	return (
-		<RowList>
-			<SavedField
-				description={t("skillFitsLine")}
-				isWide
-				label={t("skillFits")}
-				owner={may}
-				problem={(text) => (listed(text).every(isFile) ? undefined : t("skillFitsInvalid"))}
-				save={(text, ctx) =>
-					// biome-ignore lint/nursery/noUnsafeTypeAssertion: a name of this very list
-					may.changeSkillFits({ skill: name as SkillName, fits: listed(text) }, ctx)
-				}
-				value={files}
-			/>
-		</RowList>
-	);
-}
-
-function listed(text: string): string[] {
-	return text
-		.split(",")
-		.map((each) => each.trim())
-		.filter((each) => each !== "");
-}
-
-function isFile(text: string): boolean {
-	return /^[^:\s/][^:\s]{0,199}$/.test(text);
 }
 
 /** Says on top which skill work waits for, and where to put that right. */

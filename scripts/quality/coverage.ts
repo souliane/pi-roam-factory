@@ -9,6 +9,7 @@ import { join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { BUNDLES, bundleFile, completeTheMaps } from "./bundles.ts";
 import { addedLines, functionsIn, linesNotRun } from "./changed-lines.ts";
+import { git } from "./git.ts";
 import { noPast, sharedPast } from "./past.ts";
 import { ROOT } from "./repository.ts";
 import { skippedIn, skippedWords } from "./skipped.ts";
@@ -97,7 +98,5 @@ async function changeToJudge(): Promise<string | null> {
 		console.log(noPast(BASE));
 		return null;
 	}
-	const git = spawnSync("git", ["diff", "--unified=0", past, "HEAD"], { cwd: ROOT, encoding: "utf8" });
-	if (git.status !== 0) throw new Error(`git can't show the change since ${BASE}: ${git.stderr}`);
-	return git.stdout;
+	return git("diff", "--unified=0", past, "HEAD");
 }

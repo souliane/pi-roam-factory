@@ -2,8 +2,8 @@
 // what these are (`engine/shapes.ts`).
 
 import { arr, bool, lit, nul, obj, opt, type Static, str, union } from "@earendil-works/pi-roam/v1";
-import type { CheckOutput, RepositoriesOutput, TickOutput, Warn } from "./engine/shapes.ts";
-import { isFromGitHub, NEW_IN_ITEMS, NO_SETUP_FAILURE, NOT_CHECKED } from "./tables.ts";
+import type { TickOutput, Warn } from "./engine/shapes.ts";
+import { isFromGitHub, SINCE_THE_FIRST } from "./item-tables.ts";
 
 const Warning = obj({ text: str(), url: union([str(), nul()]) });
 const Warnings = arr(Warning);
@@ -41,36 +41,7 @@ export function tickAnswer(kept: string): TickOutput {
 	};
 }
 
-const SINCE_THE_FIRST = {
-	weakened: [],
-	secret: null,
-	told: null,
-	leftovers: null,
-	...NEW_IN_ITEMS,
-	...NO_SETUP_FAILURE,
-	...NOT_CHECKED,
-};
 const NEW_IN_STARTS = { env: {} };
-
-/** A check's answer to keep. */
-export function keptCheck({ warnings, machine }: CheckOutput): Static<typeof KeptCheck> {
-	return {
-		warnings: warnings.map((warning) => ({ ...warning })),
-		machine: machine === null ? null : { ...machine, details: [...machine.details] },
-	};
-}
-
-/** The repositories to keep. */
-export function keptRepositories({ repositories }: RepositoriesOutput): Static<typeof KeptRepositories> {
-	return {
-		repositories: repositories.map(({ repository, public: shown, archived, fork }) => ({
-			repository,
-			public: shown,
-			archived,
-			fork,
-		})),
-	};
-}
 
 /** A warning as the pages show it. */
 export function shownWarning({ text, url }: Warn): { text: string; url?: string } {

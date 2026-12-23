@@ -1,4 +1,4 @@
-// A new script needs no reason. Everything else in a package.json does.
+// A new script needs no reason, also beside a new version. Everything else in a package.json does.
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { changedFiles, withoutReason } from "../commit.ts";
@@ -10,6 +10,16 @@ const OLD = '"test": "node --test", "lint": "biome check"';
 
 for (const [what, after, isHarmless] of [
 	["a new script", withScripts(`${OLD}, "shapes": "node test/shapes.ts"`), true],
+	[
+		"a new script and a new version",
+		`{ "name": "shop", "version": "0.0.2", "scripts": { ${OLD}, "shapes": "a" } }`,
+		true,
+	],
+	[
+		"a new version and a changed script",
+		'{ "name": "shop", "version": "0.0.2", "scripts": { "test": "true" } }',
+		false,
+	],
 	["a second test that replaces the first", withScripts(`${OLD}, "test": "true"`), false],
 	["a new script beside a changed one", withScripts('"test": "true", "lint": "biome check", "shapes": "a"'), false],
 	["a new script in place of an old one", withScripts('"test": "node --test", "shapes": "a"'), false],

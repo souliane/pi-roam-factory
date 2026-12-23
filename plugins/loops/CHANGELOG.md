@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.0.3]
+
+### Changed
+
+- "Delete sessions after" is no longer a setting: it is three days. A list with another number keeps it.
+
+### Fixed
+
+- A ready-made loop is added when you save it, not when you pick it, and the page says that it is saved.
+- A loop without a model of its own takes the one Pi shows for new sessions, also where nobody chose it yet. Its
+  switch refused then.
+- A loop's agent reads issues and pull requests through a tool of its own, which gives it no text of people without write
+  access.
+
 ## [0.0.2]
 
 ### Added

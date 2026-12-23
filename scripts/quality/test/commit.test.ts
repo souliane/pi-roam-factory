@@ -1,9 +1,9 @@
 // What a commit must say, and what a change that weakens a check has to explain.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { changedFiles, subjectFault, withoutReason } from "../commit.ts";
@@ -88,6 +88,53 @@ it("the message in a file is judged with what is staged, as the hook hands it ov
 	stage({ test: "true" });
 	assert.equal(judged("test: shapes"), "It changes the settings of the checks in package.json.");
 	assert.equal(judged("Merge main into gift-cards"), "");
+
+	// What a merge brings in has had its reason on the other branch, whatever the merge is called.
+	writeFileSync(join(folder, ".git/hooks/commit-msg"), `#!/bin/sh\nexec node "${program}" message "$1"\n`, {
+		mode: 0o755,
+	});
+	git("checkout", "--quiet", "-b", "other");
+	git("commit", "--quiet", "-m", "test: shapes\n\nWeakens: package.json: only a try");
+	git("checkout", "--quiet", "-");
+	git("merge", "--quiet", "--no-ff", "-m", "chore: other goes into this", "other");
+});
+
+it("a version may not be larger than its ceiling, nor the ceiling much larger than it", (t) => {
+	const folder = mkdtempSync(join(tmpdir(), "factory-ceiling-"));
+	t.after(() => rmSync(folder, { recursive: true, force: true }));
+	const who = { GIT_AUTHOR_NAME: "a", GIT_AUTHOR_EMAIL: "a@b", GIT_COMMITTER_NAME: "a", GIT_COMMITTER_EMAIL: "a@b" };
+	const env = { ...process.env, ...who, GIT_DIR: join(folder, ".git"), GIT_WORK_TREE: folder };
+	const git = (...args: readonly string[]) =>
+		assert.equal(spawnSync("git", args, { cwd: folder, env, encoding: "utf8" }).status, 0);
+	const program = fileURLToPath(new URL("../commit.ts", import.meta.url));
+	/** What is said of a version with a ceiling of `most`, whose product has ten lines beside a test and what is made. */
+	const said = (version: string, most: number) => {
+		git("checkout", "--quiet", "-B", "next", "main");
+		for (const [name, text] of Object.entries({
+			"package.json": JSON.stringify({ version }),
+			"scripts/quality/most-lines.txt": `${most}\n`,
+			"plugins/shop/web.tsx": "a\n".repeat(7),
+			"plugins/shop/look.css": "a\n".repeat(3),
+			"plugins/shop/test/web.test.tsx": "a\n".repeat(50),
+			"plugins/shop/texts.generated.ts": "a\n".repeat(50),
+		})) {
+			mkdirSync(dirname(join(folder, name)), { recursive: true });
+			writeFileSync(join(folder, name), text);
+		}
+		git("add", ".");
+		git("commit", "--quiet", "-m", "feat: a version\n\nWeakens: package.json: only a try");
+		return spawnSync("node", [program, "since", "main"], { env, encoding: "utf8" }).stderr.split("\n")[0];
+	};
+	git("init", "--quiet", "--initial-branch=main");
+	writeFileSync(join(folder, "package.json"), JSON.stringify({ version: "0.0.1" }));
+	git("add", ".");
+	git("commit", "--quiet", "-m", "feat: the first");
+
+	assert.equal(said("0.0.2", 10), "");
+	assert.equal(said("0.0.2", 310), "");
+	assert.match(said("0.0.2", 9) ?? "", /^The product has 10 lines, and .* allows 9\. Take something out/);
+	assert.match(said("0.0.2", 311) ?? "", /^The product has 10 lines: write that into .* instead of 311/);
+	assert.equal(said("0.0.1", 9), "", "it is looked at with each version, not with each change");
 });
 
 describe("a change that weakens a check", () => {

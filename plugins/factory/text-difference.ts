@@ -3,6 +3,18 @@
 /** A line both texts have, one only the first has, one only the second has. */
 export type Line = { readonly kind: "same" | "gone" | "new"; readonly text: string };
 
+/** The lines of a JSON text without their indent, each after the names it stands below: `steps › code › "minutes": 60,`. */
+export function withNames(lines: readonly Line[]): Line[] {
+	const names: string[] = [];
+	return lines.map(({ kind, text }) => {
+		const said = text.trimStart();
+		const depth = text.length - said.length;
+		const above = names.slice(0, depth).filter((name) => name !== "");
+		names.splice(depth, names.length, /^"([^"]+)": [[{]/.exec(said)?.[1] ?? "");
+		return { kind, text: [...above, said].join(" › ") };
+	});
+}
+
 /** Above so many pairs of lines the middle is told as replaced whole: a page must not stand still over it. */
 const PAIRS_MOST = 1_000_000;
 

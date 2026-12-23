@@ -57,7 +57,6 @@ async function open(now: State = state(), options: Parameters<typeof shown>[1] =
 const press = async (name: string | RegExp) =>
 	on!.page.user.click(await on!.page.screen.findByRole("button", { name }));
 const CHATS = /^Chats here hand their work to Factory/;
-const LOOK = /^Look before building/;
 
 /** Opens a step's values. */
 const step = async (name: string) => on!.page.user.click(part("step-settings", name).querySelector("button")!);
@@ -68,7 +67,7 @@ describe("the settings", () => {
 		const { page, sent } = await open();
 		await page.user.click(part("agents", ""));
 		await page.user.click(await page.screen.findByRole("menuitemradio", { name: "4" }));
-		await page.user.click(page.screen.getByText("Merge by itself"));
+		await page.user.click(page.screen.getByText("By itself"));
 		await page.user.click(part("every", "review"));
 		await page.user.click(await page.screen.findByRole("menuitemradio", { name: "Every 1 hour" }));
 		await waitFor(() =>
@@ -92,20 +91,19 @@ describe("the settings", () => {
 		await waitFor(() => assert.deepEqual(sent(), [["changeSettings", { model: OPUS }]]));
 	});
 
-	it("switch the look before building on, where its step stands; its model and time are asked for then only", async () => {
-		const { page, sent } = await open();
-		assert.match(part("step-settings", "check").textContent, /^Checking.*Off/);
-		await step("check");
-		assert.ok(document.querySelector('[data-factory-minutes="check"]') === null);
-		await page.user.click(await page.screen.findByRole("switch", { name: LOOK }));
-		await waitFor(() => assert.deepEqual(sent(), [["changeSettings", { check: true }]]));
-		await page.close(context);
-
-		const { page: later } = await open(state({ settings: { ...SETTINGS, check: true } }), { ticks: VIEWER });
-		await step("check");
-		await later.screen.findByText("Look before building");
-		assert.ok(later.screen.queryByRole("switch", { name: LOOK }) === null);
-		assert.ok(document.querySelector('[data-factory-minutes="check"]') !== null);
+	it("say below the question for which repositories it holds, and what always asks", async () => {
+		const names = ["acme/emails", "acme/search", "acme/shop", "acme/stock"];
+		const holds = async (count: number, ticks?: typeof VIEWER) => {
+			const repositories = names.slice(0, count).map((name) => repository(name));
+			const { page } = await open(state({ repositories }), ticks === undefined ? {} : { ticks });
+			const line = (await page.screen.findByText(/It always asks when a pull request/)).textContent;
+			await page.close(context);
+			return line;
+		};
+		assert.match(await holds(0), /^Holds for every repository you add\. It always asks/);
+		assert.match(await holds(3), /^Holds for acme\/emails, acme\/search,? and acme\/shop\. It always asks/);
+		assert.match(await holds(4), /^Holds for all 4 repositories\. It always asks/);
+		assert.match(await holds(1, VIEWER), /^A card asks you before each merge\. Holds for acme\/emails\./);
 	});
 
 	it("name the repositories with a warning beside merging by itself", async () => {
@@ -173,7 +171,7 @@ describe("the settings", () => {
 			await page.screen.findByText("acme/shop: The clone is missing.");
 			assert.deepEqual(
 				controls(settings()!).filter(
-					(name) => !/as shipped|every step|^CheckingOff$|^Every step|^Pictures on GitHub/.test(name),
+					(name) => !/as shipped|every step|^Files to look at twice|^Every step|^Pictures on GitHub/.test(name),
 				),
 				[],
 			);
@@ -186,15 +184,15 @@ describe("the settings", () => {
 
 describe("the steps", () => {
 	const steps = [
-		{ ...unset("default"), minutes: 60, tries: 3 },
+		{ ...unset("default"), minutes: 60 },
 		{ ...unset("review"), minutes: 30 },
-		...(["check", "code", "ship"] as const).map(unset),
+		...(["code", "ship"] as const).map(unset),
 	];
 	const line = (name: string) => part("step-settings", name).querySelector("button")?.textContent;
 
 	it("say in one line each what is set, and open to change it", async () => {
 		const { page, sent } = await open(state({ steps }));
-		assert.equal(line("default"), "Every step1 hour · 3 tries");
+		assert.equal(line("default"), "Every step1 hour · 2 tries");
 		assert.equal(line("review"), "Reviewing30 minutes");
 		assert.equal(line("code"), "CodingAs in every step");
 		await step("review");
@@ -217,16 +215,7 @@ describe("the steps", () => {
 		await page.user.click(part("tries", ""));
 		assert.ok(page.screen.queryByRole("menuitemradio", { name: "As in every step" }) === null);
 		await page.user.click(await page.screen.findByRole("menuitemradio", { name: "4" }));
-		await waitFor(() => assert.deepEqual(sent(), [["changeStep", { step: "default", tries: 4 }]]));
-	});
-
-	it("say of the check before building that it is off, whatever is set for it", async () => {
-		const set = steps.map((each) => (each.step === "check" ? { ...each, minutes: 30 } : each));
-		const { page } = await open(state({ steps: set }));
-		assert.equal(line("check"), "CheckingOff");
-		await page.close(context);
-		await open(state({ steps: set, settings: { ...SETTINGS, check: true } }));
-		assert.equal(line("check"), "Checking30 minutes");
+		await waitFor(() => assert.deepEqual(sent(), [["changeSettings", { tries: 4 }]]));
 	});
 });
 
@@ -421,7 +410,9 @@ describe("the making step", () => {
 		await page.screen.findByText(/the factory checks at once whether it can use the repositories/);
 		assert.deepEqual(told.at(-1), { kind: "missing", line: "Choose the folder for the clones." });
 		await page.user.click(page.screen.getByRole("button", { name: CHOOSE }));
-		await waitFor(() => assert.deepEqual(told.at(-1), { kind: "missing", line: "Choose what shall run." }));
+		// Nothing else has to be chosen: Working is, and says what it does.
+		await waitFor(() => assert.deepEqual(told.at(-1), { kind: "ready", input: READY }));
+		await page.screen.findByText(/^Builds issues with the label factory, .* asks you before each merge\.$/);
 		await page.user.click(page.screen.getByText("Reviews only"));
 		await waitFor(() =>
 			assert.deepEqual(told.at(-1), { kind: "ready", input: { location: place, preset: "reviews" } }),
@@ -439,7 +430,7 @@ describe("the making step", () => {
 	});
 
 	it("starts from what an agent filled in", async () => {
-		const input = { location: place, preset: "working", repositories: ["acme/shop", "acme/search"] };
+		const input = { location: place, preset: "reviews", repositories: ["acme/shop", "acme/search"] };
 		const { page, told } = await make(input);
 		await waitFor(() => assert.deepEqual(told.at(-1), { kind: "ready", input }));
 		const names = page.screen.getByRole("textbox", { name: /Repositories/ }) as HTMLInputElement;

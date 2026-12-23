@@ -33,21 +33,12 @@ export const messages = statusPlugin.messages({
 		back: (when: string) => `Full again: ${when}`,
 		seen: (when: string) => `as of ${when}`,
 		leftUnknown: "not known: it began anew, and nobody has used it since",
-		allowanceAway: "The place that tells it can't be reached.",
-		allowanceMissing: "There is nothing at the place that tells it.",
-		allowanceForm: "What the place says isn't in the form that is read here.",
-		allowanceOld: "The place that tells it hasn't been written to for a while.",
-		allowanceNone: "The place names no sign-in that was used.",
-
-		// The settings.
-		allowanceFrom: "AI allowance from",
-		allowanceFromLine:
-			"A web address or a file on Pi's machine that tells what is left. The plugin's README describes its form.",
-		allowanceFromNone: "Not set",
-		allowanceFromInvalid: "Write an address that begins with http:// or https://, or the full path of a file.",
+		allowanceAway: "The file that tells it can't be read.",
+		allowanceForm: "What the file says isn't in the form that is read here.",
+		allowanceOld: "The file that tells it hasn't been written to for a while.",
+		allowanceNone: "The file names no sign-in that was used.",
 
 		// What a role lets a person do (Share).
 		tickRead: "See how things stand",
-		tickConfigure: "Say where the AI allowance is told",
 	},
 });

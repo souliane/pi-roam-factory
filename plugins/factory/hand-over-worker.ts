@@ -23,7 +23,7 @@ export function closeChats(host: Host): void {
 			key: SECTION,
 			render: async ({ shown }, context) => {
 				const wasShown = async () => shown[SECTION] !== undefined;
-				return (await guard.soon(wasShown, context)) === "chat" ? CHATS.trim() : undefined;
+				return (await guard.turn(wasShown, context)) === "chat" ? CHATS.trim() : undefined;
 			},
 		};
 		part.contribute(HarnessPlugins, [

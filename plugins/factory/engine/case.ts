@@ -1,10 +1,28 @@
 // One piece of work with everything a decision about it may look at, and the questions the table in flow.ts asks.
 // The name of a question is its text in the table.
 
-import { itIsToBeChecked, reportedGroundwork } from "./groundwork.ts";
 import { builtIn, type PullWords, verdictIn } from "./reports.ts";
-import { type Item, isPass, type Loop, privateFindings, type Run, type Settings, type Verdict } from "./shapes.ts";
-import { fingerprintOf, type Issue, isPull, needsWork, openThreads, type Pull, problemsOf } from "./things.ts";
+import {
+	type Item,
+	isPass,
+	judges,
+	type Loop,
+	privateFindings,
+	type Run,
+	type Settings,
+	type Verdict,
+} from "./shapes.ts";
+import {
+	fingerprintOf,
+	type Issue,
+	isPull,
+	needsWork,
+	openThreads,
+	type Pull,
+	problemsOf,
+	strangersThreads,
+} from "./things.ts";
+import { DAY } from "./time.ts";
 
 export const MOST_ROUNDS = 3;
 export const MOST_OUTSIDER_CARDS = 3;
@@ -14,9 +32,14 @@ export type Case = {
 	/** `null`: it is no longer open. */
 	readonly thing: Issue | Pull | null;
 	readonly settings: Settings;
+	readonly now: string;
 	readonly loopsOn: readonly Loop[];
-	/** A ticket whose writer wants no check. */
-	readonly isWantedAsItIs: boolean;
+	/** A person put it on hold. */
+	readonly isOnHold: boolean;
+	/** Whoever wrote it could write to the repository when it was looked at last, and can't now. */
+	readonly itsAuthorLeft: boolean;
+	/** Everybody on GitHub can read the repository. */
+	readonly isPublic: boolean;
 	/** The default branch is red, so nothing is merged into it. */
 	readonly isHeldByMain: boolean;
 	readonly freeAgents: number;
@@ -45,7 +68,7 @@ export function issueOf({ item, thing }: Case): Issue {
 /** Only what a finished review of exactly this head reported. */
 export function verdictOf(about: Case): Verdict | null {
 	const { run, item, thing } = about;
-	if (run?.task !== "review" || thing === null) return null;
+	if (run === null || !judges(run.task) || thing === null) return null;
 	const read = verdictIn(run, item, !thing.trusted);
 	return read.fault === undefined ? read.value : null;
 }
@@ -66,8 +89,8 @@ export function faultOfReport(about: Case): string {
 	const { run, item, thing } = about;
 	if (run === null || thing === null) return "";
 	if (pullTextOf(about) !== null && !about.isPushed) return "It pushed no branch.";
-	if (run.task === "review") return verdictIn(run, item, !thing.trusted).fault ?? "";
-	return (run.task === "check" ? reportedGroundwork(about).fault : run.unreadable) ?? "";
+	if (judges(run.task)) return verdictIn(run, item, !thing.trusted).fault ?? "";
+	return run.unreadable ?? "";
 }
 
 /** Why the pull request can't be merged now, in plain words. */
@@ -81,7 +104,7 @@ export function hindrancesOf(about: Case): readonly string[] {
 		["its checks still run", pull.checks === "running"],
 		[`it conflicts with ${pull.base}`, pull.mergeState === "conflict"],
 		[`it is behind ${pull.base}`, pull.mergeState === "behind"],
-		["comments on it are still open", openThreads(pull).length > 0],
+		["comments on it are still open", openThreads(pull).length > strangersThreads(pull).length],
 		["somebody asked for changes", pull.changesRequested || pull.remarks.length > 0],
 		["the repository demands an approval by somebody else", pull.needsApproval],
 		["a rule of the repository holds it back", pull.mergeState === "blocked" && !pull.needsApproval],
@@ -93,30 +116,59 @@ export function always(): boolean {
 	return true;
 }
 
+/** `item` as it was stored: it says how things stood when it was looked at last. */
+export function hasItsAuthorLeft({ isByOutsider }: Item, thing: Case["thing"]): boolean {
+	return !isByOutsider && thing?.trusted === false;
+}
+
+export function itsAuthorLostWriteAccess(about: Case): boolean {
+	return about.itsAuthorLeft;
+}
+
 /** Not to exactly this text and commit. */
 export function anOutsiderWroteItAndNobodySaidYes({ item, thing }: Case): boolean {
 	return thing !== null && !thing.trusted && item.shown !== fingerprintOf(thing);
 }
 
+/** Whoever tries an update runs new code of other projects. In a public repository a person says yes to that first. */
+export function anUpdateIsToBeAllowed({ item, thing, isPublic }: Case): boolean {
+	return thing !== null && isPull(thing) && thing.isUpdate && isPublic && item.shown !== fingerprintOf(thing);
+}
+
+function aPersonHasToSayYes(about: Case): boolean {
+	return anOutsiderWroteItAndNobodySaidYes(about) || anUpdateIsToBeAllowed(about);
+}
+
 /** The card shows another text or commit than there is now. */
 export function whatWasShownChanged(about: Case): boolean {
-	return anOutsiderWroteItAndNobodySaidYes(about);
+	return aPersonHasToSayYes(about);
 }
 
-export function anOutsiderWroteItAndFewAreAskedAbout(about: Case): boolean {
-	return anOutsiderWroteItAndNobodySaidYes(about) && about.freeCards > 0;
+/** Whoever wrote it may write to the repository by now, or an update is no longer public. */
+export function nobodyHasToBeAskedAnyMore({ thing, isPublic }: Case): boolean {
+	return thing?.trusted === true && !(isPull(thing) && thing.isUpdate && isPublic);
 }
 
-function anAgentMayStart(about: Case): boolean {
-	return about.freeAgents > 0 && !anOutsiderWroteItAndNobodySaidYes(about);
+/** Whoever changes their text again and again gets nobody a card each time. */
+function wasAskedToday({ item: { askedAt }, thing, now }: Case): boolean {
+	return thing?.trusted === false && askedAt !== null && Date.parse(now) - Date.parse(askedAt) < DAY;
 }
 
-export function itIsToBeCheckedAndAnAgentMayStart(about: Case): boolean {
-	return itIsToBeChecked(about) && anAgentMayStart(about);
+/** The new text waits for a day after the last card, or for a yes to the old one. */
+export function anotherCardWaits(about: Case): boolean {
+	return anOutsiderWroteItAndNobodySaidYes(about) && wasAskedToday(about);
 }
 
-export function itNeedsNoCheckAndAnAgentMayStart(about: Case): boolean {
-	return !itIsToBeChecked(about) && anAgentMayStart(about);
+export function whatWasShownChangedAndACardMayCome(about: Case): boolean {
+	return whatWasShownChanged(about) && !wasAskedToday(about);
+}
+
+export function anOutsiderWroteItAndACardMayCome(about: Case): boolean {
+	return anOutsiderWroteItAndNobodySaidYes(about) && about.freeCards > 0 && !wasAskedToday(about);
+}
+
+export function anAgentMayStart(about: Case): boolean {
+	return about.freeAgents > 0 && !aPersonHasToSayYes(about);
 }
 
 /** Green, or there are none: a review of anything else would soon be worth nothing. */
@@ -125,7 +177,15 @@ function itsChecksAreFine(about: Case): boolean {
 }
 
 export function anOutsiderWroteItAndItsChecksAreFine(about: Case): boolean {
-	return anOutsiderWroteItAndFewAreAskedAbout(about) && itsChecksAreFine(about);
+	return anOutsiderWroteItAndACardMayCome(about) && itsChecksAreFine(about);
+}
+
+export function itIsAnUpdateAndFewAreAskedAbout(about: Case): boolean {
+	return anUpdateIsToBeAllowed(about) && about.freeCards > 0;
+}
+
+export function itIsAnUpdateAndItsChecksAreFine(about: Case): boolean {
+	return itIsAnUpdateAndFewAreAskedAbout(about) && itsChecksAreFine(about);
 }
 
 export function itsChecksAreFineAndAnAgentMayStart(about: Case): boolean {
@@ -192,6 +252,20 @@ export function theReviewPassed(about: Case): boolean {
 	return verdict !== null && isPass(verdict);
 }
 
+/** It touches files that a person marked, and only its first reviewer has seen it. A stranger's change is never merged by us. */
+export function itPassedOnceAndIsSensitive(about: Case): boolean {
+	return theReviewPassed(about) && about.item.sensitive.length > 0 && pullOf(about).trusted;
+}
+
+/** Exactly this commit passed its review, and that stands on GitHub. */
+export function itPassedOnce({ item, thing }: Pick<Case, "item" | "thing">): boolean {
+	return thing !== null && isPull(thing) && item.passedHead === thing.head;
+}
+
+export function itPassedOnceAndAnAgentMayLookAgain(about: Case): boolean {
+	return itPassedOnce(about) && itsChecksAreFineAndAnAgentMayStart(about);
+}
+
 export function theReviewFoundSomething(about: Case): boolean {
 	const verdict = verdictOf(about);
 	return verdict !== null && !isPass(verdict);
@@ -242,7 +316,9 @@ export function theReviewFoundAWeakness(about: Case): boolean {
 /** It passed, but there is no merge card of ours that could tell the owner what the review said to them only. */
 export function theReviewTellsOfOthersWork(about: Case): boolean {
 	const verdict = verdictOf(about);
-	return verdict !== null && isPass(verdict) && privateFindings(verdict).length > 0 && !pullOf(about).ours;
+	if (verdict === null || !isPass(verdict) || pullOf(about).ours) return false;
+	const wasToldBefore = about.item.state === "second-look" && about.item.told !== null;
+	return wasToldBefore || privateFindings(verdict).length > 0;
 }
 
 export function itPassedAndTheOwnerKnows(about: Case): boolean {
@@ -274,14 +350,12 @@ export function itMayBeMerged(about: Case): boolean {
 	return pull.ours && wasReviewed && pull.mergeState === "clean" && hindrancesOf(about).length === 0;
 }
 
-/** What is merged there tells every later agent what to do, so a person says yes to each change of it. */
-function itSteersTheAgents({ item, settings: { settingsIn } }: Case): boolean {
-	return settingsIn !== null && item.key.toLowerCase().startsWith(`${settingsIn.toLowerCase()}#`);
-}
-
 export function itMayBeMergedWithoutAsking(about: Case): boolean {
-	const isPlain = pullOf(about).checks === "green" && about.item.weakened.length === 0 && about.item.told === null;
-	return itMayBeMerged(about) && about.settings.merge === "by-itself" && isPlain && !itSteersTheAgents(about);
+	const { item, settings } = about;
+	const pull = pullOf(about);
+	const isPlain = pull.checks === "green" && item.weakened.length === 0 && item.told === null;
+	const nobodyObjects = strangersThreads(pull).length === 0;
+	return itMayBeMerged(about) && settings.merge === "by-itself" && isPlain && nobodyObjects;
 }
 
 export function itMayNotBeMerged(about: Case): boolean {

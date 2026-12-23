@@ -1,8 +1,12 @@
 // What a session handed in through its tool, and what it means. The plugin reads it from its store and checks its shape.
 
-import { type Lack, lackOf } from "./pass.ts";
+import { faultInWords, type NewFault } from "./page-faults.ts";
+import { type Lack, lackOf, lackOfVerdict } from "./pass.ts";
 import { tellsAWeakness } from "./privacy.ts";
-import type { Groundwork, Item, Look, Run, Verdict } from "./shapes.ts";
+import { type Finding, type Item, judges, type Look, type Run, type Verdict } from "./shapes.ts";
+
+/** The answers of the factory's script in a page, before and after the change, as files in the folder of the review. */
+export type Checked = { readonly before: string; readonly after: string };
 
 /** What each session's tool hands in: the plugin's own shapes are checked against these. */
 export type HandedIn = {
@@ -14,6 +18,8 @@ export type HandedIn = {
 			readonly blocking: boolean;
 			readonly private?: boolean;
 			readonly for_person?: boolean;
+			/** The id of one of the facts' `earlier_findings`. */
+			readonly again?: string | null;
 			readonly file?: string | null;
 			readonly line?: number | null;
 		}[];
@@ -22,24 +28,21 @@ export type HandedIn = {
 		readonly no_proof?: string;
 		/** `id`: as in the facts it was given. */
 		readonly weakened?: readonly { readonly id: number; readonly reason: string }[];
-		readonly seen?: readonly (Omit<Look, "before"> & { readonly before?: string })[];
+		readonly seen?: readonly (Omit<Look, "before"> & { readonly before?: string; readonly checked?: Checked })[];
 		readonly not_seen?: string;
+		/** What each page it saw has that it didn't have before, as the plugin counted it. */
+		readonly page_faults?: readonly NewFault[];
+		readonly not_checked?: string;
 		readonly browser_tests?: Verdict["browserTests"];
 		/** The new text of the pull request, with a pass; `null` or left out: the old one still holds. */
 		readonly description?: string | null;
 	};
+	readonly second: Pick<HandedIn["review"], "verdict" | "summary" | "findings">;
 	readonly code:
 		| { readonly kind: "nothing to do"; readonly reason: string }
 		| ({ readonly kind: "pull request" } & PullWords);
 	/** `description`: the new text of the pull request; `null` or left out: the old one still holds. */
 	readonly ship: { readonly answers: readonly Reply[]; readonly description?: string | null };
-	readonly check: {
-		readonly verdict: Groundwork["verdict"];
-		readonly why: string;
-		readonly instead?: string | null;
-		readonly context: readonly { readonly from: string; readonly what: string; readonly url?: string | null }[];
-		readonly could_not_read: readonly string[];
-	};
 };
 
 /** The title and the text of its pull request. */
@@ -54,16 +57,35 @@ type Reviewed = Pick<Item, "head" | "weakened" | "visible">;
 
 /** The verdict of a review of exactly `head`. `nothingWasRun`: the change is an outsider's, so nobody ran it. */
 export function verdictIn(run: Run, about: Reviewed, nothingWasRun: boolean): Reported<Verdict> {
-	if (run.task !== "review" || run.ended !== "finished" || run.report === null) return { fault: run.unreadable ?? "" };
+	if (!judged(run) || run.ended !== "finished" || run.report === null) return { fault: run.unreadable ?? "" };
 	if (run.head === null || run.head !== about.head) return { fault: "The review was about another commit." };
 	const { weakened, visible } = about;
+	if (run.task === "second") {
+		// It has one thing to say: whether there is a mistake.
+		const lack = lackOfVerdict(run.report);
+		return lack === null
+			? { value: verdictOf(run.head, { ...run.report, asked: [] }, []) }
+			: { fault: faultOf(lack) };
+	}
 	const ids = weakened.map((_, i) => i + 1);
-	const change = { nothingWasRun, isVisible: visible.length > 0, weakened: ids, shown: null };
-	const lack = lackOf(run.report, change);
-	if (lack === null) return { value: verdictOf(run.head, run.report, weakened) };
-	const things =
-		lack.what === "a reason for a weaker check" ? lack.about.map((id) => weakened[Number(id) - 1] ?? id) : lack.about;
-	return { fault: LACKING[lack.what](things) };
+	const lack = lackOf(run.report, {
+		nothingWasRun,
+		isVisible: visible.length > 0,
+		weakened: ids,
+		shown: null,
+		hasPageScript: false,
+	});
+	return lack === null ? { value: verdictOf(run.head, run.report, weakened) } : { fault: faultOf(lack, weakened) };
+}
+
+function faultOf({ what, about }: Lack, weakened: readonly string[] = []): string {
+	return LACKING[what](
+		what === "a reason for a weaker check" ? about.map((id) => weakened[Number(id) - 1] ?? id) : about,
+	);
+}
+
+function judged(run: Run): run is Extract<Run, { task: "review" | "second" }> {
+	return judges(run.task);
 }
 
 function verdictOf(head: string, report: HandedIn["review"], weakened: readonly string[]): Verdict {
@@ -71,16 +93,7 @@ function verdictOf(head: string, report: HandedIn["review"], weakened: readonly 
 		head,
 		verdict: report.verdict,
 		summary: report.summary,
-		findings: report.findings.map(
-			({ text, blocking, private: isPrivate, for_person: isForPerson = false, file, line }) => ({
-				text,
-				blocking,
-				isForPerson,
-				isPrivate: isPrivate === true || tellsAWeakness(text),
-				file: file ?? null,
-				line: line ?? null,
-			}),
-		),
+		findings: [...report.findings.map(findingOf), ...(report.page_faults ?? []).map(findingOfPage)],
 		asked: report.asked,
 		proof: (report.proof ?? []).map(({ test, fails_without, guards }) => ({
 			test,
@@ -89,31 +102,35 @@ function verdictOf(head: string, report: HandedIn["review"], weakened: readonly 
 		})),
 		noProof: report.no_proof ?? null,
 		reasons: weakened.map((_, i) => report.weakened?.find(({ id }) => id === i + 1)?.reason.trim() ?? ""),
-		seen: (report.seen ?? []).map(({ before, ...look }) => ({ ...look, before: before ?? null })),
+		seen: (report.seen ?? []).map(({ before, checked: _, ...look }) => ({ ...look, before: before ?? null })),
 		notSeen: report.not_seen || null,
 		browserTests: report.browser_tests ?? [],
 	};
 }
 
+function findingOf(found: HandedIn["review"]["findings"][number]): Finding {
+	const { text, blocking, private: isPrivate = false, for_person: isForPerson = false } = found;
+	const { again = null, file = null, line = null } = found;
+	return {
+		text,
+		blocking,
+		isForPerson,
+		isPrivate: isPrivate || tellsAWeakness(text),
+		again,
+		file,
+		line,
+	};
+}
+
+/** It holds nothing up: how often it is wrong on real pages isn't known yet, and a false alarm would cost rounds. */
+function findingOfPage(fault: NewFault): Finding {
+	const text = faultInWords(fault);
+	return { text, blocking: false, isForPerson: false, isPrivate: false, again: null, file: null, line: null };
+}
+
 /** What a coding session handed in; `null`: nothing. */
 export function builtIn(run: Run): HandedIn["code"] | null {
 	return run.task === "code" && run.ended === "finished" ? run.report : null;
-}
-
-export function groundworkIn(run: Run): Reported<Groundwork> {
-	if (run.task !== "check" || run.ended !== "finished" || run.report === null) return { fault: run.unreadable ?? "" };
-	const { verdict, why, instead, context, could_not_read } = run.report;
-	if (verdict === "differently" && !instead) return { fault: "It wants another way and doesn't say which." };
-	return {
-		value: {
-			verdict,
-			why,
-			instead: instead || null,
-			context: context.map(({ from, what, url }) => ({ from, what, url: url ?? null })),
-			couldNotRead: could_not_read,
-			decision: null,
-		},
-	};
 }
 
 /** What a repair answers instead of a change. */
@@ -133,5 +150,6 @@ const LACKING: Readonly<Record<Lack["what"], (about: Lack["about"]) => string>> 
 	"a finding only a person can settle": (about) =>
 		`The review holds it up for what no commit can repair: ${about.join("; ")}.`,
 	"a look at the pages": () => "The review passed it without a look at what people see.",
+	"a check of the pages": () => "The review passed it without the factory's own check of its pages.",
 	"a proof": () => "The review passed it without a test that fails without the change.",
 };

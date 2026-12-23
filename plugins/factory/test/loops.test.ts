@@ -3,13 +3,13 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
-import { until } from "@earendil-works/pi-roam/v1";
+import { type TypedPath, until, Workspace } from "@earendil-works/pi-roam/v1";
 import { within } from "@earendil-works/pi-roam/v1/testing";
 import { codeOf } from "../code.ts";
-import { keyOf } from "../code-change.ts";
-import { backToShipped } from "../code-difference.ts";
-import type { FactoryId, Repository } from "../contract.ts";
+import { asShipped } from "../code-apply.ts";
+import { type FactoryId, FactoryKind, type Repository } from "../contract.ts";
 import { Trouble } from "../engine/trouble.ts";
+import { NO_PLACE } from "../texts.ts";
 import { issue, nothing, SHOP, World } from "./kit.ts";
 
 let world: World;
@@ -22,7 +22,7 @@ afterEach(async () => {
 });
 
 describe("a new factory", () => {
-	it("is what is shipped: only the model differs, which these tests choose", async () => {
+	it("is what is shipped, but for the model, which these tests choose", async () => {
 		const factory = await world.factory([]);
 		await world.with(factory, async (held, ctx) => {
 			const [settings, steps, loops] = [
@@ -30,10 +30,9 @@ describe("a new factory", () => {
 				await until(held.steps!, () => true, ctx),
 				await until(held.loops!, () => true, ctx),
 			];
-			const back = backToShipped(
-				codeOf({ settings, steps, loops, ownLoops: [], repositories: [], skillSets: [], skillFits: [] }),
-			);
-			assert.deepEqual(back.map(keyOf), ["settings.model"]);
+			const code = codeOf({ settings, steps, loops, ownLoops: [], repositories: [], skillSets: [] });
+			assert.deepEqual(code, asShipped(code));
+			assert.equal(settings.merge, "ask");
 			assert.equal(loops.length, 3);
 		});
 	});
@@ -132,6 +131,37 @@ describe("a ticket written while the coding loop looks", () => {
 			input.items.map(({ title, state }) => [title, state]),
 			[["Python 3.14", "found"]],
 		);
+	});
+});
+
+describe("what isn't known yet", () => {
+	it("keeps a ticket for the public repositories from being written: it could leave one out, or reach a private one", async () => {
+		world.engine.checkWaitsFor = "the answer";
+		world.engine.isPublic = true;
+		const factory = await world.factory([]);
+		const write = () =>
+			world.with(factory, (held, ctx) =>
+				held.createTicket!({ title: "Python 3.14", text: "Raise it.", repositories: "public" }, ctx),
+			);
+		await assert.rejects(write(), /It isn't known yet which repositories are public/);
+		world.engine.allow("the answer");
+		await world.with(factory, (held, ctx) =>
+			until(held.repositories!, ([row]) => row?.public === true, within("what the check saw", ctx)),
+		);
+		assert.deepEqual((await write()).repositories, [SHOP]);
+	});
+
+	it("keeps a repository with a folder of its own off the list: no machine is chosen that could have it", async () => {
+		const factory = await world.as(async (ctx) => {
+			const pi = await ctx.get(Workspace, { workspace: world.pi });
+			await until(pi.state, () => pi.makeThing !== undefined, within("Make in Pi", ctx));
+			return (await pi.makeThing!({ kind: FactoryKind.name, name: "Factory", input: {} }, ctx)).thing as FactoryId;
+		});
+		await world.with(factory, async (held, ctx) => {
+			const folder = world.clones as TypedPath;
+			await assert.rejects(held.addRepository!({ repository: SHOP, folder }, ctx), new RegExp(NO_PLACE));
+			assert.deepEqual(await until(held.repositories!, () => true, ctx), []);
+		});
 	});
 });
 

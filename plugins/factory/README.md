@@ -47,8 +47,8 @@ The steps are in [`engine/flow.ts`](engine/flow.ts), in one table. A step that i
 - Only in a review session: the tool `souliane__factory__review__report`. No other session can give a verdict. It
   refuses a pass whose report says that something asked for isn't done or that a test didn't fail without the change, or
   leaves either out. It checks what is reported, not whether it is true.
+- Only in the session of a second look: a tool to say whether there is a mistake with security or money.
 - Only in the review of a stranger's pull request: a tool to look at the change and one to report, and nothing else.
-- Only in a session that looks before anyone builds: a tool to hand in what it found.
 - Only in a coding session: a tool to hand in the title and text of the pull request, and one to say that the repository
   needs no change, and why. Only in a repairing session: a tool to hand in its answers to findings, and
   the new text of the pull request when the old one no longer holds.
@@ -61,5 +61,5 @@ store say, on a line of the Board, on a card or as an error, is plain English an
 
 ## Develop
 
-[`docs/plugins.md`](../../docs/plugins.md) has the set-up and the commands. The tests run a real Pi Roam server with a
+[`CONTRIBUTING.md`](../../CONTRIBUTING.md) has the set-up and the commands. The tests run a real Pi Roam server with a
 scripted model, a stand-in for `gh`, and git in temporary folders.

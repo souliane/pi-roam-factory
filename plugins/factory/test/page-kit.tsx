@@ -1,5 +1,6 @@
 // A factory on page stand-ins: its state as the test sets it, its ticks for the reader, and the calls the page made.
 
+import "../../shared/test/red-page.ts";
 import {
 	allow,
 	constant,
@@ -31,8 +32,6 @@ import type { ReactNode } from "react";
 import { LoopsKind, type Loop as OwnLoop } from "../../loops/contract.ts";
 import loopsWeb from "../../loops/web.tsx";
 import { StatusParts } from "../../status/contract.web.ts";
-import type { FitsCode } from "../code-skills.ts";
-import type { CodeSource } from "../code-sync.ts";
 import {
 	type Catalog,
 	FactoryKind,
@@ -45,7 +44,6 @@ import {
 	Ticket,
 	WorkItem,
 } from "../contract.ts";
-import type { FromBefore, SettingsCopy } from "../copy-sync.ts";
 import { Factories, FactoryApp } from "../factories.ts";
 import { figuresOf } from "../figures.ts";
 import { messages } from "../messages.ts";
@@ -81,11 +79,7 @@ export type State = {
 	tickets: Ticket[];
 	board: WorkItem[];
 	steps: StepSettings[];
-	code: CodeSource | null;
-	copy: SettingsCopy;
-	before: FromBefore | null;
 	skillSets: SkillSet[];
-	skillFits: FitsCode[];
 };
 
 /** A factory of one repository with every loop on and nothing on the Board. */
@@ -101,11 +95,7 @@ export function state(over: Partial<State> = {}): State {
 		tickets: [],
 		board: [],
 		steps: stepsOf([], SETTINGS),
-		code: null,
-		copy: { writtenAt: null, failure: null },
-		before: null,
 		skillSets: [],
-		skillFits: [],
 		...over,
 	};
 }
@@ -261,13 +251,9 @@ export async function shown(now: State, options: Options = {}): Promise<Shown> {
 					repositories: () => values.repositories.watch(self),
 					runs: () => values.runs.watch(self),
 					catalog: () => values.catalog.watch(self),
-					code: () => standInValue(now.code).watch(self),
-					copy: () => standInValue(now.copy).watch(self),
-					before: () => standInValue(now.before).watch(self),
 					skillSets: () => standInValue(now.skillSets).watch(self),
-					skillFits: () => standInValue(now.skillFits).watch(self),
 					steps: () => standInValue(now.steps).watch(self),
-					figures: () => standInValue(now.figures ?? figuresOf(boardOf(thing), [])).watch(self),
+					figures: () => standInValue(now.figures ?? figuresOf(boardOf(thing), [], 0)).watch(self),
 					tickets: () => tickets.list(self, "tickets").value,
 					board: () => boards.get(thing)!.list(self, "board").value,
 					...(Object.fromEntries(
@@ -284,9 +270,8 @@ export async function shown(now: State, options: Options = {}): Promise<Shown> {
 					({ self, answer }) =>
 						({
 							loops: () => standInValue([...(own ?? [])]).watch(self),
-							keepDays: () => standInValue(3).watch(self),
 							...Object.fromEntries(
-								["addLoop", "changeLoop", "switchLoop", "removeLoop", "runLoop", "keepFor"].map((method) => [
+								["addLoop", "changeLoop", "switchLoop", "removeLoop", "runLoop"].map((method) => [
 									method,
 									(args: never, ctx: never) => answer(method, args, ctx),
 								]),

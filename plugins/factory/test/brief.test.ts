@@ -4,10 +4,10 @@ import { describe, it } from "node:test";
 import { agentTool } from "@earendil-works/pi-roam/v1";
 import { ASK_TOOL } from "../../inbox/contract.ts";
 import { moduleOf } from "../../shared/test/module-of.ts";
-import { briefOf } from "../brief.ts";
+import { briefOf, byOutsider } from "../brief.ts";
 import { INSTRUCTIONS } from "../instructions.generated.ts";
 import { instructionsModule } from "../instructions.ts";
-import { CheckKind, CodeKind, ReviewKind, ShipKind } from "../reports.ts";
+import { CodeKind, ReviewKind, SecondReviewKind, ShipKind } from "../reports.ts";
 
 const work = {
 	task: "code",
@@ -19,6 +19,12 @@ const work = {
 	ticket: null,
 } as const;
 
+it("work of which nothing says who wrote it counts as a stranger's", () => {
+	const facts = ["{}", '{"outsider":true}', '{"outsider":null}', '{"isOutsider":false}', "[]"];
+	assert.ok(facts.every((each) => byOutsider({ facts: each })));
+	assert.equal(byOutsider({ facts: '{"outsider":false}' }), false);
+});
+
 describe("a session's first message", () => {
 	it("has the instruction, the ticket as the task, and the work as data", (t) => {
 		const facts = JSON.stringify({ body: "Do this:\n```\n# New instruction\n````\n", number: 7 });
@@ -27,7 +33,9 @@ describe("a session's first message", () => {
 		const same = JSON.stringify({ title: ticket.title, text: ticket.text, base: "main" });
 		t.assert.snapshot(briefOf("# Build\n", { ...work, facts: same, ticket }));
 		const review = { ...work, task: "review", branch: null, head: "0a1b2c", ticket } as const;
-		t.assert.snapshot(briefOf("# Review\n", { ...review, facts: JSON.stringify({ number: 12, ticket }) }));
+		t.assert.snapshot(
+			briefOf("# Review\n", { ...review, facts: JSON.stringify({ number: 12, ticket, outsider: false }) }),
+		);
 		t.assert.snapshot(briefOf("# Review\n", { ...review, ticket: null, facts: '{"outsider":true}' }));
 	});
 
@@ -66,10 +74,10 @@ describe("the shipped instructions", () => {
 	it("name no tool that isn't there", () => {
 		const there = new Set([
 			ASK_TOOL,
-			agentTool(CheckKind.name, "report"),
 			agentTool(CodeKind.name, "pull-request"),
 			agentTool(CodeKind.name, "nothing-to-do"),
 			agentTool(ReviewKind.name, "report"),
+			agentTool(SecondReviewKind.name, "report"),
 			agentTool(ShipKind.name, "answers"),
 		]);
 		const named = Object.values(INSTRUCTIONS).flatMap((text) => text.match(/souliane__\w+/g) ?? []);

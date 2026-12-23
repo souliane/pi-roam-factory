@@ -6,6 +6,7 @@ import type { Program, Ran } from "../../engine/run.ts";
 import type { Action, CardAnswer, Item, Loop, Run, Start, Ticket, TickInput, TickOutput } from "../../engine/shapes.ts";
 import { tick } from "../../engine/tick.ts";
 import { PlayedGitHub } from "./played-github.ts";
+import { SETTINGS } from "./samples.ts";
 
 export const PASS = {
 	verdict: "pass",
@@ -29,15 +30,7 @@ type Report = Readonly<Record<string, unknown>>;
 
 export class Shop extends PlayedGitHub {
 	settings: TickInput["settings"] = {
-		merge: "ask",
-		settingsIn: null,
-		label: "factory",
-		agents: 2,
-		tries: 2,
-		check: false,
-		picturesOnGitHub: true,
-		keepDays: 3,
-		privateWords: [],
+		...SETTINGS,
 	};
 	/** The engine: that of the source, or a built one. */
 	engine: typeof tick = tick;
@@ -52,6 +45,9 @@ export class Shop extends PlayedGitHub {
 	readonly #hasRealGit: boolean;
 	/** Whether the loops are switched on. */
 	loopIsOn = true;
+	/** What a person said about whose turn it is. */
+	first: readonly string[] = [];
+	onHold: readonly string[] = [];
 	loopsOn: readonly Loop[] = ["code", "review", "ship"];
 
 	/** `realGit`: folders are made for real, from `openOrigin`. */
@@ -63,7 +59,7 @@ export class Shop extends PlayedGitHub {
 
 	async tick(loop: Loop, given: Partial<Pick<TickInput, "runs" | "answers">> = {}): Promise<TickOutput> {
 		this.#now += 10 * 60 * 1000;
-		const { settings, items, tickets, loopIsOn, loopsOn } = this;
+		const { settings, items, tickets, loopIsOn, loopsOn, first, onHold } = this;
 		const now = new Date(this.#now).toISOString();
 		const input = {
 			repository: "acme/shop",
@@ -75,6 +71,8 @@ export class Shop extends PlayedGitHub {
 			settings,
 			items,
 			tickets,
+			first,
+			onHold,
 		};
 		const output = await this.engine(this.start, { ...input, runs: [], answers: [], ...given }, async () => {
 			this.waits += 1;

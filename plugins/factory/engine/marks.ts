@@ -8,6 +8,10 @@ const HIDDEN = /<!--[\s\S]*?(?:-->|$(?![\s\S]))/g;
 const UNSEEN =
 	/\p{Cf}|\p{Co}|\p{Cn}|[\u115F\u1160\u3164\uFFA0]|\u034F|[\uFE00-\uFE0F]|[\u{E0100}-\u{E01EF}]|(?![\n\r\t])\p{Cc}/gu;
 
+/** An emoji or a number in a box as they are written: what belongs to one is seen with it. Anything longer isn't one. */
+const EMOJI =
+	/(\p{Extended_Pictographic}[\uFE0E\uFE0F]?\p{EMod}?)(\u200D\p{Extended_Pictographic}[\uFE0E\uFE0F]?\p{EMod}?)*|[0-9#*]\uFE0F\u20E3/gu;
+
 export const ANSWER = "<!-- factory:answer -->";
 export const FINDINGS_IN_TEXT = "<!-- factory:findings-in-text -->";
 
@@ -43,6 +47,11 @@ export function isAnswer(text: string): boolean {
 /** A text as a person sees it: without hidden comments and without characters that nobody sees. */
 export function visibleText(text: string): string {
 	return text.replace(UNSEEN, "").replace(HIDDEN, "");
+}
+
+/** Whether something in `text` could tell an agent what a person doesn't read. */
+export function holdsUnseen(text: string): boolean {
+	return text.replace(EMOJI, "").search(UNSEEN) >= 0;
 }
 
 /** A text with a sign such as `⟨U+202E⟩` for each character that nobody sees: with them it can read otherwise than it runs. */

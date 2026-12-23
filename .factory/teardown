@@ -1,0 +1,5 @@
+#!/bin/sh
+# Takes away what setup made. Nothing else of it is left: it starts no server and no database.
+set -eu
+cd "$(dirname "$0")/.."
+rm -rf node_modules

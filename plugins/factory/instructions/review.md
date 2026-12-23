@@ -14,8 +14,7 @@ are all you need from GitHub: don't open comments or linked issues by people who
 
 ## Review
 
-1. List what was asked: each thing that must be true afterwards by the wish in the facts (`issues`, `ticket`). A
-   `decision` there is what a person decided about it: it wins over the text. Never quote it, it is private. Take the
+1. List what was asked: each thing that must be true afterwards by the wish in the facts (`issues`, `ticket`). Take the
    author's own description only when there is no wish. See each done: in a test, a run or on a page.
 2. Read the whole diff against the merge base, then the code around it and everything that calls what changed.
 3. Try to break it: empty, zero, one, many, the exact limit, twice, at the same time, in the wrong order, refused,
@@ -25,9 +24,17 @@ are all you need from GitHub: don't open comments or linked issues by people who
    right reason. A test that passes both ways is welcome when it holds a limit or what must stay. Undo that.
 5. If the facts' `visible` names files, take a picture of each page they change, 390 and 1280 pixels wide, at the merge
    base and at the head, with test data only. A new error in the console or a new failed request is a finding. Run the
-   repository's browser tests for these pages.
+   repository's browser tests for these pages. If the facts name a `page_check`, run that script in each page right after
+   its picture and write its answer as it is into a file in your folder. With Playwright, in a context with `bypassCSP`:
+   `writeFileSync(file, await page.evaluate(readFileSync(page_check, "utf8")))`. It takes some seconds. The factory reads
+   the answers and says itself what is new; judge nothing of it.
 6. In a further round, read the answers to the earlier findings. Drop a finding whose answer holds; else repeat it.
-7. Verify every finding: run it, or follow the code from the input to the wrong result. Drop what you can't show.
+7. The facts' `earlier_findings` are mistakes that reviews of other pull requests found here. When one of yours is the same
+   kind, so that one rule for this repository would have prevented both, put its id into that finding's `again`. In doubt
+   leave it out.
+8. If the facts hold `lessons`, the factory asked for one line in `AGENTS.md` against that kind of mistake: it belongs to
+   this change. Judge whether it is short, true for the whole repository, and would have prevented it.
+9. Verify every finding: run it, or follow the code from the input to the wrong result. Drop what you can't show.
 
 Blocking:
 - something asked for that is missing, wrong results, lost or exposed data, a crash someone can reach, a broken rule of
@@ -44,17 +51,19 @@ before this change is no finding.
 
 Call this once, as your last step. A refusal says what is missing: do that, then call it again.
 
-`souliane__factory__review__report({ verdict, summary, asked, proof, no_proof, weakened, seen, not_seen, browser_tests, findings, description })`
+`souliane__factory__review__report({ verdict, summary, asked, proof, no_proof, weakened, seen, not_seen, not_checked, browser_tests, findings, description })`
 
 - `verdict`: `"changes"` when a finding blocks or something asked isn't done, else `"pass"`.
 - `summary`: what you looked at and what came out, in one or two sentences. Never quote a ticket, it is private.
 - `asked`: `[{ what, done, how }]`, a line for each thing on your list; `how` says where you saw it.
 - `proof`: `[{ test, fails_without, guards }]`, a line for each test of step 4, with what you really saw. `guards`: what
   a test holds that passes both ways. If no test is possible, `no_proof` instead: why.
-- `seen`: `[{ page, what, width, before, after }]` for step 5, the last two as picture files in your folder, `before` left
-  out for a new page. Nothing visible changed: `not_seen` says why. `browser_tests`: `[{ test, passed }]`.
+- `seen`: `[{ page, what, width, before, after, checked }]` for step 5, `before` and `after` as picture files in your
+  folder, `before` left out for a new page. Nothing visible changed: `not_seen` says why. `browser_tests`:
+  `[{ test, passed }]`. `checked`: `{ before, after }`, the files with the answers of `page_check`; for a new page,
+  `before` is that of another page as it was at the merge base. Where the script can't run, `not_checked` says why.
 - `weakened`: `[{ id, reason }]`, for each entry of the facts' `weakened`: why it is right. If it isn't, that blocks.
-- `findings`: `[{ file, line, text, blocking, private, for_person }]`. The line is one at the head; leave out both when it
+- `findings`: `[{ file, line, text, blocking, private, for_person, again }]`. The line is one at the head; leave out both when it
   is about the whole change. The text says what happens, with which input, and what should happen instead. Never the value
   of a secret. `private: true` for a security weakness or exposed data: say it there only; a person is told, nothing of it
   is posted. It is `blocking` only when this change brings it or must not go out with it.

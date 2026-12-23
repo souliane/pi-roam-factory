@@ -31,10 +31,7 @@ export function anchorsIn(text: string): ReadonlySet<string> {
 	const anchors = new Set<string>();
 	for (const [, heading = ""] of text.replace(/^ *```[\s\S]*?^ *```/gm, "").matchAll(/^#{1,6} +(.+)$/gm)) {
 		const plain = heading.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").toLowerCase();
-		const anchor = plain.replace(/[^\p{L}\p{N}\s_-]/gu, "").replace(/\s/g, "-");
-		let own = anchor;
-		for (let again = 1; anchors.has(own); again++) own = `${anchor}-${again}`;
-		anchors.add(own);
+		anchors.add(plain.replace(/[^\p{L}\p{N}\s_-]/gu, "").replace(/\s/g, "-"));
 	}
 	return anchors;
 }

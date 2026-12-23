@@ -7,12 +7,13 @@ None of this is there yet, and none of it has a date. It is what we want to buil
   work as.
 - **Hearing from GitHub.** Today the factory looks at intervals. With GitHub's events it starts at once when something
   changes, and looks less often the rest of the time.
+- **Settings in a repository, more simply.** Your settings as files in a repository of yours, changed by pull request,
+  with one question for all that is new there.
 - **Beginning without a prepared machine.** Today you bring a machine with git, the GitHub CLI and what your tests need,
   and make a user on it.
 - **Deploying after a merge.** A script that your repository brings along, switched on for each repository, run by the
   factory and never by an agent, with a card when it fails.
-- **Learning in each repository.** When reviews find the same kind of mistake again, the factory proposes a line for
-  that repository's `AGENTS.md` in a pull request, and you decide.
-- **A message to your phone** when something waits for you: only that it does and a link, nothing of what it is about.
+- **Ending what an agent left running, on a Mac too.** Today that works on Linux only.
+- **Trying itself after an update.** Factory goes through all it can do, in a repository made for it, and says what fails.
 
 What it does today, line by line, is in [what it does](what-it-does.md).

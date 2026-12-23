@@ -1,28 +1,22 @@
 // The line in the title bar: what it says, what a press opens, what another plugin adds to it, and where there is none.
 
+import "../../shared/test/red-page.ts";
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { BACKGROUND_CONTEXT as context, defineFacet, type EpochMs, epochOf } from "@earendil-works/pi-roam/v1";
 import { ids, PHONE } from "@earendil-works/pi-roam/v1/testing";
 import { type PageStandIns, pageStandIns, standIn, standInValue } from "@earendil-works/pi-roam/v1/testing/page";
-import { componentOf, PageView, usePageView, useThing } from "@earendil-works/pi-roam/v1/web";
+import { componentOf, PageView, usePageView } from "@earendil-works/pi-roam/v1/web";
 import { TitleBarItem } from "@earendil-works/pi-roam/v1/web/chrome";
 import { waitFor } from "@testing-library/dom";
-import type { ReactNode } from "react";
 import { type Allowance, type Room, StatusKind } from "../contract.ts";
 import { type Said, type StatusPart, StatusParts } from "../contract.web.ts";
 import { StatusLineHold } from "../status-line.tsx";
-import { SETTINGS_READ, StatusSettings } from "../status-view.tsx";
 import statusWeb from "../web.tsx";
 
 const PI = ids.workspace("pi");
 const LINE = ids.thing("line", StatusKind);
 
-/** Where the line can be looked at, but for the bar. */
-const PLACES = {
-	page: `/w/${PI}/t/${LINE}`,
-	settings: `/w/${PI}/t/${LINE}/settings`,
-} as const;
 const ago = (minutes: number): EpochMs => epochOf(Date.now() - minutes * 60_000);
 /** `at` is made anew each time it is read: a file's tests may run for longer than a minute. */
 const ROOM: Room = {
@@ -55,12 +49,11 @@ async function open(
 		there?: boolean;
 		said?: Said;
 		phone?: boolean;
-		ticks?: string[];
-		at?: keyof typeof PLACES;
-		draws?: ReactNode;
+		/** The line's own page instead of the bar. */
+		isOnItsPage?: boolean;
 	} = {},
 ) {
-	const { there = true, said, phone = false, ticks = ["read"], at, draws } = options;
+	const { there = true, said, phone = false, isOnItsPage = false } = options;
 	const now = { room: standInValue(room), allowance: standInValue(allowance) };
 	const orders: StatusPart = { name: "acme.orders", order: 50, component: ({ children }) => children(said!) };
 	page = await pageStandIns(
@@ -70,14 +63,12 @@ async function open(
 				kind: ids.kind("pi.things.pi"),
 				name: "Root",
 				role: "editor",
-				things: there ? [{ thing: LINE, kind: StatusKind.name, name: "Status line", ticks }] : [],
+				things: there ? [{ thing: LINE, kind: StatusKind.name, name: "Status line", ticks: ["read"] }] : [],
 			},
 			serve: [
-				standIn(StatusKind, ({ self, answer }) => ({
+				standIn(StatusKind, ({ self }) => ({
 					room: () => now.room.watch(self),
 					allowance: () => now.allowance.watch(self),
-					allowanceFrom: () => standInValue("").watch(self),
-					readAllowanceFrom: (args, ctx) => answer("readAllowanceFrom", args, ctx) as never,
 				})),
 			],
 			builtIns: ["things", "preferences", "commands"],
@@ -88,23 +79,17 @@ async function open(
 					? []
 					: [{ name: "acme.orders", facet: defineFacet((_host, self) => self.contribute(StatusParts, orders)) }]),
 			],
-			address: at === undefined ? `/w/${PI}` : PLACES[at],
+			address: isOnItsPage ? `/w/${PI}/t/${LINE}` : `/w/${PI}`,
 			...(phone ? { viewport: PHONE } : {}),
 		},
 		context,
 	);
-	page.render(draws ?? (at === undefined ? <StatusLineHold /> : <Page />));
+	page.render(isOnItsPage ? <Page /> : <StatusLineHold />);
 	return { page, set: (next: Room) => now.room.set(next) };
 }
 
 function Page() {
 	return <PageView current page={usePageView()} />;
-}
-
-/** The settings as Pi draws them there. */
-function SettingsFromBelow() {
-	const line = useThing(StatusKind, PI, LINE, SETTINGS_READ);
-	return line.kind === "ready" ? <StatusSettings held={line.held} readOnly /> : null;
 }
 
 const press = async () => {
@@ -172,52 +157,23 @@ describe("the details", () => {
 	});
 
 	it("say what is wrong with the place that tells the allowance", async () => {
-		await open({ allowance: { at: null, problem: "missing", logins: [] } });
+		await open({ allowance: { at: null, problem: "away", logins: [] } });
 		await waitFor(() => assert.match(line()?.textContent ?? "", /AI not known$/));
 		await press();
-		assert.match(details(), /There is nothing at the place that tells it\./);
+		assert.match(details(), /The file that tells it can't be read\./);
 	});
 });
 
 describe("the page of its own", () => {
 	it("has every figure", async () => {
-		await open({}, { at: "page" });
+		await open({}, { isOnItsPage: true });
 		await page!.screen.findByText("1.4 on 8 processors");
 		await page!.screen.findByText("41%");
 	});
 
 	it("says that the machine wasn't read yet", async () => {
 		const room = { at: null, away: true, load: null, processors: null, memory: null, disk: null };
-		await open({ room }, { at: "page" });
+		await open({ room }, { isOnItsPage: true });
 		await page!.screen.findByText("The machine couldn't be read yet.");
-	});
-});
-
-describe("the settings", () => {
-	it("take the place of the allowance, and say at once when it can't be one", async () => {
-		await open({}, { at: "settings", ticks: ["read", "configure"] });
-		const field = await page!.screen.findByRole("textbox", { name: "AI allowance from" });
-		await page!.user.type(field, "usage.json");
-		await page!.screen.findByText(/^Write an address that begins with/);
-		await page!.user.clear(field);
-		await page!.user.type(field, "~/usage.json{Enter}");
-		await waitFor(() =>
-			assert.deepEqual(
-				page!.log.calls.filter(({ method }) => method === "readAllowanceFrom").map(({ args }) => args),
-				[{ from: "~/usage.json" }],
-			),
-		);
-	});
-
-	it("only show the place to an admin who looks from a place below", async () => {
-		await open({}, { ticks: ["read", "configure"], draws: <SettingsFromBelow /> });
-		await page!.screen.findByText("Not set");
-		assert.equal(page!.screen.queryByRole("textbox"), null);
-	});
-
-	it("say nothing of the place to who may not set it", async () => {
-		await open({}, { at: "settings" });
-		await page!.screen.findAllByText("Status line");
-		assert.equal(page!.screen.queryByText("AI allowance from"), null);
 	});
 });

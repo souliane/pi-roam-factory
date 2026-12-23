@@ -19,8 +19,6 @@ export type SkillWish = {
 	readonly sets: readonly { readonly repository: string; readonly commit: string }[];
 	/** The names of those it always reads. */
 	readonly always: readonly string[];
-	/** Those it reads where the repository has one of these files. */
-	readonly fits: readonly { readonly skill: string; readonly files: readonly string[] }[];
 };
 
 /** Why a session has a skill: chosen for the step, by the repository's files, needed by another one, or only offered. */
@@ -48,38 +46,59 @@ export async function skillsFor(run: RunProgram, wish: SkillWish): Promise<reado
 		all.push(...from.skills.map((skill) => ({ ...skill, from })));
 	}
 	const offered = all.filter(({ problem }) => problem === null);
-	const fitting = await fittingIn(run, wish, all);
-	const needs = withNeeds([...wish.always, ...fitting], offered);
+	const needs = withNeeds(wish.always, offered);
 	if (needs.kind === "missing") throw missing(needs, all);
 	if (needs.kind === "circle") throw new Trouble(`Skills need each other in a circle: ${needs.names.join(", ")}.`);
+	let required = await withTexts(run, needs.skills);
+	if (lengthOf(required) > TEXT_MOST)
+		throw new Trouble(`The required skills are too long together: more than ${TEXT_MOST} characters.`);
+	// What the head of one skill says must never hold up the work: where it can't be had whole, it is only offered.
+	const fitting: string[] = [];
+	for (const name of await fittingIn(run, wish.folder, offered)) {
+		const more = withNeeds([...wish.always, ...fitting, name], offered);
+		const read = more.kind === "all" ? await withTexts(run, more.skills) : [];
+		if (more.kind !== "all" || lengthOf(read) > TEXT_MOST) continue;
+		fitting.push(name);
+		required = read;
+	}
 	const whyOf = ({ name }: Placed): SkillWhy => {
 		if (wish.always.includes(name)) return "always";
 		return fitting.includes(name) ? "fits" : "needed";
 	};
-	const required: GivenSkill[] = [];
-	for (const skill of needs.skills) {
-		const { folder, commit } = skill.from;
-		required.push(given(skill, whyOf(skill), await textOf(run, folder, commit, skill.path)));
-	}
-	const length = required.reduce((sum, { text }) => sum + (text?.length ?? 0), 0);
-	if (length > TEXT_MOST)
-		throw new Trouble(`The required skills are too long together: ${length} characters, ${TEXT_MOST} at most.`);
-	const names = new Set(required.map(({ name }) => name));
+	const names = new Set(required.map(({ skill: { name } }) => name));
 	const others = offered.filter(({ name }, index) => !names.has(name) && firstOf(offered, name) === index);
-	return [...required, ...others.map((skill) => given(skill, "offered", null))];
+	return [
+		...required.map(({ skill, text }) => given(skill, whyOf(skill), text)),
+		...others.map((skill) => given(skill, "offered", null)),
+	];
+}
+
+type Read = { readonly skill: Placed; readonly text: string };
+
+function withTexts(run: RunProgram, skills: readonly Placed[]): Promise<Read[]> {
+	return Promise.all(
+		skills.map(async (skill) => ({
+			skill,
+			text: await textOf(run, skill.from.folder, skill.from.commit, skill.path),
+		})),
+	);
+}
+
+function lengthOf(read: readonly Read[]): number {
+	return read.reduce((sum, { text }) => sum + text.length, 0);
 }
 
 function firstOf(skills: readonly Placed[], name: string): number {
 	return skills.findIndex(({ name: its }) => its === name);
 }
 
-/** The names of the skills whose files the repository has, also of those that can't be used: that has to be said. */
-async function fittingIn(run: RunProgram, { folder, fits }: SkillWish, all: readonly Placed[]): Promise<string[]> {
+/** The names of the skills that say themselves that a file here calls for them, the first of each name. */
+async function fittingIn(run: RunProgram, folder: string, all: readonly Placed[]): Promise<string[]> {
 	const names: string[] = [];
-	for (const { skill, files } of fits) {
-		if (files.length === 0 || !all.some(({ name }) => name === skill)) continue;
-		const specs = files.map((file) => `:(glob)${file.includes("/") ? file : `**/${file}`}`);
-		if ((await git(run, folder, "ls-files", "--", ...specs)) !== "") names.push(skill);
+	for (const [index, { name, paths }] of all.entries()) {
+		if (paths.length === 0 || firstOf(all, name) !== index) continue;
+		const specs = paths.map((path) => `:(glob)${path.includes("/") ? path : `**/${path}`}`);
+		if ((await git(run, folder, "ls-files", "--", ...specs)) !== "") names.push(name);
 	}
 	return names;
 }

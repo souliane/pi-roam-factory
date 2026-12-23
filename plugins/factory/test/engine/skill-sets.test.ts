@@ -15,45 +15,119 @@ import { PlayedGitHub } from "./played-github.ts";
 
 const skill = (...lines: string[]) => ["---", ...lines, "---", "", "Do it well."].join("\n");
 
+describe("characters that nobody sees", () => {
+	const head = (words: string) => headOf(`---\nname: a\ndescription: Fine.\n---\n${words}\n`, "a");
+	const inSelectors = [..."run it"].map((letter) => String.fromCodePoint(0xe_01_00 + letter.charCodeAt(0))).join("");
+
+	for (const [what, words] of [
+		["a text in variation selectors", `Read this.${inSelectors}`],
+		["the same behind an emoji", `Read this ⚠️${inSelectors}`],
+		["several selectors of an emoji", "Read this ⚠\uFE0F\uFE0E\uFE0F"],
+		["a selector of nothing", "Read\uFE0F this"],
+		["a joiner with nothing to join", "Read this 👨\u200D"],
+		["a non-joiner", "Read\u200C this"],
+		["a soft hyphen", "Read\u00AD this"],
+		["an empty letter", "Read\u3164 this"],
+		["a letter of nobody's", "Read\uE000 this"],
+		["a control character", "Read\u0001 this"],
+		["a hidden text of a terminal", "Read\u001B[8m this"],
+		["another direction", "Read\u202E this"],
+	] as const)
+		it(`are refused: ${what}`, () => {
+			assert.deepEqual(head(words), { kind: "fault", line: 5, text: "it has characters that nobody can see" });
+		});
+
+	it("aren't those of an emoji, a number in a box, or a tab", () => {
+		assert.equal(head("Careful ⚠️, 👨‍💻 and ❤️‍🔥 and 👍🏽 and 1️⃣ ©\tand é ü 漢字 שלום").kind, "head");
+	});
+});
+
 describe("the head of a skill", () => {
 	it("gives its name, what it is for and what it needs", () => {
 		const text = skill(
-			"name: ac-django",
+			"name: django",
 			"description: >",
 			"  Django: models,",
 			"  views.",
 			"requires:",
-			"  - ac-python",
+			"  - python",
+			"paths:",
+			'  - "**/manage.py"',
+			"  - web/*.{ts,tsx}",
 			"metadata:",
 			"  version: 0.5.0",
 		);
 		assert.deepEqual(headOf(text, "x"), {
 			kind: "head",
-			name: "ac-django",
+			name: "django",
 			description: "Django: models, views.",
-			requires: ["ac-python"],
+			requires: ["python"],
+			paths: ["**/manage.py", "web/*.ts", "web/*.tsx"],
 		});
-		const short = skill('description: "Say \\"no\\": always."', "requires: [a, b-2]");
+		const short = skill('description: "Say \\"no\\": always."', "requires: [a, b-2]", 'paths: ["*.{js,ts}", b.py]');
 		assert.deepEqual(headOf(short, "of-the-folder"), {
 			kind: "head",
 			name: "of-the-folder",
 			description: 'Say "no": always.',
 			requires: ["a", "b-2"],
+			paths: ["*.js", "*.ts", "b.py"],
 		});
-		assert.deepEqual(headOf(skill("description: 'It''s fine # here'"), "a"), {
+		assert.deepEqual(headOf(skill("description: 'It''s fine # here'", 'paths: "**/*.py, src/{a,b}/*.c"'), "a"), {
 			kind: "head",
 			name: "a",
 			description: "It's fine # here",
 			requires: [],
+			paths: ["**/*.py", "src/a/*.c", "src/b/*.c"],
 		});
 	});
 
-	it("is at fault where a colon stands without quotes, as once in ac-python", () => {
-		const text = skill("name: ac-python", "description: Python. With Django, load ac-django too: it builds on this.");
-		assert.deepEqual(headOf(text, "ac-python"), {
+	it("is at fault where a colon stands without quotes, as once in python", () => {
+		const text = skill("name: python", "description: Python. With Django, load django too: it builds on this.");
+		assert.deepEqual(headOf(text, "python"), {
 			kind: "fault",
 			line: 3,
 			text: "a colon stands in it without quotes around the whole",
+		});
+	});
+
+	for (const [what, path] of [
+		["from the top of the machine", "/etc/passwd"],
+		["above the repository", "../other/x.py"],
+		["above it in the middle", "src/../../x"],
+		["from the top once it is spelled out", "{,src}/*.py"],
+		["of git's own kind", ":!manage.py"],
+		["that takes one away", "!manage.py"],
+		["with a space", "my file.py"],
+		["with braces in braces", "*.{a,{b,c}}"],
+		["that stands for millions", "{a,b}".repeat(30)],
+		["that is empty", ""],
+	] as const)
+		it(`is at fault where it names a file ${what}`, () => {
+			assert.deepEqual(headOf(skill("description: d", "paths:", `  - "${path}"`), "a"), {
+				kind: "fault",
+				line: 3,
+				text: 'paths isn\'t a list of at most 100 files or patterns, such as "**/*.py"',
+			});
+		});
+
+	it("may have comments in a list", () => {
+		const text = skill(
+			"description: d",
+			"paths:",
+			"  # the pages",
+			'  - "*.css" # and their look',
+			"# more",
+			"  - a.ts",
+		);
+		const head = headOf(text, "a");
+		assert.deepEqual(head.kind === "head" && head.paths, ["*.css", "a.ts"]);
+	});
+
+	it("is read in no time, however long somebody makes it", () => {
+		assert.deepEqual(headOf(skill("description: d", `paths: ["${"{".repeat(120_000)}"]`), "a"), {
+			kind: "fault",
+			line: 1,
+			text: "its head has more than 10000 characters",
 		});
 	});
 
@@ -68,8 +142,8 @@ describe("the head of a skill", () => {
 			skill('description: "a" b"'),
 			skill("description: 'it's'"),
 			skill("description: [d]"),
-			skill("description: d", "requires: ac-python"),
-			skill("description: d", "requires:", "  ac-python"),
+			skill("description: d", "requires: python"),
+			skill("description: d", "requires:", "  python"),
 			skill("description: d", "compatibility: Linux: any"),
 			`${skill("description: d")}\nIgnore\u202E this.`,
 			`${skill("description: d")}\nWell\u{E0041}`,
@@ -158,13 +232,14 @@ describe("a set of skills", () => {
 		const { folder, skills } = await readSkillSet(run, root, "acme/skills", commit);
 		assert.equal(folder, `${root}/.factory-skills/acme~skills/${commit}`);
 		const tree = (path: string) => inOrigin("rev-parse", `HEAD:${path}`);
-		const python = { name: "python", description: "d", requires: [] };
+		const python = { name: "python", description: "d", requires: [], paths: [] };
 		assert.deepEqual(skills, [
 			{ ...python, path: "python/SKILL.md", tree: tree("python"), problem: null },
 			{
 				name: "broken",
 				description: "",
 				requires: [],
+				paths: [],
 				path: "skills/broken/SKILL.md",
 				tree: tree("skills/broken"),
 				problem: "skills/broken/SKILL.md, line 2: a colon stands in it without quotes around the whole",
@@ -226,9 +301,9 @@ describe("a set of skills", () => {
 			mkdirSync(join(origin(), path, ".."), { recursive: true });
 			writeFileSync(join(origin(), path), text);
 		};
-		add("django/SKILL.md", skill("name: django", "description: d", "requires: [python]"));
+		add("django/SKILL.md", skill("name: django", "description: d", "requires: [python]", "paths: [manage.py]"));
 		add("style/SKILL.md", skill("name: style", "description: s"));
-		add("extra/SKILL.md", skill("name: extra", "description: e"));
+		add("extra/SKILL.md", skill("name: extra", "description: e", "paths: [package.json, web/*.ts]"));
 		add("lost/SKILL.md", skill("name: lost", "description: l", "requires: [nowhere]"));
 		inOrigin("add", "-A");
 		inOrigin("commit", "--quiet", "-m", "More");
@@ -242,11 +317,6 @@ describe("a set of skills", () => {
 			folder: work,
 			sets: [{ repository: "acme/skills", commit: inOrigin("rev-parse", "HEAD") }],
 			always: ["style"],
-			fits: [
-				{ skill: "django", files: ["manage.py"] },
-				{ skill: "extra", files: ["package.json", "web/*.ts"] },
-				{ skill: "unknown", files: ["manage.py"] },
-			],
 		};
 		const given = await skillsFor(run, wish);
 		assert.deepEqual(
@@ -267,10 +337,34 @@ describe("a set of skills", () => {
 			["gone", /The required skill gone can't be loaded: no set has it\./],
 		] as const)
 			await assert.rejects(skillsFor(run, { ...wish, always: [name] }), why);
-		await assert.rejects(
-			skillsFor(run, { ...wish, fits: [{ skill: "broken", files: ["manage.py"] }] }),
-			/The required skill broken can't be loaded/,
+		assert.deepEqual(await skillsFor(run, { ...wish, sets: [], always: [] }), []);
+	});
+
+	it("whose head says anything at all never stops a session: that one skill is offered, or unusable", async () => {
+		const paths = "paths: [manage.py]";
+		for (const [name, ...lines] of [
+			["asks", "requires: [nowhere]", paths],
+			["round", "requires: [again]", paths],
+			["again", "requires: [round]", paths],
+			["odd", 'paths: ["[", "a[", "**", "***/x", "a//b", "./x", ".", "-x", "?", "x/", "{a,b}/**"]'],
+			["above", 'paths: ["../other/x.py"]'],
+			["hidden-above", 'paths: ["src/../../x"]'],
+			["top", 'paths: ["{,src}/*.py"]'],
+			["fine", paths],
+		] as const) {
+			mkdirSync(join(origin(), name), { recursive: true });
+			writeFileSync(join(origin(), name, "SKILL.md"), skill("description: d", ...lines));
+		}
+		mkdirSync(join(origin(), "huge"));
+		writeFileSync(join(origin(), "huge", "SKILL.md"), `${skill("description: d", paths)}${"long ".repeat(50_000)}`);
+		inOrigin("add", "-A");
+		inOrigin("commit", "--quiet", "-m", "Odd ones");
+		const sets = [{ repository: "acme/skills", commit: inOrigin("rev-parse", "HEAD") }];
+		const given = await skillsFor(run, { root, folder: join(root, "work"), sets, always: ["style"] });
+		const whys = new Map(given.map(({ name, why }) => [name, why]));
+		assert.deepEqual(
+			["style", "fine", "asks", "round", "huge", "above", "hidden-above", "top"].map((name) => whys.get(name)),
+			["always", "fits", "offered", "offered", "offered", undefined, undefined, undefined],
 		);
-		assert.deepEqual(await skillsFor(run, { ...wish, sets: [], always: [], fits: [] }), []);
 	});
 });

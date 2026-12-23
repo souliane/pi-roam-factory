@@ -127,18 +127,6 @@ describe("what a loop can reach", () => {
 });
 
 describe("making one", () => {
-	it("begins the press review with one press, and opens it to be made one's own", async () => {
-		const { page, sent, set } = await open([]);
-		await press("Ready-made loops");
-		await press(/^Press review/);
-		const instruction = TEMPLATES["press-review"];
-		const when = { kind: "days", days: ["mon", "tue", "wed", "thu", "fri"], at: "07:00", zone: deviceZone() };
-		await waitFor(() => assert.deepEqual(sent(), [["addLoop", { name: "Press review", instruction, when }]]));
-		set([loop({ loop: NEW_LOOP, on: false })]);
-		await textbox("What the agent does each time");
-		assert.deepEqual(page.errors, []);
-	});
-
 	it("takes a name, a text and a time, and sends nothing that wasn't chosen", async () => {
 		const { page, sent } = await open([]);
 		await press("New loop");
@@ -177,8 +165,8 @@ describe("making one", () => {
 });
 
 describe("the ready-made ones", () => {
-	it("say what each does, and are added off, one at a time", async () => {
-		const { page, sent } = await open([]);
+	it("say what each does, and one is added once, when it is saved, which is said", async () => {
+		const { page, sent } = await open([loop()]);
 		await press("Ready-made loops");
 		const offered = [...document.querySelectorAll<HTMLElement>("[data-loop-template]")];
 		assert.deepEqual(
@@ -187,26 +175,52 @@ describe("the ready-made ones", () => {
 		);
 		await page.screen.findByText(/^Work left lying for 14 days/);
 		await press(/^Bug hunt/);
-		await waitFor(() => assert.equal(sent().length, 1));
-		const [[method, made]] = sent() as [[string, NewLoop]];
-		assert.deepEqual(
-			[method, made.name, made.on, made.instruction],
-			["addLoop", "Bug hunt", undefined, TEMPLATES["bug-hunt"]],
+		await page.user.type(await textbox("Name"), " in the shop");
+		assert.deepEqual(sent(), [], "nothing is added before Save");
+		await press("Save");
+		await page.screen.findByText(
+			'Saved: "Bug hunt in the shop". It is off: switch it on here when it is as you want it.',
 		);
+		formClosed();
+		assert.ok(document.querySelector("[data-loop-template]") === null, "the ready-made ones are closed, too");
+		const [[method, made], ...more] = sent() as [[string, NewLoop]];
+		assert.deepEqual(
+			[method, made.name, made.on, made.instruction, more],
+			["addLoop", "Bug hunt in the shop", undefined, TEMPLATES["bug-hunt"]!.trim(), []],
+		);
+		await press("Ready-made loops");
+		assert.equal(page.screen.queryByText(/^Saved:/) !== null, true);
+		await press(/^Press review/);
+		assert.ok(page.screen.queryByText(/^Saved:/) === null);
+	});
+
+	it("keep what was written into one and not saved", async () => {
+		const { page, sent } = await open([]);
+		await press("Ready-made loops");
+		await press(/^Bug hunt/);
+		await page.user.type(await textbox("Name"), "!");
+		page.back();
+		await waitFor(formClosed);
+		await press("Ready-made loops");
+		await press(/^Bug hunt/);
+		assert.equal(((await textbox("Name")) as HTMLInputElement).value, "Bug hunt!");
+		assert.deepEqual(sent(), []);
 	});
 });
 
 describe("the first one in a place", () => {
 	it("makes the place's list with it", async () => {
-		const { sent } = await open(undefined, { makes: true });
+		const { page, sent } = await open(undefined, { makes: true });
 		await press("Ready-made loops");
 		await press(/^Press review/);
-		const instruction = TEMPLATES["press-review"];
+		await press("Save");
+		const instruction = TEMPLATES["press-review"]!.trim();
 		const when = { kind: "days", days: ["mon", "tue", "wed", "thu", "fri"], at: "07:00", zone: deviceZone() };
 		const loops = [{ name: "Press review", instruction, when }];
 		await waitFor(() =>
 			assert.deepEqual(sent(), [["makeThing", { kind: LoopsKind.name, name: "Loops", input: { loops } }]]),
 		);
+		await page.screen.findByText(/^Saved: "Press review"/);
 	});
 
 	it("isn't offered to who may make nothing there", async () => {
@@ -265,6 +279,8 @@ describe("a list's own page", () => {
 		await page.screen.findByText("Press review");
 		await press("Ready-made loops");
 		await page.user.click(await page.screen.findByText("Bug hunt"));
+		await press("Save");
+		await page.screen.findByText(/^Saved: "Bug hunt"/);
 		await waitFor(() =>
 			assert.deepEqual(
 				sent().map(([method]) => method),
@@ -312,20 +328,5 @@ describe("the card of a result", () => {
 		const { page } = await card(null);
 		const link = (await page.screen.findByRole("link", { name: "Open its session" })) as HTMLAnchorElement;
 		assert.match(link.href, new RegExp(SESSION));
-	});
-});
-
-describe("the settings", () => {
-	it("say how long sessions are kept", async () => {
-		const { page, sent } = await open([loop()], { settings: true });
-		await page.user.click(await page.screen.findByText("Delete sessions after"));
-		await page.user.click(await page.screen.findByRole("menuitemradio", { name: "At once" }));
-		await waitFor(() => assert.deepEqual(sent(), [["keepFor", { days: 0 }]]));
-	});
-
-	it("only say it to a reader who may not change it", async () => {
-		const { page } = await open([loop()], { settings: true, ticks: VIEWER });
-		await page.user.click(await page.screen.findByText("Delete sessions after"));
-		assert.equal(page.screen.queryByRole("menuitemradio"), null);
 	});
 });

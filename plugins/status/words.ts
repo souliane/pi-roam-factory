@@ -1,6 +1,7 @@
 // The line's figures in words. Its times are short, since the line is: "14:00" today, "Mon 10:00" later.
 
 import type { MessagesOf, Translator } from "@earendil-works/pi-roam/v1";
+import { clockInWords } from "../shared/when.ts";
 import type { Allowance, Room } from "./contract.ts";
 import type { Figure } from "./contract.web.ts";
 import { leftOver, leftTone, roomTones, whyUnknown } from "./figures.ts";
@@ -43,7 +44,7 @@ function leftWords(
 ): string {
 	const share = leftInWords(left, locale);
 	if (backAt === null) return t("ai", share);
-	return t(logins === 1 ? "aiUntil" : "aiMore", share, shortTime(backAt, now, locale));
+	return t(logins === 1 ? "aiUntil" : "aiMore", share, clockInWords(backAt, now, locale, "short"));
 }
 
 /** A share as whole per cent. */
@@ -59,14 +60,4 @@ export function leftInWords(left: number, locale: string | undefined): string {
 /** A load with one digit after the point. */
 export function loadInWords(load: number, locale: string | undefined): string {
 	return new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(load);
-}
-
-/** `at` by the clock, with the short day of the week unless it is today. */
-export function shortTime(at: number, now: number, locale: string | undefined): string {
-	const isToday = new Date(at).toDateString() === new Date(now).toDateString();
-	return new Intl.DateTimeFormat(locale, {
-		...(isToday ? {} : { weekday: "short" }),
-		hour: "numeric",
-		minute: "2-digit",
-	}).format(at);
 }

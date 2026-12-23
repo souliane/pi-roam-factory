@@ -9,12 +9,14 @@ import { lookForReview } from "./look-for-review.ts";
 import { checkJob, findJob } from "./look-jobs.ts";
 import { FactoryStore } from "./own.server.ts";
 import { questionJob, withdrawJob } from "./question-jobs.ts";
-import { forgetPicturesJob, keepPictures } from "./review-pictures.ts";
+import { forgetPicturesJob, lookedAt } from "./review-pictures.ts";
 import { factoryChanges, loopChanges, repositoryChanges, ticketChanges } from "./store-changes.ts";
 import { openParts, type Parts } from "./store-parts.ts";
 import { storeReads } from "./store-reads.ts";
 import { keepGoing } from "./store-routine.ts";
 import { tickJob } from "./tick-job.ts";
+import { heldBack } from "./to-post.ts";
+import { turnMembers } from "./turn-server.ts";
 import { workJob } from "./work-job.ts";
 
 /** Serves `FactoryStore` on `host`. */
@@ -41,6 +43,7 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 			...ticketChanges(parts),
 			...sessionMembers(parts),
 			...chatMembers(parts),
+			...turnMembers(parts),
 		};
 	});
 }
@@ -50,7 +53,7 @@ type Members = Implementation<typeof FactoryStore>;
 /** What the factory's sessions ask of the store. */
 function sessionMembers(
 	parts: Parts,
-): Pick<Members, "whose" | "factsOf" | "look" | "keepPictures" | "started" | "report"> {
+): Pick<Members, "whose" | "factsOf" | "look" | "lookedAt" | "heldBack" | "started" | "report"> {
 	const { rows, tx } = parts;
 	return {
 		whose: ({ factory }, ctx) =>
@@ -64,7 +67,8 @@ function sessionMembers(
 				return runs.find(({ status }) => status === "working")?.facts ?? null;
 			}, ctx),
 		look: (asked, ctx) => lookForReview(parts, asked, ctx),
-		keepPictures: ({ session, looks }, ctx) => keepPictures(parts, session, looks, ctx),
+		lookedAt: ({ session, looks }, ctx) => lookedAt(parts, session, looks, ctx),
+		heldBack: (texts, ctx) => heldBack(parts, texts, ctx),
 		started: ({ session }, ctx) => tx(async (own) => (await rows.runsOf(own, session)).length > 0, ctx),
 		report: ({ session, report }, ctx) =>
 			tx(async (own) => {

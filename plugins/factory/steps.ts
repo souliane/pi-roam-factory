@@ -16,10 +16,10 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { type ModelChoice, ThinkingLevel } from "@earendil-works/pi-roam/v1/harness";
 import type { ModelId, ProviderId } from "@earendil-works/pi-roam/v1/providers";
-import { SHIPPED } from "./shipped.ts";
+import type { Task } from "./engine/shapes.ts";
 
 /** The steps in the order to show them; `default` holds for each of the others where it says nothing itself. */
-export const STEPS = ["default", "check", "code", "review", "ship"] as const;
+export const STEPS = ["default", "code", "review", "ship"] as const;
 
 /** A step (see `STEPS`). */
 export const StepName = oneOf(...STEPS);
@@ -33,7 +33,6 @@ export const SkillName = str<SkillName>({ min: 1, max: 200 });
 
 const StepModel = obj({ provider: str<ProviderId>({ max: 200 }), model: str<ModelId>({ max: 200 }) });
 const Limit = int({ min: 5, max: 1440 });
-const Tries = int({ min: 1, max: 5 });
 const Skills = arr(SkillName, { max: 100 });
 
 /** How many minutes a session may work when nobody said otherwise. */
@@ -47,8 +46,6 @@ export const StepSettings = obj({
 	thinking: union([ThinkingLevel, nul()]),
 	/** How long its session may work at most. */
 	minutes: union([Limit, nul()]),
-	/** How often it is tried before the work is stuck. */
-	tries: union([Tries, nul()]),
 	/** The skills its agent reads, in this order. */
 	skills: union([Skills, nul()]),
 });
@@ -62,7 +59,6 @@ export const STEP_FIELDS = {
 	model: opt(union([StepModel, nul()])),
 	thinking: opt(union([ThinkingLevel, nul()])),
 	minutes: opt(union([Limit, nul()])),
-	tries: opt(union([Tries, nul()])),
 	skills: opt(union([Skills, nul()])),
 };
 
@@ -84,19 +80,26 @@ export type StepInEffect = {
 	/** `null`: the model a new session here starts with. */
 	readonly model: ModelChoice | null;
 	readonly minutes: number;
-	readonly tries: number;
 	readonly skills: readonly SkillName[];
 };
 
-/** The one place that says what holds for `step`: its own, else the default's, else the shipped one. */
-export function inEffect(steps: readonly StepSettings[], step: StepName): StepInEffect {
-	const own = steps.find((each) => each.step === step);
-	const all = steps.find((each) => each.step === "default");
-	const model = own?.model ?? all?.model ?? null;
+/** Where a step looks for what it says nothing of itself, one after the other. */
+const LOOKS_AT: Readonly<Record<Task, readonly StepName[]>> = {
+	code: ["code", "default"],
+	review: ["review", "default"],
+	second: ["review", "default"],
+	ship: ["ship", "default"],
+};
+
+/** The one place that says what holds for a session of `task`: else the shipped value. */
+export function inEffect(steps: readonly StepSettings[], task: Task): StepInEffect {
+	const said = LOOKS_AT[task].flatMap((step) => steps.filter((each) => each.step === step));
+	const first = <Field extends keyof StepSettings>(field: Field) =>
+		said.find((each) => each[field] !== null)?.[field] ?? null;
+	const model = first("model");
 	return {
-		model: model === null ? null : { ...model, thinking: own?.thinking ?? all?.thinking ?? "medium" },
-		minutes: own?.minutes ?? all?.minutes ?? SESSION_MINUTES,
-		tries: own?.tries ?? all?.tries ?? SHIPPED.tries,
-		skills: own?.skills ?? all?.skills ?? [],
+		model: model === null ? null : { ...model, thinking: first("thinking") ?? "medium" },
+		minutes: first("minutes") ?? SESSION_MINUTES,
+		skills: first("skills") ?? [],
 	};
 }

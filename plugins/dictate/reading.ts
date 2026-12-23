@@ -2,9 +2,9 @@
 // speech service shortly before it is due, and the audio as it comes.
 
 import type { ConversationView } from "@earendil-works/pi-roam/v1/web";
+import { objectIn, textOf } from "../shared/json.ts";
 import { NewAnswers } from "./answers.ts";
 import type { Manner } from "./contract.ts";
-import { objectIn, textOf } from "./json.ts";
 import type { Voice } from "./voice.ts";
 
 export type ReadingProblem = "notReached" | "notRead";

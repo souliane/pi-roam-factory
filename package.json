@@ -1,8 +1,15 @@
 {
 	"name": "pi-roam-factory",
+	"version": "0.0.3",
 	"private": true,
-	"description": "Factory and the plugins beside it for Pi Roam, one folder each under plugins/ (docs/plugins.md)",
+	"description": "A software factory for Pi Roam: one agent turns a GitHub issue into a pull request, another one reviews it, and it gets merged, by itself or after your yes. For Pi Roam, not the Pi command line.",
 	"license": "MIT",
+	"homepage": "https://souliane.github.io/pi-roam-factory/",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/souliane/pi-roam-factory.git"
+	},
+	"bugs": "https://github.com/souliane/pi-roam-factory/issues",
 	"workspaces": [
 		"plugins/*"
 	],
@@ -18,17 +25,16 @@
 	},
 	"scripts": {
 		"format": "biome check --write .",
-		"lint:shorten": "node scripts/quality/lint.ts --shorten",
 		"check": "node scripts/quality/check.ts",
 		"quality": "prek run --all-files",
-		"quality:install": "prek install",
 		"gate": "node scripts/quality/gate.ts",
-		"gate:install": "node scripts/quality/gate.ts install",
+		"hooks:install": "node scripts/quality/hooks.ts install",
 		"coverage": "node scripts/quality/coverage.ts",
 		"mutation": "stryker run",
 		"packages": "npm audit && npm audit signatures && node scripts/quality/packages.ts",
 		"lock": "node scripts/quality/make-lock.ts",
 		"browser": "node scripts/quality/browser.ts",
+		"quick": "node scripts/quality/quick.ts",
 		"test:scripts": "node --test \"scripts/*/test/*.test.ts\"",
 		"site": "node scripts/site/site.ts"
 	},

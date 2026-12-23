@@ -1,4 +1,4 @@
-// What is kept of the sets of skills: each at the commit a person took, and where a skill fits. Stored shapes: a change is
+// What is kept of the sets of skills: each at the commit a person took. Stored shapes: a change is
 // a new version of the table. The job stays at its version for ever: what it finds it writes into the table itself.
 
 import {
@@ -6,6 +6,7 @@ import {
 	bool,
 	type ColumnsOf,
 	EpochMs,
+	evolveTable,
 	int,
 	json,
 	nul,
@@ -19,11 +20,10 @@ import { FactoryId } from "./contract.ts";
 import type { Task } from "./engine/shapes.ts";
 import type { SkillWhy } from "./engine/skills-for.ts";
 import { factoryPlugin } from "./plugin.ts";
-import type { SkillName } from "./steps.ts";
 
 const Strings = arr(str());
 
-const StoredSkill = obj({
+const FirstStoredSkill = {
 	name: str(),
 	description: str(),
 	requires: Strings,
@@ -31,13 +31,18 @@ const StoredSkill = obj({
 	/** What git calls its folder with all that is in it. */
 	tree: str(),
 	problem: union([str(), nul()]),
+};
+const StoredSkill = obj({
+	...FirstStoredSkill,
+	/** `null`: stored by 0.0.2, which didn't read them. */
+	paths: union([Strings, nul()]),
 });
 
 /** A skill of a set as it is stored. */
 export type StoredSkill = Static<typeof StoredSkill>;
 
 /** The sets of a factory. */
-export const SkillSets = factoryPlugin.table("skill-sets", {
+export const FirstSkillSets = factoryPlugin.table("skill-sets", {
 	version: 1,
 	columns: {
 		factory: FactoryId,
@@ -48,10 +53,10 @@ export const SkillSets = factoryPlugin.table("skill-sets", {
 		place: int(),
 		/** `""`: none was taken yet. */
 		commit: str(),
-		skills: json(arr(StoredSkill), { version: 1 }),
+		skills: json(arr(obj(FirstStoredSkill)), { version: 1 }),
 		/** The newest one that was looked at; `""`: it is the same. */
 		newer: str(),
-		newerSkills: json(arr(StoredSkill), { version: 1 }),
+		newerSkills: json(arr(obj(FirstStoredSkill)), { version: 1 }),
 		/** The look under way, or the last one; one that isn't it counts no more. */
 		look: str(),
 		looking: bool(),
@@ -62,15 +67,17 @@ export const SkillSets = factoryPlugin.table("skill-sets", {
 	indexes: { by_place: ["factory", "place", "name"] },
 });
 
+const Skills = json(arr(StoredSkill), {
+	version: 2,
+	// biome-ignore lint/nursery/noUnsafeTypeAssertion: what version 1 stored
+	migrate: (old) => (old as Omit<StoredSkill, "paths">[]).map((skill) => ({ ...skill, paths: null })),
+});
+
+/** Version 2: the files that call for a skill, as it says itself; a set from before is looked at once by itself. */
+export const SkillSets = evolveTable(FirstSkillSets, (t) => t.json("skills", Skills).json("newerSkills", Skills));
+
 /** A set's row. */
 export type SkillSetLine = RowOf<ColumnsOf<typeof SkillSets>>;
-
-/** Where a person said a skill fits, instead of what is shipped. */
-export const SkillFits = factoryPlugin.table("skill-fits", {
-	version: 1,
-	columns: { factory: FactoryId, skill: str<SkillName>(), files: json(Strings, { version: 1 }) },
-	key: ["factory", "skill"],
-});
 
 /** One look at a set: the first one takes it as it is, each later one only sees whether it is newer. */
 export const SkillLook = factoryPlugin.job("skill-look", {

@@ -39,6 +39,8 @@ type Job = {
 class Rows {
 	loop: LoopLine;
 	runs: RunLine[];
+	/** As the list was made; other numbers are from when it could be set. */
+	keepDays = 3;
 
 	constructor(loop: LoopLine, runs: RunLine[]) {
 		this.loop = loop;
@@ -47,7 +49,7 @@ class Rows {
 
 	readonly tx = {
 		get: async (table: string, { run }: { run?: string }) => {
-			if (table === "lists") return { keepDays: 3 };
+			if (table === "lists") return { keepDays: this.keepDays };
 			return table === "loops" ? this.loop : this.runs.find((each) => each.run === run);
 		},
 		update: (table: string, { run }: { run?: string }, change: object) => {
@@ -179,4 +181,17 @@ it("a run of which nothing is left is forgotten, and one whose session is a pers
 			["o3", true],
 		],
 	);
+});
+
+it("a list whose number of days was changed once keeps that one", async () => {
+	const { person } = world.owner;
+	const asked = { person, workspace: world.pi, title: "Press review", location: null, model: null, run: "o1" };
+	const session = await world.server.host.root((ctx) => makeSession(world.server.host, asked, ctx), context);
+	const tenDaysAgo = (Date.now() - 10 * 86_400_000) as RunLine["endedAt"];
+	const { machine } = world;
+	const older = runLine({ run: "o1", session, person, workspace: world.pi, machine, endedAt: tenDaysAgo });
+	const rows = new Rows(loopLine(), [older, runLine({ run: "o2", remains: "gone" })]);
+	rows.keepDays = 30;
+	await rows.done(rows.job(tidyJob), { list: rows.loop.list });
+	assert.equal(await world.stateOf(session), "archived");
 });

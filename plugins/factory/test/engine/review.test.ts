@@ -7,6 +7,7 @@ import { People } from "../../engine/people.ts";
 import { postReview } from "../../engine/review.ts";
 import type { Verdict } from "../../engine/shapes.ts";
 import { by, HEAD_1, OUTSIDER, PlayedGitHub } from "./played-github.ts";
+import { ITEM } from "./samples.ts";
 
 const BEGUN = "2026-12-22T10:10:00Z";
 const PLACE = "repos/acme/shop/pulls/12/reviews";
@@ -35,6 +36,7 @@ const CHANGES: Verdict = {
 			blocking: true,
 			isPrivate: false,
 			isForPerson: false,
+			again: null,
 		},
 		{
 			file: "src/cart.py",
@@ -43,6 +45,7 @@ const CHANGES: Verdict = {
 			blocking: false,
 			isPrivate: false,
 			isForPerson: false,
+			again: null,
 		},
 	],
 	asked: [],
@@ -67,6 +70,7 @@ async function post(verdict: Verdict, begun = BEGUN): Promise<void> {
 	const [pull] = await readOpenPulls(github.run, repository, "factory", people);
 	assert.ok(pull);
 	const item = {
+		...ITEM,
 		key: "acme/shop#12",
 		kind: "pull",
 		number: 12,
@@ -76,27 +80,13 @@ async function post(verdict: Verdict, begun = BEGUN): Promise<void> {
 		head: pull.head,
 		branch: pull.branch,
 		tries: 0,
-		rounds: 0,
-		shown: null,
-		checked: null,
-		groundwork: null,
 		since: begun,
-		note: "",
-		weakened: [],
-		visible: [],
-		secret: null,
-		setupFails: null,
-		told: null,
-		forPerson: null,
-		isByOutsider: false,
-		repairedHead: null,
-		leftovers: null,
 	} as const;
 	await postReview(
 		github.run,
 		repository,
-		{ item, pull, verdict, begun },
-		{ priv: { words: [], tickets: [], passages: [] }, folder: null },
+		{ item, pull, verdict, begun, isSecondLook: false },
+		{ priv: { words: [], tickets: [] }, folder: null },
 	);
 }
 
@@ -163,8 +153,24 @@ Worth a look, holds nothing up:
 	it("has a finding beside the change, or about all of it, in its text", async () => {
 		github.addPull();
 		const findings = [
-			{ file: "src/cart.py", line: 99, text: "Never called.", blocking: true, isPrivate: false, isForPerson: false },
-			{ file: null, line: null, text: "No test.", blocking: true, isPrivate: false, isForPerson: false },
+			{
+				file: "src/cart.py",
+				line: 99,
+				text: "Never called.",
+				blocking: true,
+				isPrivate: false,
+				isForPerson: false,
+				again: null,
+			},
+			{
+				file: null,
+				line: null,
+				text: "No test.",
+				blocking: true,
+				isPrivate: false,
+				isForPerson: false,
+				again: null,
+			},
 		];
 		await post({ ...CHANGES, findings });
 
@@ -211,6 +217,7 @@ ${FINDINGS_IN_TEXT}`,
 			blocking: true,
 			isPrivate: false,
 			isForPerson: false,
+			again: null,
 		}));
 		await post({ ...CHANGES, findings });
 
@@ -251,8 +258,16 @@ ${FINDINGS_IN_TEXT}`,
 			...CHANGES,
 			summary: ANSWER,
 			findings: [
-				{ file: "src/cart.py", line: 12, text: ANSWER, blocking: true, isPrivate: false, isForPerson: false },
-				{ file: ANSWER, line: 1, text: ANSWER, blocking: true, isPrivate: false, isForPerson: false },
+				{
+					file: "src/cart.py",
+					line: 12,
+					text: ANSWER,
+					blocking: true,
+					isPrivate: false,
+					isForPerson: false,
+					again: null,
+				},
+				{ file: ANSWER, line: 1, text: ANSWER, blocking: true, isPrivate: false, isForPerson: false, again: null },
 			],
 			asked: [{ what: ANSWER, done: false, how: ANSWER }],
 			proof: [{ test: ANSWER, failsWithout: true, guards: null }],
