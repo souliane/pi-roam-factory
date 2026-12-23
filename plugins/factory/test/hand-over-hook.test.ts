@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
+import { questionTools } from "../../inbox/tools.ts";
 import type { Standing } from "../chat-rule.ts";
 import { Guard } from "../hand-over-hook.ts";
 import { wasAChat } from "../stored-standing.ts";
@@ -79,6 +80,12 @@ describe("a call while the server answers", () => {
 		assert.equal(await said(guard, { name: "read" }), undefined);
 		assert.equal(asked(), 2);
 		assert.equal(await said(guard), undefined);
+	});
+
+	it("leaves every tool of the Inbox open to a chat", async () => {
+		const { guard } = guarded("chat");
+		assert.match((await said(guard))!, TICKET);
+		for (const { name } of questionTools()) assert.equal(await said(guard, { name }), undefined, name);
 	});
 
 	it("waits for a first word that comes late", async () => {

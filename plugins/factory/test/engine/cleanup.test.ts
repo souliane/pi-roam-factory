@@ -378,6 +378,8 @@ describe("what may be taken away", () => {
 		tries: 0,
 		rounds: 0,
 		shown: null,
+		checked: null,
+		groundwork: null,
 		isByOutsider: false,
 		since: "2026-12-22T09:00:00.000Z",
 		note: "",
@@ -409,6 +411,9 @@ describe("what may be taken away", () => {
 			{
 				folderOf: () => "/work/folder",
 				hasFolderFor: async () => false,
+				removeCheck: async () => {
+					removed.push("check");
+				},
 				removeReview: () => all("review"),
 				removeWork: () => all("work"),
 				removeFromGitHub: (branch, head) => all(`${branch} at ${head} on GitHub`),
@@ -425,7 +430,10 @@ describe("what may be taken away", () => {
 	it("is all of our own merged pull request, and an issue has no review", async () => {
 		const branch = `${BRANCH} at c1 on GitHub`;
 		assert.deepEqual(await asked({}), { removed: ["review", "work", branch], ...nothingLeft });
-		assert.deepEqual(await asked({ kind: "issue", number: 7 }), { removed: ["work", branch], ...nothingLeft });
+		assert.deepEqual(await asked({ kind: "issue", number: 7 }), {
+			removed: ["check", "work", branch],
+			...nothingLeft,
+		});
 	});
 
 	it("is no more than the review where the branch isn't ours and has no folder, or there is none", async () => {
@@ -446,7 +454,7 @@ describe("what may be taken away", () => {
 			failed: false,
 		});
 		// Of an issue it is a newer pull request on the same branch: that one's branch, and nothing to wait for.
-		assert.deepEqual(await asked({ kind: "issue", number: 7 }, open), { removed: ["work"], ...nothingLeft });
+		assert.deepEqual(await asked({ kind: "issue", number: 7 }, open), { removed: ["check", "work"], ...nothingLeft });
 	});
 
 	it("is never the branch on GitHub of what wasn't merged, isn't ours, or somebody else proposed", async () => {
@@ -455,7 +463,7 @@ describe("what may be taken away", () => {
 		assert.deepEqual(await asked({}, { ...PULL, user: { login: "kim" } }), local);
 		const inOurFolder = { hasFolderFor: async () => true };
 		assert.deepEqual(await asked({ branch: "fix-login" }, PULL, inOurFolder), local);
-		assert.deepEqual(await asked({ kind: "issue", number: 7 }, null), { removed: ["work"], ...nothingLeft });
+		assert.deepEqual(await asked({ kind: "issue", number: 7 }, null), { removed: ["check", "work"], ...nothingLeft });
 	});
 
 	it("is not the folder with work that is nowhere else, which is named", async () => {

@@ -25,6 +25,9 @@ network. No instruction changes that. So, before you add a public repository:
 4. Choose that machine in the factory's settings. The check of each repository then tries what the agents must not be
    able to do, and warns you of what it could.
 
+The script was tried by itself. Nobody has gone the whole way yet, from these four steps to a merged change, so [tell
+us](https://github.com/souliane/pi-roam-factory/issues) where you get stuck.
+
 The user keeps the agents out of what other users of the machine keep to themselves. Only the account keeps them out of
 the rest of your GitHub: with your own sign-in they can reach every repository that you can, and change its settings
 where you can.
@@ -70,7 +73,13 @@ The same goes for [chats in the factory's project](work.md#chats-beside-it). The
 keeps a chat from quickly doing it itself; that is no lock against somebody who means harm. While the factory's part on
 the server doesn't answer, a chat it knows stays closed, but a new one can change code.
 
+[A set of skills](settings.md#skills) is text your agents follow, so take only sets you trust. Whoever changes its
+repository later reaches your agents only once you take the newer commit. Agents that work on a public repository read
+your private sets, too, and nothing searches their pull requests for words from them: use a factory of its own for
+public work then.
+
 How strangers and a protected branch are dealt with is held by tests that play GitHub. Nobody has tried it yet with a
-real stranger's account, or where a rule demands somebody else's approval.
+real stranger's account, or where a rule demands somebody else's approval. Nor has a real agent worked with a set of
+skills yet, or done the look before building, which is off as shipped.
 
 A way around one of the promises on this page is a weakness: [report it privately](../SECURITY.md).

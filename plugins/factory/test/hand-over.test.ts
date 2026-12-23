@@ -115,21 +115,18 @@ const CLOSED =
 type Chats = "closed" | "open";
 const TRY: readonly Step[] = [bash("echo RAN"), "Done."];
 
-/** How chats in `workspace` are, once they are `wanted` or it took too long. In a new place the tools come after a moment. */
-async function chatsIn(workspace: WorkspaceId, wanted: Chats, model?: ModelChoice): Promise<Chats | "without bash"> {
-	let now: Chats | "without bash" = "without bash";
-	for (let looks = 0; looks < 40 && now !== wanted; looks += 1) {
-		const [said] = await answers(await chat(workspace, TRY, model), 1);
-		if (CLOSED.test(said!)) now = "closed";
-		else now = /^RAN/m.test(said!) ? "open" : "without bash";
-	}
-	return now;
+/** How chats in `workspace` are now: the server is asked at each call, so there is nothing to wait for. */
+async function chatsIn(workspace: WorkspaceId, model?: ModelChoice): Promise<Chats> {
+	const [said] = await answers(await chat(workspace, TRY, model), 1);
+	if (CLOSED.test(said!)) return "closed";
+	assert.match(said!, /^RAN/m, "neither refused nor run");
+	return "open";
 }
 
 describe("a session the factory started in its project", () => {
 	it("keeps its tools and never hears of it, also when the setting goes on while it works", async () => {
 		const factory = await inAProject();
-		assert.equal(await chatsIn(factory.workspace, "closed"), "closed");
+		assert.equal(await chatsIn(factory.workspace), "closed");
 		const model = await world.model([
 			bash(
 				`echo built > ${folder}/built.txt; for i in $(seq 300); do [ -e ${folder}/go ] && break; sleep 0.2; done`,
@@ -138,7 +135,7 @@ describe("a session the factory started in its project", () => {
 			"Done.",
 		]);
 		await world.with(factory.factory, (held, ctx) => held.changeSettings!({ model, chatsHandOver: false }, ctx));
-		assert.equal(await chatsIn(factory.workspace, "open"), "open");
+		assert.equal(await chatsIn(factory.workspace), "open");
 		const item = issue();
 		world.says(
 			{ answer: { ...nothing, items: [item], actions: [start(item, { folder })] } },
@@ -147,7 +144,7 @@ describe("a session the factory started in its project", () => {
 		await world.only(factory.factory, "code");
 		const [line] = await world.board(factory.factory, "the builder", ([row]) => (row?.building ?? null) !== null);
 		await world.with(factory.factory, (held, ctx) => held.changeSettings!({ chatsHandOver: true }, ctx));
-		assert.equal(await chatsIn(factory.workspace, "closed"), "closed");
+		assert.equal(await chatsIn(factory.workspace), "closed");
 		writeFileSync(join(folder, "go"), "");
 
 		const said = await answers(line!.building!, 2);
@@ -155,6 +152,18 @@ describe("a session the factory started in its project", () => {
 		assert.doesNotMatch(said.join("\n"), CLOSED);
 		assert.doesNotMatch(await everything(line!.building!), TOLD);
 		assert.equal(await isKeptAsAChat(line!.building!), false);
+	});
+});
+
+describe("a chat that hands its work over", () => {
+	it("takes back a question of its own that became needless", async () => {
+		const { workspace } = await inAProject();
+		assert.equal(await chatsIn(workspace), "closed");
+		const ask = 'const { request } = await tools.souliane__inbox__questions__ask({ question: "Which one?" });';
+		const back = 'tools.souliane__inbox__questions__withdraw({ request, why: "Found it in the settings." })';
+		const session = await chat(workspace, [script(`${ask} return await ${back};`), "Done."]);
+		assert.match((await answers(session, 1))[0]!, /"status":\s*"closed"/);
+		await world.cards(0);
 	});
 });
 
@@ -204,7 +213,7 @@ describe("the server itself", () => {
 describe("a loop's session in a factory's project", () => {
 	it("keeps its tools and never hears of it", async () => {
 		const { workspace } = await inAProject();
-		assert.equal(await chatsIn(workspace, "closed"), "closed");
+		assert.equal(await chatsIn(workspace), "closed");
 		const path = join(folder, "found.txt");
 		const model = await world.model([
 			bash("echo RAN"),
@@ -235,7 +244,7 @@ describe("a loop's session in a factory's project", () => {
 describe("a chat in a factory's project", () => {
 	it("can read and write a ticket, and change nothing, whichever way it tries", async () => {
 		const { workspace, factory } = await inAProject();
-		assert.equal(await chatsIn(workspace, "closed"), "closed");
+		assert.equal(await chatsIn(workspace), "closed");
 		const path = join(folder, "cart.py");
 		const ticket = { factory, title: "Fix the total", text: "It starts at 1.", repositories: [SHOP] };
 		const steps: readonly Step[] = [
@@ -263,32 +272,29 @@ describe("a chat in a factory's project", () => {
 	it("that was at work before loses them, too, and gets them back with the setting", async () => {
 		const { workspace, factory } = await inAProject();
 		await world.with(factory, (held, ctx) => held.changeSettings!({ chatsHandOver: false }, ctx));
-		assert.equal(await chatsIn(workspace, "open"), "open");
-		const model = await world.model(Array.from({ length: 40 }, () => TRY).flat());
+		assert.equal(await chatsIn(workspace), "open");
+		const model = await world.model([...TRY, ...TRY, ...TRY]);
 		const session = await chat(workspace, TRY, model);
-		const turnsTo = async (isClosed: boolean) => {
-			for (let looks = 1; looks < 20; looks += 1) {
-				const before = resultsOf(await world.transcript(session, "its words", () => true)).length;
-				await world.say(session, "Again.");
-				if (CLOSED.test((await answers(session, before + 1)).at(-1)!) === isClosed) return true;
-			}
-			return false;
+		const again = async () => {
+			const before = (await answers(session, 1)).length;
+			await world.say(session, "Again.");
+			return (await answers(session, before + 1)).at(-1)!;
 		};
 		assert.match((await answers(session, 1))[0]!, /RAN/);
 		assert.equal(await isKeptAsAChat(session), false);
 		await world.with(factory, (held, ctx) => held.changeSettings!({ chatsHandOver: true }, ctx));
-		assert.ok(await turnsTo(true), "closed");
+		assert.match(await again(), CLOSED);
 		assert.equal(await isKeptAsAChat(session), true);
 		await world.with(factory, (held, ctx) => held.changeSettings!({ chatsHandOver: false }, ctx));
-		assert.ok(await turnsTo(false), "open again");
+		assert.match(await again(), /^RAN/m);
 		assert.equal(await isKeptAsAChat(session), false);
 	});
 
 	it("is the same in a factory's own place", async () => {
 		// Made before the place: a later one comes down to it after a while only.
-		const model = await world.model(Array.from({ length: 40 }, () => TRY).flat());
+		const model = await world.model(TRY);
 		const { workspace } = await inItsPlace();
-		assert.equal(await chatsIn(workspace, "closed", model), "closed");
+		assert.equal(await chatsIn(workspace, model), "closed");
 	});
 
 	it("is the same in a project below the factory's", async () => {
@@ -298,18 +304,18 @@ describe("a chat in a factory's project", () => {
 			await until(place.state, () => place.makeWorkspace !== undefined, within("Make there", ctx));
 			return (await place.makeWorkspace!({ kind: Project.name, name: "Part", input: { folder } }, ctx)).workspace;
 		});
-		assert.equal(await chatsIn(below, "closed"), "closed");
+		assert.equal(await chatsIn(below), "closed");
 	});
 
 	it("works by itself again once its factory is gone", async () => {
 		const { workspace, factory } = await inAProject();
-		assert.equal(await chatsIn(workspace, "closed"), "closed");
+		assert.equal(await chatsIn(workspace), "closed");
 		await world.as(async (ctx) => {
 			const place = await ctx.get(Workspace, { workspace });
 			await until(place.state, () => place.removeThing !== undefined, within("Move there", ctx));
 			await place.removeThing!({ thing: factory }, ctx);
 		});
-		assert.equal(await chatsIn(workspace, "open"), "open");
+		assert.equal(await chatsIn(workspace), "open");
 	});
 });
 
@@ -427,5 +433,5 @@ it("a chat works by itself where the factory lives right in Pi", async () => {
 	await world.factory(["Done."]);
 	const [said] = await answers(await chat(world.pi, [bash("sleep 8; echo RAN"), "Done."]), 1);
 	assert.match(said!, /RAN/);
-	assert.equal(await chatsIn(world.pi, "open"), "open");
+	assert.equal(await chatsIn(world.pi), "open");
 });

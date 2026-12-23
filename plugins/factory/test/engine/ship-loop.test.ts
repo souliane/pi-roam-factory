@@ -241,6 +241,26 @@ describe("a merge", () => {
 		assert.equal(shop.item(12).state, "merged");
 	});
 
+	it("never happens by itself where the factory's settings are kept: a person says yes", async (t) => {
+		const { shop, pull } = await reviewed(t);
+		byItself(shop);
+		shop.settings = { ...shop.settings, settingsIn: "Acme/Shop" };
+
+		assert.deepEqual(kinds(await shop.tick("ship")), ["ask"]);
+		assert.equal(pull.ended, null);
+		await shop.answer("ship", 12, "merge", "Merge");
+		assert.equal(pull.ended, "merged");
+	});
+
+	for (const settingsIn of ["acme/shop-settings", "acme/sho"])
+		it(`happens by itself where they are kept in another one: ${settingsIn}`, async (t) => {
+			const { shop, pull } = await reviewed(t);
+			byItself(shop);
+			shop.settings = { ...shop.settings, settingsIn };
+			await shop.tick("ship");
+			assert.equal(pull.ended, "merged");
+		});
+
 	it("happens by itself when the setting says so", async (t) => {
 		const { shop } = await reviewed(t);
 		byItself(shop);

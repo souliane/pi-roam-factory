@@ -11,6 +11,7 @@ export const SHIPPED = {
 	agents: 2,
 	tries: 2,
 	merge: "ask",
+	check: false,
 	label: "factory",
 	keepDays: 3,
 	chatsHandOver: true,

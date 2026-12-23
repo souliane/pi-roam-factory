@@ -10,15 +10,14 @@ import {
 	uuidv7,
 } from "@earendil-works/pi-roam/v1";
 import { CodeStore } from "./code-store.server.ts";
-import { mergeRuleIn } from "./code-sync.ts";
-import type { Task, TickInput, TickOutput } from "./engine/shapes.ts";
+import type { Loop, TickInput, TickOutput } from "./engine/shapes.ts";
 import { askEngine, cloneOf, engineSettings } from "./engine-call.ts";
 import { type EngineFailure, shownWarning, tickAnswer } from "./engine-kept.ts";
 import { engineRun } from "./engine-run.ts";
 import { repairOver } from "./folder-setup.ts";
 import { Tick } from "./jobs.ts";
 import { crashed } from "./rows.ts";
-import { isTask, nextRun } from "./schedule.ts";
+import { isShippedLoop, loopOf, nextRun } from "./schedule.ts";
 import { noteScore } from "./score-note.ts";
 import { printedIn } from "./setup-card.ts";
 import { forgetItem, halt, haltedRow, NONE, putQuestion, retire, takeBack } from "./store-acts.ts";
@@ -27,7 +26,7 @@ import type { FactoryLine, ItemLine, LoopLine, LoopRunLine, RepositoryLine, Take
 import { type After, applied, type Before, type Told } from "./ticks.ts";
 
 type Run = JobImplementation<
-	{ factory: At["factory"]; name: string; loop: Task; byHand: boolean },
+	{ factory: At["factory"]; name: string; loop: Loop; byHand: boolean },
 	EngineFailure | { kind: "answered"; answer: string; told: { sessions: string[]; questions: string[] } },
 	undefined,
 	PiRoamPrincipal
@@ -47,12 +46,10 @@ type Ending = {
 export function tickJob(parts: Parts) {
 	const { self, reach, tx } = parts;
 	const run: Run["run"] = async ({ byHand, ...at }, ctx) => {
-		const told = await tx((own) => toTell(parts, own, at, byHand), ctx);
+		const settingsIn = await (await ctx.get(CodeStore, {})).repositoryOf({ factory: at.factory }, ctx);
+		const told = await tx((own) => toTell(parts, own, at, { byHand, settingsIn }), ctx);
 		if (told === undefined) return { kind: "failed", text: "This repository is gone.", retry: false };
-		const { factory, input: asSet, ...rest } = told;
-		const code = await (await ctx.get(CodeStore, {})).repositoryOf({ factory: at.factory }, ctx);
-		const merge = mergeRuleIn(asSet.repository, asSet.settings.merge, code);
-		const input = { ...asSet, settings: { ...asSet.settings, merge } };
+		const { factory, input, ...rest } = told;
 		const said = await askEngine(reach, factory, async (use, go) => JSON.stringify(await use.tick(go, input)), ctx);
 		return said.kind === "failed" ? said : { ...said, told: rest.told };
 	};
@@ -75,8 +72,8 @@ export function tickJob(parts: Parts) {
 async function toTell(
 	{ rows }: Parts,
 	tx: Tx,
-	{ loop, ...at }: At & { readonly loop: Task },
-	byHand: boolean,
+	{ loop, ...at }: At & { readonly loop: Loop },
+	{ byHand, settingsIn }: { readonly byHand: boolean; readonly settingsIn: string | null },
 ): Promise<{ factory: FactoryLine; input: TickInput; told: { sessions: string[]; questions: string[] } } | undefined> {
 	const factory = await tx.get(rows.factories, { factory: at.factory });
 	const repository = await tx.get(rows.repositories, at);
@@ -84,9 +81,11 @@ async function toTell(
 	const on = (await rows.loopsOf(tx, at.factory))
 		.filter((each) => each.on)
 		.map((each) => each.loop)
-		.filter(isTask);
+		.filter(isShippedLoop);
 	const answers = (await rows.questionsAt(tx, at)).filter((each) => each.loop === loop && each.answer !== "");
-	const ended = (await rows.sessionsAt(tx, at)).filter((each) => each.task === loop && each.status === "ended");
+	const ended = (await rows.sessionsAt(tx, at)).filter(
+		(each) => loopOf(each.task) === loop && each.status === "ended",
+	);
 	const tickets = (await rows.ticketsOf(tx, at.factory)).filter((each) =>
 		each.repositories.some((other) => other.toLowerCase() === at.name),
 	);
@@ -101,12 +100,13 @@ async function toTell(
 			loopIsOn: on.includes(loop) || byHand,
 			loopsOn: byHand && !on.includes(loop) ? [...on, loop] : on,
 			now: new Date(epochNow()).toISOString(),
-			settings: engineSettings(factory, repository),
+			settings: engineSettings(factory, repository, settingsIn),
 			items: (await rows.itemsAt(tx, at)).map(({ item }) => item),
-			tickets: tickets.map(({ ticket, title, text }) => ({
+			tickets: tickets.map(({ ticket, title, text, asItIs }) => ({
 				key: `ticket:${ticket}`,
 				title,
 				text,
+				...(asItIs ? { asItIs } : {}),
 				...(ticket === repository.setupRepair ? { unquotable: printedIn(text) } : {}),
 			})),
 			answers: answers.map(({ key, card, answer }) => ({ key, card, answer })),

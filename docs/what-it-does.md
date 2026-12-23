@@ -15,13 +15,16 @@ it says stands here once and nowhere else.
 | Turns an open issue with the label into a pull request | works today |
 | Turns a ticket into a pull request of its own in each repository chosen | works today |
 | Takes "nothing to do here" with a reason as the end of a ticket, and asks a person when an issue needs nothing | works today |
+| Looks whether an issue or a ticket still makes sense before it is built, and asks you when it doubts that, where you switch it on | works today |
 | Clones a repository that isn't in the folder yet, and gives each piece of work a git worktree of its own | works today |
 | Gives each session a name, ports and a database name that hardly ever meet another's | works today |
 | Removes the containers and databases that carry a session's name when its folder goes, and on Linux ends its programs | works today |
 | Ends a session's programs on a Mac | target |
 | Tries again after a session without a result, then says that it is stuck | works today |
 | Sets a session's folder up and tidies it afterwards, with two programs the repository brings along | works today |
-| Reads skills that are chosen for a step | target |
+| Gives an agent the skills chosen for its step, and those that a file in the repository asks for | works today |
+| Holds a piece of work up while a skill its agent has to read is missing or broken, and says why | works today |
+| Takes a newer version of a set of skills only when a person says so, after showing which skills change | works today |
 
 ## Reviewing
 
@@ -46,7 +49,7 @@ it says stands here once and nowhere else.
 | Keeps the text of its own pull requests right, when a repair changes what they do or a review finds it wrong | works today |
 | Stops after three rounds of repair and asks | works today |
 | Merges exactly the reviewed commit, after a yes or by itself | works today |
-| Asks before the merge when there are no checks, or when the change weakens some, whatever the rule | works today |
+| Asks before the merge when there are no checks, or when the change weakens some or touches what agents are told, whatever the rule | works today |
 | Reviews and merges updates by Dependabot that change nothing but packages like its own | works today |
 | Merges nothing more while the default branch is red, and offers to repair it | works today |
 | Says so when GitHub demands somebody else's approval, and leaves the merge to them | works today |
@@ -97,7 +100,7 @@ it says stands here once and nowhere else.
 |:--|:--|
 | Shows on the Board what waits for you, what is at work, what waits for GitHub and what is done, each with its reason | works today |
 | Shows how it works, step by step, from the table the engine uses | works today |
-| Shows what each piece of work went through, step by step | works today |
+| Shows what each piece of work went through, step by step, and which skills each of its agents had | works today |
 | Counts what became of the work, this month beside the one before | works today |
 | Tells any session of yours how it stands, when you ask or write `@Factory` | works today |
 | Lets a chat in its project read a piece of work whole, have it tried again and stop its agent | works today |

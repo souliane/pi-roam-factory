@@ -68,11 +68,12 @@ let page: PageStandIns;
 let sent: unknown[];
 afterEach(() => page?.close(context));
 
-/** Opens a page showing the card of `view`; `chat` is what its server holds as answered in the chat. */
-async function shown(view: RequestView, chat: string | null = null): Promise<void> {
+/** Opens a page showing the card of `view`; its server holds `chat` as answered in the chat, and why it was `takenBack`. */
+async function shown(view: RequestView, chat: string | null = null, takenBack = ""): Promise<void> {
 	sent = [];
 	const revision = standInValue("1");
 	const words = standInValue(chat === null ? null : { text: chat, at: ids.epochMs(2) });
+	const why = standInValue(takenBack);
 	const serve: StandIn[] = [
 		{
 			serve: (host) => {
@@ -104,9 +105,13 @@ async function shown(view: RequestView, chat: string | null = null): Promise<voi
 					}),
 					{ admit: () => constant(allow({})) },
 				);
-				host.serve(ChatAnswer, (_params, _principal, _admitted, self) => ({ chat: words.watch(self) }), {
-					admit: () => constant(allow({})),
-				});
+				host.serve(
+					ChatAnswer,
+					(_params, _principal, _admitted, self) => ({ chat: words.watch(self), takenBack: why.watch(self) }),
+					{
+						admit: () => constant(allow({})),
+					},
+				);
 			},
 		},
 	];
@@ -204,6 +209,12 @@ describe("a closed card", () => {
 		assert.ok(page.screen.queryByRole("textbox") === null);
 	});
 
+	it("says why its agent took it back", async () => {
+		await shown(closed, null, "The old database is gone.");
+		await page.screen.findByText("Taken back: The old database is gone.");
+		assert.ok(page.screen.queryByText(/Answered in the chat/) === null);
+	});
+
 	it("says nothing of the chat when its agent withdrew it for another reason", async () => {
 		await shown(closed);
 		await page.screen.findByText("Closed");
@@ -217,6 +228,7 @@ describe("a settled question in the transcript", () => {
 		["declined", undefined, "Declined"],
 		["expired", undefined, "Nobody answered in time"],
 		["settled", "SQLite", "Answered in the chat: SQLite"],
+		["withdrawn", "Found it.", "Taken back: Found it."],
 	] as const) {
 		it(`reads "${words}" when ${status}, over its question where its card can't be linked to`, async () => {
 			page = await pageStandIns({ facets: [{ name: "souliane.inbox", facet: inboxWeb }] }, context);

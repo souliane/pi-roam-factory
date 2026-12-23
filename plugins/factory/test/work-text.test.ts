@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { EpochMs } from "@earendil-works/pi-roam/v1";
 import type { OnGitHub } from "../engine/read-work.ts";
-import type { TakenStep } from "../step-history.ts";
+import type { GivenTo, TakenStep } from "../step-history.ts";
 import { workText } from "../work-text.ts";
 import { item } from "./sample.ts";
 
-const NOTHING = { why: "Two tries failed.", steps: [] };
+const NOTHING = { why: "Two tries failed.", steps: [], given: [] };
 const URL = "https://github.com/acme/shop/pull/12";
 const PULL: OnGitHub = {
 	kind: "pull request",
@@ -47,15 +47,28 @@ describe("a piece of work for a chat", () => {
 				note: "Nothing was pushed.",
 			}),
 		];
+		const from = { set: "acme/skills", commit: "a".repeat(40) };
+		const given: GivenTo[] = [
+			{
+				run: "r1",
+				task: "code",
+				at: steps[0]!.at,
+				skills: [
+					{ name: "style", why: "always", ...from },
+					{ name: "extra", why: "offered", ...from },
+				],
+			},
+		];
 		const work = item(12, "stuck", { title: "Gift card", leftovers: "Its folder is still to be removed." });
 		assert.equal(
-			workText(work, { why: "Two tries failed.", steps }, null),
+			workText(work, { why: "Two tries failed.", steps, given }, null),
 			[
 				"**Gift card** (stuck): Two tries failed.",
 				"Its folder is still to be removed.",
 				"Its key: `pull:12`.",
 				"**Its steps**\n- 2026-12-22T10:05 Building: Coding is due, and an agent may start (the factory).\n" +
 					"- 2026-12-22T10:40 Stuck: The session ended (an agent). Nothing was pushed.",
+				"**Skills its agents had**\n- 2026-12-22T10:05 Building: had to read style; could look up extra (acme/skills@aaaaaaa)",
 			].join("\n\n"),
 		);
 	});

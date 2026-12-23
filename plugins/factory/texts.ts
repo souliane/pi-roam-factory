@@ -179,6 +179,7 @@ export const pageTexts = {
 		repositories === 1 ? "Starts in 1 repository." : `Starts in ${repositories} repositories, ${agents} at a time.`,
 	ticketCodingOff: "Coding is off, so this waits until you switch it on.",
 	ticketPrivate: "Your text stays here; the pull requests say it in their own words.",
+	ticketAsItIs: "Build it as it is, without a look at it first",
 	ticketMissing: "Write a title and what to do.",
 	ticketTooLong: "The text may have 20,000 characters at most.",
 	ticketSend: "Start",
@@ -228,6 +229,9 @@ export const pageTexts = {
 	noModel: "No model chosen: the agents take Pi's default for new sessions, and can't start without one.",
 	stepsTitle: "Steps",
 	stepsLine: "Who works on each step, and how long. What a step leaves open is as in every step.",
+	checkFirst: "Look before building",
+	checkFirstLine:
+		"Before an agent builds an issue or a ticket, another one looks whether it still makes sense. It asks you only when it has doubts.",
 	stepAll: "Every step",
 	stepAsAll: "As in every step",
 	stepNoModel: "No model chosen: as in every step.",
@@ -294,4 +298,6 @@ export const pageTexts = {
 	seeChange: "See the change",
 	answered: (choice: string) => `Your answer: ${choice}`,
 	answerFailed: "Your answer didn't arrive. Try again.",
+	answerOwn: "Or build it differently: say how",
+	answerSend: "Build it like this",
 } as const;

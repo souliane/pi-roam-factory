@@ -2,7 +2,8 @@
 //
 // - `SessionQuestions { session }`: a session's open questions on the server, held by that session's worker alone, so an
 //   agent lists and settles only its own session's.
-// - `ChatAnswer { request }`: the answer an agent took from the chat, for the card it closed.
+// - `ChatAnswer { request }`: the answer an agent took from the chat, for the card it closed, or why an agent took the
+//   question back.
 
 import {
 	arr,
@@ -49,9 +50,15 @@ export const Settling = obj({ request: RequestKey, text: AnswerText, conversatio
 /** An answer taken from the chat (see `Settling`). */
 export type Settling = Static<typeof Settling>;
 
+/** Why a question is taken back, in the agent's words. */
+export const Reason = str({ min: 1, max: 500 });
+
+/** A question to take back, why, and the conversation whose agent does it. */
+export const TakingBack = obj({ request: RequestKey, why: Reason, conversation: ConversationKey });
+
 /** Session `session`'s open questions, on the server (see the file's head). */
 export const SessionQuestions = inboxPlugin.remote("session-questions", {
-	version: 1,
+	version: 2,
 	params: { session: SessionId },
 	hostAddress: () => Server(),
 	admission: obj({}),
@@ -62,19 +69,21 @@ export const SessionQuestions = inboxPlugin.remote("session-questions", {
 		open: method(obj({}), arr(Asked)),
 		/** Records an answer given in the chat, before its card is withdrawn; refused for a question not open here. */
 		settling: method(Settling),
+		/** Records why a question is taken back, before its card is withdrawn; refused for one not open here. */
+		takingBack: method(TakingBack),
 	},
 });
 
-/** What was answered in the chat to `request`, which its closed card shows; `null`: nothing was. */
+/** What `request`'s closed card shows: the chat's answer (`null`: none), or why it was taken back (`""`: it wasn't). */
 export const ChatAnswer = inboxPlugin.remote("chat-answer", {
-	version: 1,
+	version: 2,
 	params: { request: RequestKey },
 	hostAddress: () => Server(),
 	admission: obj({}),
-	state: { chat: union([obj({ text: str(), at: EpochMs }), nul()]) },
+	state: { chat: union([obj({ text: str(), at: EpochMs }), nul()]), takenBack: str() },
 });
 
-/** The refusal to settle a question a session has not open: another session's, one answered, or none at all. */
+/** The refusal to close a question a session has not open: another session's, one answered, or none at all. */
 export function notOpenHere(request: RequestId) {
 	return forbidden(`souliane.inbox: ${request} is not an open question of this session (it may be answered already)`);
 }

@@ -104,6 +104,17 @@ describe("a session", () => {
 		assert.throws(() => push(folder), refused(/looks like a secret, beginning with ghp_a1\./));
 	});
 
+	for (const [form, key] of Object.entries({
+		"of a fixed length": `ghs_${"a1B2".repeat(9)}`,
+		"with its number and a signed text": `ghs_1234567_eyJ${"a1B2".repeat(9)}.eyJ${"c3-_".repeat(9)}.${"d4".repeat(20)}`,
+	}))
+		it(`can't push the key of a GitHub App, ${form}`, async (t) => {
+			const { folder } = await building(t);
+			commit(folder, `key = "${key}"`);
+
+			assert.throws(() => push(folder), refused(/looks like a secret, beginning with ghs_/));
+		});
+
 	it("can't push a secret in a file that git is told to take for binary", async (t) => {
 		const { folder } = await building(t);
 		writeFileSync(join(folder, ".gitattributes"), "* binary\n");
@@ -205,7 +216,7 @@ describe("the guard", () => {
 		const folder = shop.started.get("acme/shop#12")?.folder ?? "";
 		commit(folder, "two");
 
-		assert.throws(() => push(folder, "origin", "HEAD:voucher"), refused(/review pushes nothing/));
+		assert.throws(() => push(folder, "origin", "HEAD:voucher"), refused(/only reads and pushes nothing/));
 	});
 
 	it("lets no hook out of the change run in the folder of its review", async (t) => {

@@ -4,13 +4,17 @@ import type { PiUser } from "./agents-user.ts";
 import type { HandedIn } from "./reports.ts";
 import type { Ending, Issue, Pull, Repository } from "./things.ts";
 
-/** A loop, and what a session of it is started for. */
-export type Task = "code" | "review" | "ship";
+export type Loop = "code" | "review" | "ship";
+
+/** What a session is started for. Coding also has a wish checked before anyone builds it. */
+export type Task = Loop | "check";
 
 /** The states a piece of work moves through. */
 export const STATES = [
 	"found",
 	"asked",
+	"checking",
+	"asked-to-build",
 	"building",
 	"proposed",
 	"reviewing",
@@ -28,12 +32,28 @@ export type State = (typeof STATES)[number];
 
 export const DONE: readonly State[] = ["merged", "declined", "closed"];
 
-/** What a card is about: merge this, work for someone without write access, or work that is stuck. */
-export const CARD_KINDS = ["merge", "outsider", "stuck"] as const;
+/**
+ * What a card is about: merge this, work for someone without write access, a wish its check has doubts about, or work that
+ * is stuck.
+ */
+export const CARD_KINDS = ["merge", "outsider", "check", "stuck"] as const;
 export type Card = (typeof CARD_KINDS)[number];
 
 /** `main`: the repair of the default branch while its checks fail. */
 export const WORK_KINDS = ["issue", "pull", "ticket", "main"] as const;
+
+/** What a session found out about a wish before anyone builds it. */
+export type Groundwork = {
+	readonly verdict: "go" | "done" | "differently" | "wait" | "unclear";
+	readonly why: string;
+	/** What to do instead, or first. */
+	readonly instead: string | null;
+	/** What the builder should know, and where it stands. */
+	readonly context: readonly { readonly from: string; readonly what: string; readonly url: string | null }[];
+	readonly couldNotRead: readonly string[];
+	/** What a person answered to its doubts: a choice, or their own words. `null`: nobody had to be asked. */
+	readonly decision: string | null;
+};
 
 /** One piece of work. The plugin stores it and gives it back unchanged. */
 export type Item = {
@@ -59,6 +79,10 @@ export type Item = {
 	readonly since: string;
 	/** What it waits for, in one sentence. */
 	readonly note: string;
+	/** The fingerprint of the text that `groundwork` is about. */
+	readonly checked: string | null;
+	/** Of an issue or a ticket. */
+	readonly groundwork: Groundwork | null;
 	/** What the reviewed commit makes weaker about its own checks, a sentence each. */
 	readonly weakened: readonly string[];
 	/** A weakness that has to go first. It is for the owner and the sessions, never for GitHub. */
@@ -82,9 +106,13 @@ export type Item = {
 
 export type Settings = {
 	readonly merge: "ask" | "by-itself";
+	/** The repository, `owner/name`, whose files are these settings and what the agents are told; `null`: none is. */
+	readonly settingsIn: string | null;
 	readonly label: string;
 	readonly agents: number;
 	readonly tries: number;
+	/** Whether a wish is checked before anyone builds it. */
+	readonly check: boolean;
 	/** Whether the pictures of a review go onto its pull request; `null`: nobody chose, so only in a private repository. */
 	readonly picturesOnGitHub: boolean | null;
 	/** How many days finished work is kept that is nowhere else, such as commits nobody pushed. */
@@ -99,6 +127,8 @@ export type Ticket = {
 	readonly text: string;
 	/** What of it nobody may quote. Left out: all of it, as people write tickets; the factory's own say little of anybody. */
 	readonly unquotable?: string;
+	/** Whoever wrote it wants no check: it is built as it is. */
+	readonly asItIs?: true;
 };
 
 /** What a person answered on a card: the text of the choice, or their own words. */
@@ -123,9 +153,9 @@ export type TickInput = {
 	readonly repository: string;
 	/** Where the clone is, or will be. */
 	readonly folder: string;
-	readonly loop: Task;
+	readonly loop: Loop;
 	/** Every loop that is switched on. */
-	readonly loopsOn: readonly Task[];
+	readonly loopsOn: readonly Loop[];
 	/** `false`: a person switched it off. The tick only takes in `answers` and `runs`, and begins nothing. */
 	readonly loopIsOn: boolean;
 	readonly now: string;
@@ -151,7 +181,7 @@ export type Start = {
 	readonly env: Readonly<Record<string, string>>;
 };
 
-/** Ask a person. The first choice is the yes. */
+/** Ask a person. The first choice is the one that is proposed. */
 export type Ask = {
 	readonly type: "ask";
 	readonly key: string;

@@ -57,6 +57,7 @@ async function open(now: State = state(), options: Parameters<typeof shown>[1] =
 const press = async (name: string | RegExp) =>
 	on!.page.user.click(await on!.page.screen.findByRole("button", { name }));
 const CHATS = /^Chats here hand their work to Factory/;
+const LOOK = /^Look before building/;
 
 /** Opens a step's values. */
 const step = async (name: string) => on!.page.user.click(part("step-settings", name).querySelector("button")!);
@@ -89,6 +90,22 @@ describe("the settings", () => {
 		assert.match(row.textContent, /No model chosen: the agents take Pi's default/);
 		await page.user.click(within(row).getByRole("button"));
 		await waitFor(() => assert.deepEqual(sent(), [["changeSettings", { model: OPUS }]]));
+	});
+
+	it("switch the look before building on, where its step stands; its model and time are asked for then only", async () => {
+		const { page, sent } = await open();
+		assert.match(part("step-settings", "check").textContent, /^Checking.*Off/);
+		await step("check");
+		assert.ok(document.querySelector('[data-factory-minutes="check"]') === null);
+		await page.user.click(await page.screen.findByRole("switch", { name: LOOK }));
+		await waitFor(() => assert.deepEqual(sent(), [["changeSettings", { check: true }]]));
+		await page.close(context);
+
+		const { page: later } = await open(state({ settings: { ...SETTINGS, check: true } }), { ticks: VIEWER });
+		await step("check");
+		await later.screen.findByText("Look before building");
+		assert.ok(later.screen.queryByRole("switch", { name: LOOK }) === null);
+		assert.ok(document.querySelector('[data-factory-minutes="check"]') !== null);
 	});
 
 	it("name the repositories with a warning beside merging by itself", async () => {
@@ -155,7 +172,9 @@ describe("the settings", () => {
 			await page.screen.findByText("Ask me");
 			await page.screen.findByText("acme/shop: The clone is missing.");
 			assert.deepEqual(
-				controls(settings()!).filter((name) => !/as shipped|every step|^Every step|^Pictures on GitHub/.test(name)),
+				controls(settings()!).filter(
+					(name) => !/as shipped|every step|^CheckingOff$|^Every step|^Pictures on GitHub/.test(name),
+				),
 				[],
 			);
 			await step("code");
@@ -201,9 +220,13 @@ describe("the steps", () => {
 		await waitFor(() => assert.deepEqual(sent(), [["changeStep", { step: "default", tries: 4 }]]));
 	});
 
-	it("show no step that nobody works on yet", async () => {
-		await open(state({ steps }));
-		assert.ok(document.querySelector('[data-factory-step-settings="check"]') === null);
+	it("say of the check before building that it is off, whatever is set for it", async () => {
+		const set = steps.map((each) => (each.step === "check" ? { ...each, minutes: 30 } : each));
+		const { page } = await open(state({ steps: set }));
+		assert.equal(line("check"), "CheckingOff");
+		await page.close(context);
+		await open(state({ steps: set, settings: { ...SETTINGS, check: true } }));
+		assert.equal(line("check"), "Checking30 minutes");
 	});
 });
 

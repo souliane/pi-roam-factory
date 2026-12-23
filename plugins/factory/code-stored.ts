@@ -6,7 +6,7 @@ import type { Code } from "./code.ts";
 import type { Change } from "./code-change.ts";
 
 /** Goes up whenever `Code` or `Change` changes its shape: `test/code.test.ts` tells. */
-const SHAPE = 1;
+const SHAPE = 3;
 
 /** Code to store. */
 export function codeOut(code: Code): string {

@@ -14,7 +14,7 @@ const TABLES: Readonly<Record<Way, readonly FlowRow[]>> = { work, pull };
 
 /** The steps when nothing is in the way, in their order. */
 const STRAIGHT: Readonly<Record<Way, readonly WorkState[]>> = {
-	work: ["found", "building", "proposed"],
+	work: ["found", "checking", "building", "proposed"],
 	pull: ["found", "reviewing", "ready", "asked-to-merge", "merging", "merged"],
 };
 

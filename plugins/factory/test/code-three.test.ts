@@ -6,8 +6,14 @@ import { type Code, type OwnLoopCode, SHIPPED_CODE } from "../code.ts";
 import { keyOf } from "../code-change.ts";
 import { difference } from "../code-difference.ts";
 import { originsOf, unsaid } from "../code-origin.ts";
-import { changed, heard, sorted, toPropose } from "../code-three.ts";
+import { hiddenIn, toPropose } from "../code-propose.ts";
+import { changed, heard, sorted } from "../code-three.ts";
 import { providerNames } from "../code-words.ts";
+import type { SkillSet } from "../skill-sync.ts";
+import { stepsOf } from "../step-members.ts";
+import { unset } from "../step-store.ts";
+import type { SkillName } from "../steps.ts";
+import { repository, SETTINGS } from "./sample.ts";
 
 const press: OwnLoopCode = {
 	name: "Press",
@@ -111,6 +117,123 @@ describe("a repository on the list", () => {
 			asked: ["repositories.acme/emails", "repositories.acme/shop"],
 			kept: ["repositories.acme/search"],
 		});
+	});
+});
+
+describe("a set of skills", () => {
+	const [first, second] = ["a".repeat(40), "b".repeat(40)] as const;
+	const at = (commit: string, repository = "acme/skills") => ({ repository, commit });
+	const style = "style" as SkillName;
+
+	it("is asked about when its commit moves there, and one taken off here is proposed", () => {
+		const [said, there] = [code({ skillSets: [at(first)] }), code({ skillSets: [at(second)] })];
+		assert.deepEqual(what(said, there, said), { ...NOTHING, asked: ["skillSets.acme/skills"] });
+		assert.deepEqual(what(said, said, code({ skillSets: [] })), { ...NOTHING, kept: ["skillSets.acme/skills"] });
+		assert.deepEqual(toPropose(told(said), said, code({ skillSets: [] })).code.skillSets, []);
+	});
+
+	it("keeps its place when it moves, since the earlier set counts", () => {
+		const said = code({ skillSets: [at(first), at(first, "acme/more")] });
+		const here = code({ skillSets: [at(second), at(first, "acme/more")] });
+		assert.deepEqual(toPropose(told(said), said, here).code.skillSets, here.skillSets);
+	});
+
+	it("counts by its place: another order is a change, also with a new set between", () => {
+		const said = code({ skillSets: [at(first), at(first, "acme/more")] });
+		const turned = code({ skillSets: [at(first, "acme/more"), at(first)] });
+		assert.deepEqual(what(said, turned, said), { ...NOTHING, asked: ["skillOrder"] });
+		assert.deepEqual(toPropose(told(said), said, turned).code.skillSets, turned.skillSets);
+		const there = code({ skillSets: [at(first), at(first, "acme/new"), at(first, "acme/more")] });
+		const changes = difference(said, there);
+		assert.deepEqual(changes.map(keyOf), ["skillSets.acme/new", "skillOrder"]);
+		assert.deepEqual(changes.reduce(changed, said).skillSets, there.skillSets);
+	});
+
+	it("tells no hidden name by its place either", () => {
+		const there = code({ skillSets: [at(first), at(first, "acme/more")] });
+		const secret = at(first, "acme/secret");
+		const propose = (...skillSets: { repository: string; commit: string }[]) =>
+			toPropose(told(there), there, code({ skillSets }), {
+				repositories: ["acme/secret", "acme/skills"],
+				skills: [],
+			});
+		assert.deepEqual(propose(secret, at(first), at(first, "acme/more")).changes, []);
+		const { changes, code: next } = propose(at(first, "acme/more"), secret, at(first));
+		assert.ok(!JSON.stringify([changes, next]).includes("acme/secret"));
+		assert.deepEqual(next.skillSets, [at(first, "acme/more"), at(first)]);
+	});
+
+	it("isn't named in a public repository, unless it is worked on and public itself", () => {
+		const shown = { ...repository("acme/open"), public: true };
+		const sets = ["acme/skills", "acme/open"].map(
+			(name): SkillSet => ({
+				repository: name,
+				commit: first,
+				looking: false,
+				failure: null,
+				skills: [],
+				newer: null,
+			}),
+		);
+		const now = { repositories: [shown], skillSets: sets, skillFits: [], steps: [] };
+		assert.deepEqual(
+			[true, false].map((isPublic) => hiddenIn(isPublic, now).repositories),
+			[["acme/skills"], []],
+		);
+		const there = code({ skillSets: [] });
+		const here = code({ skillSets: [at(first), at(first, "acme/open")] });
+		const { code: next, hidden } = toPropose(told(there), there, here, hiddenIn(true, now));
+		assert.deepEqual([next.skillSets, hidden], [[at(first, "acme/open")], ["acme/skills"]]);
+	});
+
+	it("keeps the names of its skills and their files out of a public repository, too", () => {
+		const of = (name: string, ...skills: string[]): SkillSet => ({
+			repository: name,
+			commit: first,
+			looking: false,
+			failure: null,
+			skills: skills.map((each) => ({ name: each, description: "", requires: [], problem: null, fits: [] })),
+			newer: null,
+		});
+		const [billing, open] = ["initech-billing" as SkillName, "open" as SkillName];
+		const now = {
+			repositories: [{ ...repository("acme/open"), public: true }],
+			skillSets: [of("initech/skills", "initech-billing", "open"), of("acme/open", "open")],
+			skillFits: [{ skill: billing, files: ["initech/billing.py"] }],
+			steps: stepsOf(
+				[
+					{ ...unset("code"), skills: [billing, open] },
+					{ ...unset("review"), skills: [billing] },
+				],
+				SETTINGS,
+			),
+		};
+		const steps = (code: SkillName[] | null, review: SkillName[] | null): NonNullable<Code["steps"]> => ({
+			code: { skills: code },
+			review: { skills: review },
+		});
+		const there = code({ skillSets: [], skillFits: [], steps: steps(null, null) });
+		const here = code({
+			skillSets: [at(first, "initech/skills"), at(first, "acme/open")],
+			skillFits: now.skillFits,
+			steps: steps([billing, open], [billing]),
+		});
+		const { code: next, changes, hidden } = toPropose(told(there), there, here, hiddenIn(true, now));
+		assert.ok(!JSON.stringify([next, changes]).includes("initech"));
+		assert.deepEqual(hidden, ["initech/skills", "initech-billing"]);
+		assert.deepEqual([next.steps?.code?.skills, next.steps?.review?.skills], [[open], null]);
+		// Merged, there is nothing left to propose.
+		assert.deepEqual(toPropose(told(next), next, here, hiddenIn(true, now)).changes, []);
+		const said = { ...there, skillFits: [{ skill: billing, files: ["*.py"] }] };
+		assert.deepEqual(toPropose(told(said), said, here, hiddenIn(true, now)).code.skillFits, here.skillFits);
+	});
+
+	it("has files that ask for a skill, which can go back to what is shipped", () => {
+		const [said, here] = [code({ skillFits: [{ skill: style, files: ["*.css"] }] }), code({ skillFits: [] })];
+		assert.deepEqual(what(said, said, here), { ...NOTHING, kept: ["skillFits.style"] });
+		assert.deepEqual(toPropose(told(said), said, here).code.skillFits, []);
+		assert.deepEqual(unsaid(said, code()).map(keyOf), ["skillFits.style"]);
+		assert.deepEqual(unsaid(said, here).map(keyOf), []);
 	});
 });
 

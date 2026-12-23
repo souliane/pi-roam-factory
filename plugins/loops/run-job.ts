@@ -55,7 +55,7 @@ async function work(parts: Parts, run: string, ctx: Own): Promise<End> {
 }
 
 /** What `run.ts` asks of the store for run `run`. */
-function deskOf({ rows, tx }: Parts, run: string): Desk {
+function deskOf({ rows, tx, machines }: Parts, run: string): Desk {
 	/** Does `act` to the run's row, if it is still there; answers `gone` else. */
 	const withRow = <T>(own: Own, gone: T, act: (tx: Tx, row: RunLine) => T | Promise<T>) =>
 		tx(async (at) => {
@@ -70,6 +70,7 @@ function deskOf({ rows, tx }: Parts, run: string): Desk {
 		);
 	};
 	return {
+		machines,
 		read: (own) =>
 			withRow(own, undefined, async (at, row) => {
 				const loop = await at.get(rows.loops, keyOf(row));

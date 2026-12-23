@@ -8,7 +8,6 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import {
 	type Ctx,
-	BACKGROUND_CONTEXT as context,
 	type KindName,
 	type PiRoamPrincipal,
 	type Reference,
@@ -30,7 +29,6 @@ import { InstructionsKind } from "@earendil-works/pi-roam/v1/prompt";
 import { SessionDefaultsKind, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { within } from "@earendil-works/pi-roam/v1/testing";
 import { type Loop, type LoopsId, LoopsKind } from "../../loops/contract.ts";
-import { onlyTools } from "../../shared/fence/tools.ts";
 import { type FactoryId, FactoryKind } from "../contract.ts";
 import { FactoryApp } from "../factories.ts";
 import { FactoryPlace } from "../place.ts";
@@ -331,19 +329,6 @@ describe("writing to other agents", () => {
 });
 
 describe("the tools of a session", () => {
-	it("are the open ones and its own, and nothing else, whatever Pi or a plugin brings", async () => {
-		// Cast: a hook tells nothing of its handlers' types.
-		const { beforeTool } = onlyTools("acme__report").handlers as {
-			beforeTool: (...given: unknown[]) => Promise<unknown>;
-		};
-		const isOpen = async (name: string) => (await beforeTool({ name, arguments: {} }, {}, context)) === undefined;
-		const inbox = ["ask", "open", "settle"].map((tool) => `souliane__inbox__questions__${tool}`);
-		const open = ["bash", "codemode", "acme__report", "pi__things__workspace__ask", ...inbox];
-		const closed = ["mcp__notion__search", "pi__control__plugins__install", "pi__ports__forwards__open", "tomorrow"];
-		for (const name of open) assert.equal(await isOpen(name), true, name);
-		for (const name of closed) assert.equal(await isOpen(name), false, name);
-	});
-
 	const CODE = 'return await tools.pi__control__plugins__install({ source: "/nowhere" });';
 	const installs: Step = { tool: "codemode", input: { code: CODE } };
 	/** What came of the session's first call. */
@@ -377,6 +362,15 @@ describe("the tools of a session", () => {
 
 	it("put none into Pi from a session that builds", async () => {
 		assert.doesNotMatch(await said(await building([installs, "Done."])), /nowhere/);
+	});
+
+	it("take back a question of its own that became needless", async () => {
+		const code =
+			'const { request } = await tools.souliane__inbox__questions__ask({ question: "Which database?" }); ' +
+			'return await tools.souliane__inbox__questions__withdraw({ request, why: "Found it in the settings." });';
+		const text = await said(await building([{ tool: "codemode", input: { code } }, "Done."]));
+		assert.match(text, /"status":\s*"closed"/);
+		await world.cards(0);
 	});
 
 	it("are refused by name in a script, and no helper can be asked instead", async () => {

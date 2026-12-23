@@ -7,7 +7,7 @@ import type { Agent, HookApi, ToolHookCall, ToolHooks } from "@earendil-works/pi
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import { hook, ToolTask } from "@earendil-works/pi-roam/v1/worker";
 import { ANSWER_LEAD } from "../answer.ts";
-import { ASK_TOOL, InboxAnswer, OPEN_TOOL, SETTLE_TOOL } from "../contract.ts";
+import { ASK_TOOL, InboxAnswer, OPEN_TOOL, SETTLE_TOOL, WITHDRAW_TOOL } from "../contract.ts";
 import { askRule, BUILT_IN_ASK, isBuiltInAsk, REFUSAL, RULE_TEXT } from "../inbox-rule.ts";
 import { saidByPerson } from "../tools.ts";
 
@@ -33,6 +33,10 @@ describe("the rule's section", () => {
 		assert.ok(text.includes(ANSWER_LEAD), "names the message an answer comes as");
 		assert.ok(text.includes(SETTLE_TOOL) && text.includes(OPEN_TOOL), "names both tools");
 		assert.match(text, /never settle on a guess/);
+	});
+
+	it("tells the agent to take back at once what nobody has to answer any more", () => {
+		assert.ok(rendered([ASK_TOOL])!.includes(`any more, take it back at once with \`${WITHDRAW_TOOL}\``));
 	});
 
 	it("tells the agent to write what has an address as a link", () => {

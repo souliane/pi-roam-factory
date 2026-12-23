@@ -13,6 +13,12 @@ const CHECKS: Readonly<Record<string, readonly string[]>> = {
 	"lint and format (Biome)": ["node", "scripts/quality/lint.ts"],
 	"nothing unused (knip)": ["knip", "--no-progress"],
 	"who imports whom (dependency-cruiser)": ["depcruise", "plugins", "scripts"],
+	"borders between the plugins (dependency-cruiser)": [
+		"depcruise",
+		"--config",
+		".dependency-cruiser.borders.mjs",
+		"plugins",
+	],
 	"nothing copied (jscpd)": ["jscpd", "plugins", "scripts"],
 	"one Node version": ["node", "scripts/quality/node-version.ts"],
 	"links, pictures and the menu of the site": ["node", "scripts/site/site.ts", "check"],

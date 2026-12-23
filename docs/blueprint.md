@@ -48,7 +48,11 @@ stateDiagram-v2
   [*] --> found
   proposed --> merged: its pull was merged
   found --> proposed: its pull is open
+  found --> checking: start a session
   found --> building: start a session
+  checking --> found: the check says go
+  checking --> asked_to_build: ask a person
+  asked_to_build --> found: a person says yes
   building --> proposed: open the pull request
 ```
 
@@ -86,6 +90,7 @@ again after each repair: the new commit is reviewed like the first.
 | Pi Roam's sessions | what an agent read, did and said | three days after the work is done, or as you set it |
 | The machine's folder | the clones; beside them a worktree for each piece of work | clones stay, worktrees go with the work |
 | | a copy of the settings, in `.factory-settings` | until you delete it, also when the factory is gone |
+| | the sets of skills you added, in `.factory-skills` | until you delete them |
 | GitHub | branches, pull requests, reviews | the factory's branches go after the merge, the rest stays |
 
 It keeps no sign-in. On GitHub it acts with the GitHub CLI of the user its agents work as; the models are Pi Roam's.

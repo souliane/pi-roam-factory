@@ -17,6 +17,7 @@ import { type Read, readCode } from "../code-read.ts";
 import { changesIn, codeIn, codeOut } from "../code-stored.ts";
 import type { Settings } from "../contract.ts";
 import { SHIPPED, SHIPPED_MINUTES } from "../shipped.ts";
+import type { SkillSet } from "../skill-sync.ts";
 import { stepsOf } from "../step-members.ts";
 import type { SkillName, StepSettings } from "../steps.ts";
 import { textDifference } from "../text-difference.ts";
@@ -39,8 +40,15 @@ function factory(over: Partial<Now> = {}, settings: Partial<Settings> = {}): Now
 		})),
 		ownLoops: [],
 		repositories: [repository("acme/shop")],
+		skillSets: [],
+		skillFits: [],
 		...over,
 	};
+}
+
+/** A set at `commit`; \`null\`: it was never fetched. */
+function skillSet(name: string, commit: string | null = "a".repeat(40)): SkillSet {
+	return { repository: name, commit, looking: false, failure: null, skills: [], newer: null };
 }
 
 /** One whose every part differs from `factory()`. */
@@ -75,6 +83,8 @@ function changed(own: Partial<OwnLoop> = {}): Now {
 			],
 			ownLoops: [ownLoop({ model: MODEL, when, ...own })],
 			repositories: [repository("acme/shop"), repository("acme/search")],
+			skillSets: [skillSet("acme/skills")],
+			skillFits: [{ skill: "style" as SkillName, files: ["*.css"] }],
 		},
 		settings,
 	);
@@ -163,9 +173,12 @@ describe("the files", () => {
 			"settings.privateWords",
 			"settings.merge",
 			"settings.chatsHandOver",
+			"skillSets.acme/skills",
+			"skillFits.style",
 			"steps.review.model",
 			"steps.review.thinking",
 			"steps.review.minutes",
+			"steps.review.skills",
 			"loops.code.on",
 			"loops.review.everyMinutes",
 			"loops.ship.text",
@@ -342,11 +355,42 @@ it("a loop that shall be on needs a model, its own or the factory's", () => {
 	);
 });
 
+describe("the skills", () => {
+	it("go in with the names of the repositories or not at all: a step can't have its skills without their set", () => {
+		const { code } = read(sparing(changed()));
+		assert.deepEqual([code.skillSets, code.skillFits, code.steps?.review?.skills], [undefined, undefined, undefined]);
+		const whole = read(everything(changed())).code;
+		assert.deepEqual(whole.skillSets, [{ repository: "acme/skills", commit: "a".repeat(40) }]);
+		assert.deepEqual(whole.steps?.review?.skills, ["ac-python"]);
+	});
+
+	it("leave out a set that was never fetched, and name a commit that is none", () => {
+		const now = factory({ skillSets: [skillSet("acme/skills", null)] });
+		assert.deepEqual(codeOf(now).skillSets, []);
+		const { code, problems } = read([
+			factoryFile({
+				skillSets: [
+					{ repository: "acme/skills", commit: "main" },
+					{ repository: "acme/more", commit: "b".repeat(40) },
+				],
+			}),
+		]);
+		assert.deepEqual(
+			code.skillSets?.map((set) => set.repository),
+			["acme/more"],
+		);
+		assert.deepEqual(
+			problems.map(({ where }) => where),
+			["skillSets.1.commit"],
+		);
+	});
+});
+
 it("a new shape of the code comes with a new number", (t) => {
 	// Changed? Then raise `SHAPE` in `code-stored.ts`; and `VERSION` in `code.ts`, where an older file can't be read.
 	t.assert.snapshot(JSON.stringify(FactoryFile));
-	assert.equal(codeIn(codeOut(codeOf(factory())).replace('"shape":1', '"shape":0')), null);
-	assert.deepEqual(changesIn(['{"shape":0,"change":{}}', "{}"]), []);
+	assert.equal(codeIn(codeOut(codeOf(factory())).replace('"shape":3', '"shape":2')), null);
+	assert.deepEqual(changesIn(['{"shape":2,"change":{}}', "{}"]), []);
 });
 
 describe("two texts", () => {

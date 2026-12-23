@@ -2,12 +2,14 @@
 
 import { codeTexts } from "./code-texts.ts";
 import { factoryPlugin } from "./plugin.ts";
+import { skillTexts } from "./skill-texts.ts";
 import { NO_PLACE, pageTexts } from "./texts.ts";
 
 export const messages = factoryPlugin.messages({
 	en: {
 		...pageTexts,
 		...codeTexts,
+		...skillTexts,
 		// What a role lets a person do with a factory (Share).
 		tickRead: "See the loops and the board",
 		tickWrite: "Write a ticket",
@@ -17,6 +19,8 @@ export const messages = factoryPlugin.messages({
 		tickResult: "Hand in the result of a loop",
 		// A repository that can't be made or changed so.
 		twice: "This repository is on the list already.",
+		setNotTaken: (why: string) => `The set wasn't taken: ${why}`,
+		newerGone: "It has changed again: look once more.",
 		elsewhere: "Another factory here works on this repository already.",
 		notListed: (repository: string) => `${repository} is not on the list: add it first.`,
 		noneChosen: "No repository on the list fits: a ticket needs at least one.",

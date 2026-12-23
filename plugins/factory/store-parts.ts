@@ -22,6 +22,7 @@ import type { FactoryId } from "./contract.ts";
 import { EngineInUse, type Reach } from "./engine-call.ts";
 import type * as jobs from "./jobs.ts";
 import { Scores } from "./score-tables.ts";
+import { SessionSkills, SkillWaits } from "./skill-tables.ts";
 import * as tables from "./tables.ts";
 
 /** One repository of one factory. */
@@ -92,11 +93,14 @@ function openTables(self: StoreSelf<PiRoamPrincipal>) {
 		questions: self.table(tables.Questions),
 		takenSteps: self.table(tables.TakenSteps),
 		scores: self.table(Scores),
+		sessionSkills: self.table(SessionSkills),
+		skillWaits: self.table(SkillWaits),
 	};
 }
 
-function everyRow({ factories, loops, repositories, loopRuns, items }: Opened) {
+function everyRow({ factories, loops, repositories, loopRuns, items, skillWaits }: Opened) {
 	return {
+		everySkillWait: (tx: Tx) => all(tx.rows(skillWaits, query(SkillWaits))),
 		everyFactory: (tx: Tx) => all(tx.rows(factories, query(tables.Factories))),
 		everyLoop: (tx: Tx) => all(tx.rows(loops, query(tables.Loops))),
 		everyRepository: (tx: Tx) => all(tx.rows(repositories, query(tables.Repositories))),
@@ -128,13 +132,23 @@ function rowsOfOne({ loops, repositories, loopRuns, tickets }: Opened) {
 }
 
 /** The rows of one repository. */
-function rowsAtOne({ items, questions, sessions, takenSteps }: Opened) {
+function rowsAtOne({ items, questions, sessions, takenSteps, sessionSkills }: Opened) {
 	return {
 		itemsAt: (tx: Tx, { factory, name }: At) => {
 			const here = query(tables.Items).where((row) => and(eq(row.factory, factory), eq(row.name, name)));
 			return all(tx.rows(items, here));
 		},
 		/** The steps of one piece of work, the oldest first. */
+		givenTo: (tx: Tx, { factory, name, key }: At & { readonly key: string }) =>
+			all(
+				tx.rows(
+					sessionSkills,
+					// by_work
+					query(SessionSkills)
+						.where((row) => and(eq(row.factory, factory), eq(row.name, name), eq(row.key, key)))
+						.orderBy((row) => row.at),
+				),
+			),
 		stepsOf: (tx: Tx, { factory, name, key }: At & { readonly key: string }) => {
 			const its = query(tables.TakenSteps).where((row) =>
 				and(eq(row.factory, factory), eq(row.name, name), eq(row.key, key)),

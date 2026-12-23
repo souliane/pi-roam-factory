@@ -35,6 +35,9 @@ describe("a factory's code in a repository", () => {
 				loops: { review: { text: "loops/reviewing.md" } },
 				ownLoops: [{ name: "Look back", when: { kind: "every", minutes: 60 }, text: "loops/look-back.md" }],
 				repositories: ["acme/shop"],
+				skillSets: [{ repository: "acme/skills", commit: "a".repeat(40) }],
+				skillFits: [{ skill: "style", files: ["*.css"] }],
+				steps: { review: { skills: ["style"] } },
 			},
 			[
 				{ path: "loops/reviewing.md", text: "Review it.\n" },
@@ -45,6 +48,9 @@ describe("a factory's code in a repository", () => {
 		const card = await theCard();
 		assert.deepEqual(card.keys, [
 			"settings.agents",
+			"skillSets.acme/skills",
+			"skillFits.style",
+			"steps.review.skills",
 			"loops.review.text",
 			"ownLoops.Look back",
 			"repositories.acme/shop",
@@ -57,6 +63,9 @@ describe("a factory's code in a repository", () => {
 			took.map((line) => line.replace(/\d+ lines/, "some lines")),
 			[
 				"Agents at once: 5",
+				"Set of skills acme/skills: aaaaaaa",
+				"style: Has to be read where there is: *.css",
+				"Reviewing: Skills: style",
 				"Reviewing: Instruction: some lines changed",
 				"New loop: Look back: Every 1 hour, off",
 				"New repository: acme/shop",
@@ -67,12 +76,27 @@ describe("a factory's code in a repository", () => {
 		await world.with(factory, async (held, ctx) => {
 			const loops = await until(held.loops!, () => true, ctx);
 			assert.equal(loops.find(({ loop }) => loop === "review")?.instruction, "Review it.");
+			const [set] = await until(held.skillSets!, (sets) => sets.length > 0, ctx);
+			assert.equal(set?.commit, "a".repeat(40));
 			const { loops: own } = await loopsHere(world.pi, ctx);
 			assert.deepEqual(
 				own.map(({ name, on }) => [name, on]),
 				[["Look back", false]],
 			);
 		});
+	});
+
+	it("takes no set at a commit that isn't its own, and says why", async () => {
+		const commit = "b".repeat(40);
+		world.engine.notItsOwn = commit;
+		there({ skillSets: [{ repository: "acme/skills", commit }] });
+		await follow(CODE);
+		const card = await theCard();
+		await answer(card.request, card.keys);
+		const { failure, took } = await source("why not", (now) => now.failure !== null);
+		assert.match(failure?.text ?? "", /Set of skills acme\/skills.*It isn't on the default branch/);
+		assert.deepEqual(took, []);
+		assert.deepEqual(await world.with(factory, (held, ctx) => until(held.skillSets!, () => true, ctx)), []);
 	});
 
 	it("asks on one card, takes what was chosen, and asks about the rest only when it changes there again", async () => {
@@ -249,7 +273,7 @@ describe("a factory's code in a repository", () => {
 		assert.equal(await world.with(factory, (held, ctx) => until(held.code!, () => true, ctx)), null);
 	});
 
-	it("never merges by itself, though its factory does", async () => {
+	it("is named to the engine, which merges nothing there by itself", async () => {
 		there({ settings: {} });
 		await follow(CODE);
 		await source("the first look", (now) => now.commit !== null);
@@ -263,10 +287,8 @@ describe("a factory's code in a repository", () => {
 		await world.with(factory, (held, ctx) => held.runNow!({ loop: "ship" }, ctx));
 		await ranIn("acme/Factory");
 		await ranIn("acme/shop");
-		const rules = world.asked().map(({ input }) => `${input.repository}: ${input.settings.merge}`);
-		assert.deepEqual(
-			[...new Set(rules)].sort((a, b) => a.localeCompare(b)),
-			["acme/Factory: ask", "acme/shop: by-itself"],
-		);
+		const told = world.asked().filter(({ input }) => input.settings.merge === "by-itself");
+		assert.ok(told.length >= 2);
+		assert.deepEqual([...new Set(told.map(({ input }) => input.settings.settingsIn))], ["acme/factory"]);
 	});
 });

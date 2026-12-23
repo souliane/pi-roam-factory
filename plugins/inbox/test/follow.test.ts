@@ -22,6 +22,7 @@ const question: Question = {
 	session: ids.session("shop"),
 	asked: { request, conversation: ids.conversation("7"), after: 1, question: "Which database?" },
 	chat: null,
+	back: null,
 };
 
 /** Follows the question, which expired; answers whom each send was for. `send`: what the n-th one runs into. */

@@ -2,7 +2,7 @@
 
 import { type Lack, lackOf } from "./pass.ts";
 import { tellsAWeakness } from "./privacy.ts";
-import type { Item, Look, Run, Verdict } from "./shapes.ts";
+import type { Groundwork, Item, Look, Run, Verdict } from "./shapes.ts";
 
 /** What each session's tool hands in: the plugin's own shapes are checked against these. */
 export type HandedIn = {
@@ -33,6 +33,13 @@ export type HandedIn = {
 		| ({ readonly kind: "pull request" } & PullWords);
 	/** `description`: the new text of the pull request; `null` or left out: the old one still holds. */
 	readonly ship: { readonly answers: readonly Reply[]; readonly description?: string | null };
+	readonly check: {
+		readonly verdict: Groundwork["verdict"];
+		readonly why: string;
+		readonly instead?: string | null;
+		readonly context: readonly { readonly from: string; readonly what: string; readonly url?: string | null }[];
+		readonly could_not_read: readonly string[];
+	};
 };
 
 /** The title and the text of its pull request. */
@@ -91,6 +98,22 @@ function verdictOf(head: string, report: HandedIn["review"], weakened: readonly 
 /** What a coding session handed in; `null`: nothing. */
 export function builtIn(run: Run): HandedIn["code"] | null {
 	return run.task === "code" && run.ended === "finished" ? run.report : null;
+}
+
+export function groundworkIn(run: Run): Reported<Groundwork> {
+	if (run.task !== "check" || run.ended !== "finished" || run.report === null) return { fault: run.unreadable ?? "" };
+	const { verdict, why, instead, context, could_not_read } = run.report;
+	if (verdict === "differently" && !instead) return { fault: "It wants another way and doesn't say which." };
+	return {
+		value: {
+			verdict,
+			why,
+			instead: instead || null,
+			context: context.map(({ from, what, url }) => ({ from, what, url: url ?? null })),
+			couldNotRead: could_not_read,
+			decision: null,
+		},
+	};
 }
 
 /** What a repair answers instead of a change. */

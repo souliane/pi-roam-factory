@@ -1,11 +1,12 @@
-// The agents' three tools over the Inbox, in the tools kind's namespace `souliane__inbox__questions`.
+// The agents' four tools over the Inbox, in the tools kind's namespace `souliane__inbox__questions`.
 //
 // `ask` raises the card from its own call (so it shows under the call, and the session may withdraw it), gives the
 // question to the server, which follows it (`store.ts`), and answers its receipt: the run goes on, and the answer comes
 // later as an input. `open` lists what is still open. `settle` closes a question a person answered in the chat: the
 // answer is recorded first, then the card withdrawn, so a card answered meanwhile keeps its own answer.
+// `withdraw` takes a needless question back in the same two steps, with a reason in place of the answer.
 //
-// All three are replay safe: a raise from the same call returns its request, a question is kept once, and an answer is
+// All four are replay safe: a raise from the same call returns its request, a question is kept once, and an answer is
 // recorded and a card withdrawn as often as it takes.
 
 import {
@@ -43,14 +44,15 @@ import {
 	OPEN_TOOL,
 	QUESTION_MAX,
 	SETTLE_TOOL,
+	WITHDRAW_TOOL,
 } from "./contract.ts";
 import { linkReader } from "./links.ts";
-import { AnswerText, notOpenHere, RequestKey, SessionQuestions } from "./own.ts";
+import { AnswerText, notOpenHere, Reason, RequestKey, SessionQuestions } from "./own.ts";
 
 /** The namespace's one line in every request's `codemode` section. */
 export const TOOLS_DESCRIPTION =
 	"Ask the person a question in their Inbox (choices to pick, and always a box for any other answer), list your open " +
-	"questions, and settle one they answered in the chat.";
+	"questions, settle one they answered in the chat, and take back one that became needless.";
 
 /** What every tool of the namespace needs, on demand (`api("souliane__inbox__questions")`). */
 export const TOOLS_INSTRUCTIONS =
@@ -67,13 +69,18 @@ const WHY_MAX = 500;
 const PAGE = 50;
 
 const OpenQuestion = obj({
-	request: described(RequestKey, "What `settle` takes."),
+	request: described(RequestKey, "What `settle` and `withdraw` take."),
 	question: str(),
 	choices: opt(arr(str())),
 });
 
+/** Every tool the plugin gives the agents. */
+export function questionTools() {
+	return [askTool(), openTool(), settleTool(), withdrawTool()];
+}
+
 /** `souliane__inbox__questions__ask`: raises the card and answers its receipt. */
-export function askTool() {
+function askTool() {
 	return defineTool({
 		name: ASK_TOOL,
 		description:
@@ -118,7 +125,7 @@ export function askTool() {
 }
 
 /** `souliane__inbox__questions__open`: the session's open questions. */
-export function openTool() {
+function openTool() {
 	return defineTool({
 		name: OPEN_TOOL,
 		description:
@@ -140,7 +147,7 @@ export function openTool() {
 }
 
 /** `souliane__inbox__questions__settle`: closes a question a person answered in the chat. */
-export function settleTool() {
+function settleTool() {
 	return defineTool({
 		name: SETTLE_TOOL,
 		description:
@@ -164,6 +171,30 @@ export function settleTool() {
 			const conversation = conversationKey(api.conversationId);
 			const receipt = await withQuestions(async (questions, ctx, session) => {
 				await questions.settling({ request, text: answer, conversation }, ctx);
+				return (await ctx.get(SessionRequestWrites, { session })).withdraw({ request }, ctx);
+			}, context);
+			return answered(receipt);
+		},
+	});
+}
+
+/** `souliane__inbox__questions__withdraw`: takes back a question nobody has to answer any more. */
+function withdrawTool() {
+	return defineTool({
+		name: WITHDRAW_TOOL,
+		description:
+			"Takes back one of your session's open questions that became needless: you found the answer yourself, or what it " +
+			`was about is gone. \`request\` from ${ASK_TOOL} or ${OPEN_TOOL}; \`why\`: one short sentence for the person, ` +
+			`which the closed card shows. For an answer they gave in the chat call ${SETTLE_TOOL}. Answers ` +
+			"`{ request, status }`: `closed`, or how its card was settled first (`resolved`, `declined`, `expired`): then the " +
+			"person was quicker, and their answer comes as a message.",
+		parameters: obj({ request: RequestKey, why: Reason }),
+		structuredOutputSchema: SessionRequestReceipt,
+		replay: "safe",
+		execute: async ({ request, why }, api, context) => {
+			const conversation = conversationKey(api.conversationId);
+			const receipt = await withQuestions(async (questions, ctx, session) => {
+				await questions.takingBack({ request, why, conversation }, ctx);
 				return (await ctx.get(SessionRequestWrites, { session })).withdraw({ request }, ctx);
 			}, context);
 			return answered(receipt);

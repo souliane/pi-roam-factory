@@ -15,6 +15,7 @@ import { servePlace } from "./place-server.ts";
 import { FactoryQuestion } from "./question.ts";
 import { serveReports } from "./reports-server.ts";
 import { serveScoreCard } from "./score-server.ts";
+import { serveSkillStore } from "./skill-store.ts";
 import { serveStepHistory } from "./step-history-server.ts";
 import { serveStepStore } from "./step-store.ts";
 import { serveStore } from "./store.ts";
@@ -30,6 +31,7 @@ export default defineFacet((host, self) => {
 	serveStepHistory(host);
 	serveCodeStore(host);
 	serveCopyStore(host);
+	serveSkillStore(host);
 	serveScoreCard(host);
 	servePictureStore(host);
 	serveFactory(host);

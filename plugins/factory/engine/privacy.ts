@@ -10,6 +10,8 @@ const SHORTEST_WHOLE = 6;
 /** Secrets that show by their form. Both JavaScript and `grep -E` read these. */
 export const SECRETS = [
 	"gh[pousr]_[A-Za-z0-9]{36}",
+	// The key of a GitHub App: its number, then a signed text of no fixed length.
+	"ghs_[0-9]+_[A-Za-z0-9_-]{20,}",
 	"github_pat_[A-Za-z0-9_]{60,}",
 	"glpat-[A-Za-z0-9_-]{20}",
 	"npm_[A-Za-z0-9]{36}",
@@ -46,14 +48,21 @@ export type Private = {
 	/** The private list. Empty where the repository isn't public. */
 	readonly words: readonly string[];
 	readonly tickets: readonly Ticket[];
+	/** What was found out or decided about a wish before it was built, as far as it is private. */
+	readonly passages: readonly string[];
 };
 
 /** Why `text` must not be posted, in a few words; `null`: it may. */
-export function whatIsPrivateIn(text: string, { words, tickets }: Private): string | null {
+export function whatIsPrivateIn(text: string, { words, tickets, passages }: Private): string | null {
 	if (new RegExp(SECRETS).test(text)) return "something that looks like a secret";
 	const word = wordsIn(words).find((each) => new RegExp(asWholeWords([each], "\\p{L}\\p{N}"), "iu").test(text));
 	if (word !== undefined) return `the word “${word}” from the private list`;
-	return tickets.some((ticket) => quotes(text, ticket)) ? "a passage of a private ticket" : null;
+	if (tickets.some((ticket) => quotes(text, ticket))) return "a passage of a private ticket";
+	const plain = withoutPaths(text);
+	const isAnswered = passages
+		.map(withoutPaths)
+		.some((said) => quotes(plain, { title: "", text: said, unquotable: said }));
+	return isAnswered ? "a passage of what was said about it before it was built" : null;
 }
 
 /** For `grep -Ei`: any of `words`, each as a whole word. `null`: there are none. */
@@ -70,8 +79,19 @@ function asWholeWords(words: readonly string[], letters: string): string {
 	return `(^|[^${letters}])(${plain.join("|")})([^${letters}]|$)`;
 }
 
+/** Whoever builds it has to name the same files: a path has many words and tells nothing private. An address may. */
+function withoutPaths(text: string): string {
+	return text
+		.split(/\s+/)
+		.filter((word) => word.includes("://") || !(word.includes("/") || FILE_NAME.test(word)))
+		.join(" ");
+}
+
+/** `basket.py`, also with a line and what a sentence puts around it. */
+const FILE_NAME = /[\w-]\.[a-z]\w{0,4}(:\d+)?[^\p{L}\p{N}]*$/u;
+
 /** A net, no lock: what is said in other words passes. */
-function quotes(text: string, ticket: Ticket): boolean {
+function quotes(text: string, ticket: Omit<Ticket, "key">): boolean {
 	const said = ` ${plainWords(text).join(" ")} `;
 	const holds = (passage: readonly string[]) => said.includes(` ${passage.join(" ")} `);
 	const words = plainWords(ticket.unquotable ?? ticket.text);

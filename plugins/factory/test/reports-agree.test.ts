@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { checkValue, type SessionId } from "@earendil-works/pi-roam/v1";
 import { weakenedIn } from "../brief.ts";
-import { builtIn, repliesIn, verdictIn } from "../engine/reports.ts";
+import { builtIn, groundworkIn, repliesIn, verdictIn } from "../engine/reports.ts";
 import type { Run } from "../engine/shapes.ts";
 import { engineRun } from "../engine-run.ts";
-import { Answers, PullRequest, RepairReport, ReviewReport } from "../reports.ts";
+import { Answers, CheckReport, PullRequest, RepairReport, ReviewReport } from "../reports.ts";
 import type { SessionLine } from "../tables.ts";
 import { missingIn } from "../verdict.ts";
 import { issue } from "./kit.ts";
@@ -54,6 +54,28 @@ describe("a report", () => {
 		const { report, unreadable } = run("review", { verdict: "pass" });
 		assert.equal(report, null);
 		assert.match(unreadable ?? "", /^Its report can't be read: .+\.$/);
+	});
+
+	it("of a check before building reaches it, with what its builder should know", () => {
+		const report = {
+			verdict: "differently",
+			why: "There are vouchers already.",
+			instead: "Extend those.",
+			context: [{ from: "src/voucher.py", what: "They are made here." }],
+			could_not_read: ["#3"],
+		};
+		assert.equal(checkValue(CheckReport, report), undefined);
+		assert.deepEqual(groundworkIn(run("check", report)), {
+			value: {
+				verdict: "differently",
+				why: report.why,
+				instead: report.instead,
+				context: [{ ...report.context[0], url: null }],
+				couldNotRead: ["#3"],
+				decision: null,
+			},
+		});
+		assert.match(groundworkIn(run("check", { verdict: "go" })).fault ?? "", /^Its report can't be read: /);
 	});
 
 	it("of a coding session and of a repair reaches it too", () => {

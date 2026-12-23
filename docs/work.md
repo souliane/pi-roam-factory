@@ -23,6 +23,16 @@ worked on side by side, so a change that has to wait for another repository isn'
 A good wish says what should be different, and how one sees that it is done. An example helps more than a long
 explanation.
 
+## A look before it is built
+
+Switch on **Look before building** in the settings, under "Steps", "Checking". Then an agent first looks whether an
+issue or a ticket still makes sense: is it there already, does something else come first, is there a clearly better way,
+can it mean two things? It is told to change nothing, and a push from its folder is refused. When nothing speaks against
+it, the building starts at once and gets what was found. Otherwise a card tells you the reason, and you choose: as
+proposed, as written, leave it, or built the way you say there. That wins over the text of the issue, for the agent that
+builds it and for the one that reviews it. A new ticket can say that it is to be built as it is. No real agent has done
+this look yet, so watch the first ones.
+
 ## What a change looks like
 
 When a change touches what people see, its reviewer opens the pages, takes a picture of each before and after, on a
@@ -49,7 +59,12 @@ a name, an instruction and a time: every so many minutes, or on chosen weekdays 
 does it and gets the last three results, so that it needn't repeat itself. The result is a document in Pi Roam, with a
 notice in your Inbox when there is something new.
 
+If the switch of a loop says "Choose a model first", nobody has chosen one for new sessions in your Pi yet, even if its
+first page shows one. Choose it there, under **Session defaults**, or for this loop alone: press **Change** on it and
+pick one under **Model**.
+
 Ready-made ones come along, off until you switch them on: the [press
 review](../plugins/loops/templates/press-review.md), with the subjects and sources as two short lists for you to change,
 and six for a repository, such as a bug hunt or a look at whether its docs are still right. Those six are told to only
-propose, and to close, delete and merge nothing.
+propose, and to close, delete and merge nothing. With a real model, the press review and two of the six have run so far:
+"Docs still right" and "Tidy issues".

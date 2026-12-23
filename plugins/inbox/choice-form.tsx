@@ -1,8 +1,8 @@
 // The question card: the choices as radio buttons and always a text box for any other answer, in the transcript and the
 // Inbox (the same component, `compact` or not); with no choices, the text box alone. The answer is one text: the choice
 // picked, or what was typed. Picking a choice clears the box and typing clears the pick, so the person always sees
-// which one will be sent. A card its agent closed because the person answered in the chat says so, with the words the
-// agent took down: they are no answer given on the card.
+// which one will be sent. A card its agent closed says why: the person answered in the chat, with the words the
+// agent took down (no answer given on the card), or the agent took the question back.
 
 import {
 	Button,
@@ -62,7 +62,7 @@ function Answering(props: Props) {
 	const { request, compact, status, mine, canAnswer, refreshing } = props;
 	if (!compact && !refreshing && status === "resolved" && mine)
 		return <Answered label={t("answerLabel")} text={mine.text} />;
-	if (status === "closed") return <AnsweredInChat request={request} />;
+	if (status === "closed") return <ClosedByAgent request={request} />;
 	// While it refreshes only the person's own draft stays; its actions wait for a fresh read.
 	return canAnswer || refreshing ? <AnswerForm {...props} /> : null;
 }
@@ -219,15 +219,23 @@ function Actions({ compact, canAnswer, decline, pending, text }: Props & { reado
 	);
 }
 
-/** The words of the chat's answer on a card its agent closed with them; nothing on one closed for another reason. */
-function AnsweredInChat({ request }: Pick<Props, "request">) {
+/** What its agent closed the card with: the chat's answer, or why it was taken back; nothing on one closed otherwise. */
+function ClosedByAgent({ request }: Pick<Props, "request">) {
 	const { t } = useMessages(messages);
-	const hold = useHeld(ChatAnswer, { request }, CHAT);
-	const chat = hold.kind === "ready" ? hold.held.data.chat : null;
+	const hold = useHeld(ChatAnswer, { request }, CLOSED);
+	if (hold.kind !== "ready") return null;
+	const { chat, takenBack } = hold.held.data;
+	if (takenBack !== "")
+		return (
+			<Stack align="stretch" gap="small">
+				<Separator />
+				<Text>{t("takenBack", takenBack)}</Text>
+			</Stack>
+		);
 	return chat === null ? null : <Answered label={t("chatAnswer")} text={chat.text} />;
 }
 
-const CHAT = ["chat"] as const;
+const CLOSED = ["chat", "takenBack"] as const;
 
 /** A settled card's answer under its question: where it came from, and its words. */
 function Answered({ label, text }: { readonly label: string; readonly text: string }) {

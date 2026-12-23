@@ -16,7 +16,7 @@ import { ContextToolsKind } from "@earendil-works/pi-roam/v1/context";
 import { DocsToolsKind } from "@earendil-works/pi-roam/v1/docs";
 import { DocumentKind } from "@earendil-works/pi-roam/v1/markdown-documents";
 import { type HookApi, hook, ToolTask } from "@earendil-works/pi-roam/v1/worker";
-import { ASK_TOOL, OPEN_TOOL, SETTLE_TOOL } from "../inbox/contract.ts";
+import { QUESTION_TOOLS } from "../inbox/contract.ts";
 import type { Standing } from "./chat-rule.ts";
 import { FactoryKind } from "./contract.ts";
 import { wasAChat } from "./stored-standing.ts";
@@ -32,9 +32,7 @@ const OPEN: ReadonlySet<string> = new Set([
 	// Which places and things there are, a factory among them.
 	agentTool(Workspace.name, "things"),
 	agentTool(Workspace.name, "ask"),
-	ASK_TOOL,
-	OPEN_TOOL,
-	SETTLE_TOOL,
+	...QUESTION_TOOLS,
 ]);
 
 /** Kinds of which every tool is open. The to-do list is another plugin, which may not be there. */

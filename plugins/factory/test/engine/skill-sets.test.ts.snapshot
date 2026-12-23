@@ -1,0 +1,74 @@
+exports[`the head of a skill > names each other fault with its line 1`] = `
+[
+  {
+    "kind": "fault",
+    "line": 1,
+    "text": "it has no head between two lines of ---"
+  },
+  {
+    "kind": "fault",
+    "line": 1,
+    "text": "it has no description"
+  },
+  {
+    "kind": "fault",
+    "line": 2,
+    "text": "“Not A Name” is no name for a skill"
+  },
+  {
+    "kind": "fault",
+    "line": 3,
+    "text": "this line isn't “name: value”"
+  },
+  {
+    "kind": "fault",
+    "line": 3,
+    "text": "description stands there twice"
+  },
+  {
+    "kind": "fault",
+    "line": 2,
+    "text": "its quotes don't close where it ends"
+  },
+  {
+    "kind": "fault",
+    "line": 2,
+    "text": "its quotes don't close where it ends"
+  },
+  {
+    "kind": "fault",
+    "line": 2,
+    "text": "its quotes don't close where it ends"
+  },
+  {
+    "kind": "fault",
+    "line": 2,
+    "text": "it begins with [ without quotes around the whole"
+  },
+  {
+    "kind": "fault",
+    "line": 3,
+    "text": "requires isn't a list of skills' names"
+  },
+  {
+    "kind": "fault",
+    "line": 3,
+    "text": "requires isn't a list of skills' names"
+  },
+  {
+    "kind": "fault",
+    "line": 3,
+    "text": "a colon stands in it without quotes around the whole"
+  },
+  {
+    "kind": "fault",
+    "line": 6,
+    "text": "it has characters that nobody can see"
+  },
+  {
+    "kind": "fault",
+    "line": 6,
+    "text": "it has characters that nobody can see"
+  }
+]
+`;

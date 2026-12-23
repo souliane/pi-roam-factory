@@ -41,7 +41,7 @@ import {
 import { factoryPlugin } from "./plugin.ts";
 import { Looks } from "./reports.ts";
 import { Count } from "./score-tables.ts";
-import { TakenStep } from "./step-history.ts";
+import { GivenTo, TakenStep } from "./step-history.ts";
 import { Look, Seen } from "./stranger-review.ts";
 
 /** What every member is about. */
@@ -71,6 +71,8 @@ export const FactoryStore = factoryPlugin.local("store", {
 		scores: queries(obj({ ...ONE, name: str(), key: str(), count: Count }), { of: obj(ONE) }),
 		/** The steps a piece of work took, the oldest first; `name`: its repository in lower case. */
 		history: queries(TakenStep, { of: obj({ ...ONE, name: str(), key: str() }) }),
+		/** The skills each agent of a piece of work was given, the oldest first. */
+		given: queries(GivenTo, { of: obj({ ...ONE, name: str(), key: str() }) }),
 		/** The pieces of work of every factory or of one, by what its place on the Board comes from. */
 		works: queries(obj({ ...ONE, state: WorkState, waits: Waits }), { all: obj({}), of: obj(ONE) }),
 		/** Every loop in every repository of every factory, by whether its last run failed. */
@@ -121,6 +123,8 @@ export const FactoryStore = factoryPlugin.local("store", {
 		placed: method(obj({ ...ONE, workspace: WorkspaceId })),
 		/** Whether a loop started session `session`. */
 		started: method(obj({ session: SessionId }), bool()),
+		/** The skills changed: what waits for one is tried again at once. */
+		skillsChanged: method(obj(ONE)),
 		/** The names session `session` starts everything under, as JSON: a row for each time it was put to work. */
 		namesOf: queries(str(), { session: obj({ session: SessionId }) }),
 		/** Shows the session that reviews a stranger's change what it asks to see of it. */

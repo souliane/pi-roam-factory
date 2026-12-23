@@ -15,7 +15,11 @@ export function serveStepHistory(host: FacetHost<PiRoamPrincipal>): void {
 			const store = self.get(FactoryStore, {});
 			const work = { factory: thing, name: repository.toLowerCase(), key };
 			const taken = self.liveQuery(store.history.of, work, { first: STEPS_MAX });
-			return { steps: self.derive([taken], ([{ rows }]) => rows) };
+			const given = self.liveQuery(store.given.of, work, { first: STEPS_MAX });
+			return {
+				steps: self.derive([taken], ([{ rows }]) => rows),
+				given: self.derive([given], ([{ rows }]) => rows),
+			};
 		},
 		{ admit: (params, principal, self) => readersOf(self, params, principal) },
 	);

@@ -32,7 +32,7 @@ import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import type { ModelId, ProviderId } from "@earendil-works/pi-roam/v1/providers";
 import { none } from "../shared/none.ts";
 import { FactoryId, TicketId, type WorkState } from "./contract.ts";
-import type { Item, Task } from "./engine/shapes.ts";
+import type { Groundwork, Item, Task } from "./engine/shapes.ts";
 import type { PictureId } from "./pictures.ts";
 import { factoryPlugin } from "./plugin.ts";
 import type { Card } from "./question.ts";
@@ -81,7 +81,12 @@ export const FactoriesWithPause = evolveTable(FirstFactories, (t) =>
 );
 
 /** Version 3: whether chats in its project hand their work to it. */
-export const Factories = evolveTable(FactoriesWithPause, (t) => t.add("chatsHandOver", bool({ default: true })));
+export const FactoriesWithChats = evolveTable(FactoriesWithPause, (t) =>
+	t.add("chatsHandOver", bool({ default: true })),
+);
+
+/** Version 4: whether a wish is checked before anyone builds it. */
+export const Factories = evolveTable(FactoriesWithChats, (t) => t.add("check", bool({ default: false })));
 
 /** A factory's row. */
 export type FactoryLine = RowOf<ColumnsOf<typeof Factories>>;
@@ -185,7 +190,7 @@ export const LoopRuns = factoryPlugin.table("loop-runs", {
 export type LoopRunLine = RowOf<ColumnsOf<typeof LoopRuns>>;
 
 /** The tickets written here. */
-export const Tickets = factoryPlugin.table("tickets", {
+export const FirstTickets = factoryPlugin.table("tickets", {
 	version: 1,
 	columns: {
 		factory: FactoryId,
@@ -198,6 +203,9 @@ export const Tickets = factoryPlugin.table("tickets", {
 	},
 	key: ["factory", "ticket"],
 });
+
+/** Version 2: whether it is built as it is, without a check. */
+export const Tickets = evolveTable(FirstTickets, (t) => t.add("asItIs", bool({ default: false })));
 
 /** A ticket's row. */
 export type TicketLine = RowOf<ColumnsOf<typeof Tickets>>;
@@ -241,7 +249,7 @@ export const FirstItems = factoryPlugin.table("items", {
 		review: SessionId,
 		request: str<RequestId>(),
 		/** What its session waits for: a free place, or a person's answer in it. */
-		waits: str<"" | "place" | "off" | "busy" | "setup" | "answer">(),
+		waits: str<"" | "place" | "off" | "busy" | "setup" | "skills" | "answer">(),
 	},
 	key: ["factory", "name", "key"],
 	indexes: { by_since: ["factory", "since", "name", "key"] },
@@ -327,15 +335,45 @@ export const ItemsWithAuthor = evolveTable(ItemsWithVisible, (t) =>
 export const NO_SETUP_FAILURE = { setupFails: null };
 
 /** Version 6: why its setup fails, though it works on the branch it goes to. */
-export const Items = evolveTable(ItemsWithAuthor, (t) =>
+const SIXTH_ITEM = { ...FIFTH_ITEM, setupFails: noneOr(str()) };
+
+export const ItemsWithSetup = evolveTable(ItemsWithAuthor, (t) =>
 	t.json(
 		"item",
-		json(obj({ ...FIFTH_ITEM, setupFails: noneOr(str()) }), {
+		json(obj(SIXTH_ITEM), {
 			version: 5,
 			migrate: (old) => {
 				// biome-ignore lint/nursery/noUnsafeTypeAssertion: what any version before stored; the first has the least.
 				const known = old as Static<typeof FirstStoredItem> & { readonly isByOutsider?: boolean };
 				const item = { told: null, ...NEW_IN_ITEMS, ...NO_SETUP_FAILURE, ...known };
+				return { ...item, isByOutsider: known.isByOutsider ?? isFromGitHub(item) };
+			},
+		}),
+	),
+);
+
+/** What version 7 added to a piece of work, for one from before it. */
+export const NOT_CHECKED = { checked: null, groundwork: null };
+
+const StoredGroundwork = obj({
+	verdict: str<Groundwork["verdict"]>(),
+	why: str(),
+	instead: noneOr(str()),
+	context: arr(obj({ from: str(), what: str(), url: noneOr(str()) })),
+	couldNotRead: Texts,
+	decision: noneOr(str()),
+});
+
+/** Version 7: what its check found before anyone builds it, and of which text. */
+export const Items = evolveTable(ItemsWithSetup, (t) =>
+	t.json(
+		"item",
+		json(obj({ ...SIXTH_ITEM, checked: noneOr(str()), groundwork: noneOr(StoredGroundwork) }), {
+			version: 6,
+			migrate: (old) => {
+				// biome-ignore lint/nursery/noUnsafeTypeAssertion: what any version before stored; the first has the least.
+				const known = old as Static<typeof FirstStoredItem> & { readonly isByOutsider?: boolean };
+				const item = { told: null, ...NEW_IN_ITEMS, ...NO_SETUP_FAILURE, ...NOT_CHECKED, ...known };
 				return { ...item, isByOutsider: known.isByOutsider ?? isFromGitHub(item) };
 			},
 		}),

@@ -49,14 +49,14 @@ export class Clone {
 		return exists(this.#run, this.folder);
 	}
 
-	/** A branch has one folder, whether it is built or repaired. No branch can get the folder of a review. */
+	/** A check and a review have folders of their own. A branch has one, whether it is built or repaired. */
 	folderOf({ key, number, branch }: Pick<Work, "key" | "number" | "branch">, task: Task): string {
 		const all = `${posix.dirname(this.folder)}/.factory-worktrees/${this.#github.name}`;
 		if (task === "review") return `${all}/review-${number}`;
 		const name = branch ?? key;
 		// Two branches may differ only in what a folder's name can't hold.
 		const own = createHash("sha256").update(name).digest("hex").slice(0, 8);
-		return `${all}/work-${name.replace(/[^\p{L}\p{N}_.-]+/gu, "-").slice(0, 80)}-${own}`;
+		return `${all}/${task === "check" ? "check" : "work"}-${name.replace(/[^\p{L}\p{N}_.-]+/gu, "-").slice(0, 80)}-${own}`;
 	}
 
 	async makeReady(): Promise<void> {
@@ -79,6 +79,13 @@ export class Clone {
 		const folder = this.folderOf(work, task);
 		if (task === "review") {
 			await this.#checkOutHead(folder, work.number, head ?? "");
+			await guard(this.#run, folder, null);
+			return { folder, note: null };
+		}
+		if (work.kind !== "pull") await this.removeCheck(work);
+		if (task === "check") {
+			await this.#git("fetch", "--prune", "origin");
+			await this.#addWorktree(folder, "--detach", folder, `origin/${this.#github.defaultBranch}`);
 			await guard(this.#run, folder, null);
 			return { folder, note: null };
 		}
@@ -118,6 +125,11 @@ export class Clone {
 		const refs = kept.split("\n").filter((ref) => ref !== "" && (evenIfUnsaved || ref === reviewedOf(number)));
 		for (const ref of refs) await this.#git("update-ref", "-d", ref);
 		return evenIfUnsaved || !kept.includes(keptOf(number));
+	}
+
+	/** A check only reads: nothing in its folder is worth keeping. */
+	async removeCheck(work: Work): Promise<void> {
+		await this.#throwAway(this.folderOf(work, "check"));
 	}
 
 	hasFolderFor(work: Work): Promise<boolean> {

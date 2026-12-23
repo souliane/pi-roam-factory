@@ -72,6 +72,7 @@ it("a reason that an earlier version stored as letters is shown as none", () => 
 		session: "",
 	} as const;
 	const shown = (only: string) => takenStep({ ...step, only, session: "" as SessionId }).only;
+	assert.equal(shown("an agent may start"), "it needs no check and an agent may start", "it was called so before");
 	assert.deepEqual([" eo", "_o", "the review passed", ""].map(shown), ["", "", "the review passed", ""]);
 });
 

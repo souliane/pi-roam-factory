@@ -43,7 +43,7 @@ const fiveSeconds: Wait = () => new Promise((done) => setTimeout(done, 5000));
 /** Throws `Trouble` when the tick failed. Then nothing may be stored, and the same input can be given again. */
 export async function tick(run: RunProgram, given: TickInput, wait: Wait = fiveSeconds): Promise<TickOutput> {
 	await gitMustBeNewEnough(run);
-	if (given.runs.some(({ task }) => task !== "review")) await wait();
+	if (given.runs.some(({ task }) => task === "code" || task === "ship")) await wait();
 	const before = await look(run, given);
 	const { count, ...unposted } = await postWhatSessionsSay(run, given, before);
 	if (count > 0) await wait();

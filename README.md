@@ -4,9 +4,9 @@
 
 # Factory
 
-**Alpha: version 0.0.1.** Start where a mistake is cheap. Factory is a plugin for [Pi Roam](https://pi.dev/roam), which
-calls itself [experimental](https://github.com/earendil-works/pi/blob/main/apps/roam/docs/pi-roam.md) and changes often.
-So expect breaking changes, from there and from here. This version was made for and tested with Pi Roam 1.11.0. An
+**Alpha.** Start where a mistake is cheap. Factory is a plugin for [Pi Roam](https://pi.dev/roam), which calls itself
+[experimental](https://github.com/earendil-works/pi/blob/main/apps/roam/docs/pi-roam.md) and changes often. So expect
+breaking changes, from there and from here. It is made for and tested with Pi Roam 1.11.0, and tried with 1.10.0. An
 update can ask for a restart; [save your settings as files](docs/settings.md#as-files) before one.
 
 It lets AI agents work on your GitHub repositories, and is made to get **better work than a model does alone**. A model
@@ -38,8 +38,11 @@ It is made for Linux and macOS; so far it was tried on Linux only.
 In a terminal on the machine Pi Roam runs on:
 
 ```sh
-pi-roam plugin install git:github.com/souliane/pi-roam-factory@v0.0.1
+pi-roam plugin install git:github.com/souliane/pi-roam-factory
 ```
+
+If it lists "requires souliane.loops (missing)" or "requires souliane.inbox (missing)", that is as it should be: both
+come along with it.
 
 To get to Factory in a new Pi, press Ctrl K (⌘K on a Mac), choose **Switch app…**, then **Factory**, and press **Make a
 factory**. [Install it](docs/install.md) says what each needs, and [the first ten minutes](docs/first-ten-minutes.md)

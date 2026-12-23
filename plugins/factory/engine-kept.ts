@@ -3,7 +3,7 @@
 
 import { arr, bool, lit, nul, obj, opt, type Static, str, union } from "@earendil-works/pi-roam/v1";
 import type { CheckOutput, RepositoriesOutput, TickOutput, Warn } from "./engine/shapes.ts";
-import { isFromGitHub, NEW_IN_ITEMS, NO_SETUP_FAILURE } from "./tables.ts";
+import { isFromGitHub, NEW_IN_ITEMS, NO_SETUP_FAILURE, NOT_CHECKED } from "./tables.ts";
 
 const Warning = obj({ text: str(), url: union([str(), nul()]) });
 const Warnings = arr(Warning);
@@ -48,6 +48,7 @@ const SINCE_THE_FIRST = {
 	leftovers: null,
 	...NEW_IN_ITEMS,
 	...NO_SETUP_FAILURE,
+	...NOT_CHECKED,
 };
 const NEW_IN_STARTS = { env: {} };
 

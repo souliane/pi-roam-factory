@@ -33,8 +33,9 @@ const MIXED_SETTINGS = /(^|\/)(pyproject\.toml|setup\.cfg|package\.json|Cargo\.t
 const ABOUT_CHECKS =
 	/ruff|flake8|lint|mypy|pyright|\bty\b|pytest|cover|fail[_-]under|threshold|max-warnings|ignore|exclude|omit|strict|disable|jest|vitest|biome|"test[^"]*"|\btests?\b|"check[^"]*"/i;
 const WORKFLOW = /^\.github\/(workflows|actions)\//;
+/** Files that agents are told to go by, with the folders of their skills, prompts and tools: Pi's, and those of others. */
 const RULES_FOR_AGENTS =
-	/(^|\/)(AGENTS|CLAUDE|GEMINI)\.md$|(^|\/)\.(cursor|claude|github\/copilot)[^/]*(\/|$)|^\.github\/(CODEOWNERS|copilot-instructions\.md)$|(^|\/)CODEOWNERS$/;
+	/(^|\/)(AGENTS|CLAUDE|GEMINI)(\.\w+)?\.md$|(^|\/)\.(agents|pi|mcp\.json)(\/|$)|(^|\/)\.(cursor|claude|github\/copilot)[^/]*(\/|$)|^\.github\/(CODEOWNERS|copilot-instructions\.md)$|(^|\/)CODEOWNERS$/i;
 /** They run before every session, the review's too, and set what its shell has: they can bend any test run. */
 const SETUP = /^\.factory\//;
 /** What a tool writes that keeps packages up to date. */
@@ -88,9 +89,12 @@ function aboutTheLine({ name }: ChangedFile, { number, text }: Line): readonly s
 function aboutTheRules(file: ChangedFile, changed: readonly Line[]): readonly string[] {
 	const { name, previousName, status } = file;
 	if (WORKFLOW.test(name)) return [`It ${verb(status)} the workflow ${name}.`];
-	const setup = [name, previousName ?? ""].find((each) => SETUP.test(each));
+	// One that moves away is gone from where it counted.
+	const [setup, rules] = [SETUP, RULES_FOR_AGENTS].map((kind) =>
+		[name, previousName ?? ""].find((each) => kind.test(each)),
+	);
 	if (setup) return [`It ${verb(status)} ${setup}, which gets the folder ready that its tests run in.`];
-	if (RULES_FOR_AGENTS.test(name)) return [`It ${verb(status)} the rules in ${name}.`];
+	if (rules) return [`It ${verb(status)} the rules in ${rules}.`];
 	// New settings can only add to the checks.
 	if (status === "added" || !(SETTINGS.test(name) || speaksOfChecks(file, changed))) return [];
 	return [`It ${verb(status)} the settings of the checks in ${name}.`];

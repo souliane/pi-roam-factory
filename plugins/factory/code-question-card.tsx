@@ -14,6 +14,7 @@ import type { CodeQuestion } from "./code-sync.ts";
 import { changeWords, type ProviderName, providerNames } from "./code-words.ts";
 import look from "./look.module.css";
 import { messages } from "./messages.ts";
+import { ChangeLink } from "./skill-set-link.tsx";
 import { TextChange } from "./text-change.tsx";
 import { webAddress } from "./web-address.ts";
 
@@ -143,6 +144,7 @@ function NewValue({
 			<div className={chosen === null ? undefined : styles.picked}>
 				{values === undefined ? null : <Text className={styles.quiet}>{values}</Text>}
 				{texts === undefined ? null : <TextChange from={texts.from} to={texts.to} what={what} />}
+				<ChangeLink change={change} />
 			</div>
 		</li>
 	);

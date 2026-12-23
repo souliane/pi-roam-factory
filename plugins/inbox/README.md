@@ -1,7 +1,8 @@
 # Ask with choices
 
 `souliane.inbox`: one Pi Roam plugin that makes the Inbox the agents' one way to ask a person a question, with a card
-that always has a text box beside its radio buttons, and that closes by itself when the person answers in the chat.
+that always has a text box beside its radio buttons, and that closes by itself when the person answers in the chat or the
+question became needless.
 
 ## What it does
 
@@ -10,7 +11,7 @@ that always has a text box beside its radio buttons, and that closes by itself w
   so one answer is shown and one is sent. The answer is one text; it need not be one of the choices.
 - **Links to click** on the card. The app draws a question as plain text, so `ask` takes the Markdown links out of the
   question, the reason and the choices, leaves their words there, and the card lists them.
-- **Three agent tools**, in the namespace `souliane__inbox__questions`:
+- **Four agent tools**, in the namespace `souliane__inbox__questions`:
   - `ask({ question, choices?, why?, to? })` raises the card and returns `{ request, status: "open" }` at once. The
     answer comes later to the conversation that asked, as one message from the person who answered: `Inbox answer
     (JSON): { request, question, status, text?, choice? }` (`status` `answered`, `declined` or `expired`; `choice` the
@@ -18,12 +19,14 @@ that always has a text box beside its radio buttons, and that closes by itself w
   - `open()` lists the session's open questions, for example after a compaction.
   - `settle({ request, answer })` closes a question the person answered in the chat. The card then reads "Answered in the
     chat, not on this card. The agent noted: …".
+  - `withdraw({ request, why })` takes back a question nobody has to answer any more. The card then reads "Taken back: …".
 - **A rule for the agents** (`inbox-rule.ts`, always installed): a prompt section telling them to ask every question
-  through `ask`, to go on without waiting, and to settle a question from the chat only when the person's message plainly
-  answers it; and a gate that refuses Things' own `pi__things__workspace__ask` while ours is a tool the agent can call.
+  through `ask`, to go on without waiting, to settle a question from the chat only when the person's message plainly
+  answers it, and to take a needless one back; and a gate that refuses Things' own `pi__things__workspace__ask` while
+  ours is a tool the agent can call.
 
 The tools' kind (`souliane.inbox.questions`) is seeded once in Pi. Its one switch is asking: a place that turns it off
-gets the built-in ask back, and `open` and `settle` stay for the questions already asked.
+gets the built-in ask back, and `open`, `settle` and `withdraw` stay for the questions already asked.
 
 ## How an answer finds its agent
 
@@ -33,14 +36,15 @@ gets the built-in ask back, and `open` and `settle` stay for the questions alrea
 3. The job sends the answer into the asking conversation (`SessionControl.send`) under the request's id, so it is placed
    once however often it is tried. An archived subagent's answer goes to the main conversation.
 
-`settle` records the person's words first and withdraws the card second. If the person answered on the card in between,
-the card's own answer stands and comes as usual.
+`settle` records the person's words first and withdraws the card second; `withdraw` does the same with its reason. If
+the person answered on the card in between, the card's own answer stands and comes as usual.
 
-## Who may settle
+## Who may settle or take back
 
 Whether a chat message answers a question is the agent's judgement. What it can't do is fixed in code:
 
-- A session's questions are held by that session's worker alone, so an agent never sees or settles another session's.
+- A session's questions are held by that session's worker alone, so an agent never sees, settles or takes back another
+  session's.
 - `settle` is refused while no person has written in the conversation since the question was asked. An answer given on
   another card doesn't count.
 - The card shows the words as taken from the chat by the agent, never as the person's answer on the card.

@@ -10,6 +10,41 @@ function file(name: string, patch: string | null = null, change: Partial<Changed
 }
 
 describe("what weakens a check", () => {
+	for (const name of [
+		"AGENTS.md",
+		"web/AGENTS.override.md",
+		"agents.md",
+		"CLAUDE.md",
+		".agents/skills/money/SKILL.md",
+		"web/.agents/skills/money/SKILL.md",
+		".pi/skills/money/SKILL.md",
+		".pi/prompts/release.md",
+		".pi/settings.json",
+		".pi/mcp.json",
+		".mcp.json",
+		".claude/skills/money/SKILL.md",
+		".cursorrules",
+	])
+		it(`is a change of ${name}, which agents go by: also one that is added or taken away`, () => {
+			const found = (status: string) => whatIsWeakened([file(name, null, { status, changes: 0 })], false);
+			assert.deepEqual(["added", "modified", "removed"].map(found), [
+				[`It adds the rules in ${name}.`],
+				[`It changes the rules in ${name}.`],
+				[`It deletes the rules in ${name}.`],
+			]);
+		});
+
+	it("isn't a file that is only called nearly so", () => {
+		const names = [".pipelines/build.yml", "docs/agents.html", "src/agents/skill.ts", ".pip/x", "docs/mcp.json"];
+		assert.deepEqual(
+			whatIsWeakened(
+				names.map((name) => file(name, "@@ -1 +1 @@\n-a\n+b")),
+				false,
+			),
+			[],
+		);
+	});
+
 	for (const [what, change, found] of [
 		[
 			"a deleted test file",
@@ -81,6 +116,11 @@ describe("what weakens a check", () => {
 			"It changes .factory/setup, which gets the folder ready that its tests run in.",
 		],
 		["the rules for agents", file("AGENTS.md", "@@ -1 +1 @@\n-a\n+b"), "It changes the rules in AGENTS.md."],
+		[
+			"rules that move away",
+			file("docs/old.md", null, { status: "renamed", previousName: "AGENTS.md", changes: 0 }),
+			"It changes the rules in AGENTS.md.",
+		],
 	] as const)
 		it(`is ${what}`, () => {
 			assert.deepEqual(whatIsWeakened([change], false), [found]);
@@ -163,6 +203,25 @@ describe("a change that weakens its own checks", () => {
 		const [ask] = (await shop.tick("ship")).actions;
 		assert.ok(ask?.type === "ask");
 		assert.match(ask.text, /touches its own checks[\s\S]*it\.skip\('a'\)$/);
+	});
+
+	it("is one that brings a skill for the agents, too: never merged without a yes", async (t) => {
+		const shop = new Shop(t);
+		shop.settings = { ...shop.settings, merge: "by-itself" };
+		const pull = shop.addPull();
+		const skill = {
+			filename: ".agents/skills/money/SKILL.md",
+			status: "added",
+			patch: "@@ -0,0 +1 @@\n+Round once.",
+		};
+		shop.files.set(12, [skill]);
+		await shop.tick("review");
+		await shop.finish("review", 12, { ...PASS, weakened: [{ id: 1, reason: "It holds everywhere." }] });
+
+		const [ask] = (await shop.tick("ship")).actions;
+		assert.ok(ask?.type === "ask");
+		assert.match(ask.text, /It adds the rules in \.agents\/skills\/money\/SKILL\.md\./);
+		assert.equal(pull.ended, null);
 	});
 
 	it("says on the card which reason was missing", async (t) => {

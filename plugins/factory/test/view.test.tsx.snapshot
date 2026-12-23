@@ -3,27 +3,29 @@ exports[`the Board > puts every state in its lane, with a sentence of its own, a
   "before": {
     "you": [
       "acme/shop #2 1 minute agoChange 2Someone without write access wrote this: may an agent work on it?You are asked first · step 3 of 5GitHubMore",
-      "acme/shop #9 8 minutes agoChange 9Reviewed and ready: may it be merged?Merge? · step 4 of 5GitHubMore",
-      "acme/shop #12 Stuck11 minutes agoChange 123 sessions ended without a verdict.Stuck · step 3 of 5GitHubMore"
+      "acme/shop #4 3 minutes agoChange 4It isn't clear what is wanted.GitHubMore",
+      "acme/shop #11 10 minutes agoChange 11Reviewed and ready: may it be merged?Merge? · step 4 of 5GitHubMore",
+      "acme/shop #14 Stuck13 minutes agoChange 143 sessions ended without a verdict.Stuck · step 3 of 5GitHubMore"
     ],
     "working": [
-      "acme/shop #3 2 minutes agoChange 3An agent builds it.GitHubMore",
-      "acme/shop #5 4 minutes agoChange 5An agent reviews it.Reviewing · step 3 of 5GitHubMore",
-      "acme/shop #7 6 minutes agoChange 7An agent repairs it.Repairing · step 3 of 5GitHubMore"
+      "acme/shop #3 2 minutes agoChange 3An agent looks whether it still makes sense, before anyone builds it.GitHubMore",
+      "acme/shop #5 4 minutes agoChange 5An agent builds it.GitHubMore",
+      "acme/shop #7 6 minutes agoChange 7An agent reviews it.Reviewing · step 3 of 5GitHubMore",
+      "acme/shop #9 8 minutes agoChange 9An agent repairs it.Repairing · step 3 of 5GitHubMore"
     ],
     "github": [
       "acme/shop #1 nowChange 1Waits for a free agent.Review next · step 3 of 5GitHubMore",
-      "acme/shop #4 3 minutes agoChange 4Its pull request is open.GitHubMore",
-      "acme/shop #6 5 minutes agoChange 6Something is to be repaired. Waits for Shipping.Findings · step 3 of 5GitHubMore",
-      "acme/shop #8 7 minutes agoChange 8The review passed. Waits for Shipping.Ready · step 4 of 5GitHubMore",
-      "acme/shop #10 9 minutes agoChange 10It is being merged.Merging · step 4 of 5GitHubMore"
+      "acme/shop #6 5 minutes agoChange 6Its pull request is open.GitHubMore",
+      "acme/shop #8 7 minutes agoChange 8Something is to be repaired. Waits for Shipping.Findings · step 3 of 5GitHubMore",
+      "acme/shop #10 9 minutes agoChange 10The review passed. Waits for Shipping.Ready · step 4 of 5GitHubMore",
+      "acme/shop #12 11 minutes agoChange 12It is being merged.Merging · step 4 of 5GitHubMore"
     ],
     "done": []
   },
   "done": [
-    "acme/shop #11 10 minutes agoChange 11Merged.Merged · step 5 of 5GitHubMore",
-    "acme/shop #13 12 minutes agoChange 13A person said no.GitHubMore",
-    "acme/shop #14 13 minutes agoChange 14Closed, or no longer handed to the factory.GitHubMore"
+    "acme/shop #13 12 minutes agoChange 13Merged.Merged · step 5 of 5GitHubMore",
+    "acme/shop #15 14 minutes agoChange 15A person said no.GitHubMore",
+    "acme/shop #16 15 minutes agoChange 16Closed, or no longer handed to the factory.GitHubMore"
   ]
 }
 `;

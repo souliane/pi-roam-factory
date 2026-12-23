@@ -4,8 +4,10 @@
 import { withoutIds } from "../shared/without-ids.ts";
 import type { WorkItem } from "./contract.ts";
 import type { OnGitHub } from "./engine/read-work.ts";
+import { apart, STEP_OF, setsOf } from "./given-skills.ts";
+import { STEP_WORDS } from "./names.ts";
 import { titleForChats } from "./status-text.ts";
-import type { TakenStep } from "./step-history.ts";
+import type { GivenTo, TakenStep } from "./step-history.ts";
 import { STEPS_IN_ENGLISH, takenWords } from "./taken-words.ts";
 
 /** As much as is told: Pi cuts an agent's answer at 50 KB, and the end of it is the newest. */
@@ -13,9 +15,15 @@ const TEXT_MAX = 6000;
 const SAID_MAX = 2000;
 const NEWEST = 10;
 
+type About = {
+	readonly why: string;
+	readonly steps: readonly TakenStep[];
+	readonly given: readonly GivenTo[];
+};
+
 export function workText(
 	item: WorkItem | undefined,
-	{ why, steps }: { readonly why: string; readonly steps: readonly TakenStep[] },
+	{ why, steps, given }: About,
 	onGitHub: OnGitHub | string | null,
 ): string {
 	return [
@@ -25,6 +33,7 @@ export function workText(
 		...(item?.leftovers ? [withoutIds(item.leftovers)] : []),
 		...(item?.key ? [`Its key: \`${item.key}\`.`] : []),
 		...(steps.length > 0 ? [`**Its steps**\n${steps.map(stepText).join("\n")}`] : []),
+		...(given.length > 0 ? [`**Skills its agents had**\n${given.map(givenText).join("\n")}`] : []),
 		...(onGitHub === null ? [] : [typeof onGitHub === "string" ? onGitHub : githubText(onGitHub)]),
 	].join("\n\n");
 }
@@ -33,6 +42,14 @@ function stepText(taken: TakenStep): string {
 	const { step, why } = takenWords(taken, STEPS_IN_ENGLISH);
 	const said = taken.note === "" ? "" : ` ${withoutIds(taken.note)}`;
 	return `- ${new Date(taken.at).toISOString().slice(0, 16)} ${step}: ${why}${said}`;
+}
+
+function givenText({ task, at, skills }: GivenTo): string {
+	const { read, offered } = apart(skills);
+	const names = (some: typeof read) => some.map(({ name }) => name).join(", ") || "none";
+	const from = setsOf(skills).map(({ set, commit }) => `${set}@${commit.slice(0, 7)}`);
+	const step = STEPS_IN_ENGLISH.word(STEP_WORDS[STEP_OF[task]].name);
+	return `- ${new Date(at).toISOString().slice(0, 16)} ${step}: had to read ${names(read)}; could look up ${names(offered)} (${from.join(", ")})`;
 }
 
 function githubText({ comments, reviews, leftOut, ...about }: OnGitHub): string {

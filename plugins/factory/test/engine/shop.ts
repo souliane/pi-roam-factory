@@ -3,7 +3,7 @@
 import { join } from "node:path";
 import type { TestContext } from "node:test";
 import type { Program, Ran } from "../../engine/run.ts";
-import type { Action, CardAnswer, Item, Run, Start, Task, Ticket, TickInput, TickOutput } from "../../engine/shapes.ts";
+import type { Action, CardAnswer, Item, Loop, Run, Start, Ticket, TickInput, TickOutput } from "../../engine/shapes.ts";
 import { tick } from "../../engine/tick.ts";
 import { PlayedGitHub } from "./played-github.ts";
 
@@ -30,9 +30,11 @@ type Report = Readonly<Record<string, unknown>>;
 export class Shop extends PlayedGitHub {
 	settings: TickInput["settings"] = {
 		merge: "ask",
+		settingsIn: null,
 		label: "factory",
 		agents: 2,
 		tries: 2,
+		check: false,
 		picturesOnGitHub: true,
 		keepDays: 3,
 		privateWords: [],
@@ -50,7 +52,7 @@ export class Shop extends PlayedGitHub {
 	readonly #hasRealGit: boolean;
 	/** Whether the loops are switched on. */
 	loopIsOn = true;
-	loopsOn: readonly Task[] = ["code", "review", "ship"];
+	loopsOn: readonly Loop[] = ["code", "review", "ship"];
 
 	/** `realGit`: folders are made for real, from `openOrigin`. */
 	constructor(test: TestContext, { realGit = false } = {}) {
@@ -59,7 +61,7 @@ export class Shop extends PlayedGitHub {
 		test.after(() => this.remove());
 	}
 
-	async tick(loop: Task, given: Partial<Pick<TickInput, "runs" | "answers">> = {}): Promise<TickOutput> {
+	async tick(loop: Loop, given: Partial<Pick<TickInput, "runs" | "answers">> = {}): Promise<TickOutput> {
 		this.#now += 10 * 60 * 1000;
 		const { settings, items, tickets, loopIsOn, loopsOn } = this;
 		const now = new Date(this.#now).toISOString();
@@ -86,7 +88,7 @@ export class Shop extends PlayedGitHub {
 
 	/** The newest session of this work ends, and its loop is due. */
 	finish(
-		loop: Task,
+		loop: Loop,
 		work: number | string,
 		report: Report | null = null,
 		change: Partial<Run> = {},
@@ -97,7 +99,7 @@ export class Shop extends PlayedGitHub {
 		return this.tick(loop, { runs: [{ key, task, head, ended: "finished", report, ...change } as Run] });
 	}
 
-	answer(loop: Task, work: number | string, card: CardAnswer["card"], answer: string): Promise<TickOutput> {
+	answer(loop: Loop, work: number | string, card: CardAnswer["card"], answer: string): Promise<TickOutput> {
 		return this.tick(loop, { answers: [{ key: keyOf(work), card, answer }] });
 	}
 

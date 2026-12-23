@@ -34,14 +34,20 @@ const QuestionInput = obj({
 	seen: opt(SeenPages),
 });
 
-const Answer = obj({ choice: str({ min: 1, max: 200 }) });
+/** One of the choices; to a doubt about a wish also what the person says instead. */
+const Answer = obj({ choice: str({ min: 1, max: 2000 }) });
 
-/** A question the factory asks in the Inbox: one of `choices`. The first answer settles it. */
+/** Whether a question about `card` takes a person's own words, too. */
+export function takesWords(card: Card): boolean {
+	return card === "check";
+}
+
+/** A question the factory asks in the Inbox: one of `choices`, or own words where it takes them. The first answer settles it. */
 export const FactoryQuestion = factoryPlugin.request("question", {
-	version: 2,
+	version: 3,
 	input: QuestionInput,
 	answer: Answer,
-	// Version 1 had none of what the card shows of the change, and each of it may be left out.
+	// Version 1 had none of what the card shows of the change, and each of it may be left out; version 2 took no own words.
 	migrate: {
 		// biome-ignore lint/nursery/noUnsafeTypeAssertion: Pi Roam checks what comes out of here against the schema
 		input: (old) => old as Static<typeof QuestionInput>,
@@ -55,8 +61,9 @@ export const FactoryQuestion = factoryPlugin.request("question", {
 	title: messages.message("cardTitle"),
 	describe: ({ text }) => text,
 	waiting: "Waiting for an answer",
-	validateAnswer: ({ choices }, { choice }) => {
-		if (!choices.includes(choice)) throw notOffered();
+	validateAnswer: ({ card, choices }, { choice }) => {
+		const isOwn = takesWords(card) && choice.trim() !== "";
+		if (!isOwn && !choices.includes(choice)) throw notOffered();
 	},
 });
 

@@ -18,6 +18,7 @@ import { NewTicket, ticketFor } from "./new-ticket.tsx";
 import styles from "./pages.module.css";
 import { ScorePage } from "./score-page.tsx";
 import { PauseNotice, SetupNotices } from "./setup-notices.tsx";
+import { SkillNotice } from "./skill-sets.tsx";
 import { type Part, TABS } from "./view-route.ts";
 
 /** What the view reads. */
@@ -101,7 +102,7 @@ function Top({
 	readonly part: Part;
 	readonly settingsHref: string;
 }) {
-	const { settings, preset, pause, repositories, runs, figures } = data;
+	const { settings, preset, pause, repositories, runs, figures, board } = data;
 	const { switch: maySwitch, configure } = held.can;
 	return (
 		<Stack align="stretch" gap="small">
@@ -112,6 +113,7 @@ function Top({
 				settingsHref={configure === undefined ? undefined : settingsHref}
 			/>
 			{pause === null ? null : <PauseNotice pause={pause} />}
+			<SkillNotice board={board.rows} settingsHref={configure === undefined ? undefined : settingsHref} />
 			{configure === undefined ? null : <BeforeNotice may={configure} settingsHref={settingsHref} />}
 			{/* A factory of own loops alone needs no repository, so nothing is missing. */}
 			{repositories.length === 0 && hasLoops ? null : (

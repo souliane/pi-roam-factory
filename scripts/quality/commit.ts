@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { type ChangedFile, whatIsWeakened } from "../../plugins/factory/engine/weakened.ts";
 import { type Known, longer } from "./known.ts";
+import { besidesNewScripts } from "./new-scripts.ts";
 import { noPast, sharedPast } from "./past.ts";
 import { ROOT } from "./repository.ts";
 
@@ -73,15 +74,24 @@ function knownAt(commit: string): Known {
 	return JSON.parse(git("show", `${commit}:${list}`));
 }
 
+/** Reads files as they are in a commit; `""`: as they are staged. */
+function fileAt(commit: string): (name: string) => string {
+	return (name) => git("show", `${commit}:${name}`);
+}
+
 function faultsSince(where: string, until: string): readonly string[] {
 	const past = sharedPast(where, until);
 	if (past === null) {
 		console.log(noPast(where));
 		return [];
 	}
+	const files = besidesNewScripts(changedFiles(git(...DIFF, past, until)), {
+		before: fileAt(past),
+		after: fileAt(until),
+	});
 	return [
 		...longer(knownAt(where), knownAt(until)),
-		...withoutReason(changedFiles(git(...DIFF, past, until)), git("log", "--format=%B", `${where}..${until}`)),
+		...withoutReason(files, git("log", "--format=%B", `${where}..${until}`)),
 	];
 }
 
@@ -96,7 +106,8 @@ async function faultsOf(
 	const message = await readFile(where, "utf8");
 	const subject = subjectFault(message);
 	// What a merge brings in was judged on its own branch, and is again on the whole pull request.
-	const weaker = BY_GIT.test(message) ? [] : withoutReason(changedFiles(git(...DIFF, "--cached")), message);
+	const staged = BY_GIT.test(message) ? [] : changedFiles(git(...DIFF, "--cached"));
+	const weaker = withoutReason(besidesNewScripts(staged, { before: fileAt("HEAD"), after: fileAt("") }), message);
 	return [...(subject === null ? [] : [subject]), ...weaker];
 }
 

@@ -1,5 +1,6 @@
 // The questions' store as its two kinds of holder see it: a session's worker, its own session's open questions
-// (`SessionQuestions`); a person, what a card they may read says was answered in the chat (`ChatAnswer`).
+// (`SessionQuestions`); a person, what a card they may read says its agent closed it with
+// (`ChatAnswer`).
 
 import {
 	type Admission,
@@ -30,6 +31,10 @@ export function serveQuestions(host: FacetHost<PiRoamPrincipal>): void {
 					if (!(await store.settling({ session, settling }, ctx))) throw notOpenHere(settling.request);
 					return null;
 				},
+				takingBack: async (takingBack, ctx) => {
+					if (!(await store.takingBack({ session, takingBack }, ctx))) throw notOpenHere(takingBack.request);
+					return null;
+				},
 			};
 		},
 		{
@@ -48,6 +53,7 @@ export function serveQuestions(host: FacetHost<PiRoamPrincipal>): void {
 					const chat = rows[0]?.chat ?? null;
 					return chat === null ? null : { text: chat.text, at: chat.at };
 				}),
+				takenBack: self.derive([card.state, kept], ([, { rows }]) => rows[0]?.back?.why ?? ""),
 			};
 		},
 		{ admit: (_params, principal) => constant(principal.kind === "person" ? ADMITTED : NO_PERSON) },

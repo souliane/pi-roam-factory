@@ -17,8 +17,8 @@ const LONGEST = 60_000;
 export type ReadQuestion = (ctx: Ctx<PiRoamPrincipal>) => Promise<Question | undefined>;
 
 /**
- * Waits for the outcome of the question `read` gives and tells the agent that asked; answers whether its card was
- * closed by an answer given in the chat. A failure (the session archived meanwhile, its worker closing) is tried again
+ * Waits for the outcome of the question `read` gives and tells the agent that asked; answers whether an agent
+ * closed its card, whose words are kept then. A failure (the session archived meanwhile, its worker closing) is tried again
  * until it holds or the question is gone; only `ctx`'s abort ends it otherwise.
  */
 export async function followed(read: ReadQuestion, ctx: Ctx<PiRoamPrincipal>): Promise<boolean> {
@@ -39,12 +39,12 @@ async function settledAndTold(read: ReadQuestion, ctx: Ctx<PiRoamPrincipal>): Pr
 	const { outcome } = await ctx.get(RequestOutcomeOf, { request: asked.asked.request });
 	const settled = await until(outcome, (now) => now.kind !== "open", ctx);
 	if (settled.kind === "gone" || settled.kind === "open") return false;
-	// Read again: an answer given in the chat is recorded before its card closes.
+	// Read again: what an agent closes a card with is recorded before the card closes.
 	const question = await read(ctx);
 	if (question === undefined) return false;
 	const told = toldOf(question, settled);
 	if (told !== undefined) await tell(question, told, ctx);
-	return settled.kind === "closed" && question.chat !== null;
+	return settled.kind === "closed" && (question.chat !== null || question.back !== null);
 }
 
 /** Puts `told` in front of the agent that asked; of the main one once the asking conversation was put away. */

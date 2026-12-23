@@ -54,7 +54,8 @@ GitHub runs the same commands for every pull request.
 - **Lint:** every stable rule of Biome. The ones left out stand in `biome.jsonc` with the reason.
   Faults that are known and not repaired yet are counted in `scripts/quality/known.json`; the list may only get shorter.
 - **Boundaries:** `.dependency-cruiser.mjs`. The engine knows nothing of the plugin, what decides reaches nothing
-  outside, a page reaches nothing of the server, nothing goes in circles.
+  outside, a page reaches nothing of the server, nothing goes in circles. And `.dependency-cruiser.borders.mjs`: no
+  other plugin knows Factory, and one uses another by its `contract*.ts` alone.
 - **Tests:** 93 % of lines, branches and functions, and every changed line. None without an assertion. A few
   skip themselves where a browser, a speech server or Pi Roam's daemon is missing, as on GitHub; no other may. Each run
   ends with the files and reasons of what it skipped.

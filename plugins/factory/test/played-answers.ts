@@ -15,6 +15,8 @@ import type {
 	TickOutput,
 	Warn,
 } from "../engine/shapes.ts";
+import type { SetSkill, SkillSet } from "../engine/skill-set.ts";
+import type { GivenSkill, SkillWish } from "../engine/skills-for.ts";
 import { Trouble } from "../engine/trouble.ts";
 import type { Engine } from "../engine-call.ts";
 import type { Full } from "../room.ts";
@@ -132,6 +134,31 @@ export class PlayedAnswers implements Engine {
 	readonly newestCopy = async (_run: unknown, _root: string, but: readonly string[]): Promise<Copy | null> => {
 		if (this.copies instanceof Trouble) throw this.copies;
 		return [...this.copies.values()].findLast(({ from }) => !but.includes(from)) ?? null;
+	};
+
+	/** Every set of skills at its newest commit; a commit read once stays as it was. */
+	skillSet: { readonly commit: string; readonly skills: readonly SetSkill[] } | Trouble = { commit: "", skills: [] };
+	/** A commit that somebody else wrote. */
+	notItsOwn = "";
+	/** What a session gets, or why it can't; and what was asked for. */
+	given: readonly GivenSkill[] | Trouble = [];
+	readonly wished: SkillWish[] = [];
+
+	readonly newestSkillSet = async (): Promise<string> => {
+		if (this.skillSet instanceof Trouble) throw this.skillSet;
+		return this.skillSet.commit;
+	};
+
+	readonly readSkillSet = async (_run: unknown, root: string, _name: string, commit: string): Promise<SkillSet> => {
+		if (this.skillSet instanceof Trouble) throw this.skillSet;
+		if (commit === this.notItsOwn) throw new Trouble("It isn't on the default branch.");
+		return { commit, folder: `${root}/set`, skills: this.skillSet.skills };
+	};
+
+	readonly skillsFor = async (_run: unknown, wish: SkillWish): Promise<readonly GivenSkill[]> => {
+		this.wished.push(wish);
+		if (this.given instanceof Trouble) throw this.given;
+		return this.given;
 	};
 
 	/** The repository with the factory's code: its files at a commit, or what looking at it comes to. */

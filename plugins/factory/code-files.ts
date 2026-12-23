@@ -1,6 +1,7 @@
 // A factory's code as files: `factory.json`, and a Markdown file for each text that isn't the shipped one. Pure.
 
 import { type Code, FORMAT, type LoopName, VERSION } from "./code.ts";
+import { withoutSkills } from "./code-skills.ts";
 import { LOOPS } from "./contract.ts";
 
 /** A file with its path below the folder that holds the code. */
@@ -20,7 +21,7 @@ export type Extras = { readonly repositories: boolean; readonly privateWords: bo
 /** `code` with only those extras a person asked for. */
 export function shared(code: Code, extras: Extras): Code {
 	const { privateWords: _words, ...settings } = code.settings;
-	const { repositories: _names, ...others } = code;
+	const { repositories: _names, ...others } = withoutSkills(code);
 	return {
 		...(extras.repositories ? code : others),
 		settings: extras.privateWords ? code.settings : settings,
@@ -43,7 +44,7 @@ export function textKey(kind: "loop" | "own", name: string): string {
 
 /** `code` as its files, `factory.json` first; what `layout` knows keeps its name. */
 export function filesOf(
-	{ settings, steps, loops, ownLoops, repositories }: Code,
+	{ settings, steps, loops, ownLoops, repositories, skillSets, skillFits }: Code,
 	{ paths, indent }: Layout = NEW_LAYOUT,
 ): CodeFile[] {
 	const texts: CodeFile[] = [];
@@ -84,6 +85,8 @@ export function filesOf(
 		loops: Object.fromEntries(named),
 		ownLoops: own,
 		repositories,
+		skillSets,
+		skillFits,
 	};
 	return [{ path: FACTORY_FILE, text: `${JSON.stringify(file, null, indent)}\n` }, ...texts];
 }

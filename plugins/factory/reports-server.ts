@@ -16,7 +16,7 @@ import { byOutsider, isVisibleIn, shownIn, weakenedIn } from "./brief.ts";
 import type { Kept } from "./engine-run.ts";
 import { messages } from "./messages.ts";
 import { FactoryStore } from "./own.server.ts";
-import { CodeKind, ReviewKind, type ReviewReport, ShipKind } from "./reports.ts";
+import { CheckKind, CodeKind, ReviewKind, type ReviewReport, ShipKind } from "./reports.ts";
 import { StrangerReviewKind } from "./stranger-review.ts";
 import { incomplete, missingIn, ranOutsiders } from "./verdict.ts";
 
@@ -37,6 +37,19 @@ export function serveReports(host: FacetHost<PiRoamPrincipal>): void {
 			return {
 				look: (look, ctx) => store.look({ session: sessionOf(workspace), look }, ctx),
 				handIn: (report, ctx) => reviewIn(store, sessionOf(workspace), report, ctx),
+			};
+		},
+	});
+	thingServer(host, CheckKind, {
+		implement: ({ workspace, self }) => {
+			const store = self.get(FactoryStore, {});
+			return {
+				names: () => namesIn(self, store, sessionOf(workspace)),
+				handIn: (found, ctx) => {
+					if (found.verdict === "differently" && !found.instead)
+						throw incomplete("`instead` has to name the other way.");
+					return handedIn<"check">(store, sessionOf(workspace), found, ctx);
+				},
 			};
 		},
 	});

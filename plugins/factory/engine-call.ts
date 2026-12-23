@@ -19,6 +19,8 @@ import { repositories } from "./engine/repositories.ts";
 import type { RunProgram } from "./engine/run.ts";
 import { newestCopy, writeCopy } from "./engine/settings-copy.ts";
 import type { Settings } from "./engine/shapes.ts";
+import { newestSkillSet, readSkillSet } from "./engine/skill-set.ts";
+import { skillsFor } from "./engine/skills-for.ts";
 import { tick } from "./engine/tick.ts";
 import type { Trouble } from "./engine/trouble.ts";
 import type { EngineFailure } from "./engine-kept.ts";
@@ -43,6 +45,10 @@ export type Engine = {
 	/** The copy of its settings a factory keeps beside its clones. */
 	readonly writeCopy: typeof writeCopy;
 	readonly newestCopy: typeof newestCopy;
+	/** Sets of skills, and what a session gets of them. */
+	readonly newestSkillSet: typeof newestSkillSet;
+	readonly readSkillSet: typeof readSkillSet;
+	readonly skillsFor: typeof skillsFor;
 	/** Gets a session's folder ready. */
 	readonly setUp: typeof setUp;
 };
@@ -58,6 +64,9 @@ export const ENGINE: Engine = {
 	proposeCode,
 	writeCopy,
 	newestCopy,
+	newestSkillSet,
+	readSkillSet,
+	skillsFor,
 	setUp,
 };
 
@@ -128,13 +137,24 @@ async function untilThere(things: Reference<typeof Things>, workspace: Workspace
 	}
 }
 
-/** The settings the engine decides by. */
+/** The settings the engine decides by. `settingsIn`: the repository they are kept in, if any. */
 export function engineSettings(
 	row: FactoryLine,
 	{ picturesOnGitHub }: Pick<RepositoryLine, "picturesOnGitHub">,
+	settingsIn: string | null,
 ): Settings {
-	const { merge, label, agents, tries, keepDays, privateWords } = row;
-	return { merge, label, agents, tries, keepDays, privateWords, picturesOnGitHub: picturesOnGitHub ?? null };
+	const { merge, check, label, agents, tries, keepDays, privateWords } = row;
+	return {
+		merge,
+		check,
+		label,
+		agents,
+		tries,
+		keepDays,
+		privateWords,
+		picturesOnGitHub: picturesOnGitHub ?? null,
+		settingsIn,
+	};
 }
 
 /** The clone of `repository`: its own folder, else the one of its name below the settings' folder. */

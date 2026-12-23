@@ -95,6 +95,22 @@ async function asked(view: RequestView, answers: unknown[] = [], sessions = [SES
 }
 
 describe("a question", () => {
+	it("about a wish takes the person's own words, too; any other one doesn't", async () => {
+		const answers: unknown[] = [];
+		const input = { ...(question().input as object), card: "check", choices: ["Do it as written"] } as never;
+		const { page } = await asked(question({ input }), answers);
+		const send = await page.screen.findByRole("button", { name: "Build it like this" });
+		assert.equal((send as HTMLButtonElement).disabled, true);
+		await page.user.type(page.screen.getByRole("textbox"), " Only for vouchers over 50 euros. ");
+		await page.user.click(send);
+		await waitFor(() => assert.deepEqual(answers, [{ choice: "Only for vouchers over 50 euros." }]));
+		await page.close(context);
+
+		on = undefined;
+		const other = await asked(question());
+		assert.ok(other.page.screen.queryByRole("textbox") === null);
+	});
+
 	it("opens from its line with its link, and sends the choice pressed", async () => {
 		const answers: unknown[] = [];
 		const { page } = await asked(question(), answers);

@@ -95,8 +95,3 @@ export const CodeQuestion = factoryPlugin.request("code-question", {
 		about === "repository" ? `${changes.length} new in ${repository}` : `${changes.length} new with this version`,
 	waiting: "Waiting for an answer",
 });
-
-/** How pull requests are merged in `repository`: one that steers the agents never merges by itself. */
-export function mergeRuleIn(repository: string, merge: "ask" | "by-itself", code: string | null): "ask" | "by-itself" {
-	return code?.toLowerCase() === repository.toLowerCase() ? "ask" : merge;
-}

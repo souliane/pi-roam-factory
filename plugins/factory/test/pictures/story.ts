@@ -107,15 +107,20 @@ const OTHERS = [
 
 /** The steps of the line whose review found something, by the engine's own rows. */
 const HISTORY: readonly TakenStep[] = [
-	went(work, "found", "building", "factory", 46),
-	went(pull, "found", "reviewing", "factory", 17),
-	went(pull, "reviewing", "findings", "agent", 9),
-	went(pull, "findings", "fixing", "factory", 3),
+	went(work, { from: "found", to: "building" }, "factory", 46),
+	went(pull, { from: "found", to: "reviewing" }, "factory", 17),
+	went(pull, { from: "reviewing", to: "findings", only: "the review found something" }, "agent", 9),
+	went(pull, { from: "findings", to: "fixing" }, "factory", 3),
 ];
 
-function went(table: typeof pull, from: WorkState, to: WorkState, by: TakenStep["by"], minutes: number): TakenStep {
-	const row = table.find((each) => each.from.includes(from) && each.to === to);
-	if (row === undefined) throw new Error(`the engine has no way from ${from} to ${to}`);
+type Way = { readonly from: WorkState; readonly to: WorkState; readonly only?: string };
+
+/** The step by the first row that goes this way; `only`: which of them, where more than one does. */
+function went(table: typeof pull, { from, to, only }: Way, by: TakenStep["by"], minutes: number): TakenStep {
+	const row = table.find(
+		(each) => each.from.includes(from) && each.to === to && (only === undefined || each.only === only),
+	);
+	if (row === undefined) throw new Error(`the engine has no such way from ${from} to ${to}`);
 	return { at: ago(minutes), order: 0, from, to, when: row.when, only: row.only, by, note: "", session: null };
 }
 
@@ -150,6 +155,8 @@ export function told(scene: Scene, request: Parameters<typeof shop>[0], place: P
 			code: null,
 			copy: { writtenAt: null, failure: null },
 			before: null,
+			skillSets: [],
+			skillFits: [],
 		} satisfies EveryValue,
 		history: HISTORY,
 	};

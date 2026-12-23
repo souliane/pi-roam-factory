@@ -2,7 +2,7 @@
 // (`QuestionLine`); what follows, such as a stranger's words, stands below it as plain text with its line breaks and
 // scrolls when it is long. Then what the change looks like, the links, and a button per choice.
 
-import { Button, Link, Notice, Stack, Text } from "@earendil-works/elanor-react";
+import { Button, Field, Link, Notice, Stack, Text, TextArea } from "@earendil-works/elanor-react";
 import type { Static } from "@earendil-works/pi-roam/v1";
 import { type RequestFormProps, useLinks, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useState } from "react";
@@ -12,7 +12,7 @@ import { messages } from "./messages.ts";
 import { useOpenSession } from "./open-session.ts";
 import styles from "./pages.module.css";
 import { Pictures } from "./pictures.tsx";
-import type { FactoryQuestion } from "./question.ts";
+import { type FactoryQuestion, takesWords } from "./question.ts";
 import { webAddress } from "./web-address.ts";
 
 type Props = RequestFormProps<Static<typeof FactoryQuestion.input>, Static<typeof FactoryQuestion.answer>>;
@@ -54,6 +54,7 @@ export function QuestionCard({ workspace, input, compact, status, mine, failed, 
 				</Notice.Root>
 			) : null}
 			<AnswerButtons canAnswer={canAnswer} choices={input.choices} {...answering} />
+			{canAnswer && takesWords(input.card) ? <OwnWords {...answering} /> : null}
 		</Stack>
 	);
 }
@@ -109,5 +110,32 @@ function AnswerButtons({
 				</Button>
 			))}
 		</Stack>
+	);
+}
+
+/** Builds it as the person says. Not for a no, which is one of the choices: these words go to the agent as they are. */
+function OwnWords({ pending, answer }: Pick<Props, "pending" | "answer">) {
+	const { t } = useMessages(messages);
+	const [words, setWords] = useState("");
+	const said = words.trim();
+	return (
+		<form
+			onSubmit={(event) => {
+				event.preventDefault();
+				if (said !== "") void answer({ choice: said });
+			}}
+		>
+			<Stack align="stretch" gap="small">
+				<Field.Root>
+					<Field.Label>{t("answerOwn")}</Field.Label>
+					<TextArea maxLength={2000} onValueChange={(text: string) => setWords(text)} rows={2} value={words} />
+				</Field.Root>
+				<Stack align="start">
+					<Button disabled={said === "" || pending} hierarchy="secondary" type="submit">
+						{t("answerSend")}
+					</Button>
+				</Stack>
+			</Stack>
+		</form>
 	);
 }

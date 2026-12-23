@@ -5,6 +5,7 @@ import type { Context } from "@earendil-works/pi-roam/v1";
 import type { LoopHands, LoopsHere, Loop as OwnLoop, LoopId as OwnLoopId, When } from "../loops/contract.ts";
 import type { MayConfigure } from "./access.ts";
 import type { CodeStepName, LoopName, OwnLoopCode, SettingsCode, StepCode } from "./code.ts";
+import type { OfSkills } from "./code-skills.ts";
 
 /** A setting a factory's code has. */
 export type SettingName = keyof SettingsCode;
@@ -45,6 +46,7 @@ export type Change =
 	| OfLoop
 	| OfStep
 	| OfOwnLoop
+	| OfSkills
 	| { readonly kind: "new-own"; readonly made: OwnLoopCode }
 	| { readonly kind: "gone-own"; readonly name: string }
 	| { readonly kind: "new-repository" | "gone-repository"; readonly repository: string };
@@ -67,11 +69,28 @@ export function keyOf(change: Change): string {
 		case "new-repository":
 		case "gone-repository":
 			return `repositories.${change.repository.toLowerCase()}`;
+		case "skill-set":
+			return `skillSets.${change.repository.toLowerCase()}`;
+		case "skill-order":
+			return "skillOrder";
+		case "skill-fits":
+			return `skillFits.${change.skill}`;
 	}
 }
 
 /** What makes changes: a factory held by a person who may configure it. */
-const ACTS = ["changeSettings", "changeStep", "switchLoop", "changeLoop", "addRepository", "removeRepository"] as const;
+const ACTS = [
+	"changeSettings",
+	"changeStep",
+	"switchLoop",
+	"changeLoop",
+	"addRepository",
+	"removeRepository",
+	"addSkillSet",
+	"removeSkillSet",
+	"orderSkillSets",
+	"changeSkillFits",
+] as const;
 
 /** What makes changes (see `ACTS`). */
 export type Acts = {
@@ -104,6 +123,11 @@ export async function make(change: Change, { may, own }: Place, ctx: Context): P
 		case "own":
 			await changeOwnLoop(change, idOf(change.name, own.loops), handsOn(own), ctx);
 			return;
+		case "skill-set":
+		case "skill-order":
+		case "skill-fits":
+			await changeSkills(change, may, ctx);
+			return;
 		default:
 			await changeList(change, { may, own }, ctx);
 	}
@@ -111,7 +135,7 @@ export async function make(change: Change, { may, own }: Place, ctx: Context): P
 
 /** Adds to a factory's own loops or its repositories, or takes away from them. */
 async function changeList(
-	change: Exclude<Change, OfSetting | OfLoop | OfStep | OfOwnLoop>,
+	change: Exclude<Change, OfSetting | OfLoop | OfStep | OfOwnLoop | OfSkills>,
 	{ may, own }: Place,
 	ctx: Context,
 ): Promise<void> {
@@ -123,6 +147,14 @@ async function changeList(
 		const { kind, repository } = change;
 		await (kind === "new-repository" ? may.addRepository : may.removeRepository)({ repository }, ctx);
 	}
+}
+
+async function changeSkills(change: OfSkills, may: Acts, ctx: Context): Promise<void> {
+	if (change.kind === "skill-fits")
+		await may.changeSkillFits({ skill: change.skill, fits: change.to === null ? null : [...change.to] }, ctx);
+	else if (change.kind === "skill-order") await may.orderSkillSets({ repositories: [...change.to] }, ctx);
+	else if (change.to === null) await may.removeSkillSet({ repository: change.repository }, ctx);
+	else await may.addSkillSet({ repository: change.repository, commit: change.to }, ctx);
 }
 
 async function changeLoop({ loop, field, to }: OfLoop, may: Acts, ctx: Context): Promise<void> {

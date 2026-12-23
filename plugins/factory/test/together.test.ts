@@ -14,7 +14,7 @@ import { lookAt } from "../look-at-change.ts";
 import type { Look } from "../stranger-review.ts";
 import { git, openOrigin, pushBranch } from "./engine/played-git.ts";
 import { by, OUTSIDER, PlayedGitHub } from "./engine/played-github.ts";
-import { resultsOf, type Step, World } from "./kit.ts";
+import { resultsOf, type Step, textOf, World } from "./kit.ts";
 
 const BRANCH = "factory/7-add-a-gift-card";
 
@@ -41,6 +41,9 @@ beforeEach(async () => {
 		proposeCode: ENGINE.proposeCode,
 		writeCopy: async () => {},
 		newestCopy: async () => null,
+		newestSkillSet: ENGINE.newestSkillSet,
+		readSkillSet: ENGINE.readSkillSet,
+		skillsFor: ENGINE.skillsFor,
 		setUp: async (_run, folder, goesTo) => (setsUp ? ENGINE.setUp(github.run, folder, goesTo) : { kind: "none" }),
 	});
 });
@@ -113,6 +116,46 @@ it("takes a labelled issue to a merged pull request, with a yes before the merge
 	await world.board(made, "the merge", (rows) => rows.some((row) => row.number === number && row.state === "merged"));
 	assert.equal(pull.ended, "merged");
 	assert.ok(readFileSync(join(github.clone, "README.md"), "utf8").length > 0, "the clone stays");
+});
+
+it("looks at an issue first where that is on, asks what it doubts, and builds what the person says", async () => {
+	github.addIssue();
+	const found = {
+		verdict: "differently",
+		why: "README.md sells vouchers already.",
+		instead: "Extend the vouchers.",
+		context: [{ from: "README.md", what: "The vouchers stand there." }],
+		could_not_read: [],
+	};
+	const push: Step = { tool: "bash", input: { command: "git push origin HEAD:refs/heads/mine 2>&1; pwd" } };
+	const made = await world.factory([push, { tool: "souliane__factory__check__report", input: found }, "Checked."]);
+	factory = made;
+	await world.with(made, (held, ctx) => held.changeSettings!({ check: true }, ctx));
+	await world.only(made, "code");
+
+	const [card] = await world.cards(1);
+	const { text, choices } = card!.input as { text: string; choices: string[] };
+	assert.match(
+		text,
+		/^Shall an agent build #7 .*\n\nREADME\.md sells vouchers already\.\n\nProposed: Extend the vouchers\./s,
+	);
+	assert.deepEqual(choices, ["Do it as proposed", "Do it as written", "Leave it"]);
+	const [line] = await world.board(made, "its doubts", ([row]) => row?.state === "asked-to-build");
+	const checked = line!.building!;
+	const [pushed] = resultsOf(await world.transcript(checked, "its report", (now) => resultsOf(now).length >= 2));
+	assert.match(pushed!, /this session only reads and pushes nothing[\s\S]*\/check-factory-7-/);
+	assert.equal(git(github.origin, "branch", "--list", "mine"), "");
+
+	await world.settle(card!.request, "Extend them, but for 20 euros at most.");
+	const [built] = await world.board(
+		made,
+		"the building",
+		([row]) => row?.state === "building" && row.building !== null && row.building !== checked,
+	);
+	const told = (await world.transcript(built!.building!, "its task", (now) => now.length > 0)).map(textOf).join("\n");
+	assert.match(told, /# Build what is asked/);
+	assert.match(told, /"decision": "Extend them, but for 20 euros at most\."/);
+	assert.match(told, /The vouchers stand there\./);
 });
 
 const LOOK = { tool: "souliane__factory__stranger_review__look", input: {} } as const;

@@ -27,11 +27,22 @@ import { LoopTimes } from "./loop-settings.tsx";
 import { MergeRule } from "./merge-rule.tsx";
 import { messages } from "./messages.ts";
 import { Repositories } from "./repositories.tsx";
+import { SkillSets } from "./skill-sets.tsx";
 import { StartAppLine } from "./start-app.tsx";
 import { StepList } from "./step-settings.tsx";
 
 /** What the settings read. */
-export const SETTINGS_READ = ["settings", "loops", "repositories", "catalog", "steps", "code", "copy"] as const;
+export const SETTINGS_READ = [
+	"settings",
+	"loops",
+	"repositories",
+	"catalog",
+	"steps",
+	"code",
+	"copy",
+	"skillSets",
+	"skillFits",
+] as const;
 
 /** While they load. */
 const NO_LOOPS: LoopsHere = { loops: [] };
@@ -44,7 +55,7 @@ export function FactorySettings({
 }: ThingSettingsProps<typeof FactoryKind, typeof SETTINGS_READ>) {
 	const { t } = useMessages(messages);
 	const links = useLinks();
-	const { settings, loops, repositories, catalog, steps } = held.data;
+	const { settings, loops, repositories, catalog, steps, skillSets } = held.data;
 	const loaded = useLoopsAt(workspace);
 	const own = loaded ?? NO_LOOPS;
 	const now = { ...held.data, ownLoops: own.loops };
@@ -59,7 +70,16 @@ export function FactorySettings({
 			<PlaceRow location={settings.location} may={may} workspace={workspace} />
 			<ModelRow may={may} model={settings.model} workspace={workspace} />
 			<Repositories catalog={catalog} located={settings.location !== null} may={may} repositories={repositories} />
-			<StepList loops={loops} may={may} steps={steps} note={note} workspace={workspace} />
+			<StepList
+				checks={settings.check}
+				loops={loops}
+				may={may}
+				note={note}
+				sets={skillSets}
+				steps={steps}
+				workspace={workspace}
+			/>
+			<SkillSets may={may} sets={skillSets} />
 			<LoopTimes loops={loops} may={may} shipped={note} />
 			<MergeRule may={may} repositories={repositories} rule={settings.merge} shipped={note("settings.merge", "")} />
 			<GeneralRows may={may} settings={settings} shipped={note} workspace={workspace} />

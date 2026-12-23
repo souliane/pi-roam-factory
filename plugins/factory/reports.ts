@@ -128,6 +128,35 @@ export const CodeKind = factoryPlugin.thing("code", {
 	},
 });
 
+/** What a check before building found: whether the wish still makes sense, and what its builder should know. */
+export const CheckReport = obj({
+	verdict: oneOf("go", "done", "differently", "wait", "unclear"),
+	/** One or two sentences a person can decide by. */
+	why: str({ min: 1, max: 1500 }),
+	/** The other way, or what comes first. */
+	instead: opt(union([str({ max: 1000 }), nul()])),
+	context: arr(
+		obj({
+			from: str({ min: 1, max: 300 }),
+			what: str({ min: 1, max: 1000 }),
+			url: opt(union([str({ max: 2000 }), nul()])),
+		}),
+		{ max: 10 },
+	),
+	could_not_read: arr(str({ min: 1, max: 500 }), { max: 20 }),
+});
+
+/** In a session that looks at a wish before anyone builds it: hands in what it found. */
+export const CheckKind = factoryPlugin.thing("check", {
+	version: 1,
+	input: obj({}),
+	state: NAMES,
+	methods: { handIn: method(CheckReport) },
+	ticks: {
+		report: { label: messages.message("tickReport"), for: "agents", gives: ["handIn", "names"], atLeast: editor },
+	},
+});
+
 const AnswerList = arr(obj({ thread: union([str({ max: 300 }), nul()]), text: str({ min: 1, max: 8000 }) }), {
 	max: 200,
 });

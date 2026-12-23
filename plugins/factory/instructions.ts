@@ -13,9 +13,9 @@ export async function instructionsModule(): Promise<string> {
 	return [
 		"// Generated from instructions/*.md by instructions.ts (`npm run instructions`). Don't edit.",
 		"",
-		"/** The shipped instruction of each loop. */",
+		"/** The shipped instruction of each loop, and of the check before building. */",
 		"export const INSTRUCTIONS: Readonly<Record<string, string>> = {",
-		...(await textEntries(`${HERE}instructions/`, LOOPS)),
+		...(await textEntries(`${HERE}instructions/`, ["check", ...LOOPS])),
 		"};",
 		"",
 		"/** The instruction for the review of a change by somebody without write access; nobody edits it. */",

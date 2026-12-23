@@ -22,16 +22,19 @@ export function originsOf(here: Code, there: Code | null): (key: string) => Orig
 /** What was changed here in a part the repository says nothing about: it is neither asked about nor proposed. */
 export function unsaid(here: Code, there: Code): Change[] {
 	const said = keysOf(there);
-	return backToShipped(here).filter((change) => !said.has(keyOf(change)));
+	// A list says all there is: what isn't on it was taken off here, and that is proposed.
+	const isListed = (change: Change) => change.kind === "skill-fits" && there.skillFits !== undefined;
+	return backToShipped(here).filter((change) => !(said.has(keyOf(change)) || isListed(change)));
 }
 
 /** The keys of the settings, steps and loops that `code` says something about. */
-function keysOf({ settings, steps = {}, loops }: Code): Set<string> {
+function keysOf({ settings, steps = {}, loops, skillFits = [] }: Code): Set<string> {
 	const under = (path: string, values: object) =>
 		Object.entries(values).flatMap(([name, value]) => (value === undefined ? [] : [`${path}.${name}`]));
 	return new Set([
 		...under("settings", settings),
 		...Object.entries(steps).flatMap(([step, values]) => under(`steps.${step}`, values)),
 		...Object.entries(loops).flatMap(([loop, values]) => under(`loops.${loop}`, values)),
+		...skillFits.map(({ skill }) => `skillFits.${skill}`),
 	]);
 }

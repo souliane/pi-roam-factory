@@ -1,10 +1,11 @@
 // Decides what happens next. No GitHub, no clock, no disk: the same input always gives the same decision.
 
-import { cardFor, saysYes } from "./cards.ts";
+import { cardFor, readAnswer } from "./cards.ts";
 import { type Case, issueOf, MOST_OUTSIDER_CARDS, pullOf, pullTextOf, verdictOf } from "./case.ts";
 import { closing } from "./description.ts";
 import { factsFor, isAllowed, titleForAgents, type Wish } from "./facts.ts";
-import { CARDS, type Event, nextRow, type Row, stepOf, TASKS } from "./flow.ts";
+import { CARDS, type Event, isAnAnswer, nextRow, type Row, stepOf, TASKS } from "./flow.ts";
+import { decisionAbout, decisionBy, groundworkAfter, privatePassages } from "./groundwork.ts";
 import { asIssue, branchFor, keyOf, kindOf } from "./identity.ts";
 import { type Private, tellsAWeakness, whatIsPrivateIn } from "./privacy.ts";
 import { isHeldByMain } from "./red-main.ts";
@@ -13,6 +14,7 @@ import {
 	DONE,
 	type Finding,
 	type Item,
+	type Loop,
 	type PullToOpen,
 	privateFindings,
 	type ReviewToPost,
@@ -32,19 +34,19 @@ import { nameOf, noteOf, whyStuck } from "./words.ts";
 const KEEP_DONE = 30 * DAY;
 
 /** What each loop works on. */
-export const KINDS: Readonly<Record<Task, readonly Item["kind"][]>> = {
+export const KINDS: Readonly<Record<Loop, readonly Item["kind"][]>> = {
 	code: ["issue", "ticket", "main"],
 	review: ["pull"],
 	ship: ["pull"],
 };
 
-const DUE: Readonly<Record<Task, Event>> = {
+const DUE: Readonly<Record<Loop, Event>> = {
 	code: "Coding is due",
 	review: "Reviewing is due",
 	ship: "Shipping is due",
 };
 
-const VERBS: Readonly<Record<Task, string>> = { code: "Build", review: "Review", ship: "Repair" };
+const VERBS: Readonly<Record<Task, string>> = { check: "Check", code: "Build", review: "Review", ship: "Repair" };
 
 /** What the sessions handed in and nobody posted, by item: why it stops the work, or what it leaves to a person. */
 export type Unposted = {
@@ -94,10 +96,10 @@ export class Decision {
 		this.#forgetWhatIsLongDone();
 	}
 
-	/** `refusal`: what GitHub or git said. */
-	step(event: Event, about: Case, refusal = ""): Case {
+	/** `said`: the reason GitHub or git gave, or a person's own words. */
+	step(event: Event, about: Case, said = ""): Case {
 		let now = about;
-		for (let row = nextRow(event, now); row; row = nextRow(event, now)) now = this.#take(row, event, now, refusal);
+		for (let row = nextRow(event, now); row; row = nextRow(event, now)) now = this.#take(row, event, now, said);
 		this.items.set(now.item.key, now.item);
 		return now;
 	}
@@ -109,6 +111,7 @@ export class Decision {
 			thing,
 			settings: this.#given.settings,
 			loopsOn: this.#given.loopsOn,
+			isWantedAsItIs: this.#isWantedAsItIs(known),
 			isHeldByMain: thing !== null && isPull(thing) && isHeldByMain(thing, this.#given.items, this.#seen.repository),
 			run: this.#runOf(known),
 			ownPull: this.#ownPullOf(known),
@@ -120,7 +123,7 @@ export class Decision {
 	#goOn(item: Item, thing: Issue | Pull): void {
 		let about = this.#takeWhatEnded(this.step("seen open", this.caseOf(item, thing)));
 		const answer = this.#answerFor(about.item);
-		if (answer !== null) about = this.step(answer ? "a person says yes" : "a person says no", about);
+		if (answer !== null) about = this.step(answer.event, about, answer.words);
 		if (this.#given.loopIsOn && this.#mayGoFurther(about)) about = this.step(DUE[this.#given.loop], about);
 
 		const keepsItsNote = about.item.state === "stuck" || DONE.includes(about.item.state);
@@ -147,9 +150,9 @@ export class Decision {
 		return !waitsForItsReview && !waitsForAMerge;
 	}
 
-	#take(row: Row, event: Event, before: Case, refusal: string): Case {
-		const moved = { ...before, item: this.#moved(row, event, before) };
-		const note = row.to === "stuck" ? whyStuck(before, refusal) : noteOf(moved);
+	#take(row: Row, event: Event, before: Case, said: string): Case {
+		const moved = { ...before, item: this.#moved(row, event, before, said) };
+		const note = row.to === "stuck" ? whyStuck(before, said) : noteOf(moved);
 		const after = { ...moved, item: { ...moved.item, note } };
 		const { key, state } = before.item;
 
@@ -157,14 +160,14 @@ export class Decision {
 			this.log.push(`${nameOf(after.item)}: ${note}`);
 			this.steps.push(stepOf(row, before.item, note));
 		}
-		if (CARDS[state] && !event.startsWith("a person says")) this.#act({ type: "withdraw", key });
+		if (CARDS[state] && !isAnAnswer(event)) this.#act({ type: "withdraw", key });
 		if (TASKS[state] && (event === "merged on GitHub" || event === "closed or taken back"))
 			this.#act({ type: "stop", key });
 		this.#doWhatItSays(row, before, after);
 		return { ...after, ...this.#roomFor(after.item) };
 	}
 
-	#moved({ to, and = [] }: Row, event: Event, about: Case): Item {
+	#moved({ to, and = [] }: Row, event: Event, about: Case, said: string): Item {
 		const { item, thing } = about;
 		const fromZero = and.includes("count from zero");
 		const aRound = and.includes("count a round");
@@ -176,6 +179,7 @@ export class Decision {
 			tries: fromZero || aRound ? 0 : item.tries + (and.includes("count a try") ? 1 : 0),
 			rounds: fromZero ? 0 : item.rounds + (aRound ? 1 : 0),
 			shown: shownAfter(to, event, item, thing),
+			...groundworkAfter(to, about, decisionBy(event, said)),
 			...toldAfter(to, about, this.#unposted.forPerson.get(item.key)),
 			since: this.#given.now,
 			repairedHead: repairedHeadAfter(to, fromZero, item),
@@ -217,7 +221,7 @@ export class Decision {
 			task,
 			title: `${VERBS[task]} ${nameOf(item)}${item.number === null ? "" : ` ${item.title}`}`,
 			facts: factsFor(task, about, this.#seen.repository.defaultBranch, this.#wishBehind(about)),
-			branch: task === "review" ? null : item.branch,
+			branch: task === "review" || task === "check" ? null : item.branch,
 			head: item.head,
 			folder: "",
 			env: {},
@@ -230,6 +234,8 @@ export class Decision {
 		const closes = thing !== null && isPull(thing) ? thing.closes : [];
 		return {
 			ticket: ticket ?? null,
+			decision: thing?.trusted === true ? this.#decisionBehind(item, closes) : null,
+			open: this.#openBeside(item, thing),
 			issues: closes.map((number) => {
 				const issue = issues.find((each) => each.number === number) ?? null;
 				const known = this.items.get(`${repository.name}#${number}`);
@@ -238,6 +244,40 @@ export class Decision {
 				return { number, issue, allowed: issue !== null && isAllowed(issue, allowed) };
 			}),
 		};
+	}
+
+	/** The issue or ticket that a pull request solves may have been decided otherwise than it is written. */
+	#decisionBehind({ kind, branch }: Item, closes: readonly number[]): string | null {
+		if (kind !== "pull") return null;
+		const isBehind = (item: Item) =>
+			item.kind !== "pull" &&
+			((branch !== null && item.branch === branch) || (item.number !== null && closes.includes(item.number)));
+		const item = [...this.items.values()].find(isBehind);
+		if (item === undefined) return null;
+		const { issues, repository } = this.#seen;
+		const isIts = (thing: Issue) => keyOf(thing, repository.name) === item.key;
+		return decisionAbout({ item, thing: [...issues, ...this.#ticketsAsIssues()].find(isIts) ?? null });
+	}
+
+	#ticketsAsIssues(): readonly Issue[] {
+		return this.#given.tickets.map((ticket) => asIssue(ticket, this.#seen.repository.name));
+	}
+
+	/**
+	 * What people who may write here have open besides: a check looks whether it belongs together. Tickets are private, so a
+	 * session that reads a stranger's words hears of none.
+	 */
+	#openBeside({ key }: Item, wish: Case["thing"]): Wish["open"] {
+		const { issues, pulls, repository } = this.#seen;
+		const tickets = wish?.trusted === true ? this.#ticketsAsIssues() : [];
+		return [...issues, ...tickets, ...pulls]
+			.filter((thing) => thing.trusted && keyOf(thing, repository.name) !== key)
+			.map((thing) => ({ number: thing.number, title: titleForAgents(thing), url: thing.url }));
+	}
+
+	#isWantedAsItIs({ key }: Item): boolean {
+		const { name } = this.#seen.repository;
+		return this.#given.tickets.some((ticket) => ticket.asItIs === true && asIssue(ticket, name).key === key);
 	}
 
 	/** In this repository alone, so that no long queue is begun: over all of them the plugin counts (`schedule.ts`). */
@@ -256,10 +296,10 @@ export class Decision {
 		return this.#given.runs.find(isIts) ?? null;
 	}
 
-	/** Whether the person said yes; `null`: nobody answered the card that is open. */
-	#answerFor({ key, state }: Item): boolean | null {
+	/** `null`: nobody answered the card that is open. */
+	#answerFor({ key, state }: Item): ReturnType<typeof readAnswer> | null {
 		const answer = this.#given.answers.find((each) => each.key === key && each.card === CARDS[state]);
-		return answer ? saysYes(answer.card, answer.answer) : null;
+		return answer ? readAnswer(answer.card, answer.answer) : null;
 	}
 
 	#ownPullOf(item: Item): Case["ownPull"] {
@@ -329,8 +369,8 @@ function pullToOpen(about: Case, { title, text }: { readonly title: string; read
 }
 
 /** What may not be posted in this repository. */
-export function privateFor({ settings, tickets }: TickInput, { isPublic }: Repository): Private {
-	return { words: isPublic ? settings.privateWords : [], tickets };
+export function privateFor({ settings, tickets, items }: TickInput, { isPublic }: Repository): Private {
+	return { words: isPublic ? settings.privateWords : [], tickets, passages: privatePassages(items) };
 }
 
 function newItem(key: string, thing: Issue | Pull, now: string): Item {
@@ -349,6 +389,8 @@ function newItem(key: string, thing: Issue | Pull, now: string): Item {
 		shown: null,
 		since: now,
 		note: "",
+		checked: null,
+		groundwork: null,
 		weakened: [],
 		secret: null,
 		told: null,

@@ -80,6 +80,22 @@ describe("the sessions that find a place", () => {
 		assert.deepEqual(chosen(three, 2, limits, on), []);
 	});
 
+	it("are a check before building while Coding is on, after the builders", () => {
+		const both = [waiting({ run: "a", task: "check" }), waiting({ run: "b", task: "code" })];
+		const FREE = { full: new Map(), held: new Map(), now: NOW };
+		const factories = [{ factory: both[0]!.factory, agents: 1, pausedUntil: NO_TIME }];
+		const starts = (on: boolean) =>
+			startable(both, 0, factories, [{ factory: both[0]!.factory, loop: "code", on }], FREE);
+		assert.deepEqual(
+			starts(true).now.map(({ run }) => run),
+			["b"],
+		);
+		assert.deepEqual(
+			starts(false).later.map(({ waits }) => waits),
+			["off", "off"],
+		);
+	});
+
 	it("are none of a loop that is off, but one a person ran by hand", () => {
 		assert.deepEqual(chosen([waiting({}), waiting({ run: "r2", byHand: true })], 0, limits, off), ["r2"]);
 	});

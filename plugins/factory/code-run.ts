@@ -22,11 +22,12 @@ import { difference, gone } from "./code-difference.ts";
 import { type CodeFile, FACTORY_FILE, filesOf, type Layout, shared, TEXTS } from "./code-files.ts";
 import { loopsHere } from "./code-loops.ts";
 import { modelIn, modelKey, needsModel, type Offers, ownName, planFor } from "./code-plan.ts";
+import { type Hidden, hiddenIn, toPropose } from "./code-propose.ts";
 import { type Read, type Refused, readCode } from "./code-read.ts";
 import { changesOut, codeIn, codeOut } from "./code-stored.ts";
 import { CodeQuestion } from "./code-sync.ts";
 import { beforeOf, type CodeAskedLine, type CodeSourceLine, type Looked } from "./code-tables.ts";
-import { changed, hiddenIn, sorted, toPropose } from "./code-three.ts";
+import { changed, sorted } from "./code-three.ts";
 import { changeWords, type ProviderName, providerNames } from "./code-words.ts";
 import { FactoryKind } from "./contract.ts";
 import type { CodeLook, Proposal } from "./engine/code-repository.ts";
@@ -67,8 +68,9 @@ function held<T>(
 
 /** The factory as it is now, with the loops beside it; refused where the person may no longer change it. */
 async function nowOf({ factory, beside }: Holding, ctx: Own): Promise<Now> {
-	const { settings, steps, loops, repositories } = factory;
-	if (!(mayMake(factory) && settings && steps && loops && repositories)) throw new Error(t("codeMayNot"));
+	const { settings, steps, loops, repositories, skillSets, skillFits } = factory;
+	const isWhole = settings && steps && loops && repositories && skillSets && skillFits;
+	if (!(mayMake(factory) && isWhole)) throw new Error(t("codeMayNot"));
 	const there = () => true;
 	return {
 		settings: await until(settings, there, ctx),
@@ -76,6 +78,8 @@ async function nowOf({ factory, beside }: Holding, ctx: Own): Promise<Now> {
 		loops: await until(loops, there, ctx),
 		ownLoops: beside.loops,
 		repositories: await until(repositories, there, ctx),
+		skillSets: await until(skillSets, there, ctx),
+		skillFits: await until(skillFits, there, ctx),
 	};
 }
 
@@ -260,14 +264,14 @@ function wishFor(
 	now: Now,
 ): Omit<Proposal, "branch"> | string {
 	const files = there ?? [];
-	const hidden = hiddenIn(isPublic, now.repositories);
+	const hidden = hiddenIn(isPublic, now);
 	const proposal = proposalFor(row, readCode(files), now, hidden);
 	if (proposal === undefined) return t("codeNothingHere");
 	if (typeof proposal === "string") return proposal;
 	const { title, body, code, layout } = proposal;
 	const texts = filesOf(code, layout);
 	// A text may name a repository, too. What stands there already is no secret any more.
-	const privateWords = [...now.settings.privateWords, ...hidden.filter((name) => !isIn(files, name))];
+	const privateWords = [...now.settings.privateWords, ...hidden.repositories.filter((name) => !isIn(files, name))];
 	if (layout !== undefined) return { title, body, ...changedFiles(files, texts), privateWords };
 	// There is no factory.json yet: then what stands there is somebody else's.
 	const inTheWay = texts.map(({ path }) => path).filter((path) => files.some((file) => file.path === path));
@@ -304,7 +308,7 @@ function proposalFor(
 	row: CodeSourceLine,
 	read: Read | Refused,
 	now: Now,
-	hidden: readonly string[],
+	hidden: Hidden,
 ): Proposed | string | undefined {
 	if (read.kind === "refused")
 		return read.refused === "no-factory-file" ? first(now) : t("codeRepairFirst", refusalWords(read, TEXTS_IN));
@@ -318,12 +322,7 @@ function first(now: Now): Proposed {
 	return { title: t("codeTitleFirst"), body: t("codeBodyFirst"), code };
 }
 
-function later(
-	row: CodeSourceLine,
-	{ code: there, layout }: Read,
-	here: Code,
-	hidden: readonly string[],
-): Proposed | undefined {
+function later(row: CodeSourceLine, { code: there, layout }: Read, here: Code, hidden: Hidden): Proposed | undefined {
 	const { changes, code } = toPropose(beforeOf(row), there, here, hidden);
 	if (changes.length === 0) return undefined;
 	const lines = changes.map((change) => `- ${shortly(change)}`);

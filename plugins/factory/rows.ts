@@ -25,6 +25,7 @@ import {
 	type ItemLine,
 	NEW_IN_ITEMS,
 	NO_SETUP_FAILURE,
+	NOT_CHECKED,
 	type RepositoryLine,
 	type TakenStepLine,
 } from "./tables.ts";
@@ -33,8 +34,8 @@ import { NO_REQUEST, ticketKey } from "./ticks.ts";
 
 /** A factory's settings. */
 export function settingsOf(row: FactoryLine): Settings {
-	const { location, model, agents, tries, merge, label, keepDays, privateWords, chatsHandOver } = row;
-	return { location, model, agents, tries, merge, label, keepDays, privateWords, chatsHandOver };
+	const { location, model, agents, tries, merge, check, label, keepDays, privateWords, chatsHandOver } = row;
+	return { location, model, agents, tries, merge, check, label, keepDays, privateWords, chatsHandOver };
 }
 
 /** The repositories to pick from, as last read. */
@@ -101,7 +102,7 @@ export function boardLine({
 		since,
 		note,
 		waits: waits === "" ? null : waits,
-		busy: waits === "busy" ? busy : null,
+		busy: waits === "busy" || waits === "skills" ? busy : null,
 		// While it goes on, its folder belongs there.
 		leftovers: isDone({ item }) ? leftovers : null,
 		cost: cost === 0 ? null : cost,
@@ -115,16 +116,18 @@ export function boardLine({
 /** The reasons there are. An earlier version stored letters for some: those are shown as none. */
 const REASONS = new Set([...work, ...pull].map(({ only }) => only));
 
-/** What earlier versions stored of a loop whose turn it was. */
+/** What earlier versions stored of a step whose words have changed: a loop whose turn it was, and a reason. */
 const CALLED_BEFORE: ReadonlyMap<string, string> = new Map([
 	["the code loop is due", "Coding is due"],
 	["the review loop is due", "Reviewing is due"],
 	["the ship loop is due", "Shipping is due"],
+	["an agent may start", "it needs no check and an agent may start"],
 ]);
 
 /** A stored step as the page shows it. */
 export function takenStep({ at, order, from, to, when, only, by, note, session }: TakenStepLine): TakenStep {
-	const reason = REASONS.has(only) ? only : "";
+	const called = CALLED_BEFORE.get(only) ?? only;
+	const reason = REASONS.has(called) ? called : "";
 	return {
 		at,
 		order,
@@ -194,6 +197,7 @@ export function newTicketLine(made: {
 			told: null,
 			...NEW_IN_ITEMS,
 			...NO_SETUP_FAILURE,
+			...NOT_CHECKED,
 			leftovers: null,
 			since: new Date(now).toISOString(),
 			note: "Waits for Coding.",
@@ -217,9 +221,15 @@ export function crashed(error: { readonly kind: string; readonly error?: unknown
 
 /** The refusal of a request the store can't take as it is now. */
 export function refusal(
-	key: "modelFirst" | "twice" | "elsewhere" | "noLoop" | "noPreset" | "noneChosen" | "publicUnknown",
+	key: "modelFirst" | "twice" | "newerGone" | "elsewhere" | "noLoop" | "noPreset" | "noneChosen" | "publicUnknown",
 ) {
 	const message = messages.message(key);
+	return invalid("args", `souliane.factory: ${messages.in(undefined).render(message)}`, { message });
+}
+
+/** The refusal of a set of skills that can't be had as it was asked for. */
+export function setNotTaken(why: string) {
+	const message = messages.message("setNotTaken", why);
 	return invalid("args", `souliane.factory: ${messages.in(undefined).render(message)}`, { message });
 }
 

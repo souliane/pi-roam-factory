@@ -155,7 +155,9 @@ describe("a factory as files", () => {
 		};
 		const sparing = await saved();
 		assert.ok(!("repositories" in sparing) && !("privateWords" in sparing.settings));
-		await page.user.click(page.screen.getByRole("checkbox", { name: "With the names of the repositories" }));
+		await page.user.click(
+			page.screen.getByRole("checkbox", { name: "With the names of the repositories, and with the skills" }),
+		);
 		await page.user.click(page.screen.getByRole("checkbox", { name: "With the private words" }));
 		const whole = await saved();
 		assert.deepEqual(whole.repositories, ["acme/shop"]);
@@ -459,6 +461,19 @@ describe("the card about new values", () => {
 		await page.screen.findByText("Slowly.");
 		await press("Take all");
 		assert.deepEqual(answers, [{ take: ["settings.agents", "loops.ship.text"] }]);
+	});
+
+	it("leads to what a set of skills says there, and to what is new in it, before anybody says yes", async () => {
+		const [from, to] = ["a".repeat(40), "b".repeat(40)];
+		const { page } = await card([
+			{ kind: "skill-set", repository: "acme/skills", from, to },
+			{ kind: "skill-set", repository: "acme/more", from: null, to },
+			{ kind: "skill-order", from: ["acme/skills", "acme/more"], to: ["acme/more", "acme/skills"] },
+		]);
+		await page.screen.findByText("acme/skills and acme/more → acme/more and acme/skills");
+		const hrefs = async (name: string) => (await page.screen.findByRole("link", { name })).getAttribute("href");
+		assert.equal(await hrefs("See the changes"), `https://github.com/acme/skills/compare/${from}...${to}`);
+		assert.equal(await hrefs("See the set as of then"), `https://github.com/acme/more/tree/${to}`);
 	});
 
 	it("names each model's provider, also that of a new loop", async () => {
