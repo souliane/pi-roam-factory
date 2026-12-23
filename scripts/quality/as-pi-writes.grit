@@ -1,0 +1,19 @@
+// The rules of Pi's own developers that a machine can hold (earendil-works/pi, AGENTS.md, "Code Quality").
+language js
+
+or {
+	or {
+		`import($_)`,
+		TsImportType()
+	} as $found where { $message = "Import it at the top of the file, not in place." },
+	or {
+		`JSON.stringify($_) === $_`,
+		`JSON.stringify($_) !== $_`,
+		`$_ === JSON.stringify($_)`,
+		`$_ !== JSON.stringify($_)`
+	} as $found where { $message = "Compare the values field by field, not as text." },
+	`$name in $_` as $found where {
+		$name <: r"[\"'].*[\"']",
+		$message = "Give the union a `kind` and look at that. Only what comes from outside may be asked with `in`: say so in place."
+	}
+} where { $filename <: not r".*/test/.*", register_diagnostic(span=$found, message=$message) }

@@ -1,0 +1,110 @@
+/* The loops of a place: one column at a reading width on a phone and a desktop alike. Elanor's tokens only. */
+
+.page {
+	inline-size: 100%;
+	max-inline-size: 48rem;
+	margin-inline: auto;
+}
+
+.kinds {
+	inline-size: 100%;
+}
+
+.kinds > * {
+	flex: 1;
+}
+
+.quiet {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	overflow-wrap: anywhere;
+}
+
+/* A line's name, and since when at its end. */
+.head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var(--semantic-dimension-space-gap-medium);
+}
+
+.head > :last-child {
+	flex: none;
+}
+
+.links {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	column-gap: var(--semantic-dimension-space-gap-medium);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+/* A finger's room around the link, without moving the lines apart on a desktop. */
+@media (width < 48rem) {
+	.links > * {
+		display: inline-flex;
+		align-items: center;
+		min-block-size: var(--semantic-dimension-size-large);
+	}
+}
+
+.facts {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	padding: var(--semantic-dimension-space-padding-small);
+}
+
+.did {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-primary);
+	overflow-wrap: anywhere;
+}
+
+/* The one act of a long sheet stays in view while its list scrolls. */
+.foot {
+	position: sticky;
+	inset-block-end: 0;
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--semantic-dimension-space-gap-small);
+	padding-block: var(--semantic-dimension-space-padding-small);
+	background: var(--semantic-color-background-canvas);
+}
+
+/* A card's acts on a phone take a finger's room. */
+@media (width < 48rem) {
+	.choices > :is(button, a) {
+		min-block-size: var(--semantic-dimension-size-x-large);
+		padding-inline: var(--semantic-dimension-space-padding-large);
+	}
+}
+
+/* The week in one row, on a phone too. */
+.days {
+	display: grid;
+	grid-template-columns: repeat(7, minmax(0, 1fr));
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+
+.days > button {
+	min-block-size: var(--semantic-dimension-size-x-large);
+	padding-inline: 0;
+}
+
+/* The browser's own field for a time: a phone opens its wheel. */
+.time {
+	min-block-size: var(--semantic-dimension-size-large);
+	padding-inline: var(--semantic-dimension-space-padding-small);
+	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-small);
+	background: none;
+	color: var(--semantic-color-text-primary);
+	color-scheme: light dark;
+	font: var(--semantic-typography-ui-primary);
+}

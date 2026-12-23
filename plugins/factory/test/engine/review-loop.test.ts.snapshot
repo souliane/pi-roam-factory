@@ -1,0 +1,88 @@
+exports[`an outsider's pull request > is reviewed only after a yes to exactly this commit 1`] = `
+[
+  {
+    "type": "ask",
+    "key": "acme/shop#12",
+    "card": "outsider",
+    "text": "@stranger has no write access to acme/shop. May an agent review (it reads the change and runs nothing of it) #12 “Add a gift card”? Your yes holds for this text and commit only.\\n\\n(no text)",
+    "choices": [
+      "Yes, go ahead",
+      "No"
+    ],
+    "links": [
+      {
+        "label": "acme/shop #12",
+        "url": "https://github.com/acme/shop/pull/12"
+      }
+    ]
+  }
+]
+`;
+
+exports[`the review loop > posts a pass and lets the ship loop go on at the next tick 1`] = `
+[
+  {
+    "path": "repos/acme/shop/pulls/12/reviews",
+    "commit_id": "1111111111111111111111111111111111111111",
+    "event": "COMMENT",
+    "body": "**The factory reviewed 1111111: nothing to change.**\\n\\nAdds the voucher and its tests.\\n\\nWhat was asked:\\n\\n- Done: A voucher lowers the total (test_voucher)\\n\\nFails without the change: \`test_voucher\`.\\n\\n<!-- factory:review head=1111111111111111111111111111111111111111 verdict=pass begun=2026-12-22T10:10:00.000Z -->",
+    "comments": []
+  }
+]
+`;
+
+exports[`the review loop > starts a review of the newest commit 1`] = `
+[
+  {
+    "type": "start",
+    "key": "acme/shop#12",
+    "task": "review",
+    "title": "Review #12 Add a gift card",
+    "facts": {
+      "number": 12,
+      "url": "https://github.com/acme/shop/pull/12",
+      "title": "Add a gift card",
+      "body": "Closes #7",
+      "author": "dana",
+      "outsider": false,
+      "base": "main",
+      "head": "1111111111111111111111111111111111111111",
+      "ticket": null,
+      "issues": [],
+      "findings": [],
+      "is_ours": true,
+      "body_is_ours": true,
+      "answers": [],
+      "weakened": [],
+      "visible": []
+    },
+    "branch": null,
+    "head": "1111111111111111111111111111111111111111",
+    "folder": "/work/.factory-worktrees/acme/shop/review-12",
+    "env": {
+      "FACTORY_NAME": "factory-own",
+      "FACTORY_PORT": "20000",
+      "FACTORY_DATABASE": "factory_own",
+      "COMPOSE_PROJECT_NAME": "factory-own",
+      "NODE_DISABLE_COMPILE_CACHE": "1"
+    }
+  }
+]
+`;
+
+exports[`the review loop > tells the reviewer what the issue asks for, and leaves out what nobody allowed 1`] = `
+[
+  {
+    "number": 7,
+    "title": "Add a gift card",
+    "body": "Customers want to give one."
+  },
+  {
+    "number": 8,
+    "left_out": "Someone without write access wrote this issue, and nobody has allowed it."
+  },
+  {
+    "number": 9
+  }
+]
+`;

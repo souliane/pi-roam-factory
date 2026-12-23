@@ -1,0 +1,80 @@
+# The site's look and menu. `npm run site` builds it; which text becomes which page is in pages.ts.
+[project]
+site_name = "Factory"
+site_description = "A plugin for Pi Roam: AI agents build what you ask for on your GitHub repositories, others review it, and you say what is merged."
+site_url = "https://souliane.github.io/pi-roam-factory/"
+repo_url = "https://github.com/souliane/pi-roam-factory"
+docs_dir = "docs"
+site_dir = "public"
+extra_javascript = ["mermaid.min.js"]
+nav = [
+  { "Start" = "index.md" },
+  { "Begin" = [
+    { "Install" = "install.md" },
+    { "The first ten minutes" = "first-ten-minutes.md" },
+    { "What you can give it" = "work.md" },
+    { "Getting a repository ready" = "your-repository.md" },
+    { "Settings" = "settings.md" },
+  ] },
+  { "Understand" = [
+    { "How it works" = "blueprint.md" },
+    { "How it stays safe" = "safety.md" },
+    { "What it does" = "what-it-does.md" },
+    { "Why it is made this way" = "why.md" },
+    { "What is planned" = "planned.md" },
+  ] },
+  { "The other plugins" = [
+    { "All plugins" = "plugins.md" },
+    { "Inbox" = "plugins/inbox.md" },
+    { "Loops" = "plugins/loops.md" },
+    { "Status line" = "plugins/status.md" },
+    { "Dictation" = "plugins/dictate.md" },
+    { "To-do list" = "plugins/todo.md" },
+  ] },
+  { "Work on it" = [
+    { "Contributing" = "contributing.md" },
+    { "How Factory is built" = "plugins/factory.md" },
+    { "Every step" = "plugins/factory-engine.md" },
+    { "Reporting a weakness" = "security.md" },
+  ] },
+]
+
+[project.theme]
+language = "en"
+logo = "mark.png"
+favicon = "favicon.png"
+font = false
+features = [
+  "content.code.copy",
+  "navigation.footer",
+  "navigation.sections",
+  "navigation.top",
+  "search.highlight",
+  "toc.follow",
+]
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme)"
+toggle.icon = "lucide/sun-moon"
+toggle.name = "Always light"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+toggle.icon = "lucide/sun"
+toggle.name = "Always dark"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+toggle.icon = "lucide/moon"
+toggle.name = "As the system"
+
+[project.markdown_extensions]
+md_in_html = {}
+tables = {}
+toc.permalink = true
+pymdownx.highlight.pygments_lang_class = true
+pymdownx.superfences.custom_fences = [
+  { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
+]

@@ -1,0 +1,174 @@
+exports[`a ticket > is built like an issue, and its title stays out of the branch 1`] = `
+{
+  "actions": [
+    {
+      "type": "start",
+      "key": "acme/shop#ticket:k3",
+      "task": "code",
+      "title": "Build “Bump Python to 3.14”",
+      "facts": {
+        "number": null,
+        "url": null,
+        "title": "Bump Python to 3.14",
+        "body": "In every repository.",
+        "author": null,
+        "outsider": false,
+        "base": "main",
+        "branch": "factory/ticket-k3"
+      },
+      "branch": "factory/ticket-k3",
+      "head": null,
+      "folder": "/work/.factory-worktrees/acme/shop/work-factory-ticket-k3-own",
+      "env": {
+        "FACTORY_NAME": "factory-own",
+        "FACTORY_PORT": "20000",
+        "FACTORY_DATABASE": "factory_own",
+        "COMPOSE_PROJECT_NAME": "factory-own",
+        "NODE_DISABLE_COMPILE_CACHE": "1"
+      }
+    }
+  ],
+  "items": [
+    {
+      "key": "acme/shop#ticket:k3",
+      "kind": "ticket",
+      "number": null,
+      "title": "Bump Python to 3.14",
+      "isByOutsider": false,
+      "url": null,
+      "state": "building",
+      "head": null,
+      "branch": "factory/ticket-k3",
+      "tries": 0,
+      "rounds": 0,
+      "shown": null,
+      "since": "2026-12-22T10:10:00.000Z",
+      "note": "An agent builds it.",
+      "weakened": [],
+      "secret": null,
+      "told": null,
+      "visible": [],
+      "forPerson": null,
+      "repairedHead": null,
+      "setupFails": null,
+      "leftovers": "Its folder and its branch are still to be removed."
+    }
+  ]
+}
+`;
+
+exports[`an outsider's issue > starts no agent until a person says yes 1`] = `
+[
+  {
+    "type": "ask",
+    "key": "acme/shop#7",
+    "card": "outsider",
+    "text": "@stranger has no write access to acme/shop. May an agent build #7 “Add a gift card”? Your yes holds for this text and commit only.\\n\\nCustomers want to give one.",
+    "choices": [
+      "Yes, go ahead",
+      "No"
+    ],
+    "links": [
+      {
+        "label": "acme/shop #7",
+        "url": "https://github.com/acme/shop/issues/7"
+      }
+    ]
+  }
+]
+`;
+
+exports[`the code loop > says on a card that it is stuck after two tries without a result 1`] = `
+[
+  {
+    "type": "ask",
+    "key": "acme/shop#7",
+    "card": "stuck",
+    "text": "#7 “Add a gift card” in acme/shop is stuck. 2 sessions ended without a pull request. Shall an agent try again?",
+    "choices": [
+      "Try again",
+      "Leave it"
+    ],
+    "links": [
+      {
+        "label": "acme/shop #7",
+        "url": "https://github.com/acme/shop/issues/7"
+      }
+    ]
+  }
+]
+`;
+
+exports[`the code loop > starts a session for an issue with the label 1`] = `
+{
+  "items": [
+    {
+      "key": "acme/shop#7",
+      "kind": "issue",
+      "number": 7,
+      "title": "Add a gift card",
+      "isByOutsider": false,
+      "url": "https://github.com/acme/shop/issues/7",
+      "state": "building",
+      "head": null,
+      "branch": "factory/7-add-a-gift-card",
+      "tries": 0,
+      "rounds": 0,
+      "shown": null,
+      "since": "2026-12-22T10:10:00.000Z",
+      "note": "An agent builds it.",
+      "weakened": [],
+      "secret": null,
+      "told": null,
+      "visible": [],
+      "forPerson": null,
+      "repairedHead": null,
+      "setupFails": null,
+      "leftovers": "Its folder and its branch are still to be removed."
+    }
+  ],
+  "actions": [
+    {
+      "type": "start",
+      "key": "acme/shop#7",
+      "task": "code",
+      "title": "Build #7 Add a gift card",
+      "facts": {
+        "number": 7,
+        "url": "https://github.com/acme/shop/issues/7",
+        "title": "Add a gift card",
+        "body": "Customers want to give one.",
+        "author": "dana",
+        "outsider": false,
+        "base": "main",
+        "branch": "factory/7-add-a-gift-card"
+      },
+      "branch": "factory/7-add-a-gift-card",
+      "head": null,
+      "folder": "/work/.factory-worktrees/acme/shop/work-factory-7-add-a-gift-card-own",
+      "env": {
+        "FACTORY_NAME": "factory-own",
+        "FACTORY_PORT": "20000",
+        "FACTORY_DATABASE": "factory_own",
+        "COMPOSE_PROJECT_NAME": "factory-own",
+        "NODE_DISABLE_COMPILE_CACHE": "1"
+      }
+    }
+  ],
+  "steps": [
+    {
+      "key": "acme/shop#7",
+      "from": "found",
+      "to": "building",
+      "when": "Coding is due",
+      "only": "an agent may start",
+      "by": "factory",
+      "note": "An agent builds it."
+    }
+  ],
+  "log": [
+    "#7: An agent builds it."
+  ],
+  "warnings": []
+}
+`;

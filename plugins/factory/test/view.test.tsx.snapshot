@@ -1,0 +1,52 @@
+exports[`the Board > puts every state in its lane, with a sentence of its own, and folds what is done 1`] = `
+{
+  "before": {
+    "you": [
+      "acme/shop #2 1 minute agoChange 2Someone without write access wrote this: may an agent work on it?You are asked first · step 3 of 5GitHubMore",
+      "acme/shop #9 8 minutes agoChange 9Reviewed and ready: may it be merged?Merge? · step 4 of 5GitHubMore",
+      "acme/shop #12 Stuck11 minutes agoChange 123 sessions ended without a verdict.Stuck · step 3 of 5GitHubMore"
+    ],
+    "working": [
+      "acme/shop #3 2 minutes agoChange 3An agent builds it.GitHubMore",
+      "acme/shop #5 4 minutes agoChange 5An agent reviews it.Reviewing · step 3 of 5GitHubMore",
+      "acme/shop #7 6 minutes agoChange 7An agent repairs it.Repairing · step 3 of 5GitHubMore"
+    ],
+    "github": [
+      "acme/shop #1 nowChange 1Waits for a free agent.Review next · step 3 of 5GitHubMore",
+      "acme/shop #4 3 minutes agoChange 4Its pull request is open.GitHubMore",
+      "acme/shop #6 5 minutes agoChange 6Something is to be repaired. Waits for Shipping.Findings · step 3 of 5GitHubMore",
+      "acme/shop #8 7 minutes agoChange 8The review passed. Waits for Shipping.Ready · step 4 of 5GitHubMore",
+      "acme/shop #10 9 minutes agoChange 10It is being merged.Merging · step 4 of 5GitHubMore"
+    ],
+    "done": []
+  },
+  "done": [
+    "acme/shop #11 10 minutes agoChange 11Merged.Merged · step 5 of 5GitHubMore",
+    "acme/shop #13 12 minutes agoChange 13A person said no.GitHubMore",
+    "acme/shop #14 13 minutes agoChange 14Closed, or no longer handed to the factory.GitHubMore"
+  ]
+}
+`;
+
+exports[`the Loops > tell their runs in words, and what they did 1`] = `
+[
+  [
+    "Every 10 minutes",
+    "Last run 4 minutes ago",
+    "Next run in 5 minutes",
+    "Started on #14.",
+    "Opened #21."
+  ],
+  [
+    "Every 5 minutes",
+    "Last run 2 hours ago",
+    "Next run in 1 hour",
+    "Looked, and there was nothing to do."
+  ],
+  [
+    "Every 10 minutes",
+    "Hasn't run yet",
+    "Off: runs only when you press Run now"
+  ]
+]
+`;

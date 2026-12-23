@@ -1,0 +1,25 @@
+exports[`the way back to the repository > changes what is there already, takes away what is gone, and proposes both the other way round 1`] = `
+{
+  "took": [
+    "Delete sessions after: At once",
+    "Private words: Initech",
+    "Merging: Merge by itself",
+    "Every step: Longest time: 2 hours",
+    "Reviewing: Thinking: max",
+    "Reviewing: Longest time: 1 hour",
+    "Shipping: How often: Every 30 minutes",
+    "Press: When: Monday at 7:00 AM (Europe/Vienna)",
+    "Press: Instruction: 2 lines changed",
+    "New repository: acme/shop",
+    "Without the loop: Gone",
+    "Without the repository: acme/old"
+  ],
+  "cannot": [
+    "Two of your loops are called Twin, so it isn't clear which one is meant."
+  ]
+}
+`;
+
+exports[`the way back to the repository > changes what is there already, takes away what is gone, and proposes both the other way round 2`] = `
+"Changed in the factory's settings:\\n\\n- Reviewing: Longest time: 30 minutes\\n- Press: Instruction: 2 lines changed\\n- Without the repository: acme/shop"
+`;

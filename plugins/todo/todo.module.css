@@ -1,0 +1,131 @@
+/* A to-do list: one column at a reading width, beside a chat and on a phone alike. Elanor's tokens only. */
+
+.page {
+	display: flex;
+	flex-direction: column;
+	inline-size: 100%;
+	max-inline-size: 48rem;
+	margin-inline: auto;
+}
+
+.adding {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.field {
+	flex: 1;
+	min-inline-size: 0;
+}
+
+.lines {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+/* The box in a column of its own; everything else stands under the text. */
+.line {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	column-gap: var(--semantic-dimension-space-gap-medium);
+	align-items: start;
+	padding-block: var(--semantic-dimension-space-padding-small);
+}
+
+.line > :not(:first-child) {
+	grid-column: 2;
+}
+
+.text {
+	min-block-size: 1.5rem;
+	padding: 0;
+	border: none;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	overflow-wrap: anywhere;
+}
+
+button.text,
+.fold {
+	cursor: pointer;
+}
+
+.line[data-todo-state="done"] .text {
+	color: var(--semantic-color-text-secondary);
+}
+
+.details {
+	display: flex;
+	flex-wrap: wrap;
+	column-gap: var(--semantic-dimension-space-gap-medium);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	overflow-wrap: anywhere;
+}
+
+/* Room for a finger, without moving the lines apart. */
+.details a {
+	display: inline-flex;
+	align-items: center;
+	min-block-size: 1.5rem;
+	font: inherit;
+}
+
+.details span {
+	align-self: center;
+}
+
+.fold {
+	display: flex;
+	min-block-size: 1.5rem;
+	margin-block-start: var(--semantic-dimension-space-gap-medium);
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	padding: 0;
+	border: none;
+	background: none;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.acts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.editor,
+.fields,
+.label {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.editor {
+	padding-block: var(--semantic-dimension-space-padding-small);
+}
+
+.label {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.count {
+	font: var(--semantic-typography-ui-secondary);
+}
+
+/* A phone's view has no room of its own around it. */
+@media (width < 48rem) {
+	.page {
+		padding: var(--semantic-dimension-space-padding-small);
+	}
+
+	.fold {
+		min-block-size: var(--semantic-dimension-size-large);
+	}
+}

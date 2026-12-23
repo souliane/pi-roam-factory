@@ -1,0 +1,21 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "souliane.factory",
+	"version": "0.0.1",
+	"title": "Factory",
+	"description": "Agents build what you ask for on your GitHub repositories, others review it, and you say what is merged: from issues with a label, or from one ticket for many repositories, in sessions you can watch.",
+	"icon": "published_with_changes",
+	"requires": [
+		"souliane.loops",
+		"pi.harness",
+		"pi.sessions",
+		"pi.environments",
+		"pi.markdown-documents",
+		"pi.prompt",
+		"pi.agent-to-agent",
+		"pi.context",
+		"pi.providers",
+		"pi.tools",
+		"souliane.inbox"
+	]
+}

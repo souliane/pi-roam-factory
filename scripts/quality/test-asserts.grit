@@ -1,0 +1,20 @@
+// A test that asserts nothing passes whatever happens. Asking for something that has to be there counts too: Testing
+// Library's findBy…, and the test world's `becomes` and `cards`. "It doesn't throw" is written as assert.doesNotReject.
+language js
+
+or {
+	`it($_, $body)`,
+	`test($_, $body)`,
+	`it($_, $_, $body)`,
+	`test($_, $_, $body)`
+} as $test where {
+	$filename <: r".*\.test\.tsx?$",
+	$body <: not includes or {
+		"assert",
+		"findBy",
+		"findAllBy",
+		".becomes(",
+		".cards("
+	},
+	register_diagnostic(span=$test, message="This test asserts nothing.")
+}

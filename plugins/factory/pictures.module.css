@@ -1,0 +1,56 @@
+/* The pictures of a change, small: pairs that wrap, each picture cut to its top. Elanor's tokens only. */
+
+.pages {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--semantic-dimension-space-gap-large);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.page {
+	max-inline-size: 100%;
+}
+
+.pair {
+	display: flex;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.small {
+	margin: 0;
+}
+
+.press {
+	display: block;
+	inline-size: 7.5rem;
+	block-size: 7.5rem;
+	padding: 0;
+	overflow: hidden;
+	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-small);
+	background: var(--semantic-color-background-fill-secondary);
+	cursor: zoom-in;
+}
+
+.press > img {
+	display: block;
+	inline-size: 100%;
+	block-size: 100%;
+	object-fit: cover;
+	object-position: top;
+}
+
+.where {
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+	overflow-wrap: anywhere;
+}
+
+.what {
+	max-inline-size: 16rem;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	overflow-wrap: anywhere;
+}

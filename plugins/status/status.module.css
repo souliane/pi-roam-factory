@@ -1,0 +1,93 @@
+/* The status line in Pi's title bar and the details behind it. Quiet: only a tight figure takes a colour. Elanor's
+ * tokens only. */
+
+.line {
+	gap: 0;
+	max-inline-size: 100%;
+	font: var(--semantic-typography-ui-secondary);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+/* A finger's room. */
+@media (width < 48rem) {
+	.line {
+		min-block-size: var(--semantic-dimension-size-x-large);
+	}
+}
+
+.figure {
+	color: var(--semantic-color-text-secondary);
+}
+
+.figure + .figure::before {
+	content: "·" / "";
+	margin-inline: var(--semantic-dimension-space-gap-x-small);
+	color: var(--semantic-color-text-secondary);
+}
+
+.figure[data-tone="tight"],
+.value[data-tone="tight"] {
+	color: var(--semantic-color-text-warning);
+}
+
+.figure[data-tone="wrong"],
+.value[data-tone="wrong"],
+.wrong {
+	color: var(--semantic-color-text-negative);
+}
+
+/* The view of its own: a column at a reading width. */
+.page {
+	inline-size: 100%;
+	max-inline-size: 48rem;
+	margin-inline: auto;
+}
+
+.popup {
+	inline-size: min(24rem, calc(100vw - 2rem));
+	max-block-size: min(36rem, calc(100dvh - 6rem));
+	overflow-y: auto;
+}
+
+.details {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-large);
+}
+
+.part,
+.row {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.row {
+	gap: var(--semantic-dimension-space-gap-xx-small);
+}
+
+.words {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	column-gap: var(--semantic-dimension-space-gap-medium);
+	font: var(--semantic-typography-ui-primary);
+	font-variant-numeric: tabular-nums;
+}
+
+.label {
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+.note,
+.wrong {
+	font: var(--semantic-typography-ui-secondary);
+	overflow-wrap: anywhere;
+}
+
+.note {
+	color: var(--semantic-color-text-secondary);
+}

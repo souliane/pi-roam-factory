@@ -1,0 +1,50 @@
+exports[`the repository with a factory's code > gets a pull request from a branch of its own 1`] = `
+[
+  {
+    "path": "repos/acme/factory/git/trees",
+    "body": {
+      "base_tree": "t1",
+      "tree": [
+        {
+          "path": "factory.json",
+          "mode": "100644",
+          "type": "blob",
+          "content": "{}\\n"
+        },
+        {
+          "path": "loops/coding.md",
+          "mode": "100644",
+          "type": "blob",
+          "sha": null
+        }
+      ]
+    }
+  },
+  {
+    "path": "repos/acme/factory/git/commits",
+    "body": {
+      "message": "Change the factory",
+      "tree": "t2",
+      "parents": [
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ]
+    }
+  },
+  {
+    "path": "repos/acme/factory/git/refs",
+    "body": {
+      "ref": "refs/heads/factory/code-1",
+      "sha": "c2"
+    }
+  },
+  {
+    "path": "repos/acme/factory/pulls",
+    "body": {
+      "title": "Change the factory",
+      "body": "- Agents at once: 4",
+      "head": "factory/code-1",
+      "base": "main"
+    }
+  }
+]
+`;

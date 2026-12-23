@@ -1,0 +1,58 @@
+exports[`the score card > shows both months of each figure to a reader, and leads back to the Board 1`] = `
+[
+  [
+    "Merged",
+    "December: 4",
+    "November: 20",
+    "As GitHub shows it."
+  ],
+  [
+    "From start to merge",
+    "December: 3 hours, known for 3 of 4",
+    "November: 95 minutes",
+    "The middle one, half of them were faster. It begins when the factory first sees the wish."
+  ],
+  [
+    "Passed the first review",
+    "December: 2 of 3",
+    "November: 15 of 20 (75%)",
+    "Few of them mean that building leaves much for the review to find."
+  ],
+  [
+    "Rounds that changed nothing",
+    "December: 1 of 2",
+    "November: Nothing to count",
+    "The finding was answered, and the commit stayed as it was. Many of them mean that the review finds too little that counts."
+  ],
+  [
+    "Came back within two weeks",
+    "December: 0 of 4",
+    "November: 1 of 20 (5%)",
+    "Opened again, reverted, or the default branch failed right after it. What was merged lately can still come back."
+  ],
+  [
+    "Cost of each",
+    "December: Not known",
+    "November: $1.20",
+    "On average, as far as the models' providers say what they charge."
+  ]
+]
+`;
+
+exports[`the score card > shows what happened on the way of each merged piece, or that nobody knows 1`] = `
+[
+  [
+    "acme/shop #48, merged 1 hour ago",
+    "Show the delivery date",
+    "3 hours from start to merge, 20 minutes of it waiting for you.",
+    "Rounds: 1 · Findings: 2 · Questions to you: 1 · Tries in vain: 0",
+    "Cost $0.42. Coding: m-1 (high) · Reviewing: the model of its place"
+  ],
+  [
+    "acme/shop #40, merged 2 days ago",
+    "Round prices",
+    "It was under way before the factory counted, so its way isn't known.",
+    "What it cost isn't known."
+  ]
+]
+`;

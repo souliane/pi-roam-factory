@@ -1,0 +1,11 @@
+{
+	"threshold": 1.5,
+	"minLines": 6,
+	"minTokens": 40,
+	"format": ["typescript", "tsx"],
+	"gitignore": true,
+	"ignore": ["**/node_modules/**", "**/*.snapshot", "evals/**"],
+	"reporters": ["console"],
+	"maxLines": 100000,
+	"maxSize": "10mb"
+}

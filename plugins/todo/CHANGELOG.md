@@ -1,0 +1,10 @@
+# Changelog
+
+## [0.0.1]
+
+The first version, an alpha.
+
+### Added
+
+- A to-do list in a session or a place: the main agent keeps it with its tools and always knows what is open, subagents
+  report on their own items, and people see it beside the chat, tick off, add, change and move.

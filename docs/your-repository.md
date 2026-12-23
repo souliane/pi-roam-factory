@@ -1,0 +1,82 @@
+# Getting a repository ready
+
+The factory works with any repository that you can write to. These things make its work better.
+
+## Tests on GitHub
+
+A workflow that runs the tests for each pull request is what everything rests on: a review waits for green checks, and
+so does a merge. A pull request without any checks is never merged without asking you.
+
+[Protect the default
+branch](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)
+and require its checks. The factory warns you of every one that isn't protected, except where GitHub offers no
+protection: in private repositories of its free plan.
+
+## Words for the agents
+
+An agent reads in the repository how to install, start and test it. Write that down in `AGENTS.md` or the README, with
+the commands. What a change must never do belongs there too: the review holds a change against these rules as they are
+on the default branch.
+
+## `.factory/setup` and `.factory/teardown`
+
+Each piece of work gets a folder of its own, a git worktree. When your tests need more than the files in it, such as
+packages, a database or a running server, put two programs into the repository, in any language. The first runs in the
+folder before every session that builds, reviews or repairs there, the second before the folder goes.
+
+```sh
+#!/bin/sh
+# .factory/setup
+set -e
+npm ci
+dropdb --if-exists "$FACTORY_DATABASE"
+createdb "$FACTORY_DATABASE"
+echo "DATABASE_URL=postgres:///$FACTORY_DATABASE" >> "$FACTORY_ENV"
+```
+
+```sh
+#!/bin/sh
+# .factory/teardown
+dropdb --if-exists "$FACTORY_DATABASE"
+```
+
+Both must be executable (`git update-index --chmod=+x .factory/setup`). These names are in their environment, and in the
+session's shell too:
+
+| Name | What it is |
+|:--|:--|
+| `FACTORY_NAME` | a name for this folder, for containers and the like |
+| `FACTORY_PORT` | the first of 20 ports for this folder's servers |
+| `FACTORY_DATABASE` | a name for this folder's database |
+| `COMPOSE_PROJECT_NAME` | the same as `FACTORY_NAME`, for Docker Compose |
+| `FACTORY_ENV` | only for the two programs: a file. Each line `NAME=value` written to it goes into the session's shell |
+
+- **Setup must be able to run twice in the same folder.** If it fails the second time, the factory runs teardown and
+  starts it once more from the beginning.
+- **They get a clean environment:** besides the names above only what a shell needs, such as `HOME`, `PATH` and `LANG`,
+  and `DOCKER_HOST` where the machine sets it. No key of Pi Roam's server is in it.
+- **Time:** setup may take twenty minutes, teardown two.
+- **When setup fails,** nothing starts in this repository, no try is counted, and one card asks. Its first line is the
+  last one your program printed, so let that say what is wrong. The choices:
+  - **Let an agent repair it:** the factory writes a ticket with the output, and one agent starts without the setup. Its
+    pull request goes the usual way. The rest waits, and tries the setup again once that is over.
+  - **Try again:** once you have put something right. If it fails again, the card says so first, and whether anything had
+    changed in the repository.
+  - **Start without it:** all agents work without it, until it works again.
+
+  Before each try a new branch is brought to the newest default branch; one with work in it, or on GitHub, stays. What a
+  failed setup changed is taken away again, so write nothing by hand into a folder while its setup runs. It is tried again
+  by itself after half an hour, and the card goes once it works.
+- **When it fails on one branch only,** no other work waits and no card asks. To find out, setup runs once more on the
+  branch the work goes to, in a folder of its own. If it works there, the session starts without it: it merges that branch
+  first, or repairs what its own branch broke. A pull request of the factory's is repaired so before its review, unless
+  setup works after all when it is tried again; the review of anybody else's says which tests it couldn't run.
+- **Git hooks:** let setup install them, with `pre-commit install`, `prek install --scope repo`, husky or a script of your
+  own. They go into the clone, so they hold for all its folders. The factory's own hook, which refuses a push to any other
+  branch, runs first and then calls yours; no session can install over it. To delete a clone by hand, first
+  `chmod -R u+w` its `.git` folder.
+- **A change to `.factory/`** passes the review only with a reason, like every change to a check.
+- **For a stranger's pull request** neither runs.
+- **The names** come from the folder, so two side by side hardly ever share one. That is likely, not certain.
+- **When the folder goes,** containers and databases that carry its name go too, and on Linux the programs of its
+  session are ended. On a Mac those go on running, since nothing there tells whose they are.

@@ -1,0 +1,60 @@
+// A line of the Board opened: what its change looks like, and what happened to it so far with the rows of the table it
+// took.
+
+import assert from "node:assert/strict";
+import { afterEach, it } from "node:test";
+import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
+import { waitFor, within } from "@testing-library/dom";
+import { pull } from "../engine/flow.generated.ts";
+import type { TakenStep } from "../step-history.ts";
+import { part, type Shown, shown, state, VIEWER } from "./page-kit.tsx";
+import { ago, item, REVIEW, SEEN } from "./sample.ts";
+
+let on: Shown | undefined;
+afterEach(async () => {
+	await on?.page.close(context);
+	on = undefined;
+});
+
+const press = async (name: string) => on!.page.user.click(await on!.page.screen.findByRole("button", { name }));
+
+it("shows its pictures, and only a line with some offers them", async () => {
+	on = await shown(state({ board: [item(12, "ready", { seen: [SEEN] }), item(13, "ready")] }), { ticks: VIEWER });
+	await press("What it looks like: acme/shop #12");
+	await on.page.screen.findByText("/basket, 390 px wide");
+	assert.ok(on.page.screen.queryByRole("button", { name: "What it looks like: acme/shop #13" }) === null);
+	on.page.back();
+	await waitFor(() => assert.ok(on!.page.screen.queryByText("/basket, 390 px wide") === null));
+});
+
+it("tells every step it took, the newest first, and marks the row of the table", async () => {
+	const row = pull.find(({ to, from }) => to === "reviewing" && from.includes("found"))!;
+	const later = pull.find(({ to, from }) => to === "findings" && from.includes("reviewing"))!;
+	const step = { order: 0, note: "", session: null } as const;
+	const taken: TakenStep[] = [
+		{ ...step, at: ago(30), from: "found", to: "reviewing", when: row.when, only: row.only, by: "factory" },
+		{
+			...step,
+			at: ago(5),
+			from: "reviewing",
+			to: "findings",
+			when: later.when,
+			only: later.only,
+			by: "agent",
+			session: REVIEW,
+		},
+	];
+	on = await shown(state({ board: [item(12, "findings")] }), { taken });
+	await press("More about acme/shop #12");
+	await on.page.user.click(await on.page.screen.findByRole("menuitem", { name: "Its steps: acme/shop #12" }));
+	const lines = [
+		...(await on.page.screen.findByRole("region", { name: "What happened so far" })).querySelectorAll("li"),
+	];
+	assert.match(lines[0]!.textContent, /^5 minutes ago: Findings.*\(an agent\)\. Its session$/);
+	assert.match(lines[1]!.textContent, /^30 minutes ago: Reviewing.*\(the factory\)\. $/);
+	const found = within(part("way", "pull")).getByRole("button", { name: /^Found/ });
+	await on.page.user.click(found);
+	const marked = [...part("step", "found").querySelectorAll("[data-taken]")];
+	assert.equal(marked.length, 1);
+	assert.match(marked[0]!.textContent, /Reviewing.*It went this way/);
+});

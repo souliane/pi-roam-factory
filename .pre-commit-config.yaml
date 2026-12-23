@@ -1,0 +1,74 @@
+# Runs before each commit (`npm run quality:install`, once) and in CI over everything (`npm run quality`).
+default_install_hook_types: [pre-commit, commit-msg]
+default_stages: [pre-commit]
+# The shop is what the evals' agents work on, and a patch has spaces where it needs them.
+exclude: ^(package-lock\.json|evals/shop/.*|.*\.(snapshot|patch))$
+
+repos:
+  - repo: local
+    hooks:
+      - id: check
+        name: types, lint, boundaries, copies, nothing unused
+        entry: npm run --silent check
+        language: system
+        pass_filenames: false
+      - id: gitleaks
+        name: no secret in what is committed
+        entry: gitleaks git --staged --no-banner --redact
+        language: golang
+        additional_dependencies: ["github.com/zricethezav/gitleaks/v8@v8.30.1"]
+        pass_filenames: false
+      - id: gitleaks-history
+        name: no secret in any commit
+        entry: gitleaks git --no-banner --redact
+        language: golang
+        additional_dependencies: ["github.com/zricethezav/gitleaks/v8@v8.30.1"]
+        pass_filenames: false
+        stages: [manual]
+      - id: commit-message
+        name: a Conventional Commit, and a reason for each weaker check
+        entry: node scripts/quality/commit.ts message
+        language: system
+        stages: [commit-msg]
+
+      - id: no-npmrc
+        name: no .npmrc
+        entry: Pi Roam refuses a plugin source that holds an .npmrc, so nobody could install these plugins
+        language: fail
+        files: (^|/)\.npmrc$
+
+  - repo: builtin
+    hooks:
+      - id: check-added-large-files
+        args: [--maxkb=500]
+      - id: check-case-conflict
+      - id: check-json
+        exclude: ^tsconfig\.json$
+      - id: check-yaml
+      - id: check-merge-conflict
+        args: [--assume-in-merge] # else it looks only while a merge is under way
+      - id: detect-private-key
+      - id: end-of-file-fixer
+      - id: mixed-line-ending
+      - id: trailing-whitespace
+
+  - repo: https://github.com/crate-ci/typos
+    rev: 530a344fe896d73d3051f14d9985d10463c95fba # v1.53.0
+    hooks:
+      - id: typos
+        args: [--force-exclude] # it reports; a person mends
+
+  - repo: https://github.com/rhysd/actionlint
+    rev: 914e7df21a07ef503a81201c76d2b11c789d3fca # v1.7.12
+    hooks:
+      - id: actionlint
+
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8 # v1.33.1
+    hooks:
+      - id: zizmor
+
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: 745eface02aef23e168a8afb6b5737818efbea95 # v0.11.0.1
+    hooks:
+      - id: shellcheck

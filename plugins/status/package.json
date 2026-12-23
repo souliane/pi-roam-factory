@@ -1,0 +1,28 @@
+{
+	"name": "souliane-status",
+	"version": "0.0.1",
+	"type": "module",
+	"exports": {
+		"./contract": "./contract.ts",
+		"./contract.web": "./contract.web.ts"
+	},
+	"engines": {
+		"node": ">=26.15.1"
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-roam": "^1.10.0"
+	},
+	"devDependencies": {
+		"@earendil-works/pi-roam": "1.11.0",
+		"@testing-library/dom": "10.4.2",
+		"@testing-library/user-event": "14.6.14",
+		"jsdom": "31.0.1"
+	},
+	"scripts": {
+		"format": "biome check --write .",
+		"check": "npm run --prefix ../.. check",
+		"test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=../../scripts/quality/skipped.ts --test-reporter-destination=stdout \"test/*.test.ts\"",
+		"test:page": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/page --test --test-timeout=120000 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=../../scripts/quality/skipped.ts --test-reporter-destination=stdout --test-force-exit \"test/*.test.tsx\"",
+		"shapes": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register test/stored-shapes.ts"
+	}
+}

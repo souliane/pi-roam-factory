@@ -1,0 +1,13 @@
+exports[`what a session left running > are its containers and databases by their whole name 1`] = `
+[
+  "docker ps -aq --filter label=com.docker.compose.project=factory-875fb59d",
+  "docker ps -aq --filter name=^/?factory-875fb59d$",
+  "docker rm -f -v abc",
+  "docker network ls -q --filter label=com.docker.compose.project=factory-875fb59d",
+  "docker network rm abc",
+  "docker volume ls -q --filter label=com.docker.compose.project=factory-875fb59d",
+  "docker volume rm abc",
+  "dropdb --if-exists --force --no-password factory_875fb59d",
+  "dropdb --if-exists --force --no-password test_factory_875fb59d"
+]
+`;

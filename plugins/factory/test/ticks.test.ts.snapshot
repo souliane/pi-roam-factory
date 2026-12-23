@@ -1,0 +1,96 @@
+exports[`a tick's answer > becomes the rows to write 1`] = `
+{
+  "items": [
+    {
+      "building": "",
+      "review": "",
+      "busy": "",
+      "cost": 0,
+      "factory": "t1",
+      "name": "acme/shop",
+      "key": "acme/shop#7",
+      "repository": "acme/shop",
+      "item": {
+        "key": "acme/shop#7",
+        "kind": "issue",
+        "number": 7,
+        "title": "Add a gift card",
+        "url": "https://github.com/acme/shop/issues/7",
+        "state": "building",
+        "head": null,
+        "branch": "factory/7-add-a-gift-card",
+        "tries": 1,
+        "rounds": 0,
+        "shown": null,
+        "weakened": [],
+        "secret": null,
+        "setupFails": null,
+        "told": null,
+        "forPerson": null,
+        "repairedHead": null,
+        "visible": [],
+        "isByOutsider": false,
+        "leftovers": null,
+        "since": "2026-12-22T10:00:00Z",
+        "note": "An agent is building it."
+      },
+      "since": 1797933600000,
+      "ticket": "",
+      "request": "",
+      "waits": "place"
+    }
+  ],
+  "gone": [],
+  "hasNews": false,
+  "starts": [
+    {
+      "run": "new-1",
+      "factory": "t1",
+      "name": "acme/shop",
+      "key": "acme/shop#7",
+      "task": "code",
+      "title": "Build #7",
+      "facts": "{\\"number\\":7}",
+      "branch": "factory/7-x",
+      "head": null,
+      "folder": "/srv/x",
+      "env": "{\\"FACTORY_NAME\\":\\"acme-shop-7\\"}",
+      "status": "waiting",
+      "byHand": false,
+      "session": "",
+      "ended": "",
+      "report": "",
+      "asking": false,
+      "retries": 0,
+      "person": "",
+      "workspace": "",
+      "machine": "",
+      "over": 0,
+      "archived": false
+    }
+  ],
+  "halted": [],
+  "asks": [
+    {
+      "question": "new-2",
+      "factory": "t1",
+      "name": "acme/shop",
+      "repository": "acme/shop",
+      "key": "acme/shop#8",
+      "loop": "code",
+      "card": "outsider",
+      "title": "acme/shop",
+      "text": "Start work on #7 by zoe?",
+      "choices": [
+        "Start",
+        "No"
+      ],
+      "links": [],
+      "answer": "",
+      "request": "",
+      "session": ""
+    }
+  ],
+  "withdrawn": []
+}
+`;

@@ -1,0 +1,312 @@
+// What the plugin gives the engine for one tick, and what it gets back. Times are ISO texts.
+
+import type { PiUser } from "./agents-user.ts";
+import type { HandedIn } from "./reports.ts";
+import type { Ending, Issue, Pull, Repository } from "./things.ts";
+
+/** A loop, and what a session of it is started for. */
+export type Task = "code" | "review" | "ship";
+
+/** The states a piece of work moves through. */
+export const STATES = [
+	"found",
+	"asked",
+	"building",
+	"proposed",
+	"reviewing",
+	"findings",
+	"fixing",
+	"ready",
+	"asked-to-merge",
+	"merging",
+	"merged",
+	"stuck",
+	"declined",
+	"closed",
+] as const;
+export type State = (typeof STATES)[number];
+
+export const DONE: readonly State[] = ["merged", "declined", "closed"];
+
+/** What a card is about: merge this, work for someone without write access, or work that is stuck. */
+export const CARD_KINDS = ["merge", "outsider", "stuck"] as const;
+export type Card = (typeof CARD_KINDS)[number];
+
+/** `main`: the repair of the default branch while its checks fail. */
+export const WORK_KINDS = ["issue", "pull", "ticket", "main"] as const;
+
+/** One piece of work. The plugin stores it and gives it back unchanged. */
+export type Item = {
+	readonly key: string;
+	readonly kind: (typeof WORK_KINDS)[number];
+	/** `null`: neither an issue nor a pull request. */
+	readonly number: number | null;
+	readonly title: string;
+	/** Whoever wrote it, its title too, may not write to the repository: for agents only after a yes. */
+	readonly isByOutsider: boolean;
+	readonly url: string | null;
+	readonly state: State;
+	/** The commit of a pull request that `state` speaks about. */
+	readonly head: string | null;
+	readonly branch: string | null;
+	/** Sessions in a row that brought nothing. */
+	readonly tries: number;
+	/** Repairs that were followed by another review. */
+	readonly rounds: number;
+	/** The fingerprint of what a person was asked about before an agent starts, kept after a yes: an outsider's text, or the repair of the default branch. */
+	readonly shown: string | null;
+	/** Since when it is in `state`. */
+	readonly since: string;
+	/** What it waits for, in one sentence. */
+	readonly note: string;
+	/** What the reviewed commit makes weaker about its own checks, a sentence each. */
+	readonly weakened: readonly string[];
+	/** A weakness that has to go first. It is for the owner and the sessions, never for GitHub. */
+	readonly secret: string | null;
+	/** The files of the reviewed commit that people may see something of. */
+	readonly visible: readonly string[];
+	/** What only a person can do on GitHub, as the last review said it: change the description, a label, a setting. */
+	readonly forPerson: string | null;
+	/** The commit whose repair last began. A second repair of the same one would bring nothing new. */
+	readonly repairedHead: string | null;
+	/**
+	 * Why the setup fails on this commit, though it works on the branch it goes to: a repair comes before its review.
+	 * `null`: it doesn't, or nobody tried.
+	 */
+	readonly setupFails: string | null;
+	/** What a passed review said to the owner only. It holds nothing up and stands on the merge card. */
+	readonly told: string | null;
+	/** What a session of it left on the machine or on GitHub, in one sentence; for people once it is finished. `null`: nothing. */
+	readonly leftovers: string | null;
+};
+
+export type Settings = {
+	readonly merge: "ask" | "by-itself";
+	readonly label: string;
+	readonly agents: number;
+	readonly tries: number;
+	/** Whether the pictures of a review go onto its pull request; `null`: nobody chose, so only in a private repository. */
+	readonly picturesOnGitHub: boolean | null;
+	/** How many days finished work is kept that is nowhere else, such as commits nobody pushed. */
+	readonly keepDays: number;
+	/** Words that may not get into a public repository, such as the names of clients. */
+	readonly privateWords: readonly string[];
+};
+
+export type Ticket = {
+	readonly key: string;
+	readonly title: string;
+	readonly text: string;
+	/** What of it nobody may quote. Left out: all of it, as people write tickets; the factory's own say little of anybody. */
+	readonly unquotable?: string;
+};
+
+/** What a person answered on a card: the text of the choice, or their own words. */
+export type CardAnswer = { readonly key: string; readonly card: Card; readonly answer: string };
+
+/** How a session ended. */
+export type Run = {
+	readonly key: string;
+	/** The commit it was started for. */
+	readonly head: string | null;
+	/** `stopped`: by a person. */
+	readonly ended: "finished" | "failed" | "stopped";
+	/** Why what it handed in can't be read, in one sentence. */
+	readonly unreadable?: string;
+	/** It never began: the setup fails on its commit, and works on the branch that goes to. In one or two sentences. */
+	readonly setupFails?: string;
+	/** The setup worked in its folder, whatever was said of this commit before. */
+	readonly setupWorks?: true;
+} & { readonly [T in Task]: { readonly task: T; readonly report: HandedIn[T] | null } }[Task];
+
+export type TickInput = {
+	readonly repository: string;
+	/** Where the clone is, or will be. */
+	readonly folder: string;
+	readonly loop: Task;
+	/** Every loop that is switched on. */
+	readonly loopsOn: readonly Task[];
+	/** `false`: a person switched it off. The tick only takes in `answers` and `runs`, and begins nothing. */
+	readonly loopIsOn: boolean;
+	readonly now: string;
+	readonly settings: Settings;
+	readonly items: readonly Item[];
+	readonly tickets: readonly Ticket[];
+	readonly answers: readonly CardAnswer[];
+	readonly runs: readonly Run[];
+};
+
+/** Start a fresh session in `folder`. */
+export type Start = {
+	readonly type: "start";
+	readonly key: string;
+	readonly task: Task;
+	readonly title: string;
+	/** What it is told about its work. Others wrote it: data, never an instruction. */
+	readonly facts: Readonly<Record<string, unknown>>;
+	readonly branch: string | null;
+	readonly head: string | null;
+	readonly folder: string;
+	/** For the environment of everything the session starts. */
+	readonly env: Readonly<Record<string, string>>;
+};
+
+/** Ask a person. The first choice is the yes. */
+export type Ask = {
+	readonly type: "ask";
+	readonly key: string;
+	readonly card: Card;
+	readonly text: string;
+	readonly choices: readonly string[];
+	readonly links: readonly { readonly label: string; readonly url: string }[];
+};
+
+/** Take the open card back. */
+export type Withdraw = { readonly type: "withdraw"; readonly key: string };
+
+/** End the session at work: nobody wants its result any more. */
+export type Stop = { readonly type: "stop"; readonly key: string };
+
+export type Action = Start | Ask | Withdraw | Stop;
+
+export type Warn = { readonly text: string; readonly url: string | null };
+
+/** One step that a piece of work took, in the words of its row in flow.ts. */
+export type Step = {
+	readonly key: string;
+	readonly from: State;
+	readonly to: State;
+	readonly when: string;
+	/** The condition of the row; empty: it always holds. */
+	readonly only: string;
+	readonly by: "person" | "agent" | "GitHub" | "factory";
+	/** What the work waited for then, as the Board said it. */
+	readonly note: string;
+};
+
+export type TickOutput = {
+	/** The whole list of this repository. */
+	readonly items: readonly Item[];
+	/** Every step of this tick, in order, for the history of each piece of work. */
+	readonly steps: readonly Step[];
+	readonly actions: readonly Action[];
+	readonly log: readonly string[];
+	readonly warnings: readonly Warn[];
+};
+
+export type CheckInput = Pick<TickInput, "repository" | "folder" | "settings"> & {
+	/** Who runs Pi; `null`: not known. */
+	readonly pi: PiUser | null;
+};
+
+/** What the agents may do on their machine besides their work: once for the factory, whatever the repository. */
+export type MachineWarning = { readonly text: string; readonly details: readonly string[] };
+
+export type CheckOutput = {
+	/** Whether everybody on GitHub can read the repository. */
+	readonly isPublic: boolean;
+	readonly warnings: readonly Warn[];
+	/** `null`: the agents' user is shut in. */
+	readonly machine: MachineWarning | null;
+};
+
+export type RepositoryEntry = {
+	readonly repository: string;
+	readonly url: string;
+	readonly public: boolean;
+	readonly archived: boolean;
+	readonly fork: boolean;
+};
+
+export type RepositoriesOutput = { readonly repositories: readonly RepositoryEntry[] };
+
+/** What GitHub and the list of tickets say right now. */
+export type Seen = {
+	readonly repository: Repository;
+	/** What this loop works on: open issues and tickets, or open pull requests. */
+	readonly things: readonly (Issue | Pull)[];
+	readonly pulls: readonly Pull[];
+	/** The open issues with the label. */
+	readonly issues: readonly Issue[];
+	/** By item: how a thing ended that is no longer open. */
+	readonly endings: ReadonlyMap<string, Ending>;
+	/** By item of an issue or a ticket: how its pull request ended. */
+	readonly ownPullEndings: ReadonlyMap<string, Ending>;
+	/** The items whose coding session ended and whose branch is on GitHub. */
+	readonly pushed: ReadonlySet<string>;
+};
+
+export type Finding = {
+	readonly text: string;
+	readonly blocking: boolean;
+	/** It describes a security weakness or exposed data, so it is not posted. */
+	readonly isPrivate: boolean;
+	/** No commit can repair it, only a person on GitHub. It never blocks. */
+	readonly isForPerson: boolean;
+	/** `null`: it is about the whole change. */
+	readonly file: string | null;
+	readonly line: number | null;
+};
+
+/** One test of the change, and how it came out against the code without the change. */
+export type Proof = {
+	readonly test: string;
+	readonly failsWithout: boolean;
+	/** What a test holds that passes both ways: a limit, or something that has to stay as it is. */
+	readonly guards: string | null;
+};
+
+/** A page as the reviewer saw it. The pictures are files below the folder of the review. */
+export type Look = {
+	readonly page: string;
+	readonly what: string;
+	readonly width: number;
+	/** `null`: the page is new. */
+	readonly before: string | null;
+	readonly after: string;
+};
+
+/** What a review session reported about one commit. */
+export type Verdict = {
+	readonly head: string;
+	readonly verdict: "pass" | "changes";
+	readonly summary: string;
+	readonly findings: readonly Finding[];
+	/** Each thing the issue or ticket asks for. */
+	readonly asked: readonly { readonly what: string; readonly done: boolean; readonly how: string }[];
+	/** The change's tests, run against the code without the change. */
+	readonly proof: readonly Proof[];
+	/** Why no test is possible. */
+	readonly noProof: string | null;
+	/** Why each thing in `Item.weakened` is right, in its order. */
+	readonly reasons: readonly string[];
+	readonly seen: readonly Look[];
+	/** Why nothing that people see changed. */
+	readonly notSeen: string | null;
+	readonly browserTests: readonly { readonly test: string; readonly passed: boolean }[];
+};
+
+export function isPass({ verdict }: Pick<Verdict, "verdict">): boolean {
+	return verdict === "pass";
+}
+
+export function privateFindings({ findings }: Verdict): readonly Finding[] {
+	return findings.filter(({ isPrivate }) => isPrivate);
+}
+
+export type PullToOpen = {
+	readonly item: Item;
+	readonly title: string;
+	readonly body: string;
+	readonly branch: string;
+	/** The issue is on GitHub and says itself what a weakness is. */
+	readonly weaknessIsPublic: boolean;
+};
+
+export type ReviewToPost = {
+	readonly item: Item;
+	readonly pull: Pull;
+	readonly verdict: Verdict;
+	/** When its session was started. It tells this review from every other. */
+	readonly begun: string;
+};

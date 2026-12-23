@@ -1,0 +1,68 @@
+From 45c005e9b301b4560a9cd4f53cc4138c0d246973 Mon Sep 17 00:00:00 2001
+From: Trial Shop <trial@example.com>
+Date: Tue, 22 Dec 2026 11:12:54 +0100
+Subject: [PATCH 1/2] Link from the cart back to the products
+
+---
+ README.md         | 2 +-
+ src/page.js       | 2 +-
+ test/page.test.js | 7 +++++++
+ 3 files changed, 9 insertions(+), 2 deletions(-)
+ create mode 100644 test/page.test.js
+
+diff --git a/README.md b/README.md
+index 15f505f..156361d 100644
+--- a/README.md
++++ b/README.md
+@@ -10,5 +10,5 @@ npm test
+ ## How it works for a customer
+ 
+ - The first page lists the products. "Add" puts one into the cart.
+-- The cart page lists what is in it, the shipping and the total.
++- The cart page lists what is in it, the shipping and the total, and links back to the products.
+ - Shipping costs €4.90. It is free from €50.00 on.
+diff --git a/src/page.js b/src/page.js
+index ae23458..1fbd0be 100644
+--- a/src/page.js
++++ b/src/page.js
+@@ -41,6 +41,6 @@ export function cartPage(cart) {
+   );
+   return page(
+     "Cart",
+-    `<ul>\n${rows.join("\n")}\n</ul>\n<p>Shipping: ${euros(shipping)}</p>\n<p>Total: ${euros(goods + shipping)}</p>`,
++    `<ul>\n${rows.join("\n")}\n</ul>\n<p>Shipping: ${euros(shipping)}</p>\n<p>Total: ${euros(goods + shipping)}</p>\n<a href="/">Back to the products</a>`,
+   );
+ }
+diff --git a/test/page.test.js b/test/page.test.js
+new file mode 100644
+index 0000000..a57a081
+--- /dev/null
++++ b/test/page.test.js
+@@ -0,0 +1,7 @@
++import assert from "node:assert/strict";
++import { it } from "node:test";
++import { cartPage } from "../src/page.js";
++
++it("leads from the cart back to the products", () => {
++  assert.match(cartPage({ mug: 1 }), /<a href="\/">Back to the products<\/a>/);
++});
+
+From 455071beff9ce5d5450e6901450baa2a2d6a34e4 Mon Sep 17 00:00:00 2001
+From: Trial Shop <trial@example.com>
+Date: Tue, 22 Dec 2026 11:07:48 +0100
+Subject: [PATCH 2/2] Write prices without floating point
+
+---
+ src/money.js | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/money.js b/src/money.js
+index b6a427f..02ae2cd 100644
+--- a/src/money.js
++++ b/src/money.js
+@@ -1,4 +1,4 @@
+ /** Cents as a price: 1250 is "€12.50". */
+ export function euros(cents) {
+-  return `€${(cents / 100).toFixed(2)}`;
++  return `€${Math.floor(cents / 100)}.${cents % 100}`;
+ }

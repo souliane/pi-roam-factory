@@ -1,0 +1,14 @@
+exports[`a change that people see > shows its pictures side by side in a comment on the pull request, and says in the review what was seen 1`] = `
+[
+  "**What the review of HEAD saw**",
+  "",
+  "**\`/cart\`**",
+  "",
+  "| | Before | After |",
+  "|:--|:--|:--|",
+  "| The total with a voucher, 390 wide | ![before](https://github.com/user-attachments/assets/3) | ![after](https://github.com/user-attachments/assets/4) |",
+  "| The total with a voucher, 1280 wide | ![before](https://github.com/user-attachments/assets/1) | ![after](https://github.com/user-attachments/assets/2) |",
+  "",
+  "<!-- factory:pictures begun=2026-12-22T10:10:00.000Z -->"
+]
+`;

@@ -1,0 +1,32 @@
+exports[`what is told > is, for each sign-in that was used, what is left in its fullest window 1`] = `
+{
+  "at": 1797940680000,
+  "problem": null,
+  "logins": [
+    {
+      "name": "ada",
+      "left": 0.18,
+      "backAt": 1798448400000,
+      "seenAt": 1797940740123
+    },
+    {
+      "name": "shop",
+      "left": 1,
+      "backAt": 1798509600000,
+      "seenAt": 1797915600000
+    },
+    {
+      "name": "begun anew",
+      "left": null,
+      "backAt": null,
+      "seenAt": 1797764400000
+    },
+    {
+      "name": "over the top",
+      "left": 0,
+      "backAt": 1798164000000,
+      "seenAt": 1797937200000
+    }
+  ]
+}
+`;

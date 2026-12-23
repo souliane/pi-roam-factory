@@ -1,0 +1,134 @@
+// Posts what a repair session answers to findings, and the new text of a pull request that a repair or a review handed in.
+// The sessions have no way of their own to write on GitHub.
+
+import { privateFor } from "./decide.ts";
+import { foundSomethingPrivate, newDescriptionIn } from "./description.ts";
+import { TASKS } from "./flow.ts";
+import { askGraphql, sendRest } from "./gh.ts";
+import { rewriteText } from "./github.ts";
+import { ANSWER, withoutMarks } from "./marks.ts";
+import { tellsAWeakness, whyNotToPost } from "./privacy.ts";
+import { REPLY } from "./questions.ts";
+import { type Reply, repliesIn } from "./reports.ts";
+import type { RunProgram } from "./run.ts";
+import type { Item, Run, Seen, TickInput } from "./shapes.ts";
+import type { Pull } from "./things.ts";
+import { Trouble } from "./trouble.ts";
+
+export type Posted = {
+	/** How many were posted now. GitHub has to be read again after any. */
+	readonly count: number;
+	/** By item: why something its repair handed in was not posted. */
+	readonly refused: ReadonlyMap<string, string>;
+	/** By item: what a person has to do on GitHub, since a review could not have it posted. That stops nothing. */
+	readonly forPerson: ReadonlyMap<string, string>;
+};
+
+/** Each once, also when it is called again. */
+export async function postWhatSessionsSay(run: RunProgram, given: TickInput, seen: Seen): Promise<Posted> {
+	const { count, refused } = await postReplies(run, given, seen);
+	const texts = await postDescriptions(run, given, seen);
+	return { ...texts, count: count + texts.count, refused: new Map([...texts.refused, ...refused]) };
+}
+
+async function postDescriptions(run: RunProgram, given: TickInput, seen: Seen): Promise<Posted> {
+	const refused = new Map<string, string>();
+	const forPerson = new Map<string, string>();
+	let count = 0;
+	for (const about of given.runs.flatMap((ended) => textsHandedInBy(ended, given, seen))) {
+		const { item } = about;
+		const why = await whyNotRewritten(run, { ...about, given, seen });
+		if (why === null) count += 1;
+		// The change itself passed: that its text is wrong holds nothing up.
+		else if (item.state === "reviewing")
+			forPerson.set(
+				item.key,
+				`The text of the pull request is wrong. What its review wrote instead isn't posted${why}`,
+			);
+		else refused.set(item.key, `The new text of its pull request isn't posted${why}`);
+	}
+	return { count, refused, forPerson };
+}
+
+type ToRewrite = NewText & { readonly given: TickInput; readonly seen: Seen };
+
+/** `null`: it is posted. Else the end of a sentence that says so. */
+async function whyNotRewritten(
+	run: RunProgram,
+	{ given, seen, item, pull, text, ended }: ToRewrite,
+): Promise<string | null> {
+	if (foundSomethingPrivate(ended, item)) return ", since it also found something that isn't for the public.";
+	const weaknessIsPublic = tellsAWeakness(`${pull.title}\n${pull.body}`);
+	const found = whyNotToPost(text, privateFor(given, seen.repository), { weaknessIsPublic });
+	if (found !== null) return `: it holds ${found}.`;
+	const refusal = await refusalOf(rewriteText(run, seen.repository, pull.number, text));
+	return refusal === null ? null : `. ${refusal}`;
+}
+
+/** Why GitHub doesn't take it and never will; `null`: it did. What may pass ends the tick, and all of it is tried again. */
+async function refusalOf(posting: Promise<void>): Promise<string | null> {
+	try {
+		await posting;
+		return null;
+	} catch (error) {
+		if (error instanceof Trouble && !error.retry) return error.message;
+		throw error;
+	}
+}
+
+type NewText = Omit<ToPost, "reply"> & { readonly text: string; readonly ended: Run };
+
+function textsHandedInBy(ended: Run, given: TickInput, seen: Seen): readonly NewText[] {
+	const about = workOf(ended, given, seen);
+	const text = about === null ? null : newDescriptionIn(ended, about.item, about.pull);
+	return about === null || text === null ? [] : [{ ...about, text, ended }];
+}
+
+async function postReplies(run: RunProgram, given: TickInput, seen: Seen): Promise<Omit<Posted, "forPerson">> {
+	const refused = new Map<string, string>();
+	let count = 0;
+	for (const { item, pull, reply } of given.runs.flatMap((ended) => handedInBy(ended, given, seen))) {
+		const body = `${withoutMarks(reply.text)}\n\n${ANSWER}`;
+		if (!isMissing(reply, body, pull)) continue;
+		const found = whyNotToPost(reply.text, privateFor(given, seen.repository));
+		if (found !== null) refused.set(item.key, `An answer of its session isn't posted: it holds ${found}.`);
+		else {
+			const refusal = await refusalOf(post(run, seen.repository.name, pull, reply.thread, body));
+			if (refusal === null) count += 1;
+			else refused.set(item.key, `An answer of its session isn't posted. ${refusal}`);
+		}
+	}
+	return { count, refused };
+}
+
+type ToPost = { readonly item: Item; readonly pull: Pull; readonly reply: Reply };
+
+function handedInBy(ended: Run, given: TickInput, seen: Seen): readonly ToPost[] {
+	const about = workOf(ended, given, seen);
+	return about === null ? [] : repliesIn(ended).map((reply) => ({ ...about, reply }));
+}
+
+/** What a session worked on, as it is now; `null`: no pull request, or not this commit of it. */
+function workOf(ended: Run, given: TickInput, seen: Seen): Omit<ToPost, "reply"> | null {
+	const item = given.items.find(({ key, state }) => key === ended.key && TASKS[state] === ended.task);
+	const pull = seen.pulls.find(({ number }) => number === item?.number);
+	return !item || !pull || ended.head !== item.head ? null : { item, pull };
+}
+
+/** Also `false` for a thread that isn't there or is closed. */
+function isMissing({ thread }: Reply, body: string, { threads, answers }: Pull): boolean {
+	if (thread === null) return !answers.some(({ text }) => text === body);
+	const found = threads.find(({ id }) => id === thread);
+	return found !== undefined && !found.resolved && !found.comments.some(({ text }) => text === body);
+}
+
+async function post(
+	run: RunProgram,
+	repository: string,
+	{ number }: Pull,
+	thread: string | null,
+	body: string,
+): Promise<void> {
+	if (thread === null) await sendRest(run, "POST", `repos/${repository}/issues/${number}/comments`, { body });
+	else await askGraphql(run, REPLY, { thread, body });
+}

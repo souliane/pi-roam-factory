@@ -1,0 +1,364 @@
+/* The factory's pages: one column at a reading width on a phone and a desktop alike. Elanor's tokens only. */
+
+.page {
+	inline-size: 100%;
+	max-inline-size: 48rem;
+	margin-inline: auto;
+}
+
+/* The Board takes a wide screen: its lanes stand side by side. */
+.wide {
+	max-inline-size: 76rem;
+	container-type: inline-size;
+}
+
+.lanes {
+	display: grid;
+	gap: var(--semantic-dimension-space-gap-large);
+}
+
+@container (width >= 60rem) {
+	.lanes {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		align-items: start;
+	}
+
+	.doneLane {
+		grid-column: 1 / -1;
+	}
+}
+
+.cards {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	margin: var(--semantic-dimension-space-gap-small) 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.presets {
+	inline-size: 100%;
+}
+
+.presets > * {
+	flex: 1;
+}
+
+.panel {
+	padding-block-start: var(--semantic-dimension-space-padding-large);
+}
+
+.quiet {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	overflow-wrap: anywhere;
+}
+
+.fold {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	inline-size: 100%;
+	min-block-size: var(--semantic-dimension-size-x-large);
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+}
+
+/* A line of the settings that opens: it stands as the rows around it do. */
+.setting {
+	border-block-end: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+.setting .fold {
+	padding: var(--semantic-dimension-space-padding-small);
+}
+
+.fold[aria-expanded="true"] > :last-child {
+	rotate: 180deg;
+}
+
+.lines,
+.did {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.line {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-xx-small);
+}
+
+.lines > .line {
+	padding-block: var(--semantic-dimension-space-padding-small);
+	border-block-end: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+.title {
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-primary);
+	overflow-wrap: anywhere;
+}
+
+/* A line's name, and since when at its end. */
+.head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var(--semantic-dimension-space-gap-medium);
+}
+
+.head > :last-child {
+	flex: none;
+}
+
+.links {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	column-gap: var(--semantic-dimension-space-gap-medium);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+/* A finger's room around each link, without moving the lines apart on a desktop. */
+@media (width < 48rem) {
+	.links > * {
+		display: inline-flex;
+		align-items: center;
+		min-block-size: var(--semantic-dimension-size-large);
+	}
+}
+
+/* The row with its switch ends at the card's edge, whose line is its own. */
+.loop {
+	padding-block-start: 0;
+}
+
+.loop > :first-child {
+	margin-block-start: calc(-1 * var(--semantic-dimension-border-width-small));
+}
+
+.facts {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	padding: var(--semantic-dimension-space-padding-small);
+}
+
+.did {
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-primary);
+	overflow-wrap: anywhere;
+}
+
+.radios {
+	padding: var(--semantic-dimension-space-padding-small);
+}
+
+.radio {
+	display: flex;
+	flex-direction: column;
+}
+
+/* A text shown whole to a reader who can't change it. */
+.whole {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.ticketHead {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.ticketWords {
+	flex: 1 1 12rem;
+	min-inline-size: 0;
+}
+
+.lines > .line:last-child {
+	padding-block-end: 0;
+	border-block-end: 0;
+}
+
+.ticket > .lines {
+	margin-block-start: var(--semantic-dimension-space-gap-x-small);
+	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
+.run {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-xx-small);
+}
+
+.trouble {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	padding: var(--semantic-dimension-space-padding-small);
+	list-style: none;
+}
+
+/* The one act of a long sheet stays in view while its list scrolls. */
+.foot {
+	position: sticky;
+	inset-block-end: 0;
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--semantic-dimension-space-gap-small);
+	padding-block: var(--semantic-dimension-space-padding-small);
+	background: var(--semantic-color-background-canvas);
+}
+
+/* What follows a question, whole and as it was written; a long one scrolls in its place. */
+.words {
+	max-block-size: 40dvh;
+	overflow-y: auto;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-primary);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+/* An answer on a phone takes a finger's room. */
+@media (width < 48rem) {
+	.choices > :is(button, a) {
+		min-block-size: var(--semantic-dimension-size-x-large);
+		padding-inline: var(--semantic-dimension-space-padding-large);
+	}
+}
+
+/* The app draws to the main area's edges and insets itself; the frame around it scrolls. */
+.app {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-medium);
+	padding-block: var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-xx-large);
+	padding-inline: var(--semantic-dimension-space-padding-large);
+}
+
+.areas {
+	display: flex;
+	flex-wrap: wrap;
+	inline-size: 100%;
+	max-inline-size: 48rem;
+	margin-inline: auto;
+}
+
+/* Its words begin where the page's do: a link's own room lies outside. */
+.areas > :first-child {
+	margin-inline-start: calc(-1 * var(--semantic-dimension-space-control-padding-inline-small));
+}
+
+.app:has(.wide) > .areas {
+	max-inline-size: 76rem;
+}
+
+/* A warning among those behind one line. */
+.warning {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+/* A press that reads as the links beside it. */
+.textButton {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--semantic-color-text-link);
+	font: var(--semantic-typography-ui-primary);
+	text-decoration: underline;
+	cursor: pointer;
+}
+
+/* On a phone it has a finger's room, as the links have (`.links`). */
+@media (width >= 48rem) {
+	.textButton {
+		min-block-size: 1.5rem;
+	}
+}
+
+.steps {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	margin: var(--semantic-dimension-space-padding-x-small) 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.step {
+	padding: 0;
+}
+
+.step[data-here] {
+	border-color: var(--semantic-color-focus-ring);
+}
+
+.stepHead {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--semantic-dimension-space-gap-small);
+	inline-size: 100%;
+	min-block-size: var(--semantic-dimension-size-x-large);
+	padding: var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-small);
+	border: 0;
+	background: none;
+	color: inherit;
+	text-align: start;
+	cursor: pointer;
+}
+
+.stepWords {
+	display: flex;
+	flex-direction: column;
+	min-inline-size: 0;
+}
+
+.aside {
+	margin-block-start: var(--semantic-dimension-space-padding-large);
+}
+
+.happens {
+	padding: var(--semantic-dimension-space-padding-small);
+}
+
+.rows {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-xx-small);
+	margin: 0 0 var(--semantic-dimension-space-padding-x-small);
+	padding-inline-start: var(--semantic-dimension-space-padding-large);
+	font: var(--semantic-typography-ui-primary);
+	overflow-wrap: anywhere;
+}
+
+.figures {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+	gap: var(--semantic-dimension-space-gap-large);
+	margin: 0;
+}
+
+.figure > dd {
+	margin: 0;
+}
+
+.value {
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-primary);
+}

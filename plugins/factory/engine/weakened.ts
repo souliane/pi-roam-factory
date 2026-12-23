@@ -1,0 +1,138 @@
+// Finds in a change what makes its own checks weaker, line by line and without an agent. None of it has to be wrong, but
+// a review must give a reason for each before it passes.
+
+export type ChangedFile = {
+	readonly name: string;
+	readonly status: string;
+	readonly previousName: string | null;
+	/** How many lines changed; 0 for what is no text. */
+	readonly changes: number;
+	/** `null`: GitHub leaves out what is too big, and what is no text. */
+	readonly patch: string | null;
+};
+
+const MOST = 40;
+
+const TEST_FILE =
+	/(^|\/)(tests?|__tests__|specs?|e2e)\/|(^|\/)test_[^/]+\.py$|[._-](test|spec)\.[a-z]+$|_test\.(go|py|rb)$|Tests?\.(java|kt|cs)$/;
+const TEST_CASE =
+	/^\s*(async\s+)?def test_|^\s*(it|test|describe)(\.each)?\s*[(.`]|^\s*@Test\b|^\s*func Test|^\s*#\[test\]/;
+const SKIPPED =
+	/\b(it|test|describe|suite)\.(skip|only|todo|fixme)\b|\b(xit|xdescribe|fit|fdescribe)\s*\(|\bskip:\s*true|@?pytest\.(mark\.)?(skip|skipif|xfail)\b|@unittest\.skip|\bself\.skipTest\(|\bt\.Skip\(|@(Disabled|Ignore)\b|#\[ignore\]/;
+const SUPPRESSED =
+	/#\s*(noqa|nosec|type:\s*ignore|ty:\s*ignore|pyright:\s*ignore|pylint:\s*disable|pragma:\s*no cover|ruff:\s*(noqa|ignore))|eslint-disable|biome-ignore|oxlint-disable|@ts-(ignore|expect-error|nocheck)|(istanbul|c8|v8) ignore|\/\/\s*nolint|NOSONAR|rubocop:disable|#!?\[allow\(|@SuppressWarnings/;
+
+/** Text for people may speak of a suppression. It is none there. */
+const IS_PROSE = /\.(md|mdx|rst|txt|adoc)$/i;
+
+/** A change of any line in these can turn a check off. */
+const SETTINGS =
+	/(^|\/)(\.?ruff\.toml|ty\.toml|mypy\.ini|\.mypy\.ini|pytest\.ini|tox\.ini|noxfile\.py|\.coveragerc|\.flake8|\.pylintrc|pyrightconfig\.json|tsconfig[^/]*\.json|biome\.jsonc?|\.eslintrc[^/]*|eslint\.config\.[^/]+|\.?(jest|vitest|playwright|karma|cypress)\.config\.[^/]+|\.pre-commit-config\.ya?ml|\.golangci\.[^/]+|\.?codecov\.ya?ml|\.gitleaks\.toml|_?typos\.toml|\.jscpd\.json|\.dependency-cruiser\.[^/]+|knip\.jsonc?|\.(c8|nyc)rc[^/]*|stryker\.conf(ig)?\.[^/]+|[^/]+\.grit|\.gitattributes|\.rubocop\.yml|phpunit\.xml[^/]*)$/;
+/** These hold much else, so only lines that speak of checks count. */
+const MIXED_SETTINGS = /(^|\/)(pyproject\.toml|setup\.cfg|package\.json|Cargo\.toml|Makefile|justfile)$/;
+const ABOUT_CHECKS =
+	/ruff|flake8|lint|mypy|pyright|\bty\b|pytest|cover|fail[_-]under|threshold|max-warnings|ignore|exclude|omit|strict|disable|jest|vitest|biome|"test[^"]*"|\btests?\b|"check[^"]*"/i;
+const WORKFLOW = /^\.github\/(workflows|actions)\//;
+const RULES_FOR_AGENTS =
+	/(^|\/)(AGENTS|CLAUDE|GEMINI)\.md$|(^|\/)\.(cursor|claude|github\/copilot)[^/]*(\/|$)|^\.github\/(CODEOWNERS|copilot-instructions\.md)$|(^|\/)CODEOWNERS$/;
+/** They run before every session, the review's too, and set what its shell has: they can bend any test run. */
+const SETUP = /^\.factory\//;
+/** What a tool writes that keeps packages up to date. */
+const PACKAGE_LIST =
+	/(^|\/)(package(-lock)?\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|pyproject\.toml|uv\.lock|poetry\.lock|Pipfile(\.lock)?|requirements[^/]*\.(txt|in)|setup\.(cfg|py)|Cargo\.(toml|lock)|go\.(mod|sum)|Gemfile(\.lock)?|[^/]+\.gemspec|composer\.(json|lock)|pom\.xml|build\.gradle(\.kts)?|libs\.versions\.toml|Dockerfile[^/]*|docker-compose[^/]*\.ya?ml)$|^\.github\/(workflows|actions)\//;
+
+/** A tool writes them, and they are often big. */
+const LOCK_FILE = /(^|\/)([^/]*[.-]lock(\.json|\.yaml|b)?|npm-shrinkwrap\.json|go\.sum)$/;
+
+/** One sentence for each thing. `isUpdate`: a bot's update of packages, which has no business elsewhere. */
+export function whatIsWeakened(files: readonly ChangedFile[], isUpdate: boolean): readonly string[] {
+	const all = files.flatMap((file) => [...inFile(file), ...(isUpdate ? besidesPackages(file) : [])]);
+	if (all.length <= MOST) return all;
+	return [...all.slice(0, MOST), `${all.length - MOST} more such places: look through the whole change for them.`];
+}
+
+function inFile(file: ChangedFile): readonly string[] {
+	if (TEST_FILE.test(file.name) && file.status === "removed") return [`It deletes the tests in ${file.name}.`];
+	const added = linesOf(file.patch, "+");
+	const removed = linesOf(file.patch, "-");
+	return [
+		...aboutTheFile(file),
+		...aboutItsTests(file, added, removed),
+		...(IS_PROSE.test(file.name) ? [] : added.flatMap((line) => aboutTheLine(file, line))),
+		...aboutTheRules(file, [...added, ...removed]),
+	];
+}
+
+function aboutTheFile({ name, previousName, changes, patch }: ChangedFile): readonly string[] {
+	const isMovedAway = previousName !== null && TEST_FILE.test(previousName) && !TEST_FILE.test(name);
+	const isUnread = patch === null && changes > 0 && !LOCK_FILE.test(name);
+	return [
+		...(isMovedAway ? [`It moves the tests in ${previousName} to ${name}, where they may not run.`] : []),
+		...(isUnread ? [`${name} is too big to look through: ${changes} lines changed.`] : []),
+	];
+}
+
+function aboutItsTests({ name }: ChangedFile, added: readonly Line[], removed: readonly Line[]): readonly string[] {
+	const fewer = removed.filter(isTestCase).length - added.filter(isTestCase).length;
+	return fewer > 0 ? [`${name} has ${fewer} fewer ${fewer === 1 ? "test" : "tests"}.`] : [];
+}
+
+function aboutTheLine({ name }: ChangedFile, { number, text }: Line): readonly string[] {
+	const place = `${name}:${number}`;
+	return [
+		...(SKIPPED.test(text) ? [`It skips or singles out a test at ${place}: ${short(text)}`] : []),
+		...(SUPPRESSED.test(text) ? [`It silences a check at ${place}: ${short(text)}`] : []),
+	];
+}
+
+function aboutTheRules(file: ChangedFile, changed: readonly Line[]): readonly string[] {
+	const { name, previousName, status } = file;
+	if (WORKFLOW.test(name)) return [`It ${verb(status)} the workflow ${name}.`];
+	const setup = [name, previousName ?? ""].find((each) => SETUP.test(each));
+	if (setup) return [`It ${verb(status)} ${setup}, which gets the folder ready that its tests run in.`];
+	if (RULES_FOR_AGENTS.test(name)) return [`It ${verb(status)} the rules in ${name}.`];
+	// New settings can only add to the checks.
+	if (status === "added" || !(SETTINGS.test(name) || speaksOfChecks(file, changed))) return [];
+	return [`It ${verb(status)} the settings of the checks in ${name}.`];
+}
+
+function speaksOfChecks({ name, patch }: ChangedFile, lines: readonly Line[]): boolean {
+	return MIXED_SETTINGS.test(name) && (patch === null || lines.some(({ text }) => ABOUT_CHECKS.test(text)));
+}
+
+function besidesPackages({ name }: ChangedFile): readonly string[] {
+	return PACKAGE_LIST.test(name) ? [] : [`It updates packages, but changes ${name} too.`];
+}
+
+type Line = { readonly number: number; readonly text: string };
+
+/** The added (`+`) or removed (`-`) lines, each with its number in the new or the old file. */
+function linesOf(patch: string | null, sign: "+" | "-"): readonly Line[] {
+	const starts = sign === "+" ? /^@@ -[\d,]+ \+(\d+)(?:,\d+)? @@/ : /^@@ -(\d+)(?:,\d+)? \+[\d,]+ @@/;
+	const lines: Line[] = [];
+	let number = 0;
+	for (const line of (patch ?? "").split("\n")) {
+		const start = starts.exec(line);
+		if (start) number = Number(start[1]);
+		else if (line.startsWith(sign)) lines.push({ number: number++, text: line.slice(1) });
+		else if (line.startsWith(" ")) number += 1;
+	}
+	return lines;
+}
+
+export function isTestFile(name: string): boolean {
+	return TEST_FILE.test(name);
+}
+
+function isTestCase({ text }: Line): boolean {
+	return TEST_CASE.test(text);
+}
+
+function verb(status: string): string {
+	return { added: "adds", removed: "deletes" }[status] ?? "changes";
+}
+
+function short(text: string): string {
+	const plain = text.trim();
+	return plain.length > 120 ? `${plain.slice(0, 120).toWellFormed()}…` : plain;
+}
