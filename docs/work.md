@@ -59,6 +59,10 @@ a name, an instruction and a time: every so many minutes, or on chosen weekdays 
 does it and gets the last three results, so that it needn't repeat itself. The result is a document in Pi Roam, with a
 notice in your Inbox when there is something new.
 
+If the switch of a loop says "Choose a model first", nobody has chosen one for new sessions in your Pi yet, even if its
+first page shows one. Choose it there, under **Session defaults**, or for this loop alone: press **Change** on it and
+pick one under **Model**.
+
 Ready-made ones come along, off until you switch them on: the [press
 review](../plugins/loops/templates/press-review.md), with the subjects and sources as two short lists for you to change,
 and six for a repository, such as a bug hunt or a look at whether its docs are still right. Those six are told to only
