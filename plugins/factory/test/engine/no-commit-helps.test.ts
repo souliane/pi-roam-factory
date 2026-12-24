@@ -25,7 +25,7 @@ describe("what no commit can repair", () => {
 		assert.match(ask.text, /\n\nFor you, since no commit can do it: The description still asks/);
 	});
 
-	it("starts no second repair of the same commit: a card asks", async (t) => {
+	it("starts no second repair of the same commit: it steps aside", async (t) => {
 		const { shop } = await reviewed(t, CHANGES);
 		const answers = [{ thread: "thread-1", text: "I can't change the description." }];
 		await shop.tick("ship");
@@ -33,9 +33,8 @@ describe("what no commit can repair", () => {
 		await shop.tick("review");
 		await shop.finish("review", 12, CHANGES);
 
-		assert.deepEqual(kinds(await shop.tick("ship")), ["ask"]);
+		assert.deepEqual(kinds(await shop.tick("ship")), []);
 		assert.match(shop.item(12).note, /^Its repair left the commit as it was, and the review wants the same again/);
-		assert.deepEqual(kinds(await shop.answer("ship", 12, "stuck", "Try again")), ["start"]);
 	});
 
 	it("is no reason to hold it up: such a report starts another review", async (t) => {

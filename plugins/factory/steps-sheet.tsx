@@ -1,7 +1,7 @@
 // The steps of one line of the Board, for its sheet: what happened to it so far, and its way at the step it is at.
 
 import { Heading, Link, Stack, Text } from "@earendil-works/elanor-react";
-import { ErrorLine, useHeld, useLinks, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { ErrorLine, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useNow } from "../shared/now.ts";
 import { inWords } from "../shared/when.ts";
 import { IN_CODING } from "./app-links.ts";
@@ -12,6 +12,7 @@ import { WaySteps } from "./how-it-works.tsx";
 import { messages } from "./messages.ts";
 import { STEP_WORDS } from "./names.ts";
 import styles from "./pages.module.css";
+import { SessionLink } from "./session-way.tsx";
 import { type GivenTo, StepHistory, type TakenStep } from "./step-history.ts";
 import { type StepTexts, takenWords } from "./taken-words.ts";
 import { wayOf } from "./way.ts";
@@ -48,7 +49,6 @@ function Since({ since }: { readonly since: WorkItem["since"] }) {
 /** Every step so far, the newest first: when, where to, why and by whom. */
 function History({ taken }: { readonly taken: readonly TakenStep[] }) {
 	const { t, locale } = useMessages(messages);
-	const links = useLinks();
 	const now = useNow();
 	const texts: StepTexts = {
 		word: t,
@@ -62,17 +62,18 @@ function History({ taken }: { readonly taken: readonly TakenStep[] }) {
 				{t("historyTitle")}
 			</Heading>
 			<ol className={styles.lines}>
-				{words.toReversed().map(({ at, order, session, step, why }) => (
+				{words.toReversed().map(({ at, order, session, step, why, words: own }) => (
 					<li className={styles.line} key={`${at} ${order}`}>
 						<Text className={styles.title}>{t("historyStep", inWords(at, now, locale), step)}</Text>
 						<Text className={styles.quiet}>
 							{why}{" "}
 							{session === null ? null : (
-								<Link href={links.href({ kind: "workspace", workspace: session }, IN_CODING)}>
+								<SessionLink session={session} to={IN_CODING}>
 									{t("historySession")}
-								</Link>
+								</SessionLink>
 							)}
 						</Text>
+						{own === "" ? null : <blockquote className={styles.own}>{own}</blockquote>}
 					</li>
 				))}
 			</ol>

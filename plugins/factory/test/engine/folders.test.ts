@@ -29,7 +29,8 @@ describe("a tick with real git", () => {
 
 		assert.deepEqual(kinds(await shop.tick("review")), []);
 		assert.equal(shop.item(12).state, "found");
-		assert.deepEqual(kinds(await shop.tick("review")), ["ask"]);
+		assert.deepEqual(kinds(await shop.tick("review")), []);
+		assert.equal(shop.item(12).state, "aside");
 	});
 
 	it("waits for a repair that GitHub doesn't show yet", async (t) => {
@@ -86,8 +87,8 @@ describe("a tick with real git", () => {
 		shop.addPull({ ...by(OUTSIDER), headRefOid: git(work, "rev-parse", "HEAD") });
 		await shop.tick("review");
 
-		assert.deepEqual(kinds(await shop.answer("review", 12, "outsider", "Yes, go ahead")), ["ask"]);
-		assert.equal(shop.item(12).note, "#12 changes nothing against main, so there is nothing to review.");
+		assert.deepEqual(kinds(await shop.answer("review", 12, "outsider", "Yes, go ahead")), []);
+		assert.equal(shop.item(12).whyAside, "#12 changes nothing against main, so there is nothing to review.");
 	});
 
 	it("shows our own change with git alone", async (t) => {

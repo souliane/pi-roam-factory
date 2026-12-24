@@ -1,7 +1,7 @@
 // One piece of work with everything a decision about it may look at, and the questions the table in flow.ts asks.
 // The name of a question is its text in the table.
 
-import { builtIn, type PullWords, verdictIn } from "./reports.ts";
+import { builtIn, type PullWords, repliesIn, verdictIn } from "./reports.ts";
 import {
 	type Item,
 	isPass,
@@ -22,10 +22,16 @@ import {
 	problemsOf,
 	strangersThreads,
 } from "./things.ts";
-import { DAY } from "./time.ts";
+import { DAY, HOUR, MINUTE } from "./time.ts";
 
 export const MOST_ROUNDS = 3;
 export const MOST_OUTSIDER_CARDS = 3;
+/** How often work that stepped aside is tried again by itself, and how long it waits at most until then. */
+export const MOST_SECOND_TRIES = 2;
+const ASIDE_FOR = 6 * HOUR;
+/** What others merge costs it no round, but a busy branch could cost an agent for ever. */
+export const MOST_CONFLICT_REPAIRS = 10;
+const BROUGHT_UP_WITHIN = 10 * MINUTE;
 
 export type Case = {
 	readonly item: Item;
@@ -36,13 +42,23 @@ export type Case = {
 	readonly loopsOn: readonly Loop[];
 	/** A person put it on hold. */
 	readonly isOnHold: boolean;
+	/** A person said that it comes before all else. */
+	readonly isFirst: boolean;
 	/** Whoever wrote it could write to the repository when it was looked at last, and can't now. */
 	readonly itsAuthorLeft: boolean;
 	/** Everybody on GitHub can read the repository. */
 	readonly isPublic: boolean;
 	/** The default branch is red, so nothing is merged into it. */
 	readonly isHeldByMain: boolean;
+	/** The newest commit of the default branch. */
+	readonly mainNow: string;
+	/** What else stepped aside and was tried again often enough. */
+	readonly alsoAside: readonly Item[];
+	/** One card asks about all that stepped aside: not while another is open, nor while the last try of one still goes on. */
+	readonly mayAskAboutAside: boolean;
 	readonly freeAgents: number;
+	/** Why the disk has no room for one more folder; empty: it has. */
+	readonly noFolder: string;
 	/** How many more questions about outsiders may be open. */
 	readonly freeCards: number;
 	/** How the session of this item ended, when it did. */
@@ -174,7 +190,8 @@ export function anOutsiderWroteItAndACardMayCome(about: Case): boolean {
 }
 
 export function anAgentMayStart(about: Case): boolean {
-	return about.freeAgents > 0 && !aPersonHasToSayYes(about);
+	const hasRoom = about.freeAgents > 0 && about.noFolder === "";
+	return hasRoom && !aPersonHasToSayYes(about) && !isBeingBroughtUp(about);
 }
 
 /** Green, or there are none. */
@@ -207,10 +224,6 @@ export function itsChecksAllowAReviewAndAnAgentMayStart(about: Case): boolean {
 	return itsChecksAllowAReview(about) && anAgentMayStart(about);
 }
 
-export function itIsTheRepairOfMainAndNobodyWasAsked({ item }: Case): boolean {
-	return item.kind === "main" && item.shown === null;
-}
-
 export function aPersonStoppedIt({ run }: Case): boolean {
 	return run?.ended === "stopped";
 }
@@ -232,6 +245,10 @@ export function itWasReopenedAfterTheMerge(about: Case): boolean {
 
 export function itsPullIsOpen({ ownPull }: Case): boolean {
 	return ownPull === "open";
+}
+
+export function itsPullWasClosed({ ownPull }: Case): boolean {
+	return ownPull === "closed";
 }
 
 export function itsPullWasMerged({ ownPull }: Case): boolean {
@@ -296,7 +313,19 @@ export function itIsOursAndNeedsWork(about: Case): boolean {
 }
 
 export function everythingIsRepairedOrAnswered(about: Case): boolean {
-	return !needsWork(pullOf(about)) && !aWeaknessIsKnown(about) && !itsSetupStillFails(about);
+	return !needsWork(pullOf(about)) && !aWeaknessIsKnown(about) && !itsSetupStillFails(about) && !aWishIsOpen(about);
+}
+
+/** A person sent it back, and no repair is done with their words yet. */
+function aWishIsOpen({ item }: Case): boolean {
+	return item.sentBack === "waiting" || item.sentBack === "given";
+}
+
+/** The repair that was given their words pushed something, or said in a remark why not. */
+export function theWishWasMet(about: Case): boolean {
+	const { item, run } = about;
+	if (item.sentBack !== "given" || run === null) return false;
+	return theHeadMoved(about) || repliesIn(run).some(({ thread }) => thread === null);
 }
 
 /** Until it works in the folder of a repair: once it may have failed by chance, such as a download that broke off. */
@@ -310,7 +339,8 @@ function itsSetupStillFails({ item, run }: Case): boolean {
  */
 export function onlyItsSetupIsToRepair(about: Case): boolean {
 	const { setupFails, tries } = about.item;
-	return setupFails !== null && tries === 0 && !needsWork(pullOf(about)) && !aWeaknessIsKnown(about);
+	const isAllElseFine = !(needsWork(pullOf(about)) || aWeaknessIsKnown(about) || aWishIsOpen(about));
+	return setupFails !== null && tries === 0 && isAllElseFine;
 }
 
 /** So nobody could run its tests: it is repaired before anybody reviews it. */
@@ -340,19 +370,64 @@ export function itPassedAndTheOwnerKnows(about: Case): boolean {
 	return about.item.told !== null && !aWeaknessIsKnown(about) && !pullOf(about).ours;
 }
 
+export function itIsOursToChange(about: Case): boolean {
+	return pullOf(about).ours;
+}
+
+/** A yes there says its author was told, which leads towards a merge. */
+export function itIsNotOursAndTheOwnerWasTold(about: Case): boolean {
+	const { kind, told, secret } = about.item;
+	return kind === "pull" && (told !== null || secret !== null) && !pullOf(about).ours;
+}
+
 /** And GitHub has worked out that there is no conflict. */
 export function nothingIsLeftToRepair(about: Case): boolean {
 	return everythingIsRepairedOrAnswered(about) && pullOf(about).mergeState !== "unknown";
 }
 
+/** What a person sends it back for is repaired all the same. */
 export function itIsOursAndHadAllItsRounds(about: Case): boolean {
-	return pullOf(about).ours && about.item.rounds >= MOST_ROUNDS;
+	const hadAll = roundsSoFar(about) >= MOST_ROUNDS || hadAllItsConflicts(about);
+	return pullOf(about).ours && hadAll && about.item.sentBack !== "waiting" && !isBeingBroughtUp(about);
+}
+
+export function hadAllItsConflicts(about: Case): boolean {
+	return about.item.conflictRepairs >= MOST_CONFLICT_REPAIRS && onlyItsConflictIsToRepair(about);
 }
 
 /** Its repair brought no new commit, only answers, and something is to be repaired again. */
 export function itIsOursAndWasSentBackAtTheSameCommit(about: Case): boolean {
-	const { head, repairedHead } = about.item;
-	return pullOf(about).ours && repairedHead !== null && repairedHead === head;
+	const { head, repairedHead, sentBack } = about.item;
+	const isAtTheSame = repairedHead !== null && repairedHead === head && sentBack !== "waiting";
+	// A conflict that came since is something new, whatever the last repair left as it was.
+	return pullOf(about).ours && isAtTheSame && !onlyItsConflictIsToRepair(about) && !isBeingBroughtUp(about);
+}
+
+/**
+ * Nothing speaks against it but red checks, or that it is behind: what is new on its target may be all it lacks. Not an
+ * update: a person's yes to that holds for its commit.
+ */
+export function itIsOursAndMayLackOnlyWhatIsNewOnItsTarget(about: Case): boolean {
+	const { broughtUpFrom, secret, sentBack, setupFails } = about.item;
+	const pull = pullOf(about);
+	const hasElse = secret !== null || sentBack === "waiting" || setupFails !== null;
+	const wasAsked = broughtUpFrom === "" || broughtUpFrom === pull.head;
+	if (!pull.ours || pull.isUpdate || hasElse || wasAsked) return false;
+	if (needsWork({ ...pull, checks: "none", mergeState: "clean" })) return false;
+	// Red again after it got them, it is its own fault, however often its target moved on.
+	return pull.checks === "red"
+		? broughtUpFrom === null && pull.mergeState !== "conflict"
+		: pull.mergeState === "behind";
+}
+
+/** GitHub says yes at once and does it a moment later. If nothing came of it, an agent goes on. */
+export function isBeingBroughtUp({ item, thing, now }: Case): boolean {
+	const isAsked = thing !== null && isPull(thing) && item.broughtUpFrom === thing.head;
+	return isAsked && Date.parse(now) - Date.parse(item.since) < BROUGHT_UP_WITHIN;
+}
+
+export function gitHubBroughtItUp(about: Case): boolean {
+	return theHeadMoved(about) && about.item.broughtUpFrom === about.item.head;
 }
 
 /** All else that its repair was given is answered or repaired: what is left is a check it didn't get. */
@@ -360,6 +435,38 @@ export function onlyItsChecksTurnedRedMeanwhile(about: Case): boolean {
 	const pull = pullOf(about);
 	const besides = { ...about, thing: { ...pull, checks: "green" as const } };
 	return !about.item.redAtRepair && pull.checks === "red" && everythingIsRepairedOrAnswered(besides);
+}
+
+/** The default branch moved on, which may be all it needed, or it waited long enough, or a person wants it first. */
+export function itIsTimeToTryAgain({ item, now, mainNow, isOnHold, isFirst }: Case): boolean {
+	const { secondTries, asideAt, since } = item;
+	if (isOnHold || secondTries >= MOST_SECOND_TRIES) return false;
+	const hasMainMoved = secondTries === 0 && asideAt !== mainNow;
+	// While the default branch is red nothing is merged, so for its repair there is nothing to wait for.
+	return item.kind === "main" || isFirst || hasMainMoved || Date.parse(now) - Date.parse(since) >= ASIDE_FOR;
+}
+
+export function itIsTimeToTryAgainAndItNeedsWork(about: Case): boolean {
+	return itIsTimeToTryAgain(about) && itIsOursAndNeedsWork(about);
+}
+
+export function itWasTriedAgainOftenEnoughAndACardMayCome({ item, isOnHold, mayAskAboutAside }: Case): boolean {
+	return item.secondTries >= MOST_SECOND_TRIES && !isOnHold && mayAskAboutAside;
+}
+
+/**
+ * What others merge says nothing about the change, so a repair for nothing but a conflict is no round: only where the
+ * same is to be repaired once more though the default branch stood still.
+ */
+export function roundsSoFar(about: Case): number {
+	const { rounds, conflictAt } = about.item;
+	return rounds + (conflictAt === about.mainNow && onlyItsConflictIsToRepair(about) ? 1 : 0);
+}
+
+export function onlyItsConflictIsToRepair(about: Case): boolean {
+	const pull = pullOf(about);
+	const isApart = pull.mergeState === "conflict" || pull.mergeState === "behind";
+	return isApart && everythingIsRepairedOrAnswered({ ...about, thing: { ...pull, mergeState: "clean" } });
 }
 
 export function itIsOursAndAnAgentMayStart(about: Case): boolean {
@@ -375,7 +482,8 @@ export function itMayBeMerged(about: Case): boolean {
 export function itMayBeMergedWithoutAsking(about: Case): boolean {
 	const { item, settings } = about;
 	const pull = pullOf(about);
-	const isPlain = pull.checks === "green" && item.weakened.length === 0 && item.told === null;
+	const isPlain =
+		pull.checks === "green" && item.weakened.length === 0 && item.told === null && item.sentBack === null;
 	const nobodyObjects = strangersThreads(pull).length === 0;
 	return itMayBeMerged(about) && settings.merge === "by-itself" && isPlain && nobodyObjects;
 }

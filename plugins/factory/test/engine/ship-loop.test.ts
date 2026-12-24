@@ -132,7 +132,7 @@ describe("a repair", () => {
 		assert.equal(shop.item(12).tries, 1);
 	});
 
-	it("is followed by at most two more, then a card asks and says what is open", async (t) => {
+	it("is followed by at most two more, then it steps aside and says what is open", async (t) => {
 		const { shop, pull } = await reviewed(t, CHANGES);
 		for (const digit of ["3", "4", "5"]) {
 			assert.deepEqual(kinds(await shop.tick("ship")), ["start"]);
@@ -142,20 +142,20 @@ describe("a repair", () => {
 			await shop.finish("review", 12, CHANGES);
 		}
 
-		assert.deepEqual(kinds(await shop.tick("ship")), ["ask"]);
+		assert.deepEqual(kinds(await shop.tick("ship")), []);
 		assert.equal(
-			shop.item(12).note,
+			shop.item(12).whyAside,
 			"After 3 rounds of repairs it still isn't ready: comments on it are still open.",
 		);
-		assert.deepEqual(kinds(await shop.answer("ship", 12, "stuck", "Try again")), ["start"]);
 	});
 
-	it("asks after two sessions that changed nothing", async (t) => {
+	it("steps aside after two sessions that changed nothing", async (t) => {
 		const { shop } = await reviewed(t, CHANGES);
 		await shop.tick("ship");
 
 		assert.deepEqual(kinds(await shop.finish("ship", 12)), ["start"]);
-		assert.deepEqual(kinds(await shop.finish("ship", 12)), ["ask"]);
+		assert.deepEqual(kinds(await shop.finish("ship", 12)), []);
+		assert.equal(shop.item(12).state, "aside");
 	});
 
 	it("that a person stopped is not started again", async (t) => {
@@ -344,18 +344,16 @@ describe("a merge", () => {
 		assert.deepEqual(kinds(await shop.tick("review")), ["start"]);
 	});
 
-	it("that GitHub refuses is shown on a card with GitHub's words", async (t) => {
+	it("that GitHub refuses steps aside with GitHub's words", async (t) => {
 		const { shop } = await reviewed(t);
 		byItself(shop);
 		shop.refusals = { "--method PUT": { stderr: "gh: Squash merges are not allowed (HTTP 405)" } };
 
-		const [ask] = (await shop.tick("ship")).actions;
-
-		assert.ok(ask?.type === "ask");
-		assert.match(ask.text, /is stuck\. .*Squash merges are not allowed/);
+		assert.deepEqual(kinds(await shop.tick("ship")), []);
+		assert.match(shop.item(12).note, /Squash merges are not allowed/);
 	});
 
-	it("that GitHub puts off is tried once more, then a card asks", async (t) => {
+	it("that GitHub puts off is tried once more, then it steps aside", async (t) => {
 		const { shop } = await reviewed(t);
 		byItself(shop);
 		const stderr = "gh: Base branch was modified. Review and try the merge again. (HTTP 405)";
@@ -363,7 +361,8 @@ describe("a merge", () => {
 
 		assert.deepEqual(kinds(await shop.tick("ship")), []);
 		assert.equal(shop.item(12).state, "ready");
-		assert.deepEqual(kinds(await shop.tick("ship")), ["ask"]);
+		assert.deepEqual(kinds(await shop.tick("ship")), []);
+		assert.equal(shop.item(12).state, "aside");
 	});
 
 	it("that was done but not stored is done once", async (t) => {

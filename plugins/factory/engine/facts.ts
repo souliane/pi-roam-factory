@@ -3,7 +3,7 @@
 import { type Case, issueOf, onlyItsSetupIsToRepair, pullOf } from "./case.ts";
 import type { Earlier, Lesson } from "./lessons.ts";
 import { visibleText } from "./marks.ts";
-import type { Start, Task, Ticket } from "./shapes.ts";
+import { judges, type Start, type Task, type Ticket } from "./shapes.ts";
 import {
 	fingerprintOf,
 	type Issue,
@@ -24,10 +24,21 @@ export type Wish = {
 	readonly earlier: readonly Earlier[];
 	/** The kinds of mistakes that came again in this one. */
 	readonly lessons: readonly Lesson[];
+	/** What people wrote about this work on cards, the oldest first. */
+	readonly said: readonly string[];
 };
 
+/** Among a repair's problems while a person's words are still to be answered. */
+export const SENT_BACK = "A person sent it back with what is to be changed.";
+
 export function factsFor(task: Task, about: Case, base: string, wish: Wish): Start["facts"] {
-	if (task === "code") return { ...ofThing(issueOf(about)), base, branch: about.item.branch };
+	const { whyAside } = about.item;
+	const said = {
+		...(wish.said.length === 0 ? {} : { person_says: wish.said }),
+		// Whoever judges the work does so without what others thought of it.
+		...(whyAside === null || judges(task) ? {} : { earlier_try_ended: whyAside }),
+	};
+	if (task === "code") return { ...ofThing(issueOf(about)), base, branch: about.item.branch, ...said };
 
 	const pull = pullOf(about);
 	const facts = {
@@ -44,7 +55,7 @@ export function factsFor(task: Task, about: Case, base: string, wish: Wish): Sta
 			.map(ofThread),
 	};
 	const told = about.item.secret === null ? {} : { private_findings: about.item.secret };
-	return { ...facts, ...told, ...(task === "ship" ? ofRepair(about, wish) : ofReview(task, about, wish)) };
+	return { ...facts, ...said, ...told, ...(task === "ship" ? ofRepair(about, wish) : ofReview(task, about, wish)) };
 }
 
 function ofReview(task: Task, about: Case, { earlier, lessons }: Wish): Start["facts"] {
@@ -63,10 +74,11 @@ function ofReview(task: Task, about: Case, { earlier, lessons }: Wish): Start["f
 
 function ofRepair(about: Case, { lessons }: Wish): Start["facts"] {
 	const pull = pullOf(about);
-	const { setupFails, forPerson } = about.item;
+	const { setupFails, forPerson, sentBack } = about.item;
+	const more = [setupFails, sentBack === "given" ? SENT_BACK : null];
 	return {
 		branch: pull.branch,
-		problems: [...problemsOf(pull), ...(setupFails === null ? [] : [setupFails])],
+		problems: [...problemsOf(pull), ...more.filter((each) => each !== null)],
 		body_is_ours: pull.openedByFactory,
 		...(lessons.length === 0 ? {} : { lessons }),
 		...(onlyItsSetupIsToRepair(about) ? { only_setup: true } : {}),

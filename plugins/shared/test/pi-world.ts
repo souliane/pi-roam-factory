@@ -3,7 +3,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { setTimeout as pause } from "node:timers/promises";
+import { after } from "node:test";
 import {
 	type Ctx,
 	BACKGROUND_CONTEXT as context,
@@ -44,6 +44,7 @@ import {
 } from "@earendil-works/pi-roam/v1/testing";
 import { CodingToolsKind } from "@earendil-works/pi-roam/v1/tools";
 import type { ConversationView, EntryRecord } from "@earendil-works/pi-roam/v1/web";
+import { comes } from "./comes.ts";
 import { REPOSITORY } from "./repository.ts";
 
 /** One step of a session's model: a call of a tool, or the words that end its run. */
@@ -59,10 +60,24 @@ export type Opened = {
 	readonly root: string;
 };
 
+/** The servers of a test file, those that are still starting, too. */
+const started = new Set<Promise<TestServer>>();
+
+function noted(server: Promise<TestServer>): Promise<TestServer> {
+	started.add(server);
+	return server;
+}
+
+// A server left open keeps the file's process for ever. So all are closed at the end of the file, whatever became of a
+// test and of its own hooks: a check that fails before it closes, or a time limit while a server starts.
+after(async () => {
+	for (const server of started) await (await server.catch(() => undefined))?.close(context).catch(() => undefined);
+});
+
 /** A server with this repository's plugins, those in `more(root)`, and one person: its owner. */
 export async function opened(more: (root: string) => readonly string[] = () => []): Promise<Opened> {
 	const root = mkdtempSync(join(tmpdir(), "plugins-test-"));
-	const server = await testServer({ plugins: [REPOSITORY, ...more(root), TEST_MODEL_PROVIDER] }, context);
+	const server = await noted(testServer({ plugins: [REPOSITORY, ...more(root), TEST_MODEL_PROVIDER] }, context));
 	const person = await owner(server, context);
 	const found = await server.host.root(async (ctx) => {
 		const pi = await (await ctx.get(Things, {})).pi({}, ctx);
@@ -100,7 +115,7 @@ export class PiWorld {
 	}
 
 	async restart(): Promise<void> {
-		this.server = await this.server.restart(context);
+		this.server = await noted(this.server.restart(context));
 	}
 
 	/** A model that takes `steps` in each session, one per request (the last one repeats). */
@@ -164,7 +179,7 @@ export class PiWorld {
 
 	/** Waits until `session` is so. */
 	async becomes(session: SessionId, state: "archived" | "gone"): Promise<void> {
-		while ((await this.stateOf(session)) !== state) await pause(100);
+		await comes(`a session that is ${state}`, async () => (await this.stateOf(session)) === state);
 	}
 
 	/** How many sessions there are. */

@@ -33,9 +33,10 @@ part from `git:` on.
 
 Take it from GitHub only: it isn't on npm, and a package with its name there isn't ours.
 
-The line above takes the last released version, and so does each update you ask for; nothing updates by itself. To stay
-with a certain version, put `@` and its tag from the [releases](https://github.com/souliane/pi-roam-factory/releases)
-behind the address. Repairs come only with a newer one.
+The line above takes the newest state of `main`, and so does each update you ask for; nothing updates by itself. That
+state was reviewed and has passed its checks, but may be newer than the last version. To stay with a certain version, put
+`@` and its tag from the [releases](https://github.com/souliane/pi-roam-factory/releases) behind the address. Repairs come
+only with a newer one.
 
 The [other plugins of this repository](plugins.md) come with it. Factory needs two of them: Inbox, whose cards its
 agents ask you with, and Loops. The status line stands in the title bar of every page, and the to-do list below the
@@ -71,7 +72,7 @@ An owner can have Pi open with Factory from now on: the line for it stands near 
 Before an update, [save your settings as files](settings.md#as-files), switch the factory **Off**, and wait until no
 chat is at work.
 
-Then take the last released version, and restart Pi Roam. Afterwards reload every page of Factory that is still open once.
+Then take the newest state, and restart Pi Roam. Afterwards reload every page of Factory that is still open once.
 
 ```sh
 pi-roam plugin update git:github.com/souliane/pi-roam-factory

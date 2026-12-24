@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "souliane.loops",
-	"version": "0.0.4",
+	"version": "0.0.5",
 	"title": "Loops",
 	"description": "What an agent shall do again and again, such as a morning press review: an instruction and its times, a new session each time that knows its last results, and what it found as a document and in your Inbox.",
 	"icon": "published_with_changes",

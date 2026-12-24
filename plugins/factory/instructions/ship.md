@@ -1,7 +1,8 @@
 # Get a pull request ready to merge
 
-This pull request is stuck: a check fails, it conflicts with the default branch, or review findings are open. Remove
-the cause with the smallest change that does it. The factory has it reviewed again and merges it; you don't.
+This pull request is stuck: a check fails, it conflicts with the default branch, review findings are open, or a person
+sent it back to be changed. Remove the cause with the smallest change that does it. The factory has it reviewed again and
+merges it; you don't.
 
 You were given a repository, a pull request number, its branch, its head commit and the reason you were started.
 
@@ -14,6 +15,7 @@ You were given a repository, a pull request number, its branch, its head commit 
 4. Find out from the repository how it is installed and tested: those files, its workflows in `.github/workflows/`, then
    its project files (`pyproject.toml`, `manage.py`, `package.json`). Install inside your worktree only. Use its test
    settings and a test database or port of your own, since another agent may be testing now; never a live service.
+5. Give every command a time limit (`timeout 600 …`): one that never ends would hold up everything.
 
 ## Judge for yourself
 

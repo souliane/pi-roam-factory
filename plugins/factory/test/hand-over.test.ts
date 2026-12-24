@@ -388,6 +388,42 @@ describe("a chat that looks after the work", () => {
 		assert.deepEqual([...new Set(given.map(({ key, answer }) => `${key}: ${answer}`))], [`${stuck.key}: Try again`]);
 	});
 
+	it("has what was set aside tried again at once, by its turn: no card asks about that yet", async () => {
+		const factory = await world.factory([]);
+		const aside = issue({ state: "aside", whyAside: "Two tries failed." });
+		const look = { answer: { ...nothing, items: [aside] } };
+		world.says(look, look, look, look);
+		await world.only(factory, "code");
+		await world.board(factory, "what was set aside", ([row]) => row?.state === "aside");
+		const steps = [at("try_again", { factory, repository: SHOP, number: aside.number }), "Done."];
+		const [said] = await answers(await chat(world.pi, steps), 1);
+		assert.match(said!, /\{\}$/);
+		await world.ran(factory, "code");
+
+		assert.ok(world.asked().some(({ input }) => input.first.includes(aside.key)));
+	});
+
+	it("says so where a card asks, or will ask, about more than that one", async () => {
+		const factory = await world.factory([]);
+		const other = issue({ key: `${SHOP}#8`, number: 8, state: "aside", secondTries: 2 });
+		const asked = issue({ state: "stuck", alsoAsked: [other.key] });
+		const card = ask(asked, { card: "stuck", choices: ["Try again", "Leave it"] });
+		world.says({ answer: { ...nothing, items: [asked, other], actions: [card] } });
+		await world.only(factory, "code");
+		await world.cards(1);
+		const which = (number: number | null) => ({ factory, repository: SHOP, number });
+		const steps = [at("try_again", which(asked.number)), at("try_again", which(8)), "Done."];
+		const [forMore, asks] = await answers(await chat(world.pi, steps), 2);
+
+		assert.match(forMore!, /other work as well/);
+		assert.match(asks!, /tried again often enough/);
+		const first = world.with(factory, (held, ctx) =>
+			held.setTurn!({ repository: SHOP, key: other.key, turn: "first" }, ctx),
+		);
+		await assert.rejects(first, /tried again often enough/);
+		assert.equal((await world.cards(1)).length, 1);
+	});
+
 	it("has a failed setup tried again", async () => {
 		const factory = await world.factory(["Done."]);
 		const item = issue();

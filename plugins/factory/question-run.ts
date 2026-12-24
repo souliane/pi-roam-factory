@@ -12,6 +12,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { RequestOutcomeOf, raiseAsServer, type ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
 import { asPerson } from "../shared/as-person.ts";
+import { saysSomething } from "./engine/own-words.ts";
 import { FactoryQuestion } from "./question.ts";
 import type { FactoryLine, QuestionLine } from "./tables.ts";
 
@@ -21,9 +22,12 @@ export type ToAsk = { readonly row: QuestionLine; readonly factory: FactoryLine 
 /** The answer when a person declined. */
 const DECLINED = "declined";
 
+/** What a person said on a card: a choice (`""`: none), their own words (`""`: none), or both. */
+export type Said = { readonly answer: string; readonly words: string };
+
 /** Raises the card, or finds it. */
 export async function raise({ row, factory }: ToAsk, ctx: Ctx<PiRoamPrincipal>): Promise<RequestId> {
-	const { question, repository, card, title, text, choices, links, session, seen } = row;
+	const { question, repository, card, title, text, choices, links, wordsDecide, session, seen } = row;
 	const { request } = await raiseAsServer(
 		await ctx.get(Things, {}),
 		FactoryQuestion,
@@ -35,6 +39,7 @@ export async function raise({ row, factory }: ToAsk, ctx: Ctx<PiRoamPrincipal>):
 				text,
 				choices,
 				links,
+				...(wordsDecide ? { wordsDecide } : {}),
 				factory: factory.factory,
 				...(session === NO_WORKSPACE ? {} : { session }),
 				...(seen === undefined ? {} : { seen }),
@@ -48,15 +53,23 @@ export async function raise({ row, factory }: ToAsk, ctx: Ctx<PiRoamPrincipal>):
 	return request;
 }
 
-/** Waits for the card's end; answers the picked choice or `DECLINED`; `null`: nobody answered, so it is asked again. */
-export async function answerOf(request: RequestId, ctx: Ctx<PiRoamPrincipal>): Promise<string | null> {
+/**
+ * Waits for the card's end; answers what the person said, a choice being `DECLINED` when they declined; `null`: nobody
+ * answered, so it is asked again. Words that say no more than a nod or a button are left out.
+ */
+export async function answerOf(
+	request: RequestId,
+	choices: readonly string[],
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<Said | null> {
 	const { outcome } = await ctx.get(RequestOutcomeOf, { request });
 	const settled = await until(outcome, ({ kind }) => kind !== "open", ctx);
-	if (settled.kind === "declined") return DECLINED;
+	if (settled.kind === "declined") return { answer: DECLINED, words: "" };
 	// Run out, closed or taken back, by whomever: nobody said anything, least of all no.
 	if (settled.kind !== "resolved") return null;
 	// biome-ignore lint/nursery/noUnsafeTypeAssertion: the request's own type checked the answer before it settled
-	return (settled.result as { choice: string }).choice;
+	const { choice = "", words = "" } = settled.result as { choice?: string; words?: string };
+	return { answer: choice, words: saysSomething(words, choices) ? words.trim() : "" };
 }
 
 /** Takes card `request` back, as `person`, who asked it; one that ended already stays as it is. */

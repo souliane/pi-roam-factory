@@ -1,7 +1,8 @@
 // The question the factory asks a person in the Inbox. Data only: every facet imports it.
 
-import { arr, editor, obj, oneOf, opt, SessionId, type Static, str } from "@earendil-works/pi-roam/v1";
+import { arr, bool, editor, obj, oneOf, opt, SessionId, type Static, str } from "@earendil-works/pi-roam/v1";
 import { FactoryId } from "./contract.ts";
+import { saysSomething } from "./engine/own-words.ts";
 import { messages } from "./messages.ts";
 import { SeenPages } from "./pictures.ts";
 import { factoryPlugin } from "./plugin.ts";
@@ -26,6 +27,8 @@ const QuestionInput = obj({
 	text: str({ min: 1, max: 4000 }),
 	choices: arr(str({ min: 1, max: 200 }), { min: 1, max: 6 }),
 	links: arr(CardLink, { max: 10 }),
+	/** Words sent without a button decide too. */
+	wordsDecide: opt(bool()),
 	/** The factory that asks, for the address of its pictures. */
 	factory: opt(FactoryId),
 	/** The session that built it, while there is one. */
@@ -34,15 +37,33 @@ const QuestionInput = obj({
 	seen: opt(SeenPages),
 });
 
-/** One of the choices. Version 3 took more, for a card there is no more: its answers are stored. */
-const Answer = obj({ choice: str({ min: 1, max: 2000 }) });
+/** The one choice of the card about the missing sign-in to GitHub. */
+export const LOOK = "Look again";
 
-/** A question the factory asks in the Inbox: one of `choices`. The first answer settles it. */
+/** The longest text a person writes on a card. */
+export const WORDS_MAX = 4000;
+
+/**
+ * One of the choices, a person's own words, or both: then the choice decides and the words go along. About a stranger's
+ * work a button has to decide. Version 3 took own words as the choice, for a card there is no more: its answers are
+ * stored.
+ */
+const Answer = obj({ choice: opt(str({ min: 1, max: 2000 })), words: opt(str({ min: 1, max: WORDS_MAX })) });
+
+/**
+ * Words never merge, so a card to merge takes them alone, and one about a stranger's text never does. A stuck card says
+ * it itself; one from before doesn't, so a button decides there.
+ */
+export function takesWordsAlone({ card, wordsDecide = false }: Static<typeof QuestionInput>): boolean {
+	return card === "merge" || (card !== "outsider" && wordsDecide);
+}
+
+/** A question the factory asks in the Inbox: one of `choices`, or own words. The first answer settles it. */
 export const FactoryQuestion = factoryPlugin.request("question", {
-	version: 3,
+	version: 4,
 	input: QuestionInput,
 	answer: Answer,
-	// Version 1 had none of what the card shows of the change, and each of it may be left out; version 2 took no own words.
+	// Version 1 had none of what the card shows of the change, and each of it may be left out; no version before had `words`.
 	migrate: {
 		// biome-ignore lint/nursery/noUnsafeTypeAssertion: Pi Roam checks what comes out of here against the schema
 		input: (old) => old as Static<typeof QuestionInput>,
@@ -56,7 +77,11 @@ export const FactoryQuestion = factoryPlugin.request("question", {
 	title: messages.message("cardTitle"),
 	describe: ({ text }) => text,
 	waiting: "Waiting for an answer",
-	validateAnswer: ({ choices }, { choice }) => {
-		if (!choices.includes(choice)) throw refused("notOffered");
+	validateAnswer: (input, { choice, words = "" }) => {
+		const { card, choices } = input;
+		if (choice !== undefined && !choices.includes(choice)) throw refused("notOffered");
+		if (choice !== undefined) return;
+		if (!takesWordsAlone(input)) throw refused(card === "outsider" ? "pressYesOrNo" : "pressAButton");
+		if (!saysSomething(words, choices)) throw refused(card === "merge" ? "sayOrMerge" : "sayMore");
 	},
 });

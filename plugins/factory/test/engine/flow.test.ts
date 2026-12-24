@@ -82,7 +82,7 @@ describe("the table for a pull request", () => {
 			"asked-to-merge: itMayNotBeMerged",
 			"merging: always",
 			"merging: triesAreLeft",
-			"stuck: itPassedAndTheOwnerKnows",
+			"stuck,aside: itPassedAndTheOwnerKnows",
 		]);
 	});
 

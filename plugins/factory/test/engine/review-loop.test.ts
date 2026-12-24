@@ -195,15 +195,15 @@ describe("the review loop", () => {
 		assert.deepEqual(kinds(await shop.tick("review")), ["start"]);
 	});
 
-	it("asks after two sessions without a verdict, and says what was wrong with the report", async (t) => {
+	it("steps aside after two sessions without a verdict, and says what was wrong with the report", async (t) => {
 		const shop = new Shop(t);
 		shop.addPull();
 		await shop.tick("review");
 		await shop.finish("review", 12);
 
-		assert.deepEqual(kinds(await shop.finish("review", 12, { ...PASS, asked: [] })), ["ask"]);
+		assert.deepEqual(kinds(await shop.finish("review", 12, { ...PASS, asked: [] })), []);
 		assert.equal(
-			shop.item(12).note,
+			shop.item(12).whyAside,
 			"2 sessions ended without a verdict. The review passed it without saying what was asked for.",
 		);
 	});
@@ -229,7 +229,8 @@ describe("the review loop", () => {
 		pull.reviewThreads.pageInfo.hasNextPage = false;
 		await shop.tick("review");
 		pull.reviewThreads.pageInfo.hasNextPage = true;
-		assert.deepEqual(kinds(await shop.finish("review", 12, PASS)), ["ask"]);
+		assert.deepEqual(kinds(await shop.finish("review", 12, PASS)), []);
+		assert.equal(shop.item(12).state, "aside");
 	});
 
 	it("fails and stores nothing when GitHub can't take the review now", async (t) => {
@@ -243,15 +244,15 @@ describe("the review loop", () => {
 		assert.equal(shop.items, before);
 	});
 
-	it("asks when GitHub refuses the review, and merges nothing on it", async (t) => {
+	it("steps aside when GitHub refuses the review, and merges nothing on it", async (t) => {
 		const shop = new Shop(t);
 		shop.settings = { ...shop.settings, merge: "by-itself" };
 		const pull = shop.addPull();
 		await shop.tick("review");
 		shop.refusals = { "--method POST": { stderr: "gh: Validation Failed (HTTP 422)" } };
 
-		assert.deepEqual(kinds(await shop.finish("ship", 12, PASS)), ["ask"]);
-		assert.equal(shop.item(12).state, "stuck");
+		assert.deepEqual(kinds(await shop.finish("ship", 12, PASS)), []);
+		assert.equal(shop.item(12).state, "aside");
 		assert.equal(pull.ended, null);
 	});
 

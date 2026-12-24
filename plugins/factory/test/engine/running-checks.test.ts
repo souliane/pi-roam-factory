@@ -71,12 +71,13 @@ describe("a pull request whose checks still run", () => {
 
 	it("waits for a free agent, and for nothing else", async (t) => {
 		const { shop } = running(t);
-		shop.settings = { ...shop.settings, agents: 1 };
-		shop.setChecks(shop.addPull({ number: 13, headRefName: "factory/8-another" }), "PENDING");
+		// As many beside #12 as Reviewing queues for a repository: the last one is one too many.
+		for (let number = 13; number <= 22; number++)
+			shop.setChecks(shop.addPull({ number, headRefName: `factory/${number}-another` }), "PENDING");
 
-		assert.deepEqual(kinds(await shop.tick("review")), ["start"]);
-		assert.equal(shop.item(13).note, "Waits for a free agent.");
-		assert.equal(startIn(await shop.finish("review", 12, PASS)).key, "acme/shop#13");
+		assert.equal((await shop.tick("review")).actions.length, 10);
+		assert.equal(shop.item(22).note, "Waits for a free agent.");
+		assert.equal(startIn(await shop.finish("review", 12, PASS)).key, "acme/shop#22");
 	});
 
 	it("waits for Reviewing in the words of the Board, not for its checks", async (t) => {
@@ -161,7 +162,7 @@ describe("checks that turn red", () => {
 		assert.deepEqual(kinds(await shop.tick("ship")), []);
 	});
 
-	it("after a repair that changed nothing bring a card, not a second repair of that commit", async (t) => {
+	it("after a repair that changed nothing set it aside, without a second repair of that commit", async (t) => {
 		const { shop, pull } = await inReview(t);
 		await shop.finish("review", 12, CHANGES);
 		await shop.tick("ship");
@@ -171,20 +172,19 @@ describe("checks that turn red", () => {
 		shop.setChecks(pull, "FAILURE");
 		await shop.finish("review", 12, PASS);
 
-		assert.deepEqual(kinds(await shop.tick("ship")), ["ask"]);
-		assert.equal(shop.item(12).note, "Its repair left the commit as it was: its checks fail.");
+		assert.deepEqual(kinds(await shop.tick("ship")), []);
+		assert.equal(shop.item(12).whyAside, "Its repair left the commit as it was: its checks fail.");
 	});
 
-	it("while a repair works that only answers bring a card, not a second repair of that commit", async (t) => {
+	it("while a repair works that only answers set it aside, without a second repair of that commit", async (t) => {
 		const { shop, pull } = await inRepair(t);
 		shop.setChecks(pull, "FAILURE");
 
-		assert.deepEqual(kinds(await shop.finish("ship", 12, { answers: ANSWERS })), ["ask"]);
+		assert.deepEqual(kinds(await shop.finish("ship", 12, { answers: ANSWERS })), []);
 		assert.equal(
-			shop.item(12).note,
+			shop.item(12).whyAside,
 			"Its repair left the commit as it was. All that was found is answered, but its checks turned red while it worked.",
 		);
-		assert.deepEqual(startIn(await shop.answer("ship", 12, "stuck", "Try again")).facts.problems, RED);
 	});
 
 	it("leave a repair that answered nothing to be tried again", async (t) => {
@@ -207,14 +207,14 @@ describe("checks that turn red", () => {
 /** The check turns red after a repair which only answered. The review that would follow hasn't begun. */
 const NOTHING_SAID_SINCE = "Its repair left the commit as it was: its checks fail";
 
-describe("what the card says after a repair that only answered", () => {
+describe("what is said after a repair that only answered", () => {
 	it("says nothing of a review that never ran", async (t) => {
 		const { shop, pull } = await inRepair(t);
 		await shop.finish("ship", 12, { answers: ANSWERS });
 		shop.setChecks(pull, "FAILURE");
 
-		assert.deepEqual(kinds(await shop.tick("ship")), ["ask"]);
-		assert.equal(shop.item(12).note, `${NOTHING_SAID_SINCE}, comments on it are still open.`);
+		assert.deepEqual(kinds(await shop.tick("ship")), []);
+		assert.equal(shop.item(12).whyAside, `${NOTHING_SAID_SINCE}, comments on it are still open.`);
 	});
 
 	it("says nothing of a review that passed, also where a rule holds it back", async (t) => {
@@ -225,8 +225,8 @@ describe("what the card says after a repair that only answered", () => {
 		shop.setChecks(pull, "FAILURE");
 		pull.mergeStateStatus = "BLOCKED";
 
-		assert.deepEqual(kinds(await shop.tick("ship")), ["ask"]);
-		assert.equal(shop.item(12).note, `${NOTHING_SAID_SINCE}, a rule of the repository holds it back.`);
+		assert.deepEqual(kinds(await shop.tick("ship")), []);
+		assert.equal(shop.item(12).whyAside, `${NOTHING_SAID_SINCE}, a rule of the repository holds it back.`);
 	});
 
 	it("says that the review wants the same again where it does, a red check or not", async (t) => {
@@ -236,9 +236,9 @@ describe("what the card says after a repair that only answered", () => {
 		shop.setChecks(pull, "FAILURE");
 		await shop.finish("review", 12, CHANGES);
 
-		assert.deepEqual(kinds(await shop.tick("ship")), ["ask"]);
+		assert.deepEqual(kinds(await shop.tick("ship")), []);
 		assert.equal(
-			shop.item(12).note,
+			shop.item(12).whyAside,
 			"Its repair left the commit as it was, and the review wants the same again: its checks fail, " +
 				"comments on it are still open.",
 		);
@@ -252,8 +252,8 @@ describe("what the card says after a repair that only answered", () => {
 		await shop.finish("review", 12, PASS);
 		shop.setChecks(pull, "FAILURE");
 
-		assert.deepEqual(kinds(await shop.tick("ship")), ["ask"]);
-		assert.equal(shop.item(12).note, `${NOTHING_SAID_SINCE}.`);
+		assert.deepEqual(kinds(await shop.tick("ship")), []);
+		assert.equal(shop.item(12).whyAside, `${NOTHING_SAID_SINCE}.`);
 	});
 });
 

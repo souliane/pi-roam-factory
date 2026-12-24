@@ -1,0 +1,11 @@
+/* The links of a card (link-list.tsx). Elanor's tokens only. */
+
+/* A long host breaks rather than leave the card. */
+.link {
+	overflow-wrap: anywhere;
+}
+
+/* Quieter than the words, so that words can't pass for it. */
+.host {
+	color: var(--semantic-color-text-secondary);
+}

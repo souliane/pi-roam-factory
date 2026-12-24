@@ -65,15 +65,8 @@ const field = (name: string | RegExp) => on!.page.screen.findByRole("textbox", {
 describe("the settings", () => {
 	it("save each choice by itself", async () => {
 		const { page, sent } = await open();
-		await page.user.click(part("agents", ""));
-		await page.user.click(await page.screen.findByRole("menuitemradio", { name: "4" }));
 		await page.user.click(page.screen.getByText("By itself"));
-		await waitFor(() =>
-			assert.deepEqual(sent(), [
-				["changeSettings", { agents: 4 }],
-				["changeSettings", { merge: "by-itself" }],
-			]),
-		);
+		await waitFor(() => assert.deepEqual(sent(), [["changeSettings", { merge: "by-itself" }]]));
 	});
 
 	it("have a row for the model, which says what holds while none is chosen", async () => {

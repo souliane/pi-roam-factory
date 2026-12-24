@@ -8,7 +8,7 @@ import { isDone } from "./endings.ts";
 import { type Action, DONE, type Item, type TickOutput } from "./engine/shapes.ts";
 import type { ItemLine } from "./item-tables.ts";
 import { stored } from "./stored-values.ts";
-import type { QuestionLine, RepositoryLine, SessionLine } from "./tables.ts";
+import { isAnswered, type QuestionLine, type RepositoryLine, type SessionLine } from "./tables.ts";
 
 /** What a tick was told and may now be forgotten: the sessions that ended and the questions that were answered. */
 export type Told = { readonly sessions: readonly string[]; readonly questions: readonly string[] };
@@ -36,6 +36,8 @@ export type After = {
 	readonly asks: readonly QuestionLine[];
 	/** Questions to take back. */
 	readonly withdrawn: readonly QuestionLine[];
+	/** Questions whose card is over, with words on them that the engine hasn't heard of yet. */
+	readonly late: readonly QuestionLine[];
 	/** Sessions whose work is no longer wanted. */
 	readonly halted: readonly SessionLine[];
 };
@@ -44,6 +46,8 @@ export type After = {
 export function applied(before: Before, answer: TickOutput, told: Told, newId: () => string): After {
 	const draft = new Draft(before, answer, told, newId);
 	for (const action of answer.actions) draft.take(action);
+	// A card that stayed for words has nothing left to hear them about once its work is done.
+	for (const { key, state } of answer.items) if (DONE.includes(state)) draft.take({ type: "withdraw", key });
 	const kept = new Map(before.items.map((row) => [row.key, row]));
 	const tickets = ticketsOf(answer.items);
 	const listed = new Set(answer.items.map(({ key }) => key));
@@ -84,6 +88,7 @@ class Draft {
 	readonly #halted: SessionLine[] = [];
 	readonly #asks = new Set<QuestionLine>();
 	readonly #withdrawn: QuestionLine[] = [];
+	readonly #late: QuestionLine[] = [];
 
 	constructor(before: Before, answer: TickOutput, told: Told, newId: () => string) {
 		const { sessions, questions } = before;
@@ -92,7 +97,7 @@ class Draft {
 		this.#items = answer.items;
 		this.#newId = newId;
 		this.#sessions = new Map(sessions.filter(goesOn).map((row) => [row.key, row]));
-		const isOpen = ({ question }: QuestionLine) => !told.questions.includes(question);
+		const isOpen = ({ question, status }: QuestionLine) => status !== "late" && !told.questions.includes(question);
 		this.#questions = new Map(questions.filter(isOpen).map((row) => [row.key, row]));
 	}
 
@@ -104,12 +109,13 @@ class Draft {
 		return this.#sessions.get(key);
 	}
 
-	lists(): Pick<After, "starts" | "halted" | "asks" | "withdrawn"> {
+	lists(): Pick<After, "starts" | "halted" | "asks" | "withdrawn" | "late"> {
 		return {
 			starts: [...this.#starts],
 			halted: this.#halted,
 			asks: [...this.#asks],
 			withdrawn: this.#withdrawn,
+			late: this.#late,
 		};
 	}
 
@@ -117,7 +123,7 @@ class Draft {
 		if (action.type === "start") this.#start(action);
 		else if (action.type === "stop") this.#stop(action.key);
 		else if (action.type === "ask") this.#ask(action);
-		else this.#withdraw(action.key);
+		else this.#withdraw(action.key, action.staysForWords);
 	}
 
 	#start(action: ActionOf<"start">): void {
@@ -136,18 +142,23 @@ class Draft {
 	}
 
 	#ask(action: ActionOf<"ask">): void {
-		if (this.#questions.has(action.key)) return;
+		const open = this.#questions.get(action.key);
+		// The same question is on its card already; another one takes the place of a card that stayed for words.
+		if (open?.card === action.card && open.text === action.text) return;
+		this.#withdraw(action.key);
 		const row = newQuestion(this.#before, action, this.#items, this.#newId());
 		this.#questions.set(action.key, row);
 		this.#asks.add(row);
 	}
 
-	#withdraw(key: string): void {
+	#withdraw(key: string, staysForWords = false): void {
 		const row = this.#questions.get(key);
-		if (row === undefined) return;
+		if (row === undefined || (staysForWords && !isAnswered(row))) return;
 		this.#questions.delete(key);
 		// One of this very answer was never shown.
-		if (!this.#asks.delete(row)) this.#withdrawn.push(row);
+		if (this.#asks.delete(row)) return;
+		// What a person wrote on it still counts: the next tick tells the engine.
+		(row.words !== "" && isAnswered(row) ? this.#late : this.#withdrawn).push(row);
 	}
 }
 
@@ -177,12 +188,13 @@ function newSession({ repository, byHand }: Before, action: ActionOf<"start">, r
 		machine: none(),
 		over: NO_TIME,
 		archived: false,
+		madeAt: NO_TIME,
 	};
 }
 
 function newQuestion(
 	{ repository, loop, items }: Before,
-	{ key, card, text, choices, links }: ActionOf<"ask">,
+	{ key, card, text, choices, links, wordsDecide = false }: ActionOf<"ask">,
 	now: readonly Item[],
 	question: string,
 ): QuestionLine {
@@ -198,7 +210,10 @@ function newQuestion(
 		text,
 		choices: stored(choices),
 		links: stored(links),
+		wordsDecide,
 		answer: "",
+		words: "",
+		status: "",
 		request: NO_REQUEST,
 		...shownOnCard(items.find((row) => row.key === key)),
 	};

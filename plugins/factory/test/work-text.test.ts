@@ -33,6 +33,7 @@ describe("a piece of work for a chat", () => {
 			only: "an agent may start",
 			by: "factory",
 			note: "",
+			words: "",
 			session: null,
 			...over,
 		});
@@ -45,6 +46,7 @@ describe("a piece of work for a chat", () => {
 				only: "",
 				by: "agent",
 				note: "Nothing was pushed.",
+				words: "Try the old form.\nThen push.",
 			}),
 		];
 		const from = { set: "acme/skills", commit: "a".repeat(40) };
@@ -67,7 +69,8 @@ describe("a piece of work for a chat", () => {
 				"Its folder is still to be removed.",
 				"Its key: `pull:12`.",
 				"**Its steps**\n- 2026-12-22T10:05 Building: Coding is due, and an agent may start (the factory).\n" +
-					"- 2026-12-22T10:40 Stuck: The session ended (an agent). Nothing was pushed.",
+					"- 2026-12-22T10:40 Stuck: The session ended (an agent). Nothing was pushed. A person wrote: " +
+					"“Try the old form. Then push.”",
 				"**Skills its agents had**\n- 2026-12-22T10:05 Building: had to read style; could look up extra (acme/skills@aaaaaaa)",
 			].join("\n\n"),
 		);

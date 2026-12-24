@@ -37,14 +37,15 @@ suite takes it over for half an hour.
 
 1. Find the test files that reach what you changed: `grep -rl <name of the file or function> plugins/*/test`. After a
    change in `plugins/factory/engine/`, take all of `test/engine/*.test.ts`: they are quick.
-2. Run them in the plugin's folder, one command after the other:
+2. Run them at the top, all in one command, server and page tests of any plugin and of `scripts`:
 
    ```sh
-   nice -n 19 node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register \
-     --test --test-concurrency=2 --test-timeout=120000 test/<file>.test.ts
+   nice -n 19 npm run coverage:some -- origin/main plugins/<plugin>/test/<file>.test.ts [more files]
    ```
 
-   A page's test ends in `.test.tsx` and wants `testing/page` instead of `testing/register`, and `--test-force-exit`.
+   It also names each line changed since `origin/main` that none of them ran: a pull request turns red for a line no test
+   runs, so give such a line a test, or name the file that has it. And it names a test file whose process doesn't end by
+   itself.
 3. `nice -n 19 npm run check` at the top, once, before you hand in.
 4. A browser test only when your change is about what it shows, and only that file, with `PI_ROAM_BROWSER_TESTS=1` and
    `CHROMIUM_BIN`. If there is no Chromium, say so.

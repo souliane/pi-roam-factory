@@ -104,10 +104,11 @@ function Stuck() {
 /** What waits for a person: the factory's question here, an agent's in its session. */
 function Answers({ item, name, answer }: { readonly item: WorkItem; readonly name: string; readonly answer: Answer }) {
 	const { t } = useMessages(messages);
-	const { request } = item;
+	const { request, waits } = item;
 	return (
 		<>
-			{request === null || laneOf(item) !== "you" ? null : (
+			{/* While a session waits, a card that is still there only stayed for words: it isn't this line's question. */}
+			{request === null || waits !== null || laneOf(item) !== "you" ? null : (
 				<Button aria-label={t("answerOf", name)} onClick={() => answer(request)}>
 					{t("answer")}
 				</Button>

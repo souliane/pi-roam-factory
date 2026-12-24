@@ -233,6 +233,19 @@
 	overflow-wrap: anywhere;
 }
 
+/* What a person wrote on a card, with its own line breaks. */
+.said,
+.own {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.own {
+	margin: 0;
+	padding-inline-start: var(--semantic-dimension-space-padding-small);
+	border-inline-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+}
+
 /* An answer on a phone takes a finger's room. */
 @media (width < 48rem) {
 	.choices > :is(button, a) {

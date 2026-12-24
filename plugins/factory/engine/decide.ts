@@ -1,11 +1,24 @@
 // Decides what happens next. No GitHub, no clock, no disk: the same input always gives the same decision.
 
-import { cardFor, readAnswer } from "./cards.ts";
+import {
+	asideAfter,
+	asideBeside,
+	askedAtAfter,
+	isAsidesCard,
+	namedOnItsCard,
+	noteAfter,
+	passedHeadAfter,
+	repairAfter,
+	roundsAfter,
+	setupFailsAfter,
+	shownAfter,
+	triesAfter,
+} from "./after.ts";
+import { cardFor, takingBack } from "./cards.ts";
 import {
 	type Case,
 	hasItsAuthorLeft,
 	issueOf,
-	itPassedOnceAndIsSensitive,
 	MOST_OUTSIDER_CARDS,
 	pullOf,
 	pullTextOf,
@@ -26,6 +39,7 @@ import {
 	stepOf,
 	TASKS,
 } from "./flow.ts";
+import { heardStep, readingOf, sentBackAfter, wished } from "./heard.ts";
 import { asIssue, branchFor, keyOf } from "./identity.ts";
 import { asSeen, newItem } from "./item.ts";
 import { earlierThan, learntAfter, lessonsOf } from "./lessons.ts";
@@ -33,26 +47,28 @@ import { type Private, tellsAWeakness, whatIsPrivateIn } from "./privacy.ts";
 import { isHeldByMain } from "./red-main.ts";
 import {
 	type Action,
+	type CardAnswer,
 	DONE,
 	type Item,
 	judges,
 	type Loop,
+	loopOf,
+	MOST_AGENTS,
 	type PullToOpen,
 	type ReviewToPost,
 	type Seen,
 	type Start,
-	type State,
 	type Step,
 	type Task,
 	type Ticket,
 	type TickInput,
 	type Warn,
 } from "./shapes.ts";
-import { fingerprintOf, type Issue, isPull, type Pull, type Repository } from "./things.ts";
+import { type Issue, isPull, type Pull, type Repository } from "./things.ts";
 import { DAY } from "./time.ts";
 import { toldAfter } from "./told.ts";
 import { Trouble } from "./trouble.ts";
-import { nameOf, noteOf, whyStuck } from "./words.ts";
+import { nameOf, noteOf } from "./words.ts";
 
 const KEEP_DONE = 30 * DAY;
 
@@ -95,6 +111,7 @@ export class Decision {
 	readonly pulls: PullToOpen[] = [];
 	readonly reviews: ReviewToPost[] = [];
 	readonly merges: MergeToDo[] = [];
+	readonly bringUps: Item[] = [];
 
 	/** Pull requests that were merged a moment ago, and what they were opened for: what was read before knows neither. */
 	readonly #mergedNow = new Set<string>();
@@ -124,14 +141,23 @@ export class Decision {
 			const item = this.items.get(key) ?? newItem(key, thing, this.#given.now);
 			this.#goOn(item, isPull(thing) ? this.#asTheFactorySeesIt(thing) : thing);
 		}
+		this.#dropCardsOfWorkThatWentOn();
 		this.#warnAboutApprovals();
 		this.#forgetWhatIsLongDone();
 	}
 
-	/** `said`: the reason GitHub or git gave. */
-	step(event: Event, about: Case, said = ""): Case {
+	/** Stuck work whose pull request is open again goes on, whichever loop sees that: the other one looks at issues alone. */
+	#dropCardsOfWorkThatWentOn(): void {
+		const isStill = ({ kind, state }: Item) => kind !== "pull" && (state === "stuck" || state === "aside");
+		for (const item of [...this.items.values()].filter(isStill))
+			if (this.#ownPullOf(item) === "open") this.step("seen open", this.caseOf(item, null));
+	}
+
+	/** `said`: the reason GitHub or git gave; `words`: what a person wrote on a card. */
+	step(event: Event, about: Case, said = "", words = ""): Case {
 		let now = about;
-		for (let row = nextRow(event, now); row; row = nextRow(event, now)) now = this.#take(row, event, now, said);
+		for (let row = nextRow(event, now); row; row = nextRow(event, now))
+			now = this.#take(row, event, now, { said, words });
 		this.items.set(now.item.key, now.item);
 		if (now.item.kind === "pull" && now.item.state === "merged" && about.item.state !== "merged")
 			this.#endWorkBehind(about);
@@ -156,9 +182,15 @@ export class Decision {
 			now: this.#given.now,
 			loopsOn: this.#given.loopsOn,
 			isOnHold: this.#given.onHold.includes(known.key),
+			isFirst: this.#given.first.includes(known.key),
 			itsAuthorLeft: hasItsAuthorLeft(item, thing),
 			isPublic: this.#seen.repository.isPublic,
 			isHeldByMain: thing !== null && isPull(thing) && isHeldByMain(thing, this.#given.items, this.#seen.repository),
+			mainNow: this.#mainFor(thing),
+			...asideBeside(
+				known,
+				[...this.items.values()].filter(({ kind }) => KINDS[this.#given.loop].includes(kind)),
+			),
 			run: this.#runOf(known),
 			ownPull: this.#ownPullOf(known),
 			isPushed: this.#seen.pushed.has(known.key),
@@ -166,15 +198,28 @@ export class Decision {
 		};
 	}
 
+	/** Empty for a pull request that goes elsewhere: that the default branch moves says nothing about it. */
+	#mainFor(thing: Issue | Pull | null): string {
+		const { defaultBranch, newest } = this.#seen.repository;
+		return thing !== null && isPull(thing) && thing.base !== defaultBranch ? "" : newest.head;
+	}
+
 	#goOn(item: Item, thing: Issue | Pull): void {
-		let about = this.#takeWhatEnded(this.step("seen open", this.caseOf(item, thing)));
-		const answer = this.#answerFor(about.item);
-		if (answer !== null) about = this.step(answer, about);
+		let about = this.#hear(this.#takeWhatEnded(this.step("seen open", this.caseOf(item, thing))));
 		if (this.#given.loopIsOn && this.#mayGoFurther(about)) about = this.step(DUE[this.#given.loop], about);
 
-		const keepsItsNote = about.item.state === "stuck" || DONE.includes(about.item.state);
+		const keepsItsNote = ["aside", "stuck", ...DONE].includes(about.item.state);
 		const outdated = about.item.state === "asked" && whatWasShownChanged(about);
 		if (!keepsItsNote) this.items.set(item.key, { ...about.item, outdated, note: noteOf(about) });
+		this.#dropCardThatStayed(item.key, thing);
+	}
+
+	/** It has nobody to hand a person's words to once the factory may change the pull request no more. */
+	#dropCardThatStayed(key: string, thing: Issue | Pull): void {
+		const item = this.items.get(key);
+		if (!(item?.cardStays && isPull(thing) && !thing.ours) || CARDS[item.state] !== undefined) return;
+		this.#act({ type: "withdraw", key });
+		this.items.set(key, { ...item, cardStays: false });
 	}
 
 	#takeWhatEnded(about: Case): Case {
@@ -199,41 +244,74 @@ export class Decision {
 		return !waitsForItsReview && !waitsForAMerge;
 	}
 
-	#take(row: Row, event: Event, before: Case, said: string): Case {
-		const moved = { ...before, item: this.#moved(row, event, before) };
-		const note = row.to === "stuck" ? whyStuck(before, said) : noteOf(moved);
-		const after = { ...moved, item: { ...moved.item, note } };
+	/** Takes in what a person answered on its cards and wrote there. */
+	#hear(about: Case): Case {
+		const answers = this.#given.answers.filter(({ key }) => key === about.item.key);
+		return answers.reduce((now, answer) => this.#heard(now, answer), about);
+	}
+
+	#heard(about: Case, answer: CardAnswer): Case {
+		const read = readingOf(answer, about);
+		if (read === null) return about;
+		const { event, words, isWish, isStep } = read;
+		const told = isWish ? wished(about, words, event) : about;
+		this.items.set(told.item.key, told.item);
+		const taken = this.steps.length;
+		const after = isStep ? this.step(event, told, "", words) : told;
+		if (isStep && isAsidesCard(about.item)) this.#answerTheOthers(about, event, isWish ? words : "");
+		// The history keeps the words also where no row moved it.
+		if (words !== "" && this.steps.length === taken) this.steps.push(heardStep(after.item, event, words));
+		return after;
+	}
+
+	/** One card stands for all that stepped aside, so each that it named goes the way of its answer. */
+	#answerTheOthers(about: Case, event: Event, wish: string): void {
+		for (const other of namedOnItsCard(about)) {
+			const thing = this.#seen.things.find((each) => keyOf(each, this.#seen.repository.name) === other.key);
+			if (thing === undefined) continue;
+			const its = this.caseOf(other, thing);
+			this.step(event, wish === "" ? its : wished(its, wish, event), "", wish);
+		}
+	}
+
+	#take(row: Row, event: Event, before: Case, { said, words }: { said: string; words: string }): Case {
+		const moved = { ...before, item: this.#moved(row, event, before, said) };
+		const note = noteAfter(row, before, moved, said);
 		const { key, state } = before.item;
+		const card = CARDS[state];
+		const back = card && !isAnAnswer(event) ? takingBack(key, card, row.to) : null;
+		const stays = back?.staysForWords ? { cardStays: true } : {};
+		const after = { ...moved, item: { ...moved.item, ...stays, note } };
 
 		if (row.to !== state) {
 			this.log.push(`${nameOf(after.item)}: ${note}`);
-			this.steps.push(stepOf(row, before.item, note));
+			this.steps.push({ ...stepOf(row, before.item, note), ...(words === "" ? {} : { words }) });
 		}
-		if (CARDS[state] && !isAnAnswer(event)) this.#act({ type: "withdraw", key });
+		if (back) this.#act(back);
 		if (TASKS[state] && isShownByGitHub(event)) this.#act({ type: "stop", key });
 		this.#doWhatItSays(row, before, after);
 		return { ...after, ...this.#roomFor(after.item) };
 	}
 
-	#moved({ to, and = [] }: Row, event: Event, about: Case): Item {
+	#moved({ to, and = [] }: Row, event: Event, about: Case, said: string): Item {
 		const { item, thing } = about;
-		const fromZero = and.includes("count from zero");
-		const aRound = and.includes("count a round");
 		return {
 			...item,
 			state: to,
 			// Only what starts afresh takes a new head: every other state speaks about the commit it was reached with.
 			head: to === "found" && thing !== null && isPull(thing) ? thing.head : item.head,
-			tries: fromZero || aRound ? 0 : item.tries + (and.includes("count a try") ? 1 : 0),
-			rounds: fromZero ? 0 : item.rounds + (aRound ? 1 : 0),
+			tries: triesAfter(and, about),
+			rounds: roundsAfter(to, and, about),
 			shown: shownAfter(to, event, item, thing),
 			askedAt: askedAtAfter(to, event, item, this.#given.now),
 			outdated: false,
+			sentBack: sentBackAfter(to, and, about),
 			...toldAfter(to, about, this.#unposted.forPerson.get(item.key)),
 			...learntAfter(to, isARefusal(event), about, [...this.items.values()]),
 			since: this.#given.now,
 			passedHead: passedHeadAfter(event, about),
-			...repairAfter(to, fromZero, about),
+			...repairAfter(to, and, about),
+			...asideAfter({ to, and, event, said }, about),
 			setupFails: setupFailsAfter(to, about),
 			// A session gets a folder, and that stays until the clean-up.
 			leftovers: TASKS[to] ? "Its folder and its branch are still to be removed." : item.leftovers,
@@ -245,6 +323,7 @@ export class Decision {
 		if (and.includes("start a session")) this.#act(this.#startOf(after));
 		const pull = pullTextOf(before);
 		if (and.includes("open the pull request") && pull !== null) this.pulls.push(pullToOpen(after, pull));
+		if (and.includes("bring it up to date")) this.bringUps.push(before.item);
 		if (and.includes("merge exactly this commit"))
 			this.merges.push({ item: after.item, head: after.item.head ?? pullOf(after).head });
 		const verdict = verdictOf(before);
@@ -294,7 +373,10 @@ export class Decision {
 	#wishBehind({ item, thing }: Case): Wish {
 		const { repository, issues } = this.#seen;
 		const closes = thing !== null && isPull(thing) ? thing.closes : [];
+		// What was written about the issue or the ticket holds for its pull request, too.
+		const behind = item.kind === "pull" ? [...this.items.values()].filter(isBehind(item.branch, closes)) : [];
 		return {
+			said: [...behind, item].flatMap(({ wishes }) => wishes),
 			ticket: this.ticketBehind(item),
 			earlier: earlierThan(item, [...this.items.values()]),
 			lessons: [...lessonsOf(item, [...this.items.values()]).values()],
@@ -308,12 +390,23 @@ export class Decision {
 		};
 	}
 
-	/** In this repository alone, so that no long queue is begun: over all of them the plugin counts (`schedule.ts`). */
-	#roomFor(item: Item): Pick<Case, "freeAgents" | "freeCards"> {
+	/**
+	 * In this repository alone, so that no long queue is begun: over all of them the plugin counts (`schedule.ts`). Each
+	 * loop has a count of its own, so that builds that wait for room hold no review back, and one whose agent waits for a
+	 * person takes no place. And no folder is made that the disk has no room for.
+	 */
+	#roomFor(item: Item): Pick<Case, "freeAgents" | "freeCards" | "noFolder"> {
+		const { loop, asking = [], folders } = this.#given;
 		const others = [...this.items.values()].filter(({ key }) => key !== item.key);
+		const takesAPlace = ({ key, state }: Item) => {
+			const task = TASKS[state];
+			return task !== undefined && loopOf(task) === loop && !asking.includes(key);
+		};
+		const begun = this.actions.filter(({ type }) => type === "start").length;
 		return {
-			freeAgents: this.#given.settings.agents - [...others, item].filter(({ state }) => TASKS[state]).length,
+			freeAgents: MOST_AGENTS - [...others, item].filter(takesAPlace).length,
 			freeCards: MOST_OUTSIDER_CARDS - others.filter(({ state }) => state === "asked").length,
+			noFolder: folders !== undefined && begun >= folders.most ? folders.why : "",
 		};
 	}
 
@@ -322,12 +415,6 @@ export class Decision {
 		const isIts = (run: TickInput["runs"][number]) =>
 			run.key === key && run.task === TASKS[state] && run.head === head;
 		return this.#given.runs.find(isIts) ?? null;
-	}
-
-	/** `null`: nobody answered the card that is open. */
-	#answerFor({ key, state }: Item): Event | null {
-		const answer = this.#given.answers.find((each) => each.key === key && each.card === CARDS[state]);
-		return answer ? readAnswer(answer.card, answer.answer) : null;
 	}
 
 	#ownPullOf(item: Item): Case["ownPull"] {
@@ -352,7 +439,9 @@ export class Decision {
 		const { viewer } = this.#seen.repository;
 		const comments = [...threads.flatMap((thread) => thread.comments), ...answers];
 		const own = comments.filter(({ author }) => author === viewer).map(({ text }) => text);
-		return whatIsPrivateIn([title, body, ...own].join("\n"), privateFor(this.#given, this.#seen.repository));
+		// What a person wrote on a card may stand there since before, so only what is still to be posted is held to it.
+		const priv = { ...privateFor(this.#given, this.#seen.repository), said: [] };
+		return whatIsPrivateIn([title, body, ...own].join("\n"), priv);
 	}
 
 	/** Nobody wants a session's pull request any more once its issue is closed or has lost the label. */
@@ -406,47 +495,6 @@ function isBehind(branch: string | null, closes: readonly number[]): (item: Item
 }
 
 /** What may not be posted in this repository. */
-export function privateFor({ settings, tickets }: TickInput, { isPublic }: Repository): Private {
-	return { words: isPublic ? settings.privateWords : [], tickets };
-}
-
-/** What could not be posted has passed nothing: it is reviewed again. */
-function passedHeadAfter(event: Event, about: Case): string | null {
-	if (isARefusal(event)) return about.item.state === "found" ? null : about.item.passedHead;
-	return itPassedOnceAndIsSensitive(about) ? about.item.head : about.item.passedHead;
-}
-
-/** What is known of its newest repair. */
-function repairAfter(to: State, fromZero: boolean, about: Case): Pick<Item, "repairedHead" | "redAtRepair"> {
-	const { state, head, repairedHead, redAtRepair } = about.item;
-	if (to === "fixing") return { repairedHead: head, redAtRepair: pullOf(about).checks === "red" };
-	// A repair that brought nothing is tried again, so its commit isn't done with.
-	const isUndone = fromZero || (state === "fixing" && to === "findings");
-	return { repairedHead: isUndone ? null : repairedHead, redAtRepair };
-}
-
-/** It is said of one commit: what starts afresh or is over knows nothing of it. */
-function setupFailsAfter(to: State, { item, run }: Case): string | null {
-	if (to === "found" || DONE.includes(to)) return null;
-	return run?.setupFails ?? item.setupFails;
-}
-
-/** Whoever answers yes to an old text sees the new one at once. A no frees nobody to ask again the same day. */
-function askedAtAfter(to: State, event: Event, { askedAt }: Item, now: string): string | null {
-	if (to === "asked") return now;
-	return event === "a person says yes" ? null : askedAt;
-}
-
-/** A yes to an update holds for what our own repair made of it: its text, with the versions, is as it was shown. */
-function wasRepairedAsAllowed({ state, shown, head }: Item, thing: Issue | Pull | null): thing is Pull {
-	const isARepair = state === "fixing" && thing !== null && isPull(thing) && head !== null;
-	return isARepair && shown === fingerprintOf({ ...thing, head });
-}
-
-/** A no and a changed text forget what was shown: only a yes lets it through later. */
-function shownAfter(to: State, event: Event, item: Item, thing: Issue | Pull | null): string | null {
-	const isAskedAbout = to === "asked" || (to === "stuck" && item.kind === "main");
-	if (isAskedAbout && thing !== null) return fingerprintOf(thing);
-	if (event === "the session ended" && wasRepairedAsAllowed(item, thing)) return fingerprintOf(thing);
-	return item.state === "asked" && event !== "a person says yes" ? null : item.shown;
+export function privateFor({ settings, tickets, items }: TickInput, { isPublic }: Repository): Private {
+	return { words: isPublic ? settings.privateWords : [], tickets, said: items.flatMap(({ wishes }) => wishes) };
 }

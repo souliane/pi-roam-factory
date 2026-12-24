@@ -24,6 +24,7 @@ export const STATE_TONES: Readonly<Record<WorkState, Tone>> = {
 	"asked-to-merge": "you",
 	merging: "working",
 	merged: "done",
+	aside: "waiting",
 	stuck: "stuck",
 	declined: "waiting",
 	closed: "waiting",

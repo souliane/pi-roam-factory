@@ -1,11 +1,12 @@
 // When what runs: pure functions over the rows as they are now, and the count of what may look at GitHub. The store asks
 // them at every pass and starts what they name.
 
-import { compareText, type EpochMs, epochPlus, equal, NO_TIME } from "@earendil-works/pi-roam/v1";
+import { compareText, type EpochMs, epochPlus, equal, NO_TIME, NO_WORKSPACE } from "@earendil-works/pi-roam/v1";
 import { pauseAfter } from "../shared/pause-after.ts";
 import type { Glance } from "./engine/glance.ts";
-import type { Loop, Task } from "./engine/shapes.ts";
+import { type Loop, loopOf, MOST_AGENTS, type Task } from "./engine/shapes.ts";
 import type { ItemLine } from "./item-tables.ts";
+import { type Agent, NEW_AGENT, type Room, type UnderWay, unfilled, type Waiting } from "./room.ts";
 import type { FactoryLine, LoopLine, LoopRunLine, RepositoryLine, SessionLine } from "./tables.ts";
 
 /** How many engine processes may run at once, over all repositories. */
@@ -16,7 +17,7 @@ const MINUTE = 60_000;
 /** How often every repository is glanced at: what only GitHub knows is seen within a minute. */
 export const GLANCE_MS = 15_000;
 /** The same while little is left of GitHub's allowance. */
-export const RARE_GLANCE_MS = 5 * MINUTE;
+const RARE_GLANCE_MS = 5 * MINUTE;
 
 /** A loop looks anyway, should no glance show it anything new: for what a glance doesn't show. */
 const ANYWAY_MS = 15 * MINUTE;
@@ -28,6 +29,8 @@ const UNSEEN_MS = 45_000;
 /** How long until another look may start that Factory didn't ask for itself, and how many can be saved up, or owed. */
 const LOOK_EVERY_MS = 18_000;
 const LOOKS_SAVED = 30;
+/** The same while little is left of GitHub's allowance, when none is saved up. */
+const LITTLE_LOOK_EVERY_MS = 3 * MINUTE;
 
 /** One loop in one repository. */
 export type Due = Pick<LoopRunLine, "factory" | "name" | "loop"> & { readonly byHand: boolean };
@@ -62,16 +65,29 @@ function isDue({ wanted, nextRunAt }: LoopRunLine, now: EpochMs): boolean {
 /**
  * Every look costs GitHub's allowance, which the agents share. So those that GitHub's news and the pace ask for are
  * rationed, over all factories. With the glances that stays below half of what a sign-in has in an hour, however busy ten
- * repositories are.
+ * repositories are. While little is left, far fewer start.
  */
 export class Looks {
 	/** Until when the looks taken so far are paid for. */
 	#paidUntil = 0;
+	/** Until when little is left, and from when on the next one may start so long. */
+	#littleUntil = 0;
+	#nextIfLittle = 0;
+
+	/** GitHub says at `now` that little is left. Returns until when it isn't glanced at. */
+	holdBack(now: EpochMs): EpochMs {
+		const glanceAgain = epochPlus(now, RARE_GLANCE_MS);
+		// Past that glance, which says whether it still is so.
+		this.#littleUntil = epochPlus(glanceAgain, MINUTE);
+		return glanceAgain;
+	}
 
 	/** How many more may start at `now`. */
 	spare(now: EpochMs): number {
 		const left = now + LOOKS_SAVED * LOOK_EVERY_MS - Math.max(this.#paidUntil, now);
-		return Math.max(0, Math.floor(left / LOOK_EVERY_MS));
+		const saved = Math.max(0, Math.floor(left / LOOK_EVERY_MS));
+		if (now >= this.#littleUntil) return saved;
+		return now < this.#nextIfLittle ? 0 : Math.min(saved, 1);
 	}
 
 	/**
@@ -81,6 +97,7 @@ export class Looks {
 	take(count: number, now: EpochMs): void {
 		const paid = Math.max(this.#paidUntil, now) + count * LOOK_EVERY_MS;
 		this.#paidUntil = Math.min(paid, now + 2 * LOOKS_SAVED * LOOK_EVERY_MS);
+		if (count > 0 && now >= this.#nextIfLittle) this.#nextIfLittle = now + LITTLE_LOOK_EVERY_MS;
 	}
 }
 
@@ -117,13 +134,8 @@ export function isShippedLoop(loop: string): loop is Loop {
 	return loop === "code" || loop === "review" || loop === "ship";
 }
 
-/** The loop a session belongs to: a second look is a part of Reviewing. */
-export function loopOf(task: Task): Loop {
-	return task === "second" ? "review" : task;
-}
-
 /** What a waiting session waits for (`ItemLine.waits`). */
-export type WaitsFor = "place" | "off" | "busy" | "setup" | "hold";
+export type WaitsFor = "place" | "taken" | "off" | "busy" | "setup" | "hold";
 
 /** The waiting sessions that start now, and what every other one waits for. */
 export type Starts = {
@@ -137,8 +149,8 @@ export type Starts = {
 };
 
 /**
- * `full`: the factories whose machine is, with why in words; `held`: the repositories whose setup failed (`placeKey`), each with the keys of the work that repairs it, which starts
- * all the same.
+ * `full`: the factories whose machine gets no further agent now (`holdUps`), with why in words; `held`: the repositories
+ * whose setup failed (`placeKey`), each with the keys of the work that repairs it, which starts all the same.
  */
 export type Circumstances = {
 	readonly full: ReadonlyMap<string, string>;
@@ -148,39 +160,120 @@ export type Circumstances = {
 	readonly now: EpochMs;
 };
 
+type Place = Pick<FactoryLine, "factory" | "location" | "pausedUntil">;
+
+/** A session that works or is still being stopped, as far as the room on its machine goes. */
+type Busy = Pick<SessionLine, "factory" | "asking" | "session" | "machine" | "madeAt">;
+
 /**
- * The one count of agents at work over all repositories (the engine only keeps the queue of each short).
- *
- * The waiting sessions that find a free place now: what a person wants first, then repairs, then reviews, then new work, the oldest first in each. A
- * factory has room while fewer sessions work, over every factory here, than it allows, its machine isn't full (`full`)
- * and it doesn't pause. One on hold waits until that is taken back, and one of a loop that is off waits until it is on, unless a person ran it by hand.
+ * Each factory with work that waits, with what its machine says (`rooms`) and the agents at work there. `busy`: the
+ * sessions that work or are still being stopped, of every factory.
+ */
+export function waitingAt(
+	rooms: ReadonlyMap<string, Room>,
+	factories: readonly Place[],
+	busy: readonly Busy[],
+	now: EpochMs,
+): ReadonlyMap<string, Waiting> {
+	return new Map(
+		factories.flatMap(({ factory, location }) => {
+			const room = rooms.get(factory);
+			if (room === undefined) return [];
+			return [[factory, { room, agents: agentsOn(location?.machine, factories, busy, now) }]];
+		}),
+	);
+}
+
+/**
+ * What of ours a new folder of `loop` in `factory` has to leave room for on its machine: the folders of the agents at work
+ * that are still to be filled, and those of the sessions that wait and start before it: builds that wait hold no review
+ * back.
+ */
+export function underWayFor(
+	{ factory, loop }: { readonly factory: FactoryLine["factory"]; readonly loop: Loop },
+	factories: readonly Place[],
+	{
+		waiting,
+		busy,
+	}: { readonly waiting: readonly Pick<SessionLine, "factory" | "task">[]; readonly busy: readonly Busy[] },
+	now: EpochMs,
+): UnderWay {
+	const machineOf = (of: FactoryLine["factory"]) => factories.find((each) => each.factory === of)?.location?.machine;
+	const machine = machineOf(factory);
+	const agents = agentsOn(machine, factories, busy, now);
+	const isAhead = (task: Task) => ORDER.indexOf(task) <= ORDER.indexOf(loop);
+	const ahead = waiting.filter((row) => isAhead(row.task) && machineOf(row.factory) === machine).length;
+	return { unfilled: unfilled(agents, now) + ahead, isAlone: agents.length + ahead === 0 };
+}
+
+/**
+ * Those at work on `machine`. One that waits for a person's answer takes no place, and one that isn't made yet does
+ * nothing while its factory pauses.
+ */
+function agentsOn(
+	machine: string | undefined,
+	factories: readonly Place[],
+	busy: readonly Busy[],
+	now: EpochMs,
+): readonly Agent[] {
+	const known = new Map(factories.map((each) => [each.factory, each]));
+	const atWork = busy.filter(({ asking, session, factory }) => {
+		const isStuck = session === NO_WORKSPACE && (known.get(factory)?.pausedUntil ?? NO_TIME) > now;
+		return !(asking || isStuck);
+	});
+	// A made one stays where it is, whatever machine the settings say now.
+	const there = atWork.filter((row) => (row.machine || known.get(row.factory)?.location?.machine) === machine);
+	return there.map(({ session, madeAt }) => ({ since: madeAt, isMade: session !== NO_WORKSPACE }));
+}
+
+/** A session that works, or is still being stopped. */
+export type AtWork = Pick<SessionLine, "name" | "key" | "branch" | "asking">;
+
+/**
+ * The waiting sessions that start now: what a person wants first, then repairs, then reviews, then new work, the oldest
+ * first in each. At most `MOST_AGENTS` work at once over every factory here, those that wait for a person's answer not
+ * counted, and a machine gets one of them now, since the next waits until that one shows in its figures. No two are at
+ * one piece of work or branch. One waits while its factory pauses or its machine is full (`full`), one on hold until that
+ * is taken back, and one of a loop that is off until it is on, unless a person ran it by hand.
  */
 export function startable(
 	waiting: readonly SessionLine[],
-	working: number,
-	factories: readonly Pick<FactoryLine, "factory" | "agents" | "pausedUntil">[],
+	atWork: readonly AtWork[],
+	factories: readonly Pick<FactoryLine, "factory" | "location" | "pausedUntil">[],
 	loops: readonly Pick<LoopLine, "factory" | "loop" | "on">[],
 	{ full, held, turns, now }: Circumstances,
 ): Starts {
-	const limits = new Map(
-		factories.map(({ factory, agents, pausedUntil }) => [factory, pausedUntil > now ? 0 : agents]),
-	);
+	const known = new Map(factories.map((each) => [each.factory, each]));
 	const on = new Set(loops.filter((loop) => loop.on).map(({ factory, loop }) => `${factory} ${loop}`));
+	const working = atWork.filter(({ asking }) => !asking).length;
+	const isRunning = (row: SessionLine) => (known.get(row.factory)?.pausedUntil ?? Number.POSITIVE_INFINITY) <= now;
 	const chosen: SessionLine[] = [];
 	const later: Starts["later"][number][] = [];
+	/** The machines that get one now. */
+	const started = new Set<string | undefined>();
+	const machineOf = (row: SessionLine) => known.get(row.factory)?.location?.machine;
 	const waitsFor = (row: SessionLine): WaitsFor | undefined => {
 		const mayNot = whyNotYet(row, on, { held, turns });
 		if (mayNot !== undefined) return mayNot;
-		const isRoom = working + chosen.length < (limits.get(row.factory) ?? 0);
-		if (!isRoom) return "place";
-		return full.has(row.factory) ? "busy" : undefined;
+		if (isTaken(row, [...atWork, ...chosen])) return "taken";
+		if (!isRunning(row) || working + chosen.length >= MOST_AGENTS) return "place";
+		return full.has(row.factory) || started.has(machineOf(row)) ? "busy" : undefined;
 	};
 	for (const row of inOrder(waiting, turns)) {
 		const waits = waitsFor(row);
-		if (waits === undefined) chosen.push(row);
-		else later.push({ row, waits, busy: waits === "busy" ? (full.get(row.factory) ?? "") : "" });
+		if (waits === undefined) {
+			chosen.push(row);
+			started.add(machineOf(row));
+		} else later.push({ row, waits, busy: waits === "busy" ? (full.get(row.factory) ?? NEW_AGENT) : "" });
 	}
 	return { now: chosen, later };
+}
+
+/** Whether another agent is at this piece of work already, or on its branch. */
+function isTaken({ name, key, branch }: SessionLine, others: readonly AtWork[]): boolean {
+	return others.some(
+		(each) => each.name === name && (each.key === key || (branch !== null && each.branch === branch)),
+	);
 }
 
 /** What keeps a session from starting however much room there is. */

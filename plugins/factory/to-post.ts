@@ -46,6 +46,7 @@ export function heldBack(parts: Parts, { session, text, answers }: Texts, ctx: C
 		const priv: Private = {
 			words: repository.public === false ? [] : factory.privateWords,
 			tickets: await ticketsFor(rows, tx, at, repository.setupRepair),
+			said: (await rows.itemsAt(tx, at)).flatMap(({ item }) => item.wishes),
 		};
 		const weaknessIsPublic = tellsAWeakness(titleAndBodyIn(work));
 		return whyNotToPost(text, priv, { weaknessIsPublic }) ?? whyNotToPost(answers.join("\n"), priv);

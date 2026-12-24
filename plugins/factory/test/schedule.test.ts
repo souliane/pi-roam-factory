@@ -1,10 +1,12 @@
 // When what runs: which loops are due, which waiting sessions find a place, when a loop runs next.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { type EpochMs, epochOf, epochPlus, NO_TIME } from "@earendil-works/pi-roam/v1";
+import { type EpochMs, epochOf, epochPlus, type FolderPath, NO_TIME, type SessionId } from "@earendil-works/pi-roam/v1";
+import type { MachineId } from "@earendil-works/pi-roam/v1/environments";
 import { ids } from "@earendil-works/pi-roam/v1/testing";
 import { FactoryKind } from "../contract.ts";
 import {
+	type AtWork,
 	dueLoops,
 	Looks,
 	loopKey,
@@ -12,6 +14,8 @@ import {
 	placeKey,
 	startable,
 	TICKS_MAX,
+	underWayFor,
+	waitingAt,
 	wantsAnotherCheck,
 	withNews,
 } from "../schedule.ts";
@@ -113,6 +117,18 @@ describe("the looks nobody asked for", () => {
 		const spare = [30, 31].map((after) => looks.spare(epochPlus(NOW, after * 18 * SECOND)));
 		assert.deepEqual(spare, [0, 1]);
 	});
+
+	it("are one every 3 minutes while little is left of the allowance, until past the next glance", () => {
+		const looks = new Looks();
+		const spare = (seconds: number) => looks.spare(epochPlus(NOW, seconds * SECOND));
+		assert.equal(looks.holdBack(NOW), epochPlus(NOW, 300 * SECOND));
+		assert.equal(spare(0), 1, "none is saved up");
+		looks.take(1, NOW);
+		assert.deepEqual([179, 180].map(spare), [0, 1]);
+		looks.take(1, epochPlus(NOW, 180 * SECOND));
+		// The next glance comes after 300 seconds, and may still say so.
+		assert.deepEqual([330, 359, 360].map(spare), [0, 0, 30]);
+	});
 });
 
 describe("the loops GitHub has news for", () => {
@@ -148,50 +164,115 @@ describe("the loops GitHub has news for", () => {
 	});
 });
 
-describe("the sessions that find a place", () => {
-	const limits = [{ factory, agents: 2, pausedUntil: NO_TIME }];
-	const free = {
-		full: new Map<string, string>(),
-		held: new Map<string, ReadonlySet<string>>(),
-		turns: new Map(),
-		now: NOW,
-	};
-	const on = [{ factory, loop: "code", on: true }];
-	const off = [{ factory, loop: "code", on: false }];
-	type Args = Parameters<typeof startable>;
-	const chosen = (rows: Args[0], working: number, of: Args[2], loops: Args[3], on = free) =>
-		startable(rows, working, of, loops, on).now.map((row) => row.run);
+/** A factory whose sessions work on `machine`. */
+const on = (machine: string, id: typeof factory = factory, pausedUntil = NO_TIME) => ({
+	factory: id,
+	location: { machine: machine as MachineId, folder: "/srv" as FolderPath },
+	pausedUntil,
+});
 
-	it("are the oldest, up to the limit", () => {
-		const three = ["r1", "r2", "r3"].map((id) => waiting({ run: id }));
-		assert.deepEqual(chosen(three, 0, limits, on), ["r1", "r2"]);
-		assert.deepEqual(chosen(three, 1, limits, on), ["r1"]);
-		assert.deepEqual(chosen(three, 2, limits, on), []);
+/** A session that works at `acme/shop#number`. */
+const working = (number: number, change: Partial<AtWork> = {}): AtWork => ({
+	name: "acme/shop",
+	key: `acme/shop#${number}`,
+	branch: null,
+	asking: false,
+	...change,
+});
+
+/** `count` of them, none of those the waiting rows are about. */
+const atWork = (count: number): AtWork[] => Array.from({ length: count }, (_, index) => working(100 + index));
+
+/** A waiting session of its own piece of work. */
+const row = (run: string, change: Parameters<typeof waiting>[0] = {}) =>
+	waiting({ run, key: `acme/shop#${run}`, ...change });
+
+const allOn = ["code", "review", "ship"].map((loop) => ({ factory, loop, on: true }));
+
+const FREE = {
+	full: new Map<string, string>(),
+	held: new Map<string, ReadonlySet<string>>(),
+	turns: new Map(),
+	now: NOW,
+};
+
+describe("the sessions that find a place", () => {
+	type Args = Parameters<typeof startable>;
+	const chosen = (rows: Args[0], busy: Args[1], of: Args[2] = [on("m1")], loops: Args[3] = allOn) =>
+		startable(rows, busy, of, loops, FREE).now.map((each) => each.run);
+
+	it("are one for a machine, and what else waits for it says why", () => {
+		const { now, later } = startable([row("r1"), row("r2"), row("r3")], [], [on("m1")], allOn, FREE);
+		assert.deepEqual(
+			now.map((each) => each.run),
+			["r1"],
+		);
+		assert.deepEqual(
+			later.map(({ row: each, waits, busy }) => [each.run, waits, busy]),
+			["r2", "r3"].map((run) => [run, "busy", "the agent before has yet to work for 2 minutes"]),
+		);
+	});
+
+	it("are one for each machine, however many factories work on it", () => {
+		const [other, third] = [ids.thing("t2", FactoryKind), ids.thing("t3", FactoryKind)];
+		const rows = [row("r1"), row("r2", { factory: other }), row("r3", { factory: third })];
+		const loops = [factory, other, third].map((id) => ({ factory: id, loop: "code", on: true }));
+		assert.deepEqual(chosen(rows, [], [on("m1"), on("m1", other), on("m2", third)], loops), ["r1", "r3"]);
+	});
+
+	it("are ten at most over all machines, those that wait for a person not counted", () => {
+		const each = Array.from({ length: 12 }, (_, index) => ids.thing(`t${index + 10}`, FactoryKind));
+		const rows = each.map((id, index) => row(`r${index + 10}`, { factory: id }));
+		const machines = each.map((id, index) => on(`m${index}`, id));
+		const loops = each.map((id) => ({ factory: id, loop: "code", on: true }));
+		assert.equal(chosen(rows, [], machines, loops).length, 10);
+		assert.deepEqual(chosen(rows, atWork(9), machines, loops), ["r10"], "one place left");
+		assert.deepEqual(chosen(rows, atWork(10), machines, loops), []);
+		const asking = [...atWork(9), working(7, { asking: true })];
+		assert.deepEqual(chosen(rows, asking, machines, loops), ["r10"]);
+	});
+
+	it("are never at a piece of work, or on a branch, that another one is at", () => {
+		const busy = [working(7, { branch: "factory/7-x" }), working(8, { asking: true })];
+		const rows = [
+			row("r1", { key: "acme/shop#7", task: "review" }),
+			row("r2", { task: "ship", branch: "factory/7-x" }),
+			row("r3", { key: "acme/shop#8" }),
+			row("r4", { name: "acme/site", branch: "factory/7-x" }),
+		];
+		const { now, later } = startable(rows, busy, [on("m1")], allOn, FREE);
+		assert.deepEqual(
+			now.map((each) => each.run),
+			["r4"],
+			"the same branch in another repository is another one",
+		);
+		assert.deepEqual(
+			later.map(({ row: each, waits }) => `${each.run} ${waits}`),
+			["r2 taken", "r1 taken", "r3 taken"],
+		);
+	});
+
+	it("are never two at one piece of work at once, also on two machines", () => {
+		const other = ids.thing("t2", FactoryKind);
+		const rows = [row("r1", { key: "acme/shop#7" }), row("r2", { key: "acme/shop#7", factory: other })];
+		const loops = [factory, other].map((id) => ({ factory: id, loop: "code", on: true }));
+		const { now, later } = startable(rows, [], [on("m1"), on("m2", other)], loops, FREE);
+		assert.deepEqual([now.length, later.map(({ waits }) => waits)], [1, ["taken"]]);
 	});
 
 	it("are none of a loop that is off, but one a person ran by hand", () => {
-		assert.deepEqual(chosen([waiting({}), waiting({ run: "r2", byHand: true })], 0, limits, off), ["r2"]);
+		const off = [{ factory, loop: "code", on: false }];
+		assert.deepEqual(chosen([row("r1"), row("r2", { byHand: true })], [], [on("m1")], off), ["r2"]);
 	});
 });
 
 describe("the order and the reasons of what waits", () => {
 	type Turns = Parameters<typeof startable>[4]["turns"];
-	const limits = [{ factory, agents: 1, pausedUntil: NO_TIME }];
 	const loops = ["code", "review", "ship"].map((loop) => ({ factory, loop, on: loop !== "review" }));
-	const rows = [
-		waiting({ run: "r1" }),
-		waiting({ run: "r2", task: "review" }),
-		waiting({ run: "r3", task: "ship" }),
-		waiting({ run: "r4", task: "ship" }),
-	];
-	const all = (of = limits, full = new Map<string, string>(), turns: Turns = new Map()) => {
-		const { now, later } = startable(rows, 0, of, loops, {
-			full,
-			held: new Map<string, ReadonlySet<string>>(),
-			turns,
-			now: NOW,
-		});
-		return [now.map((row) => row.run), later.map(({ row, waits }) => `${row.run} ${waits}`)];
+	const rows = [row("r1"), row("r2", { task: "review" }), row("r3", { task: "ship" }), row("r4", { task: "ship" })];
+	const all = ({ of = on("m1"), full = new Map<string, string>(), turns = new Map() as Turns, busy = atWork(0) }) => {
+		const { now, later } = startable(rows, busy, [of], loops, { ...FREE, full, turns });
+		return [now.map((each) => each.run), later.map(({ row: each, waits }) => `${each.run} ${waits}`)];
 	};
 
 	it("is first of all what a person wants first, and what they put on hold waits, however much room there is", () => {
@@ -199,27 +280,18 @@ describe("the order and the reasons of what waits", () => {
 			["r1", "first"],
 			["r3", "hold"],
 		]);
-		const room = [{ factory, agents: 9, pausedUntil: NO_TIME }];
-		assert.deepEqual(all(limits, new Map(), turns), [["r1"], ["r3 hold", "r4 place", "r2 off"]]);
-		assert.deepEqual(all(room, new Map(), turns), [
-			["r1", "r4"],
-			["r3 hold", "r2 off"],
-		]);
+		assert.deepEqual(all({ turns }), [["r1"], ["r3 hold", "r4 busy", "r2 off"]]);
+		assert.deepEqual(all({ turns, busy: atWork(10) }), [[], ["r1 place", "r3 hold", "r4 place", "r2 off"]]);
 	});
 
 	it("is repairs, then reviews, then new work, the oldest first", () => {
-		assert.deepEqual(all(), [["r3"], ["r4 place", "r2 off", "r1 place"]]);
+		assert.deepEqual(all({}), [["r3"], ["r4 busy", "r2 off", "r1 busy"]]);
 	});
 
 	it("says that a repository's setup fails, and holds up no other", () => {
 		const held = new Map([[placeKey(rows[0]!), new Set<string>()]]);
-		const other = waiting({ run: "r5", name: "acme/books" });
-		const { now, later } = startable([...rows, other], 0, limits, loops, {
-			full: new Map(),
-			held,
-			turns: new Map(),
-			now: NOW,
-		});
+		const other = row("r5", { name: "acme/books" });
+		const { now, later } = startable([...rows, other], [], [on("m1")], loops, { ...FREE, held });
 		assert.deepEqual(
 			[now, later.map(({ waits }) => waits)].flat().map((each) => (typeof each === "string" ? each : each.run)),
 			["r5", "setup", "setup", "off", "setup"],
@@ -227,12 +299,68 @@ describe("the order and the reasons of what waits", () => {
 	});
 
 	it("says that the machine is full, and that all pauses until its time", () => {
-		assert.deepEqual(all(limits, new Map([[factory, "1.2 GB of disk free"]])), [
+		assert.deepEqual(all({ full: new Map([[factory, "1.2 GB of disk free"]]) }), [
 			[],
 			["r3 busy", "r4 busy", "r2 off", "r1 busy"],
 		]);
-		const pausing = (pausedUntil: EpochMs) => all([{ factory, agents: 1, pausedUntil }])[0];
+		const pausing = (pausedUntil: EpochMs) => all({ of: on("m1", factory, pausedUntil) })[0];
 		assert.deepEqual([pausing(at(1_000_001)), pausing(NOW)], [[], ["r3"]]);
+	});
+});
+
+describe("the agents at work on a machine", () => {
+	const other = ids.thing("t2", FactoryKind);
+	const room = { kind: "free" } as const;
+	const rooms = new Map([[factory, room]]);
+	/** A made session of `of`, on `machine` since `ms`. */
+	const made = (ms: number, machine: string, of = factory) =>
+		waiting({ factory: of, session: "s1" as SessionId, machine: machine as MachineId, madeAt: at(ms) });
+	const agents = (busy: Parameters<typeof waitingAt>[2], factories = [on("m1"), on("m1", other), on("m2")]) =>
+		waitingAt(rooms, factories.slice(0, 2), busy, NOW).get(factory)?.agents;
+
+	it("are those of every factory there, also one still being got ready, and none of another machine", () => {
+		const unmade = waiting({ factory: other, madeAt: at(8) });
+		assert.deepEqual(agents([made(5, "m1"), made(6, "m1", other), made(7, "m2"), unmade]), [
+			{ since: 5, isMade: true },
+			{ since: 6, isMade: true },
+			{ since: 8, isMade: false },
+		]);
+		assert.deepEqual(agents([]), []);
+	});
+
+	it("count one that was made before the update as long at work, not as one still being got ready", () => {
+		assert.deepEqual(agents([made(NO_TIME, "m1")]), [{ since: NO_TIME, isMade: true }]);
+	});
+
+	it("leave out one that waits for a person, and one that isn't made while its factory pauses", () => {
+		const paused = [on("m1"), on("m1", other, at(2_000_000))];
+		const five = [{ since: 5, isMade: true }];
+		assert.deepEqual(agents([made(5, "m1"), { ...made(6, "m1"), asking: true }]), five);
+		assert.deepEqual(agents([waiting({ factory: other }), made(5, "m1", other)], paused), five);
+	});
+
+	it("leave their room on the disk to a new folder, as do those that wait and start before it", () => {
+		const factories = [on("m1"), on("m1", other), on("m2", ids.thing("t3", FactoryKind))];
+		const late = at(NOW - 60 * 60_000);
+		const busy = [waiting({ factory: other, madeAt: late }), made(late, "m1")];
+		const queued = [
+			waiting({ task: "code" }),
+			waiting({ task: "review", factory: other }),
+			waiting({ task: "ship" }),
+			waiting({ task: "code", factory: ids.thing("t3", FactoryKind) }),
+		];
+		const under = (loop: "code" | "review" | "ship", rows = queued, atWork = busy) =>
+			underWayFor({ factory, loop }, factories, { waiting: rows, busy: atWork }, NOW);
+		// The one still being got ready has its folder to fill; the one made an hour ago has not.
+		assert.deepEqual(under("code"), { unfilled: 4, isAlone: false });
+		assert.deepEqual(under("review"), { unfilled: 3, isAlone: false }, "builds that wait hold no review back");
+		assert.deepEqual(under("ship"), { unfilled: 2, isAlone: false });
+		assert.deepEqual(under("review", [waiting({ task: "code" })], []), { unfilled: 0, isAlone: true });
+		assert.deepEqual(under("code", [], [made(late, "m1")]), { unfilled: 0, isAlone: false });
+	});
+
+	it("are told of the factories with work that waits, and of no other", () => {
+		assert.deepEqual([...waitingAt(rooms, [on("m1"), on("m1", other)], [], NOW).keys()], [factory]);
 	});
 });
 

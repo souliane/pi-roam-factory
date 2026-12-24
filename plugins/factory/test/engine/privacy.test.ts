@@ -311,20 +311,20 @@ describe("what is private", () => {
 		["A price list of its own for one customer.", false],
 	] as const)
 		it(`is a ticket's title or a short ticket as a whole: ${text}`, () => {
-			assert.equal(whatIsPrivateIn(text, { words: [], tickets: [ticket] }) !== null, found);
+			assert.equal(whatIsPrivateIn(text, { said: [], words: [], tickets: [ticket] }) !== null, found);
 		});
 
 	it("is named with the words that are the ticket's", () => {
 		const inOwnWords = "As they say: the nightly job of our biggest client still needs the old release.";
 		assert.equal(
-			whatIsPrivateIn(inOwnWords, { words: [], tickets: [ticket, TICKET] }),
+			whatIsPrivateIn(inOwnWords, { said: [], words: [], tickets: [ticket, TICKET] }),
 			"a passage of a private ticket: “the nightly job of our biggest client still”",
 		);
 	});
 
 	it("is no title of a few words, which anybody would write", () => {
 		const short = { ...ticket, title: "Move to Python 3.14" };
-		assert.equal(whatIsPrivateIn("Move to Python 3.14", { words: [], tickets: [short] }), null);
+		assert.equal(whatIsPrivateIn("Move to Python 3.14", { said: [], words: [], tickets: [short] }), null);
 	});
 
 	it("is of the factory's own ticket only what the setup printed", () => {
@@ -332,7 +332,7 @@ describe("what is private", () => {
 			why: "Peter's price list for Initech is not in the folder data.",
 		});
 		const own = { key: "ticket:k2", title, text, unquotable: printedIn(text) };
-		const isPrivate = (said: string) => whatIsPrivateIn(said, { words: [], tickets: [own] }) !== null;
+		const isPrivate = (said: string) => whatIsPrivateIn(said, { said: [], words: [], tickets: [own] }) !== null;
 		assert.equal(isPrivate(`${title}\n\nIt is done when the script ends with 0 in a fresh worktree, twice.`), false);
 		assert.equal(isPrivate("Peter's price list for Initech is not in the folder data."), true);
 	});
@@ -359,7 +359,7 @@ describe("what is private", () => {
 		["a - b", false],
 	] as const)
 		it(`is ${found ? "" : "not "}in “${text}”`, () => {
-			assert.equal(whatIsPrivateIn(text, { words, tickets: [] }) !== null, found);
+			assert.equal(whatIsPrivateIn(text, { said: [], words, tickets: [] }) !== null, found);
 		});
 
 	it("is for a commit only what the ticket doesn't give between marks", () => {
@@ -383,12 +383,15 @@ describe("what is private", () => {
 	});
 
 	it("is a run of eight words, and none of seven", () => {
-		const isPrivate = (text: string) => whatIsPrivateIn(text, { words: [], tickets: [TICKET] }) !== null;
+		const isPrivate = (text: string) => whatIsPrivateIn(text, { said: [], words: [], tickets: [TICKET] }) !== null;
 		assert.equal(isPrivate("Old release, so keep both until March."), false);
 		assert.equal(isPrivate("The old release, so keep both until March."), true);
 	});
 
 	it("is no short run of words that a ticket shares with every text", () => {
-		assert.equal(whatIsPrivateIn("Bump Python, so keep both until March.", { words: [], tickets: [TICKET] }), null);
+		assert.equal(
+			whatIsPrivateIn("Bump Python, so keep both until March.", { said: [], words: [], tickets: [TICKET] }),
+			null,
+		);
 	});
 });

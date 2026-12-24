@@ -19,7 +19,7 @@ it("has the rows on its page that the list says", async () => {
 	// The fullest page: a place of its own, a set of skills, and something that is not as shipped.
 	const skill = { name: "style", description: "How we write.", requires: [], problem: null, paths: ["*.md"] };
 	const set = { repository: "acme/skills", commit: "a".repeat(40), looking: false, failure: null, newer: null };
-	on = await shown(state({ skillSets: [{ ...set, skills: [skill] }], settings: { ...SETTINGS, agents: 3 } }), {
+	on = await shown(state({ skillSets: [{ ...set, skills: [skill] }], settings: { ...SETTINGS, keepDays: 7 } }), {
 		part: "settings",
 		ownPlace: true,
 		address: `/w/pi/${PLACE}/t/${THING}/settings`,

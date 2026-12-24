@@ -49,11 +49,13 @@ the web without asking you first, and its session has a shell. If it works as th
 - **Believe an agent about GitHub.** After each run it reads GitHub again, and goes by what is there. What it can't read
   is shown as an error, never as "nothing to do".
 - **Say in public what is private.** Pull requests, reviews and answers are posted by code, which first looks for
-  secrets, your private words and what a ticket says: more than seven of its words in a row, or its title or whole text
-  from six words on. A git hook looks for the same in what an agent pushes, but lets it use what the ticket gives in
-  quotation marks. It is a net, no lock: the same thing in other words gets through, and what a chat or a loop of your
-  own writes on GitHub isn't searched. A weakness that a review finds is told to you alone.
-- **Try for ever, or twice at once.** After two tries, or three rounds of repair, a card says that it is stuck.
+  secrets, your private words, what a ticket says and what you wrote on a card: more than seven of its words in a row,
+  or a ticket's title or a whole text from six words on. A git hook looks for the same in what an agent pushes, but
+  lets it use what a ticket or a card's text gives in quotation marks. It is a net, no lock: the same thing in other
+  words gets through, and what a chat or a loop of your own writes on GitHub isn't searched. A weakness that a review
+  finds is told to you alone.
+- **Try for ever, or twice at once.** After two tries, or three rounds of repair, work steps aside. It is tried again
+  twice by itself, hours apart, and then a card asks.
 
 A ticket counts as yours, and no card asks about it: its text is the task itself. That holds too when an agent in one of
 your own sessions wrote it, which it may when you may write tickets. Such a session isn't held in by the factory, so
@@ -90,6 +92,12 @@ A way around one of the promises on this page is a weakness: [report it privatel
 
 Tests hold all of this, but they play GitHub and the model. So watch it the first times:
 
+- **Work that steps aside:** that it is tried again by itself hours later, or once the default branch has moved on, and
+  one card for several such pieces.
+- **A pull request that GitHub brings up to date** before an agent starts.
+- **Your own words on a card:** on each kind of card, and while an agent works on the same pull request.
+- **How many agents work at once,** now that no setting says it: on a machine that fills up, and on a small one.
+- **Finished sessions that leave the list of chats,** over days, with one of them open in several pages.
 - **People without write access, for want of a second GitHub account:** their issues, pull requests and comments, a text
   that they change again and again, somebody who loses write access while an agent works, and whether the tool of a loop
   leaves their texts out.

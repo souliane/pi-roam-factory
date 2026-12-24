@@ -93,14 +93,13 @@ describe("a second look", () => {
 		assert.equal(startIn(await shop.tick("review")).task, "second");
 	});
 
-	it("without a verdict is tried once more by itself, then a card says so", async (t) => {
+	it("without a verdict is tried once more by itself, then it steps aside", async (t) => {
 		const { shop } = await passedOnce(t);
 		await shop.tick("review");
 		assert.equal(startIn(await shop.finish("review", 12, null, { ended: "failed" })).task, "second");
-		const [ask] = (await shop.finish("review", 12, { ...WELL, findings: [TWICE] })).actions;
-		assert.ok(ask?.type === "ask");
+		assert.deepEqual((await shop.finish("review", 12, { ...WELL, findings: [TWICE] })).actions, []);
 		assert.match(
-			ask.text,
+			shop.item(12).note,
 			/2 sessions ended without a verdict\. The review passed it though something it found holds it up\./,
 		);
 	});

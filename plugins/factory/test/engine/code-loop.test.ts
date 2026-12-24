@@ -89,11 +89,11 @@ describe("the code loop", () => {
 		const report = { kind: "pull request", title: "Sell gift cards", text: "Done." };
 
 		assert.deepEqual(kinds(await shop.finish("code", 7, report)), ["start"]);
-		assert.deepEqual(kinds(await shop.finish("code", 7, report)), ["ask"]);
-		assert.equal(shop.item(7).note, "2 sessions ended without a pull request. It pushed no branch.");
+		assert.deepEqual(kinds(await shop.finish("code", 7, report)), []);
+		assert.equal(shop.item(7).whyAside, "2 sessions ended without a pull request. It pushed no branch.");
 	});
 
-	it("shows on a card what GitHub says against the pull request", async (t) => {
+	it("steps aside with what GitHub says against the pull request", async (t) => {
 		const shop = new Shop(t);
 		shop.addIssue();
 		await shop.tick("code");
@@ -102,10 +102,8 @@ describe("the code loop", () => {
 			"--method POST repos/acme/shop/pulls": { stderr: "gh: No commits between main and x (HTTP 422)" },
 		};
 
-		assert.deepEqual(kinds(await shop.finish("code", 7, { kind: "pull request", title: "Sell", text: "Done." })), [
-			"ask",
-		]);
-		assert.match(shop.item(7).note, /No commits between/);
+		assert.deepEqual(kinds(await shop.finish("code", 7, { kind: "pull request", title: "Sell", text: "Done." })), []);
+		assert.match(shop.item(7).note, /No commits between.* Tried again by itself once the default branch moves on/s);
 	});
 
 	it("counts a colleague's pull request that closes the issue", async (t) => {
@@ -126,14 +124,15 @@ describe("the code loop", () => {
 		assert.deepEqual(kinds(await shop.tick("code")), ["start"]);
 	});
 
-	it("says on a card that it is stuck after two tries without a result", async (t) => {
+	it("steps aside after two tries without a result, and asks nobody", async (t) => {
 		const shop = new Shop(t);
 		shop.addIssue();
 		await shop.tick("code");
 		assert.deepEqual(kinds(await shop.finish("code", 7)), ["start"]);
 
-		t.assert.snapshot((await shop.finish("code", 7, null, { ended: "failed" })).actions);
+		assert.deepEqual(kinds(await shop.finish("code", 7, null, { ended: "failed" })), []);
 		assert.deepEqual(kinds(await shop.tick("code")), []);
+		assert.equal(shop.item(7).state, "aside");
 	});
 
 	it("does not start again what a person stopped", async (t) => {
@@ -147,10 +146,9 @@ describe("the code loop", () => {
 
 	it("gives new tries after “Try again”", async (t) => {
 		const shop = new Shop(t);
-		shop.settings = { ...shop.settings, tries: 1 };
 		shop.addIssue();
 		await shop.tick("code");
-		await shop.finish("code", 7);
+		await shop.finish("code", 7, null, { ended: "stopped" });
 
 		assert.deepEqual(kinds(await shop.answer("code", 7, "stuck", "Try again")), ["start"]);
 		assert.equal(shop.item(7).tries, 0);
@@ -159,31 +157,18 @@ describe("the code loop", () => {
 	for (const answer of ["Leave it", "declined", "expired", "not before Friday"])
 		it(`leaves it after “${answer}”`, async (t) => {
 			const shop = new Shop(t);
-			shop.settings = { ...shop.settings, tries: 1 };
 			shop.addIssue();
 			await shop.tick("code");
-			await shop.finish("code", 7);
+			await shop.finish("code", 7, null, { ended: "stopped" });
 
 			assert.deepEqual((await shop.answer("code", 7, "stuck", answer)).actions, []);
 			assert.equal(shop.item(7).state, "declined");
 		});
 
-	it("starts no more agents than the setting allows", async (t) => {
-		const shop = new Shop(t);
-		for (const number of [7, 8, 9]) shop.addIssue({ number, title: `Wish ${number}` });
-
-		assert.deepEqual(kinds(await shop.tick("code")), ["start", "start"]);
-		assert.equal(shop.item(9).note, "Waits for a free agent.");
-
-		shop.addPull({ headRefName: "factory/7-wish-7" });
-		assert.deepEqual(kinds(await shop.finish("code", 7)), ["start"]);
-	});
-
 	it("gives the place of a closed issue away at once, and stops its session", async (t) => {
 		const shop = new Shop(t);
-		shop.settings = { ...shop.settings, agents: 1 };
-		const issue = shop.addIssue();
-		shop.addIssue({ number: 8, title: "Another wish" });
+		const [issue] = shop.addWishes(11);
+		assert.ok(issue);
 		await shop.tick("code");
 		issue.open = false;
 
@@ -192,10 +177,9 @@ describe("the code loop", () => {
 
 	it("takes the card of a closed issue back, and begins anew when it is opened again", async (t) => {
 		const shop = new Shop(t);
-		shop.settings = { ...shop.settings, tries: 1 };
 		const issue = shop.addIssue();
 		await shop.tick("code");
-		await shop.finish("code", 7);
+		await shop.finish("code", 7, null, { ended: "stopped" });
 
 		issue.open = false;
 		assert.deepEqual(kinds(await shop.tick("code")), ["withdraw"]);
@@ -247,7 +231,7 @@ describe("the code loop", () => {
 		assert.deepEqual(kinds(await shop.tick("code")), ["start"]);
 	});
 
-	it("asks when its pull request was closed without a merge", async (t) => {
+	it("takes a closed pull request as a no, and goes on with it when it is opened again", async (t) => {
 		const shop = new Shop(t);
 		shop.addIssue();
 		await shop.tick("code");
@@ -255,8 +239,14 @@ describe("the code loop", () => {
 		await shop.finish("code", 7);
 		pull.ended = "closed";
 
-		assert.deepEqual(kinds(await shop.tick("code")), ["ask"]);
-		assert.equal(shop.item(7).note, "Its pull request was closed without a merge.");
+		assert.deepEqual(kinds(await shop.tick("code")), []);
+		assert.deepEqual(
+			[shop.item(7).state, shop.item(7).note],
+			["declined", "Its pull request was closed without a merge."],
+		);
+		pull.ended = null;
+		await shop.tick("code");
+		assert.equal(shop.item(7).state, "proposed");
 	});
 
 	it("tells a person when the agent found nothing to do on an issue, who may close it", async (t) => {

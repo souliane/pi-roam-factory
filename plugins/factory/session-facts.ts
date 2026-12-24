@@ -11,6 +11,10 @@ type Facts = {
 	readonly body?: string;
 	/** Whether someone without write access wrote it. */
 	readonly outsider?: boolean;
+	/** What a person wrote on cards about this work. */
+	readonly person_says?: readonly string[];
+	/** What a repair is to remove. */
+	readonly problems?: readonly string[];
 	/** The branch it goes to. */
 	readonly base?: string;
 	/** GitHub's checks that haven't ended; there while any runs. */

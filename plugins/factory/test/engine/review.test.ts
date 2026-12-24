@@ -86,7 +86,7 @@ async function post(verdict: Verdict, begun = BEGUN): Promise<void> {
 		github.run,
 		repository,
 		{ item, pull, verdict, begun, isSecondLook: false },
-		{ priv: { words: [], tickets: [] }, folder: null },
+		{ priv: { said: [], words: [], tickets: [] }, folder: null },
 	);
 }
 

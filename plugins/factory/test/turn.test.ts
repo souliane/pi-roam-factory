@@ -51,7 +51,7 @@ it("starts no session of a line on hold, also when a look that began before asks
 	world.says({ answer: { ...nothing, items: [building], actions: [start(building, { folder: world.clones })] } });
 	await world.only(factory, "code");
 	await world.board(factory, "its wait", ([row]) => row?.waits === "hold");
-	assert.equal(await world.sessions(), 0);
+	assert.equal(await world.made(), 0);
 
 	await say(factory, wish.key, null);
 	await world.board(factory, "its session", ([row]) => row?.building !== null);

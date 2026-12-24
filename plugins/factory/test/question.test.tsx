@@ -160,10 +160,143 @@ describe("a question", () => {
 			);
 		});
 
+	for (const [when, line, says] of [
+		// A repair begins while the card is open.
+		["while the work is elsewhere", { state: "fixing" }, 1],
+		["not while it asks to merge", {}, 0],
+	] as const)
+		it(`says that neither button of a card to merge counts ${when}`, async () => {
+			const input = { ...(question().input as object), factory: THING };
+			const { page, set } = await asked(question({ input: input as never }));
+			await page.screen.findByRole("link", { name: "The pull request" });
+			set({ board: [item(12, "asked-to-merge", { request: REQUEST, ...line })] });
+			await waitFor(() => assert.equal(page.screen.queryAllByText(/neither button counts now/).length, says));
+		});
+
 	it("leads to no session that is gone", async () => {
 		const input = question().input as Static<typeof FactoryQuestion.input>;
 		const { page } = await asked(question({ input: { ...input, session: SESSION } }), [], []);
 		await page.screen.findByRole("link", { name: "The pull request" });
 		assert.ok(page.screen.queryByRole("link", { name: "See the change" }) === null);
+	});
+});
+
+const LABEL = "Or say it in your own words";
+const WORDS = "Round the total up.\nAnd say so below it.";
+
+/** The card of `card`, with `answers` taking what is sent, and `words` typed into its field. */
+async function typed(
+	words: string,
+	answers: unknown[],
+	card = "merge",
+	choices = ["Merge", "Not now"],
+	wordsDecide = true,
+) {
+	const input = { ...(question().input as object), card, choices, wordsDecide };
+	const { page } = await asked(question({ input: input as never }), answers);
+	const field = await page.screen.findByRole("textbox", { name: LABEL });
+	if (words !== "") await page.user.type(field, words);
+	return { page, field, send: () => page.screen.findByRole("button", { name: "Send" }) };
+}
+
+describe("a question takes own words", () => {
+	it("under its choices, and sends them alone, whole", async () => {
+		const answers: unknown[] = [];
+		const { page, field, send } = await typed(`  ${WORDS}  `, answers);
+		const choice = await page.screen.findByRole("button", { name: "Not now" });
+		const inOrder = [...document.querySelectorAll("[data-factory-question] :is(button, textarea)")];
+		assert.ok(inOrder.indexOf(choice) < inOrder.indexOf(field));
+		await page.screen.findByText("Sent without a button, your words say what to change first. Words never merge.");
+
+		await page.user.click(await send());
+
+		await waitFor(() => assert.deepEqual(answers, [{ words: WORDS }]));
+	});
+
+	it("with a button, which decides while they go along", async () => {
+		const answers: unknown[] = [];
+		const { page } = await typed(WORDS, answers);
+		await page.user.click(await page.screen.findByRole("button", { name: "Not now" }));
+		await waitFor(() => assert.deepEqual(answers, [{ choice: "Not now", words: WORDS }]));
+	});
+
+	it("and leaves a nod beside a button out", async () => {
+		const answers: unknown[] = [];
+		const { page } = await typed("ok", answers);
+		await page.user.click(await page.screen.findByRole("button", { name: "Not now" }));
+		await waitFor(() => assert.deepEqual(answers, [{ choice: "Not now" }]));
+	});
+
+	it("and sends nothing while there is nothing but blanks", async () => {
+		const answers: unknown[] = [];
+		const { send } = await typed("   ", answers);
+		assert.equal((await send()).hasAttribute("disabled"), true);
+	});
+
+	for (const [card, choices, words, says] of [
+		["merge", ["Merge", "Not now"], "yes", /To merge, press Merge/],
+		["merge", ["Merge", "Not now"], "Merge", /To merge, press Merge/],
+		["stuck", ["Try again", "Leave it"], "no", /Press a button, or say what you want/],
+	] as const)
+		it(`says that “${words}” isn't enough to the card “${card}”, until more is written`, async () => {
+			const answers: unknown[] = [];
+			const { page, field, send } = await typed(words, answers, card, [...choices]);
+			await page.user.click(await send());
+			await page.screen.findByText(says);
+			assert.deepEqual(answers, []);
+
+			await page.user.type(field, " for the newer head");
+
+			await waitFor(() => assert.ok(page.screen.queryByText(says) === null));
+		});
+
+	it("and sends none without a button about a stranger's text", async () => {
+		const answers: unknown[] = [];
+		const { page, send } = await typed("No, that is spam", answers, "outsider", ["Yes, go ahead", "No"]);
+		await page.screen.findByText("Your words go along with Yes or No.");
+
+		await page.user.click(await send());
+
+		await page.screen.findByText("Press Yes or No; your words go along.");
+		assert.deepEqual(answers, []);
+		await page.user.click(await page.screen.findByRole("button", { name: "No" }));
+		await waitFor(() => assert.deepEqual(answers, [{ choice: "No", words: "No, that is spam" }]));
+	});
+
+	it("and sends none without a button about a stranger's stuck work", async () => {
+		const answers: unknown[] = [];
+		const { page, send } = await typed("No thanks", answers, "stuck", ["Try again", "Leave it"], false);
+		await page.screen.findByText("Your words go along with the button you press.");
+
+		await page.user.click(await send());
+
+		await page.screen.findByText("Press a button; your words go along.");
+		assert.deepEqual(answers, []);
+		await page.user.click(await page.screen.findByRole("button", { name: "Leave it" }));
+		await waitFor(() => assert.deepEqual(answers, [{ choice: "Leave it", words: "No thanks" }]));
+	});
+
+	for (const [card, choices, says] of [
+		["stuck", ["Try again", "Leave it"], "are a yes, and an agent goes by them."],
+		["stuck", ["I told its author", "Leave it"], "have an agent review it again, by them."],
+		["stuck", ["Look again"], "only make the factory look again: no agent gets them."],
+	] as const)
+		it(`and tells what words alone do on the card with “${choices[0]}”`, async () => {
+			const { page } = await typed("", [], card, [...choices]);
+			await page.screen.findByText(`Sent without a button, your words ${says}`);
+		});
+
+	it("and shows them with the answer once it is settled, without a field", async () => {
+		const result = { choice: "Not now", words: WORDS };
+		const { page } = await asked(
+			question({
+				canAnswer: false,
+				youAnswered: true,
+				yourAnswer: result,
+				outcome: { request: REQUEST, at: ids.epochMs(3), kind: "resolved", result },
+			}),
+		);
+		await page.screen.findByText(`Your answer: Not now — ${WORDS}`, { normalizer: (text) => text });
+		assert.ok(page.screen.queryByRole("textbox", { name: LABEL }) === null);
 	});
 });

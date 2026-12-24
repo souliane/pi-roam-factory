@@ -30,7 +30,8 @@ flowchart LR
 - **The store keeps and wakes.** It holds what the engine returned, wakes it when a loop is due, starts the sessions and
   raises the cards. It knows no rule about GitHub.
 - **The pages show.** They decide nothing.
-- **You decide** about a stranger's text, about a merge unless you leave that to the factory, and whenever it is stuck.
+- **You decide** about a stranger's text, about a merge unless you leave that to the factory, and when work is still
+  stuck after it was tried again by itself.
 
 ## The steps
 
@@ -50,6 +51,7 @@ stateDiagram-v2
   found --> proposed: its pull is open
   found --> building: start a session
   building --> proposed: open the pull request
+  aside --> found: a person says yes
 ```
 
 ### A pull request
@@ -67,12 +69,17 @@ stateDiagram-v2
   second_look --> findings: post the review
   reviewing --> ready: post the review
   second_look --> ready: post the review
+  findings --> aside: it is ours and was sent back at the same commit
   findings --> fixing: start a session
   fixing --> found: everything is repaired or answered
+  fixing --> aside: only its checks turned red meanwhile
   ready --> findings: it is ours and needs work
   ready --> merging: merge exactly this commit
   ready --> asked_to_merge: ask a person
   asked_to_merge --> merging: merge exactly this commit
+  aside --> findings: a weakness is known
+  aside --> ready: it passed and the owner knows
+  aside --> found: a person says yes
 ```
 
 <!-- /flow -->

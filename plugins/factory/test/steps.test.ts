@@ -70,7 +70,15 @@ describe("what holds for a step", () => {
 });
 
 it("a reason that the table doesn't know is shown as none", () => {
-	const line = { factory: THING, name: "acme/shop", key: "acme/shop#12", at: epochOf(1), order: 0, note: "" };
+	const line = {
+		factory: THING,
+		name: "acme/shop",
+		key: "acme/shop#12",
+		at: epochOf(1),
+		order: 0,
+		note: "",
+		words: "",
+	};
 	const step = {
 		...line,
 		from: "found",

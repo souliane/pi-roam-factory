@@ -9,6 +9,7 @@ import { BACKGROUND_CONTEXT as context, type SessionId, until } from "@earendil-
 import { Things } from "@earendil-works/pi-roam/v1/server";
 import { MachineConnections, reachMachine } from "@earendil-works/pi-roam/v1/server/environments";
 import { ids, within } from "@earendil-works/pi-roam/v1/testing";
+import { comes } from "../../shared/test/comes.ts";
 import type { FactoryId } from "../contract.ts";
 import type { Item } from "../engine/shapes.ts";
 import { FactoryStore } from "../own.server.ts";
@@ -69,11 +70,10 @@ async function built(keepDays: number, later: readonly Item[]) {
 }
 
 describe("the session of finished work", () => {
-	it("is archived at once and kept for the days people chose", async () => {
+	it("leaves the lists once its agent is done, and is kept for the days people chose", async () => {
 		const { factory, session } = await built(3, [issue({ state: "closed" })]);
-		assert.equal(await world.stateOf(session), "live");
-		await world.ran(factory, "code");
 		await world.becomes(session, "archived");
+		await world.ran(factory, "code");
 		assert.deepEqual(await sessionsIn(factory), [session]);
 		await world.with(factory, (held, ctx) => held.changeSettings!({ keepDays: 0 }, ctx));
 		await world.becomes(session, "gone");
@@ -82,12 +82,14 @@ describe("the session of finished work", () => {
 		assert.deepEqual(await sessionsIn(factory), [null], "its history too, without a link that leads nowhere");
 	});
 
-	it("stays while the pull request on its branch is open", async () => {
+	it("isn't deleted while the pull request on its branch is open", async () => {
 		const pull = issue({ key: `${SHOP}#12`, kind: "pull", number: 12, state: "stuck" });
 		const { factory, session } = await built(0, [issue({ state: "closed" }), pull]);
+		await world.becomes(session, "archived");
 		await world.ran(factory, "code");
-		await pause(3000);
-		assert.equal(await world.stateOf(session), "live");
+		// Longer than the store takes until it looks at what to delete.
+		await pause(35_000);
+		assert.equal(await world.stateOf(session), "archived");
 	});
 
 	it("is said on its repository while it can't be deleted, and goes once that works", async () => {
@@ -111,7 +113,7 @@ describe("the session of finished work", () => {
 		// The next try would come after a minute; a server that starts tries at once.
 		await world.restart();
 		await world.becomes(session, "gone");
-		while (existsSync(its)) await pause(50);
+		await comes("its folder gone", () => !existsSync(its));
 		await said("nothing left to say", (texts) => texts.length === 0);
 	});
 
@@ -159,7 +161,7 @@ describe("a session that can't be made", () => {
 describe("a session that waits", () => {
 	it("says that the machine is full, and starts when it no longer is", async () => {
 		const factory = await world.factory(["Done."]);
-		world.engine.full = { of: "disk", text: "1.2 GB of disk free" };
+		world.engine.machineRoom = { kind: "full", of: "disk", text: "1.2 GB of disk free" };
 		const item = issue();
 		world.says(
 			{ answer: { ...nothing, items: [item], actions: [start(item, { folder: world.clones })] } },
@@ -168,7 +170,7 @@ describe("a session that waits", () => {
 		await world.only(factory, "code");
 		const [line] = await world.board(factory, "the reason", ([row]) => row?.waits === "busy");
 		assert.equal(line!.busy, "1.2 GB of disk free");
-		world.engine.full = undefined;
+		world.engine.machineRoom = { kind: "free" };
 		await world.board(factory, "its start", ([row]) => row?.waits === null && row.building !== null);
 	});
 });

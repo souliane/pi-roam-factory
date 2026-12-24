@@ -1,14 +1,6 @@
 // What more than one of the store's jobs and methods does to its rows, each inside the caller's transaction.
 
-import {
-	epochNow,
-	epochPlus,
-	NO_TIME,
-	NO_WORKSPACE,
-	type SessionId,
-	type Tx,
-	uuidv7,
-} from "@earendil-works/pi-roam/v1";
+import { epochNow, epochPlus, NO_TIME, type SessionId, type Tx, uuidv7 } from "@earendil-works/pi-roam/v1";
 import { none } from "../shared/none.ts";
 import { pauseAfter } from "../shared/pause-after.ts";
 import type { FactoryId, TicketId } from "./contract.ts";
@@ -16,7 +8,14 @@ import { overIn } from "./endings.ts";
 import type { ItemLine } from "./item-tables.ts";
 import { newTicketLine } from "./rows.ts";
 import type { At, Parts } from "./store-parts.ts";
-import type { LoopLine, QuestionLine, RepositoryLine, SessionLine, TicketLine } from "./tables.ts";
+import {
+	isAnswered,
+	type LoopLine,
+	type QuestionLine,
+	type RepositoryLine,
+	type SessionLine,
+	type TicketLine,
+} from "./tables.ts";
 import { NO_REQUEST } from "./ticks.ts";
 import { ofWork, type Work } from "./whose.ts";
 
@@ -86,21 +85,15 @@ export function halt({ rows }: Parts, tx: Tx, row: SessionLine): void {
 }
 
 /**
- * Notes which of a repository's sessions have done their work, as its rows will be: these leave the lists now and are
- * deleted after the days people chose. One whose work began again (an issue opened anew) is kept.
+ * Notes since when the work of each of a repository's sessions is over, as its rows will be: it is deleted the days people
+ * chose after that. One whose work began again (an issue opened anew) is kept.
  */
-export function retire(
-	{ rows, jobs }: Parts,
-	tx: Tx,
-	sessions: readonly SessionLine[],
-	left: readonly ItemLine[],
-): void {
+export function retire({ rows }: Parts, tx: Tx, sessions: readonly SessionLine[], left: readonly ItemLine[]): void {
 	const over = new Set(overIn(sessions, left).map(({ run }) => run));
 	for (const row of sessions) {
-		const { run, session } = row;
+		const { run } = row;
 		if (over.has(run) === (row.over !== NO_TIME)) continue;
 		tx.update(rows.sessions, { run }, { over: over.has(run) ? epochNow() : NO_TIME });
-		if (over.has(run) && session !== NO_WORKSPACE) tx.start(jobs.archive, { session }, { key: session });
 	}
 }
 
@@ -112,25 +105,27 @@ export function putQuestion({ rows, jobs }: Parts, tx: Tx, row: QuestionLine): v
 
 /** Takes a question back: its row now, its card in a job; one without a card yet is seen by its own job. */
 export async function takeBack({ rows, jobs }: Parts, tx: Tx, row: QuestionLine): Promise<void> {
-	const { question, factory, name, key, answer } = row;
+	const { question, factory, name, key } = row;
 	// The second for a card from before the question itself knew it.
 	const request = row.request || ((await tx.get(rows.items, { factory, name, key }))?.request ?? NO_REQUEST);
 	const person = (await tx.get(rows.factories, { factory }))?.person;
 	tx.delete(rows.questions, { question });
-	if (answer === "" && request !== NO_REQUEST && person !== undefined)
+	if (!isAnswered(row) && request !== NO_REQUEST && person !== undefined)
 		tx.start(jobs.withdraw, { request, person }, { key: request });
 }
 
 /** A ticket to write, for the repositories `chosen`. */
 type NewTicketRow = Pick<TicketLine, "factory" | "title" | "text" | "by"> & {
 	readonly chosen: readonly Pick<RepositoryLine, "name" | "repository">[];
+	/** What a person wrote on the card that asked for it. */
+	readonly wishes?: readonly string[];
 };
 
 /** Writes a ticket with a line on the Board in each of its repositories. */
 export async function writeTicket(
 	parts: Parts,
 	tx: Tx,
-	{ factory, title, text, by, chosen }: NewTicketRow,
+	{ factory, title, text, by, chosen, wishes = [] }: NewTicketRow,
 ): Promise<TicketId> {
 	const { rows } = parts;
 	const now = epochNow();
@@ -140,7 +135,7 @@ export async function writeTicket(
 	tx.put(rows.tickets, { factory, ticket, title, text, createdAt: now, by, repositories });
 	const isOn = (await tx.get(rows.loops, { factory, loop: "code" }))?.on;
 	for (const { name, repository } of chosen) {
-		tx.put(rows.items, newTicketLine({ factory, name, repository, ticket, title, now }));
+		tx.put(rows.items, newTicketLine({ factory, name, repository, ticket, title, now, wishes }));
 		// Off, it waits: the loop's next run finds it.
 		if (isOn) await tellSoon(parts, tx, { factory, name }, "code");
 	}

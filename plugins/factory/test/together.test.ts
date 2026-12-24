@@ -4,9 +4,9 @@ import assert from "node:assert/strict";
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
-import { setTimeout as pause } from "node:timers/promises";
 import { BACKGROUND_CONTEXT, type JsonObject, until } from "@earendil-works/pi-roam/v1";
 import { NodeExecutionEnv } from "@earendil-works/pi-roam/v1/server";
+import { comes } from "../../shared/test/comes.ts";
 import type { FactoryId } from "../contract.ts";
 import { tick } from "../engine/tick.ts";
 import { ENGINE, type Engine } from "../engine-call.ts";
@@ -32,7 +32,7 @@ const shipped: Engine = {
 	check: (_run, given) => ENGINE.check(github.run, { ...given, folder: github.clone }),
 	repositories: async () => ({ repositories: [] }),
 	onGitHub: (_run, ...asked) => ENGINE.onGitHub(github.run, ...asked),
-	fullness: async () => undefined,
+	room: async () => ({ kind: "free" }),
 	newestSkillSet: ENGINE.newestSkillSet,
 	readSkillSet: ENGINE.readSkillSet,
 	skillsFor: ENGINE.skillsFor,
@@ -196,7 +196,7 @@ async function reviewed(head: string, steps: readonly Step[]): Promise<readonly 
 	factory = made;
 	await world.only(made, "review");
 	const [card] = await world.cards(1);
-	assert.equal(await world.sessions(), 0, "nobody reads it before the yes");
+	assert.equal(await world.made(), 0, "nobody reads it before the yes");
 	await world.settle(card!.request, (card!.input as { choices: string[] }).choices[0]);
 	const [line] = await world.board(made, "its review on GitHub", () => pullOf(12).own.nodes.length === 1);
 	return resultsOf(
@@ -347,10 +347,10 @@ it("has an old pull request merge what repaired the setup on main, and only then
 	await world.only(made, "review");
 	const [held] = await world.board(made, "its repair", ([row]) => row?.state === "findings");
 	assert.match(held!.note, /^Its setup fails, though not on the branch it goes to/);
-	assert.deepEqual([held!.review, await world.sessions()], [null, 0]);
+	assert.deepEqual([held!.review, await world.made()], [null, 0]);
 
 	await world.with(made, (own, ctx) => own.switchLoop!({ loop: "ship", on: true }, ctx));
-	while (git(github.origin, "rev-parse", BRANCH) === old) await pause(100);
+	await comes("its new commit", () => git(github.origin, "rev-parse", BRANCH) !== old);
 	shows(git(github.origin, "rev-parse", BRANCH));
 	await world.board(made, "the end of its repair", ([each]) => each?.state === "found");
 	await world.with(made, (own, ctx) => own.runNow!({ loop: "review" }, ctx));

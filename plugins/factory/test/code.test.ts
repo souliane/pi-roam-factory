@@ -53,7 +53,6 @@ function changed(own: Partial<OwnLoop> = {}): Now {
 	const when: OwnLoop["when"] = { kind: "days", days: ["mon", "fri"], at: "07:00", zone: "Europe/Vienna" };
 	const settings: Partial<Settings> = {
 		model: MODEL,
-		agents: 4,
 		tries: 3,
 		merge: "by-itself",
 		label: "robot",

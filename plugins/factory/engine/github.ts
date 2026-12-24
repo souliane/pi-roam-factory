@@ -251,6 +251,24 @@ export async function merge(run: RunProgram, repository: Repository, number: num
 	await sendRest(run, "PUT", `repos/${repository.name}/pulls/${number}/merge`, body);
 }
 
+/**
+ * Has GitHub merge into it what is new on the branch it goes to, if `head` is still its newest commit. False: it has all
+ * of that, or GitHub won't, for a conflict, a rule or a moment's trouble.
+ */
+export async function gotWhatIsNew(run: RunProgram, repository: string, pull: Pull): Promise<boolean> {
+	const range = `${encodeURIComponent(pull.base)}...${pull.head}`;
+	try {
+		const compared = await askRest(run, `repos/${repository}/compare/${range}`);
+		if (compared.at("behind_by").number === 0) return false;
+		const asked = { expected_head_sha: pull.head };
+		await sendRest(run, "PUT", `repos/${repository}/pulls/${pull.number}/update-branch`, asked);
+		return true;
+	} catch (error) {
+		if (!(error instanceof Trouble)) throw error;
+		return false;
+	}
+}
+
 function newestOfBranch(repository: string, branch: string): string {
 	const head = encodeURIComponent(`${ownerAndName(repository).owner}:${branch}`);
 	return `repos/${repository}/pulls?head=${head}&state=all&sort=created&direction=desc&per_page=1`;

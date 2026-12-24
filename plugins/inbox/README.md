@@ -10,7 +10,11 @@ question became needless.
   answer. With no `choices` the card is the text box alone. Picking a choice clears the box and typing clears the pick,
   so one answer is shown and one is sent. The answer is one text; it need not be one of the choices.
 - **Links to click** on the card. The app draws a question as plain text, so `ask` takes the Markdown links out of the
-  question, the reason and the choices, leaves their words there, and the card lists them.
+  question, the reason and the choices, leaves their words there, and the card lists them, up to 20, each with the host it
+  leads to. A link with something in its words or address that nobody sees, such as a zero-width space or a turn of the
+  writing direction, stays as written and isn't listed. Words that are an address of another host, or begin like one,
+  give way to the address the link leads to. A file's name such as `links.ts` is no address; `README.md` has the form of
+  one, since `.md` is a country's ending.
 - **Texts to copy** on the card. The app lets nobody select that plain text either, so what the question and its reason
   have between single backticks stays there without them and is listed below the links, each with a **Copy** button: up
   to 20, each once. A choice keeps its backticks, since it is the answer as picked. A text with something

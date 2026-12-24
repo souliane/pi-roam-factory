@@ -1,5 +1,57 @@
 # Changelog
 
+## [0.0.5]
+
+### Added
+
+- Every card of the factory in the Inbox takes an answer in your own words, below its buttons. On the card that asks to
+  merge, they are what to change first: an agent repairs the pull request, it is reviewed again and the card comes back,
+  and says why if nothing was changed. Words never merge it. While the factory is at the pull request again, that card
+  stays, so that what you are writing isn't lost; it says that its buttons count for nothing then, and goes once the
+  pull request is no longer the factory's. About work by somebody without write access only a button decides, also when
+  it is stuck, so that words alone never start an agent on their text; so does a card about stuck work that was open
+  before the update. On the other cards words are a yes, or have somebody else's pull request reviewed again, and an
+  agent goes by them above the text of the issue. A button pressed with words in the field decides, and the words go
+  along; with "Leave it" or "No" they stay as the reason in the line's steps. The factory posts no passage of your words
+  on GitHub; a few of them, such as "Rename the button", can still stand there, in the list a review posts of what was
+  asked.
+
+### Changed
+
+- Fewer cards. Work that didn't come out no longer asks you at once: it steps aside, says why on the Board and is tried
+  again by itself, once the default branch moves on or after six hours, and once more after that, by an agent that knows
+  how the last one ended. Only then a card asks, one for up to eleven such pieces of a repository, and your answer
+  counts for each that it names. The repair of a red default branch is tried again without a wait.
+- A repair for nothing but a conflict with the default branch no longer counts as one of the three rounds, since others
+  caused it: only where the same conflict is left though that branch stood still. After ten of them it steps aside.
+- A pull request of the factory's whose checks fail, or that has to be up to date, and that may lack only the newest
+  commits of its target has GitHub merge those into it, before an agent starts: no agent, and no round. Where its check
+  is red again after that, an agent repairs it.
+- "Do this first" also has work that was set aside tried again at once, and so does the chat's tool `try_again`.
+- A red default branch is repaired at once, without a question.
+- Closing a pull request of the factory's is an answer: its work ends there, and goes on when you open it again.
+- While GitHub says that little is left of your allowance, at most one look in three minutes starts for what is new on
+  GitHub or due by time. What Factory knows by itself goes on.
+- "Agents at once" is gone: Factory starts as many agents as the machine's memory, disk and processors carry, one after
+  the other, ten at most. A number you had set no longer counts. On a large machine work is done sooner, and an AI
+  subscription's allowance is used up sooner, too. A small one gets fewer agents than the two of before: with 8 GB of
+  memory and 4 processors the second starts from about 5.5 GB free, with 4 GB there is always one.
+- A session leaves the list of chats as soon as its agent is done, not only when its pull request is merged or closed. In
+  the list are those at work and those that ask you something in the session. One you have open stays, also over a
+  reload, and goes ten minutes after you left it. The finished ones that stand there now go, too. The Board, a line's
+  steps and a card still lead to each, and bring it back first; ten minutes after you left it, it goes again. It is
+  deleted as before.
+- An agent that builds may take its pictures with Playwright's own browser, too, where the tests bring none.
+
+### Fixed
+
+- A card about stuck work goes once its pull request is open again, whichever loop sees that first. Before, it stayed
+  until Coding looked.
+- Agents are told to give every command a time limit, so that a test that never ends doesn't hold up their work for
+  hours.
+- An agent on a second look runs tests by name alone, as the others do.
+- A review compares a change with its target branch as that is on GitHub now. It could be an older state before.
+
 ## [0.0.4]
 
 ### Changed

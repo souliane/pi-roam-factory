@@ -1,6 +1,6 @@
 {
 	"name": "pi-roam-factory",
-	"version": "0.0.4",
+	"version": "0.0.5",
 	"private": true,
 	"description": "A software factory for Pi Roam: one agent turns a GitHub issue into a pull request, another one reviews it, and it gets merged, by itself or after your yes. For Pi Roam, not the Pi command line.",
 	"license": "MIT",
@@ -30,6 +30,7 @@
 		"gate": "node scripts/quality/gate.ts",
 		"hooks:install": "node scripts/quality/hooks.ts install",
 		"coverage": "node scripts/quality/coverage.ts",
+		"coverage:some": "exec node scripts/quality/coverage-some.ts",
 		"mutation": "stryker run",
 		"packages": "npm audit && npm audit signatures && node scripts/quality/packages.ts",
 		"lock": "node scripts/quality/make-lock.ts",

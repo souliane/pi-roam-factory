@@ -132,9 +132,10 @@ describe("a skill that is gone when Pi starts again", () => {
 });
 
 describe("the question of an agent whose work is given up", () => {
-	// Its session stays, as its issue does: of one that is put away Pi itself closes what it asked.
+	// Somebody has its session open, so it stays in the lists: of one that is put away Pi itself closes what it asked.
 	it("leaves the Inbox when its agent is stopped, and tells it nothing", async () => {
 		const { factory, session } = await working([QUESTION, "I wait."]);
+		const leave = await world.enter(session);
 		await world.board(factory, "its question", ([row]) => row?.waits === "answer");
 		await world.cards(1);
 		const item = issue({ state: "stuck" });
@@ -144,6 +145,7 @@ describe("the question of an agent whose work is given up", () => {
 		assert.equal(await world.stateOf(session), "live");
 		const said = (await world.transcript(session, "its words", () => true)).map(textOf);
 		assert.equal(said.at(-1), "I wait.");
+		await leave();
 	});
 
 	it("leaves it when its session can't be run", async () => {
@@ -151,9 +153,11 @@ describe("the question of an agent whose work is given up", () => {
 		await world.board(factory, "its question", ([row]) => row?.waits === "answer");
 		// The person it works for is no longer here.
 		await restartedWith(`UPDATE "souliane.factory.store:souliane.factory.factories" SET "person" = '${world.pi}'`);
+		const leave = await world.enter(session);
 		const { failure } = await world.run(factory, "code", "why it was given up", (run) => run.failure !== null);
 		assert.match(failure!.text, /^A session could not be run: The person this works for is gone/);
 		await world.cards(0);
 		assert.equal(await world.stateOf(session), "live");
+		await leave();
 	});
 });

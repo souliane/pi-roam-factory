@@ -81,7 +81,7 @@ const old = defineFacet((host) => {
 		return {
 			write: (ctx) =>
 				self.tx(async (tx) => {
-					tx.put(factories, { ...factoryLine(), check: true });
+					tx.put(factories, { ...factoryLine(), agents: 2, check: true });
 					tx.put(repositories, repositoryLine());
 					tx.put(items, wish(7, "checking", { building: LOOKING }));
 					tx.put(items, wish(8, "asked-to-build", { building: DONE, request: CARD }));

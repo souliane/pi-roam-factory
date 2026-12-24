@@ -275,6 +275,18 @@ describe("the Board", () => {
 		assert.match(link.href, new RegExp(SESSION));
 	});
 
+	it("offers no answer for a card that stayed, only because the session of its line waits", async () => {
+		const stayed = { building: SESSION, request: REQUEST };
+		const board = [
+			item(12, "fixing", { ...stayed, waits: "answer" }),
+			item(13, "fixing", { ...stayed, waits: "skills", busy: "A skill it has to read is missing." }),
+		];
+		const { page } = await open(state({ board }));
+		await page.screen.findByRole("link", { name: "Answer in the session: acme/shop #12" });
+		assert.equal(lineTexts("you").length, 2);
+		assert.equal(page.screen.queryAllByRole("button", { name: /^Answer:/ }).length, 0);
+	});
+
 	it("links the session that built it and its newest review, each by its name", async () => {
 		const { page } = await open(state({ board: [item(12, "proposed", { building: SESSION, review: REVIEW })] }));
 		const change = (await page.screen.findByRole("link", {
@@ -380,7 +392,7 @@ describe("a new ticket", () => {
 		await write("Move to Python 3.14", "The tests pass on it.");
 		assert.equal(((await button("Start")) as HTMLButtonElement).disabled, true, "nothing is chosen yet");
 		await page.user.click(page.screen.getByText("All public ones (2)"));
-		await page.screen.findByText("Starts in 2 repositories, 2 at a time.");
+		await page.screen.findByText("Starts in 2 repositories, as there is room.");
 		await press("Start");
 		await waitFor(() =>
 			assert.deepEqual(sent(), [

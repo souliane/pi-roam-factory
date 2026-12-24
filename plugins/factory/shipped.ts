@@ -8,7 +8,6 @@ import type { Settings } from "./contract.ts";
  */
 export const SHIPPED = {
 	model: null,
-	agents: 2,
 	tries: 2,
 	merge: "ask",
 	label: "factory",

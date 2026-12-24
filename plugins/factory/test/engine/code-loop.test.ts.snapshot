@@ -46,9 +46,18 @@ exports[`a ticket > is built like an issue, and its title stays out of the branc
       "outdated": false,
       "since": "2026-12-22T10:10:00.000Z",
       "note": "An agent builds it.",
+      "whyAside": null,
+      "secondTries": 0,
+      "asideAt": null,
+      "conflictAt": null,
+      "conflictRepairs": 0,
+      "broughtUpFrom": null,
+      "alsoAsked": null,
       "weakened": [],
       "secret": null,
       "told": null,
+      "wishes": [],
+      "sentBack": null,
       "visible": [],
       "sensitive": [],
       "passedHead": null,
@@ -86,27 +95,6 @@ exports[`an outsider's issue > starts no agent until a person says yes 1`] = `
 ]
 `;
 
-exports[`the code loop > says on a card that it is stuck after two tries without a result 1`] = `
-[
-  {
-    "type": "ask",
-    "key": "acme/shop#7",
-    "card": "stuck",
-    "text": "#7 “Add a gift card” in acme/shop is stuck. 2 sessions ended without a pull request. Shall an agent try again?",
-    "choices": [
-      "Try again",
-      "Leave it"
-    ],
-    "links": [
-      {
-        "label": "acme/shop #7",
-        "url": "https://github.com/acme/shop/issues/7"
-      }
-    ]
-  }
-]
-`;
-
 exports[`the code loop > starts a session for an issue with the label 1`] = `
 {
   "items": [
@@ -127,9 +115,18 @@ exports[`the code loop > starts a session for an issue with the label 1`] = `
       "outdated": false,
       "since": "2026-12-22T10:10:00.000Z",
       "note": "An agent builds it.",
+      "whyAside": null,
+      "secondTries": 0,
+      "asideAt": null,
+      "conflictAt": null,
+      "conflictRepairs": 0,
+      "broughtUpFrom": null,
+      "alsoAsked": null,
       "weakened": [],
       "secret": null,
       "told": null,
+      "wishes": [],
+      "sentBack": null,
       "visible": [],
       "sensitive": [],
       "passedHead": null,

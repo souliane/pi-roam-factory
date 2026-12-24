@@ -16,7 +16,10 @@ for real](safety.md#what-nobody-has-tried-yet).
 - Clones a repository that isn't in the folder yet, and gives each piece of work a git worktree of its own
 - Gives each session a name, ports and a database name that hardly ever meet another's
 - Removes the containers and databases that carry a session's name when its folder goes, and on Linux ends its programs
-- Tries again after a session without a result, then says that it is stuck
+- Tries again after a session without a result. Then the work steps aside and is tried again by itself: once the default
+  branch moves on or after six hours, and once more after that. Only then a card asks, one for up to eleven such pieces
+  of a repository
+- Takes a pull request of its own that somebody closed as a no, and goes on with it when it is opened again
 - Sets a session's folder up and tidies it afterwards, with two programs the repository brings along
 - Gives an agent the skills chosen for its step, and those that name a file the repository has
 - Holds a piece of work up while a skill that its step always reads is missing or broken, and says why
@@ -40,6 +43,14 @@ for real](safety.md#what-nobody-has-tried-yet).
 - Finds by code what a change newly breaks on a page: cut off, too pale, out of the keyboard's reach; says it, holds
   nothing up
 
+## Answering
+
+- Takes an answer in your own words on each of its cards, beside the buttons; a button pressed decides, and the words go
+  along; about a stranger's text only a button does
+- Takes words on the card that asks to merge as what to change first: it repairs, reviews again and asks again
+- Hands what you wrote to the agents that build, review and repair, above the text of the issue, and never posts it
+- Shows what you wrote in the steps of the piece of work
+
 ## Repairing and merging
 
 - Lets one branch whose setup fails hold up no other work, and has it merge or repair that first
@@ -56,7 +67,8 @@ for real](safety.md#what-nobody-has-tried-yet).
   holds the merge
 - Reviews and merges updates by Dependabot that change nothing but packages like its own, in a public repository after
   your yes
-- Merges nothing more while the default branch is red, and offers to repair it
+- Has GitHub bring a pull request of its own up to date that lacks nothing but the newest commits of its target
+- Merges nothing more while the default branch is red, and has an agent repair it, without a question
 - Says so when GitHub demands somebody else's approval, and leaves the merge to them
 - Removes worktree and branch after the merge, and keeps for some days what holds unsaved work
 
@@ -80,11 +92,15 @@ for real](safety.md#what-nobody-has-tried-yet).
 - Sees within a minute what is new on GitHub, and takes no more than half of your sign-in's allowance for ten
   repositories
 - Looks less often while GitHub says that little is left of that allowance, and says so
-- Keeps to the number of agents at once, over all repositories, and starts repairs first, then reviews, then new work
+- Starts as many agents as their machine can carry, one after the other and ten at most over all repositories: repairs
+  first, then reviews, then new work
 - Waits while the machine is short of memory, disk or processors, and says so
+- Never has two agents at one piece of work or on one branch
 - Waits when the model can't be reached, and goes on by itself without counting a try
 - Starts nothing while no model is chosen, says so, and goes on by itself once there is one
 - Goes on after a restart without starting anything twice
+- Takes each session out of the list of chats as soon as its agent is done, so that only those at work or asking you
+  stand there; the Board still leads to it and brings it back, until it is deleted
 - Shows a failed look at GitHub as a failure, never as "nothing to do"
 
 ## Loops of your own

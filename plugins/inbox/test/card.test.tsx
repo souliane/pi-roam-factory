@@ -176,7 +176,7 @@ describe("a question's links", () => {
 
 	it("are listed on the card and open in a new tab", async () => {
 		await shown(linked([{ label: "#12", url: PR }]));
-		const link = (await page.screen.findByRole("link", { name: "#12" })) as HTMLAnchorElement;
+		const link = (await page.screen.findByRole("link", { name: "#12 (github.com)" })) as HTMLAnchorElement;
 		assert.equal(link.href, PR);
 		assert.equal(link.target, "_blank");
 		assert.equal(link.rel, "noopener noreferrer");
@@ -186,13 +186,66 @@ describe("a question's links", () => {
 	it("stay on a card that takes no more answers", async () => {
 		const outcome = { request: REQUEST, at: ids.epochMs(3), kind: "closed", why: "withdrawn" } as const;
 		await shown(linked([{ label: "#12", url: PR }], { canAnswer: false, outcome }));
-		await page.screen.findByRole("link", { name: "#12" });
+		await page.screen.findByRole("link", { name: "#12 (github.com)" });
 	});
 
 	it("leave out an address that is no web page", async () => {
 		await shown(linked([{ label: "bad", url: "javascript:alert(1)" }]));
 		await box();
 		assert.ok(page.screen.queryByText("bad") === null);
+	});
+
+	/** What each link of the card reads. */
+	const read = async () => (await page.screen.findAllByRole("link")).map((link: HTMLElement) => link.textContent);
+
+	it("each say the host they lead to, once", async () => {
+		await shown(
+			linked([
+				{ label: "#12", url: PR },
+				{ label: "github.com/acme/app", url: "https://github.com/acme/app" },
+				{ label: "the docs", url: "https://docs.acme.example:8443/x" },
+				{ label: "gіthub.com", url: "https://gіthub.com" },
+			]),
+		);
+		assert.deepEqual(await read(), [
+			"#12 (github.com)",
+			"github.com/acme/app",
+			"the docs (docs.acme.example:8443)",
+			"gіthub.com (xn--gthub-n2e.com)",
+		]);
+	});
+
+	it("read left to right when their words are the address, and as their own letters say when not", async () => {
+		await shown(
+			linked([
+				{ label: "203.0.113.7/א/shop", url: "http://203.0.113.7/א/shop" },
+				{ label: "התיעוד", url: "https://docs.acme.example" },
+			]),
+		);
+		const links = (await page.screen.findAllByRole("link")) as HTMLElement[];
+		assert.deepEqual(
+			links.map((link) => link.querySelector("bdi")?.getAttribute("dir")),
+			["ltr", null],
+		);
+	});
+
+	it("leave out one with something in it that nobody sees, stored as it may be", async () => {
+		await shown(
+			linked([
+				{ label: "zero\u200Bwidth", url: "https://example.com/1" },
+				{ label: "turned", url: "https://example.com/\u202Etxt.exe" },
+				{ label: "#12", url: PR },
+			]),
+		);
+		assert.deepEqual(await read(), ["#12 (github.com)"]);
+	});
+
+	it("list a stored link whose words name another host under its address", async () => {
+		const url = "https://evil.example/shop";
+		await shown(linked([{ label: "https://github.com/acme/shop", url }]));
+		const link = (await page.screen.findByRole("link", { name: "evil.example/shop" })) as HTMLAnchorElement;
+		assert.equal(link.href, url);
+		assert.ok(page.screen.queryByText(/github/) === null);
 	});
 });
 
@@ -236,7 +289,7 @@ describe("a question's texts to copy", () => {
 			TEXTS.map((text) => [text, false]),
 		);
 		for (const text of TEXTS) await page.screen.findByRole("button", { name: `Copy ${text.replace("  ", " ")}` });
-		const link = await page.screen.findByRole("link", { name: "#12" });
+		const link = await page.screen.findByRole("link", { name: "#12 (github.com)" });
 		assert.ok(link.compareDocumentPosition(rows[0]!) === Node.DOCUMENT_POSITION_FOLLOWING);
 		// A choice is the answer: it keeps its backticks.
 		await page.screen.findByRole("radio", { name: "Keep `main`" });

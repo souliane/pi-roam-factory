@@ -1,6 +1,6 @@
-// A question's card in a real browser over a real server: on a phone and a desktop, light and dark, its rows fit; one tap
-// puts exactly the text on the clipboard, by keyboard too, and a clipboard the browser refuses leaves the text to select. A
-// text that would do more than it shows isn't offered.
+// A question's card in a real browser over a real server: on a phone and a desktop, light and dark, its rows and links
+// fit, and each link says its host; one tap puts exactly the text on the clipboard, by keyboard too, and a clipboard the
+// browser refuses leaves the text to select. A text that would do more than it shows isn't offered.
 // Runs with PI_ROAM_BROWSER_TESTS=1 and CHROMIUM_BIN; with FACTORY_PICTURES the pictures go to that folder.
 import assert from "node:assert/strict";
 import { join } from "node:path";
@@ -27,8 +27,13 @@ const ADDRESS = "https://shop.example.com/hooks/github";
 const COMMAND = `gh api repos/acme/shop/hooks -f "config[url]=${ADDRESS}"  -f "config[content_type]=json"`;
 /** Shows as one short line; a terminal would run it before anybody presses Enter. */
 const TRAP = "npm test\r| sh";
+const PR = "https://github.com/acme/shop/pull/12";
+const LONG_HOST = "documentationofthewholeacmeshop.platformengineering.internal.example.com";
+const DOCS = `https://${LONG_HOST}/webhooks`;
+/** The card's three links, as they read. */
+const LINKS = ["the pull request (github.com)", `the docs (${LONG_HOST})`, "shop.example.com/hooks/github"];
 const ASK = {
-	question: "Add the webhook to `acme/shop`?",
+	question: `Add the webhook to \`acme/shop\`, as [the pull request](${PR}) does and [the docs](${DOCS}) say?`,
 	why: `Its address is \`${ADDRESS}\`. In a terminal: \`${COMMAND}\`, not \`${TRAP}\`.`,
 	choices: ["Done", "Not now"],
 };
@@ -68,6 +73,7 @@ it("copies a text of a question's card, on a phone and a desktop, light and dark
 						"each.getBoundingClientRect().right > window.innerWidth).length",
 				);
 				assert.equal(outside, 0, `the rows of a ${size} fit the card`);
+				assert.deepEqual(await linksThatFit(browser), LINKS, `the links of a ${size} fit the card`);
 				if (PICTURES !== undefined) await browser.screenshot(join(PICTURES, `question-${size}-${scheme}.png`));
 			}
 
@@ -111,6 +117,17 @@ it("copies a text of a question's card, on a phone and a desktop, light and dark
 		await page.close(context);
 	}
 });
+
+/** The words of each of the card's links that is within the card, as wide as its rows, and the screen. */
+function linksThatFit(browser: Browser): Promise<readonly string[]> {
+	return browser.evaluate(
+		`(() => { const card = document.querySelector('${ROW}').getBoundingClientRect(); ` +
+			"return [...document.querySelectorAll('a[title^=\"https://\"]')].filter((link) => { " +
+			"const { left, right } = link.getBoundingClientRect(); " +
+			"return left >= card.left - 0.5 && right <= Math.min(card.right, window.innerWidth) + 0.5; " +
+			"}).map((link) => link.innerText); })()",
+	);
+}
 
 /** What the page may do with the clipboard. */
 async function allow(browser: Browser, setting: "granted" | "denied"): Promise<void> {

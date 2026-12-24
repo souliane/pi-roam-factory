@@ -1,4 +1,5 @@
-// What must never get onto GitHub: secrets, weaknesses, words of the private list, and what a private ticket says.
+// What must never get onto GitHub: secrets, weaknesses, words of the private list, what a private ticket says, and what a
+// person wrote on a card.
 
 import type { Ticket } from "./shapes.ts";
 
@@ -54,15 +55,19 @@ export type Private = {
 	/** The private list. Empty where the repository isn't public. */
 	readonly words: readonly string[];
 	readonly tickets: readonly Ticket[];
+	/** What people wrote on cards. */
+	readonly said: readonly string[];
 };
 
 /** Why `text` must not be posted, in a few words; `null`: it may. */
-export function whatIsPrivateIn(text: string, { words, tickets }: Private): string | null {
+export function whatIsPrivateIn(text: string, { words, tickets, said }: Private): string | null {
 	if (new RegExp(SECRETS).test(text)) return "something that looks like a secret";
 	const word = wordsIn(words).find((each) => new RegExp(asWholeWords([each], "\\p{L}\\p{N}"), "iu").test(text));
 	if (word !== undefined) return `the word “${word}” from the private list`;
 	const passage = tickets.map((ticket) => quoted(text, ticket)).find((each) => each !== null);
-	return passage === undefined ? null : `a passage of a private ticket: “${passage}”`;
+	if (passage !== undefined) return `a passage of a private ticket: “${passage}”`;
+	const own = repeated(text, passagesOfSaid(said));
+	return own === null ? null : `a passage of what a person wrote on a card: “${own}”`;
 }
 
 /** For `grep -Ei`: any of `words`, each as a whole word. `null`: there are none. */
@@ -83,11 +88,16 @@ function asWholeWords(words: readonly string[], letters: string): string {
 	return `(^|[^${letters}])(${names.join("|")})([^${letters}]|$)`;
 }
 
-/** The passage of `ticket` that `text` repeats, in plain words; `null`: none. A net, no lock: what is said in other words passes. */
+/** The passage of `ticket` that `text` repeats; `null`: none. */
 function quoted(text: string, ticket: Ticket): string | null {
-	const said = ` ${plainWords(text).join(" ")} `;
 	const parts = [ticket.unquotable === undefined ? ticket.title : "", ticket.unquotable ?? ticket.text];
-	return parts.flatMap(passagesIn).find((passage) => said.includes(` ${passage} `)) ?? null;
+	return repeated(text, parts.flatMap(passagesIn));
+}
+
+/** The one of `passages` that `text` repeats, in plain words; `null`: none. A net, no lock: what is said in other words passes. */
+function repeated(text: string, passages: readonly string[]): string | null {
+	const plain = ` ${plainWords(text).join(" ")} `;
+	return passages.find((passage) => plain.includes(` ${passage} `)) ?? null;
 }
 
 /** What is given between marks, or as a quotation. */
@@ -100,6 +110,11 @@ const GIVEN = /```[\s\S]*?(?:```|(?![\s\S]))|`[^`\n]+`|"[^"\n]+"|“[^”\n]+”
 export function passagesFor({ title, text, unquotable }: Ticket): readonly string[] {
 	const parts = [unquotable === undefined ? title : "", unquotable ?? text];
 	return [...new Set(parts.flatMap((part) => part.split(GIVEN)).flatMap(passagesIn))];
+}
+
+/** The passages of what people wrote on cards that nothing may repeat. What they give between marks may be used. */
+export function passagesOfSaid(said: readonly string[]): readonly string[] {
+	return said.flatMap((text) => passagesFor({ key: "", title: "", text }));
 }
 
 /** `text` whole, unless it is short, and each run of words that is too long to be shared by chance. */

@@ -61,6 +61,7 @@ export const STEP_WORDS: Record<WorkState, Named> = {
 	"asked-to-merge": { name: "stepAskedToMerge", line: "stepAskedToMergeLine" },
 	merging: { name: "stepMerging", line: "stepMergingLine" },
 	merged: { name: "stepMerged", line: "stepMergedLine" },
+	aside: { name: "stepAside", line: "stepAsideLine" },
 	stuck: { name: "stepStuck", line: "stepStuckLine" },
 	declined: { name: "stepDeclined", line: "stepDeclinedLine" },
 	closed: { name: "stepClosed", line: "stepClosedLine" },
@@ -70,6 +71,7 @@ export const STEP_WORDS: Record<WorkState, Named> = {
 const WAIT_WORDS = {
 	answer: "sessionAsks",
 	place: "waitsPlace",
+	taken: "waitsTaken",
 	off: "waitsOff",
 	setup: "waitsSetup",
 	hold: "waitsHold",

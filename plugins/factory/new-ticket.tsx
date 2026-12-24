@@ -45,23 +45,21 @@ const EMPTY: Draft = { title: "", text: "", where: "chosen", chosen: [] };
 /** What a ticket's form needs to know and be allowed. */
 type TicketFor = {
 	readonly repositories: readonly Repository[];
-	/** How many agents work at once. */
-	readonly agents: number;
 	readonly codingOn: boolean;
 	readonly may: MayWrite;
 };
 
 /** What `ticketFor` reads. */
-export const TICKET_READ = ["settings", "loops", "repositories"] as const;
+export const TICKET_READ = ["loops", "repositories"] as const;
 
 /** The form's part of a held factory; `undefined`: the reader may write none, or there is no repository for one. */
 export function ticketFor({
-	data: { settings, loops, repositories },
+	data: { loops, repositories },
 	can: { write },
 }: Pick<Held<typeof FactoryKind.contract, typeof TICKET_READ>, "data" | "can">): TicketFor | undefined {
 	if (write === undefined || repositories.length === 0) return undefined;
 	const codingOn = loops.some(({ loop, on }) => loop === "code" && on);
-	return { repositories, agents: settings.agents, codingOn, may: write };
+	return { repositories, codingOn, may: write };
 }
 
 export function NewTicket({ ticket }: { readonly ticket: TicketFor }) {
@@ -101,7 +99,6 @@ export function useTicketSheet(
 
 function Form({
 	repositories,
-	agents,
 	codingOn,
 	may,
 	draft,
@@ -147,7 +144,7 @@ function Form({
 			{codingOn ? null : <Text>{t("ticketCodingOff")}</Text>}
 			<ErrorLine text={action.error} />
 			<Text className={styles.quiet} role="status">
-				{missing === undefined ? t("ticketStarts", targets.count, agents) : t(missing)}
+				{missing === undefined ? t("ticketStarts", targets.count) : t(missing)}
 			</Text>
 			<Stack align="end">
 				<Button disabled={missing !== undefined} onClick={() => void start()} pending={action.pending}>

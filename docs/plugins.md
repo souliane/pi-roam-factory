@@ -47,6 +47,7 @@ running Pi's own copy is the one a plugin gets.
    lock file: `npm run check` holds them together. README and `docs/install.md` name none. In each `CHANGELOG.md`
    `[Unreleased]` becomes its heading, which the Plugins page shows as what is new. It names whoever's change was taken
    over and who wants to be named.
-2. Stored data and the shapes of kinds and requests only ever change by a new version with a migration. A Pi can't go
-   back to a plugin version older than such a change.
-3. Tag the commit.
+2. Stored data and the shapes of kinds and requests only ever change by a new number with a migration, and that counts
+   for each merge into `main`, not for each version: people have it installed from then on. A Pi can't go back to a plugin
+   version older than such a change.
+3. Tag the commit on `main`, and make a release of it.

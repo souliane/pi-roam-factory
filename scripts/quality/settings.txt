@@ -9,7 +9,6 @@ factory: factory.json | version
 factory: factory.json | settings.model.provider
 factory: factory.json | settings.model.model
 factory: factory.json | settings.model.thinking
-factory: factory.json | settings.agents
 factory: factory.json | settings.tries
 factory: factory.json | settings.merge
 factory: factory.json | settings.label
@@ -73,7 +72,6 @@ factory: page | Steps > Shipping > Longest time
 factory: page | Steps > Shipping > Instruction
 factory: page | Skills > style
 factory: page | Skills > Add a set
-factory: page | General > Agents at once
 factory: page | General > Label
 factory: page | General > Delete sessions after
 factory: page | General > Chats here hand their work to Factory

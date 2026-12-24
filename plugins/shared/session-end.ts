@@ -1,5 +1,5 @@
-// The end of a session a plugin made: out of the lists at once, and later gone for good, with its transcript, the
-// documents in it and its uploads. Both may run again at any time: what is done already is found done.
+// The end of a session a plugin made: out of the lists, and later gone for good, with its transcript, the documents in it
+// and its uploads. Both may run again at any time: what is done already is found done.
 //
 // Out of a plugin's reach, so it stays: what another Pi restored from a backup (Pi deletes the session from its own
 // backup itself), and what a provider keeps of its model's calls. A scratch folder stays unless it is empty: a session
@@ -14,6 +14,7 @@ import {
 	type PersonId,
 	type PiRoamPrincipal,
 	type SessionId,
+	sessionOf,
 	until,
 	Workspace,
 	type WorkspaceId,
@@ -22,6 +23,7 @@ import {
 import type { MachineId } from "@earendil-works/pi-roam/v1/environments";
 import { type ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
 import { type MachineKeep, reachMachine, scratchRootOf } from "@earendil-works/pi-roam/v1/server/environments";
+import { SessionPresence } from "@earendil-works/pi-roam/v1/sessions";
 import { asPerson } from "./as-person.ts";
 
 type Host = ServerRuntime["host"];
@@ -34,6 +36,26 @@ export function archiveSession(host: Host, session: SessionId, context: Context)
 			{ workspace: session, archived: true },
 			ctx,
 		);
+	}, context);
+}
+
+/** Those of `sessions` that stand in the lists. */
+export function listedOf(
+	host: Host,
+	sessions: readonly SessionId[],
+	context: Context,
+): Promise<ReadonlySet<SessionId>> {
+	return host.root(async (ctx) => {
+		const lines = await (await ctx.get(Things, {})).archivedOf({ workspaces: [...sessions] }, ctx);
+		return new Set(lines.filter(({ archived }) => !archived).map(({ workspace }) => sessionOf(workspace)));
+	}, context);
+}
+
+/** Whether a person has `session`, which stands in the lists, open now. Archived, it is shown to nobody. */
+export function isOpen(host: Host, session: SessionId, context: Context): Promise<boolean> {
+	return host.root(async (ctx) => {
+		const { count } = await ctx.get(SessionPresence, { session });
+		return (await until(count, () => true, ctx)) > 0;
 	}, context);
 }
 

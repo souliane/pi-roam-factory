@@ -116,6 +116,25 @@ describe("a tick's answer", () => {
 		assert.equal(apply({ actions: [ask] }, { questions }, { ...none, questions: ["new-1"] }).asks.length, 1);
 	});
 
+	it("keeps the card that stays for words, until another takes its place or the work is done", () => {
+		const merge = { ...ask, card: "merge", text: "Merge #7?" } as const;
+		const questions = apply({ actions: [merge] }).asks;
+		const stays = { type: "withdraw", key: merge.key, staysForWords: true } as const;
+		const fixing = { items: [issue({ state: "fixing" })], actions: [stays] };
+		assert.deepEqual(apply(fixing, { questions }).withdrawn, []);
+		// The same question again is on its card already.
+		const again = apply({ actions: [merge] }, { questions });
+		assert.deepEqual([again.asks, again.withdrawn], [[], []]);
+		for (const next of [{ ...merge, text: "Merge #7, at its new commit?" }, { ...ask, card: "stuck" } as const]) {
+			const after = apply({ actions: [next] }, { questions });
+			assert.deepEqual([after.asks.map(({ text }) => text), after.withdrawn], [[next.text], questions]);
+		}
+		assert.deepEqual(apply({ items: [issue({ state: "merged" })] }, { questions }).withdrawn, questions);
+		// Answered while the engine looked: what was written is told next.
+		const answered = [{ ...questions[0]!, answer: "Merge", words: "Round up.", status: "answered" as const }];
+		assert.deepEqual(apply(fixing, { questions: answered }).late, answered);
+	});
+
 	it("keeps an item's session and card, and drops the items that are gone", () => {
 		const session = ids.session("s1");
 		const other = ids.session("s2");

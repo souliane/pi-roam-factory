@@ -2,9 +2,9 @@
 // checks of a repository's setup.
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { setTimeout as pause } from "node:timers/promises";
 import { type TypedPath, until, Workspace } from "@earendil-works/pi-roam/v1";
 import { within } from "@earendil-works/pi-roam/v1/testing";
+import { comes } from "../../shared/test/comes.ts";
 import { codeOf } from "../code.ts";
 import { asShipped } from "../code-apply.ts";
 import { type FactoryId, FactoryKind, type Repository } from "../contract.ts";
@@ -147,7 +147,7 @@ describe("a ticket written while the coding loop looks", () => {
 		await world.with(factory, (held, ctx) => held.createTicket!(ticket, ctx));
 		world.engine.allow("go");
 
-		while (world.asked().filter(({ at }) => at === "start").length < 2) await pause(50);
+		await comes("two looks", () => world.asked().filter(({ at }) => at === "start").length >= 2);
 		const { input } = world.asked().findLast(({ at }) => at === "start")!;
 		assert.deepEqual(
 			input.items.map(({ title, state }) => [title, state]),
@@ -191,7 +191,7 @@ describe("a repository's setup", () => {
 	it("is checked once more when a setting changed while it was checked", async () => {
 		world.engine.checkWaitsFor = "the change";
 		const factory = await world.factory([]);
-		while (world.engine.checked.length === 0) await pause(20);
+		await comes("a check", () => world.engine.checked.length > 0);
 		await world.with(factory, (held, ctx) => held.changeSettings!({ label: "robot" }, ctx));
 		world.engine.allow("the change");
 

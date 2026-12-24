@@ -4,8 +4,7 @@ import assert from "node:assert/strict";
 import { describe, it, type TestContext } from "node:test";
 import { glance } from "../engine/glance.ts";
 import { goesOn } from "../engine/next.ts";
-import type { Action, CardAnswer, Loop, Run, Start } from "../engine/shapes.ts";
-import { loopOf } from "../schedule.ts";
+import { type Action, type CardAnswer, type Loop, loopOf, type Run, type Start } from "../engine/shapes.ts";
 import { checkNamed, type PlayedCheck, suites } from "./engine/played-checks.ts";
 import { HEAD_1, HEAD_2, type PlayedPull } from "./engine/played-github.ts";
 import { CHANGES, kinds, PASS, Shop } from "./engine/shop.ts";
@@ -307,4 +306,38 @@ describe("an hour with ten repositories", () => {
 		await glance(shop.run, { repositories: TEN, label: "factory" });
 		assert.equal(spentBy(shop).graphql, 4);
 	});
+});
+
+/**
+ * How many looks start in an hour with ten repositories while GitHub says that little is left, and nothing is asked for.
+ * `hasNews`: every glance shows something new. `waits`: one loop waits for checks whose end no glance shows.
+ */
+async function looksWithLittleLeft({ hasNews = false, waits = false }): Promise<number> {
+	let shows = 0;
+	let looks = 0;
+	const store = new PlayedStore(TEN, {
+		isLittle: true,
+		glance: async () => {
+			shows += hasNews ? 1 : 0;
+			return new Map(TEN.map((name) => [name, { code: shows, review: shows, ship: shows }]));
+		},
+		look: async ({ name, loop }) => {
+			looks += 1;
+			const endsUnseen = waits && name === TEN[0] && loop === "ship";
+			return { before: shows, goes: { loops: new Set<Loop>(), inMs: 0 }, endsUnseen };
+		},
+	});
+	for (let second = 0; second < 60 * 60; second++) await store.second();
+	return looks;
+}
+
+describe("an hour with little left of GitHub's allowance", () => {
+	for (const [what, change] of [
+		["GitHub shows news everywhere", { hasNews: true }],
+		["checks whose end no glance shows are waited for", { waits: true }],
+	] as const)
+		it(`has one look in three minutes at most that nobody asked for, when ${what}`, async () => {
+			const looks = await looksWithLittleLeft(change);
+			assert.ok(looks > 15 && looks <= 20, `${looks} looks`);
+		});
 });

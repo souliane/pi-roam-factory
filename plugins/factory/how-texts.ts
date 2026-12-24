@@ -57,10 +57,13 @@ export const howTexts = {
 	stepMergingLine: "Exactly the reviewed commit, no other.",
 	stepMerged: "Merged",
 	stepMergedLine: "Done, and cleaned up.",
+	stepAside: "Set aside",
+	stepAsideLine:
+		"It didn't come out this time. It is tried again by itself: once the default branch moves on or after six hours, and once more after that. You have nothing to do.",
 	stepStuck: "Stuck",
-	stepStuckLine: "It can't go on by itself. A card asks you.",
+	stepStuckLine: "It can't go on by itself. A card asks you, one for all that was tried again in vain.",
 	stepDeclined: "Declined",
-	stepDeclinedLine: "You said no.",
+	stepDeclinedLine: "You said no, or closed its pull request.",
 	stepClosed: "Closed",
 	stepClosedLine: "Nothing is left to do.",
 } as const;

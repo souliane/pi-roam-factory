@@ -9,7 +9,7 @@ export const OWN_BRANCH = "factory.branch";
 /** Those that `tr` can't make small. */
 const CAPITALS = "ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÑÒÓÔÕÖØÙÚÛÜÝ";
 
-/** In the folder's own git folder: the passages of its private ticket, one on each line. */
+/** In the folder's own git folder: the passages that are private, one on each line. */
 export const PASSAGES = "factory-passages";
 
 /** The hooks a repository may bring along. */
@@ -123,7 +123,7 @@ while read -r _ commit to old; do
 			grep -a '^[- ]' | plain_words > "$room/known"
 		while found=$(LC_ALL=C grep -a -F -o -m 1 -f "$room/looked-for" "$room/said" | head -n 1) && [ -n "$found" ]; do
 			LC_ALL=C grep -a -q -F -e "$found" "$room/known" ||
-				refuse "it repeats a passage of the private ticket: “$found”. Say it in your own words, in every commit."
+				refuse "it repeats a passage of what was written on a card, or of the private ticket: “$found”. Say it in your own words, in every commit."
 			LC_ALL=C grep -v -x -F -e "$found" "$room/looked-for" > "$room/rest"
 			mv "$room/rest" "$room/looked-for"
 		done

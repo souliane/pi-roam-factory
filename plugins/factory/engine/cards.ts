@@ -1,19 +1,37 @@
 // The questions people are asked, and how their answers are read.
 
+import { isAsidesCard, namedOnItsCard } from "./after.ts";
 import { type Case, itPassedAndTheOwnerKnows, nothingToDo, pullOf } from "./case.ts";
 import { hidesSomething, textForAgents } from "./facts.ts";
 import { CARDS, type Event } from "./flow.ts";
-import type { Ask, Card } from "./shapes.ts";
-import { isPull, type Repository } from "./things.ts";
+import { visibleText } from "./marks.ts";
+import { TOLD_THE_AUTHOR } from "./own-words.ts";
+import { type Ask, type Card, DONE, type State, type Withdraw } from "./shapes.ts";
+import { isPull, type Pull, type Repository } from "./things.ts";
 import { nameOf, strangersComments } from "./words.ts";
 
 /** The choice of each card that says yes. */
 export const YES: Record<Card, string> = { outsider: "Yes, go ahead", merge: "Merge", stuck: "Try again" };
 const REPAIR_IT = "Let an agent repair it";
-const TOLD_THE_AUTHOR = "I told its author";
 const NO: Record<Card, string> = { outsider: "No", merge: "Not now", stuck: "Leave it" };
-export function readAnswer(card: Card, answer: string): Event {
-	return saysYes(card, answer) ? "a person says yes" : "a person says no";
+/** A yes says yes, with words or without. All else that comes with words is what the person wants done. */
+export function readAnswer(card: Card, answer: string, words = "", isByOutsider = false): Event {
+	if (saysYes(card, answer)) return "a person says yes";
+	// No words merge: they, or “Not now” with them, say what is to be changed first.
+	if (words !== "" && card === "merge") return "sent back with a wish";
+	// On a stranger's work a button decides: words alone never start an agent on it.
+	return words !== "" && answer === "" && card === "stuck" && !isByOutsider ? "a person says yes" : "a person says no";
+}
+
+/** Somebody may be writing on the card that asks to merge: while its work goes on, it stays for their words. */
+export function takingBack(key: string, card: Card, to: State): Withdraw {
+	const staysForWords = card === "merge" && !DONE.includes(to);
+	return { type: "withdraw", key, ...(staysForWords ? { staysForWords } : {}) };
+}
+
+/** An agent goes by a stranger's text after a yes to it: words alone are none, also where others are asked about, too. */
+export function asksAboutAStrangers(about: Case): boolean {
+	return [about.item, ...namedOnItsCard(about)].some(({ isByOutsider }) => isByOutsider);
 }
 
 /** Only a “yes”, or a choice that stands for it, says yes: all else is a no, also a person's own words. */
@@ -46,6 +64,7 @@ export function cardFor(about: Case, repository: Repository): Ask {
 		text: cut(text),
 		choices,
 		links: [link],
+		...(card === "stuck" && !asksAboutAStrangers(about) ? { wordsDecide: true } : {}),
 	};
 }
 
@@ -63,9 +82,8 @@ function cut(text: string): string {
 type Question = { readonly text: string; readonly choices: readonly string[] };
 
 function askHowItGoesOn(about: Case, name: string, repository: string): Question {
-	const { kind, title, note, secret, told } = about.item;
-	if (kind === "main")
-		return { text: `${title} in ${repository}. ${note} Shall an agent repair it?`, choices: [REPAIR_IT, NO.stuck] };
+	const { kind, note, secret, told } = about.item;
+	if (isAsidesCard(about.item)) return askAboutAllAside(about, name, repository);
 
 	if (nothingToDo(about) !== null) {
 		const text = `${name} in ${repository}: ${note} If that is so, close it on GitHub. Shall an agent look again?`;
@@ -86,6 +104,24 @@ function askHowItGoesOn(about: Case, name: string, repository: string): Question
 	return { text: `${start} ${next}\n\n${all}`, choices: [ours ? REPAIR_IT : TOLD_THE_AUTHOR, NO.stuck] };
 }
 
+/** One card for all that stepped aside: each was tried again by itself, so only a person can know what else to do. */
+function askAboutAllAside(about: Case, name: string, repository: string): Question {
+	const { item } = about;
+	const others = namedOnItsCard(about).map(
+		(each) => `- ${each.number === null ? nameOf(each) : `${nameOf(each)} “${each.title}”`}: ${each.whyAside}`,
+	);
+	const what =
+		others.length === 0
+			? `${name} in ${repository} is stuck.`
+			: `${others.length + 1} pieces of work in ${repository} are stuck.`;
+	const each = others.length === 0 ? [item.note] : [`- ${name}: ${item.note}`, ...others];
+	const again =
+		others.length === 0
+			? "It was tried again twice by itself. Shall an agent try once more?"
+			: "Each was tried again twice by itself. Shall agents try all of them once more?";
+	return { text: `${what} ${again}\n\n${each.join("\n")}`, choices: [YES.stuck, NO.stuck] };
+}
+
 function askToMerge(about: Case, name: string): string {
 	const pull = pullOf(about);
 	const checks = pull.checks === "green" ? "Its checks are green" : "No check has run on it";
@@ -94,6 +130,7 @@ function askToMerge(about: Case, name: string): string {
 	const comments = strangersComments(pull).trim();
 	return [
 		`Merge ${name} into ${pull.base}? ${checks}, and the review of ${pull.head.slice(0, 7)} passed.`,
+		...whyUnchanged(about, pull),
 		...(comments === "" ? [] : [`${comments} No agent reads such comments, and a merge passes them over.`]),
 		...(sensitive.length === 0 ? [] : [secondLook(sensitive)]),
 		...(rule === null ? [] : [newRule(rule)]),
@@ -101,6 +138,13 @@ function askToMerge(about: Case, name: string): string {
 		...(forPerson === null ? [] : [`For you, since no commit can do it: ${forPerson}`]),
 		...(said === "" ? [] : [`It touches its own checks. The review gives a reason for each:\n${said}`]),
 	].join("\n\n");
+}
+
+/** Else the card would come back as it was: what the repair answered instead of a change. */
+function whyUnchanged({ item }: Case, { head, answers }: Pull): readonly string[] {
+	const why = answers.at(-1)?.text;
+	const isAsItWas = item.sentBack === "unchanged" && item.repairedHead === head;
+	return isAsItWas && why !== undefined ? [`Nothing was changed for what you wrote: ${visibleText(why).trim()}`] : [];
 }
 
 function newRule(rule: string): string {

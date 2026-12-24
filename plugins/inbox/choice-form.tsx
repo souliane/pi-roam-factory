@@ -9,7 +9,6 @@ import {
 	Field,
 	Fieldset,
 	Form,
-	Link,
 	Notice,
 	Radio,
 	SelectionControlAndLabel,
@@ -23,7 +22,8 @@ import { type RequestFormProps, useHeld, useMessages } from "@earendil-works/pi-
 import { useId, useState } from "react";
 import { ANSWER_MAX, type ChoiceQuestion } from "./contract.ts";
 import { CopyList } from "./copy-list.tsx";
-import { isAsSeen, opens } from "./links.ts";
+import { LinkList } from "./link-list.tsx";
+import { isAsSeen, listedAs } from "./links.ts";
 import { messages } from "./messages.ts";
 import { ChatAnswer } from "./own.ts";
 
@@ -41,20 +41,13 @@ function sendable(text: string): boolean {
 
 /** The card: the question's links and its texts to copy, always, and what its status leaves to do. */
 export function ChoiceForm(props: Props) {
-	const links = (props.input.links ?? []).filter(({ url }) => opens(url));
+	// A question stored earlier may hold a link that is refused now, or listed under its address.
+	const links = (props.input.links ?? []).flatMap((link) => listedAs(link) ?? []);
 	const copies = (props.input.copies ?? []).filter(isAsSeen);
 	if (links.length === 0 && copies.length === 0) return <Answering {...props} />;
 	return (
 		<Stack align="stretch" gap={props.compact ? "small" : "medium"}>
-			{links.length === 0 ? null : (
-				<Stack direction="row" gap="small" wrap="wrap">
-					{links.map(({ label, url }) => (
-						<Link key={url} href={url} rel="noopener noreferrer" target="_blank" title={url}>
-							{label}
-						</Link>
-					))}
-				</Stack>
-			)}
+			{links.length === 0 ? null : <LinkList links={links} />}
 			{copies.length === 0 ? null : <CopyList texts={copies} />}
 			<Answering {...props} />
 		</Stack>

@@ -19,7 +19,7 @@ import type { Trouble } from "./engine/trouble.ts";
 import type { EngineFailure } from "./engine-kept.ts";
 import { factoryPlugin } from "./plugin.ts";
 import { programsOn } from "./programs.ts";
-import { fullness } from "./room.ts";
+import { roomOf } from "./room.ts";
 import type { FactoryLine, RepositoryLine } from "./tables.ts";
 import { NO_PLACE } from "./texts.ts";
 
@@ -33,7 +33,7 @@ export type Engine = {
 	/** An issue or a pull request, for a chat. */
 	readonly onGitHub: typeof readOnGitHub;
 	/** Whether the machine has room for another session. */
-	readonly fullness: typeof fullness;
+	readonly room: typeof roomOf;
 	/** Sets of skills, and what a session gets of them. */
 	readonly newestSkillSet: typeof newestSkillSet;
 	readonly readSkillSet: typeof readSkillSet;
@@ -49,7 +49,7 @@ export const ENGINE: Engine = {
 	check,
 	repositories,
 	onGitHub: readOnGitHub,
-	fullness,
+	room: roomOf,
 	newestSkillSet,
 	readSkillSet,
 	skillsFor,
@@ -73,14 +73,14 @@ export type At = Pick<FactoryLine, "location" | "workspace" | "person">;
 export async function askEngine<T>(
 	reach: Reach,
 	factory: At,
-	ask: (engine: Engine, run: RunProgram) => Promise<T>,
+	ask: (engine: Engine, run: RunProgram, machine: MachineHost) => Promise<T>,
 	context: Context,
 ): Promise<{ readonly kind: "answered"; readonly answer: T } | EngineFailure> {
 	if (factory.location === null) return failure(NO_PLACE, false);
 	try {
 		const machine = await machineOf(reach, factory, context);
 		if (machine === undefined) return failure("The machine in the settings can't be reached.", true);
-		return { kind: "answered", answer: await ask(reach.engine(), await programsOn(machine, context)) };
+		return { kind: "answered", answer: await ask(reach.engine(), await programsOn(machine, context), machine) };
 	} catch (error) {
 		context.abortSignal?.throwIfAborted();
 		return failure(wordsOf(error), mayHelp(error));
@@ -105,11 +105,10 @@ export function engineSettings(
 	row: FactoryLine,
 	{ picturesOnGitHub }: Pick<RepositoryLine, "picturesOnGitHub">,
 ): Settings {
-	const { merge, label, agents, tries, keepDays, privateWords } = row;
+	const { merge, label, tries, keepDays, privateWords } = row;
 	return {
 		merge,
 		label,
-		agents,
 		tries,
 		keepDays,
 		privateWords,

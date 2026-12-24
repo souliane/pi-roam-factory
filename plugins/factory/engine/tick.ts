@@ -6,14 +6,14 @@ import { cleanUp } from "./cleanup.ts";
 import { Decision, type MergeToDo, privateFor, type Unposted } from "./decide.ts";
 import { refusalOf, TASKS } from "./flow.ts";
 import { gitMustBeNewEnough } from "./gh.ts";
-import { merge, openPull, readChangedFiles, readPullNow } from "./github.ts";
+import { gotWhatIsNew, merge, openPull, readChangedFiles, readPullNow } from "./github.ts";
 import { keyOf } from "./identity.ts";
 import { ruleIn } from "./lessons.ts";
 import { look } from "./look.ts";
 import { readMarks } from "./look-twice.ts";
 import { ownNames } from "./own-names.ts";
 import { showsOnGitHub } from "./pictures.ts";
-import { passagesFor, whyNotToPost } from "./privacy.ts";
+import { passagesFor, passagesOfSaid, whyNotToPost } from "./privacy.ts";
 import { repairOfMain } from "./red-main.ts";
 import { postWhatSessionsSay } from "./replies.ts";
 import { postReview } from "./review.ts";
@@ -80,6 +80,7 @@ class Tick {
 		const decision = this.#decision;
 		await this.#mustKnowWhatWasPushed();
 		decision.decide();
+		await this.#bringUpToDate();
 		if (decision.actions.some(({ type }) => type === "start")) await this.#clone.makeReady();
 		await this.#openPulls();
 		await this.#postReviews();
@@ -130,6 +131,21 @@ class Tick {
 			const pushed = await this.#clone.headOnGitHub(pull.branch);
 			if (pushed !== null && pushed !== pull.head)
 				throw new Trouble(`GitHub doesn't show the newest commit of #${pull.number} yet.`, { retry: true });
+		}
+	}
+
+	/** Where that isn't all it lacks, an agent repairs it, in this same look. */
+	async #bringUpToDate(): Promise<void> {
+		const { bringUps, items, log } = this.#decision;
+		for (const before of bringUps) {
+			const pull = this.#things.get(before.key);
+			if (pull === undefined || !isPull(pull)) continue;
+			if (await gotWhatIsNew(this.#run, this.#seen.repository.name, pull)) {
+				log.push(`${nameOf(before)}: GitHub merges what is new on ${pull.base} into it.`);
+				continue;
+			}
+			items.set(before.key, { ...before, broughtUpFrom: "" });
+			this.#step("Shipping is due", before);
 		}
 	}
 
@@ -224,7 +240,9 @@ class Tick {
 
 	async #withItsFolder(start: Start, item: Item): Promise<Start> {
 		const ticket = this.#decision.ticketBehind(item);
-		const { folder, note } = await this.#clone.prepare(start, item, ticket === null ? [] : passagesFor(ticket));
+		const said = passagesOfSaid([...this.#decision.items.values()].flatMap(({ wishes }) => wishes));
+		const passages = [...(ticket === null ? [] : passagesFor(ticket)), ...said];
+		const { folder, note } = await this.#clone.prepare(start, item, passages);
 		const facts = {
 			...start.facts,
 			...(note === null ? {} : { folder_note: note }),

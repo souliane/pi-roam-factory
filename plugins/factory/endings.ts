@@ -1,4 +1,5 @@
-// When a session's work is done, so that the session can go: pure functions over the rows as they are.
+// When a session can go: once its agent is done it leaves the lists, once its work is over it can be deleted. Pure
+// functions over the rows as they are.
 
 import { type EpochMs, NO_TIME, NO_WORKSPACE } from "@earendil-works/pi-roam/v1";
 import { DONE } from "./engine/shapes.ts";
@@ -9,6 +10,17 @@ import type { FactoryLine, SessionLine } from "./tables.ts";
 /** Whether `item` is over: nobody works on it any more. */
 export function isDone({ item }: Pick<ItemLine, "item">): boolean {
 	return DONE.includes(item.state);
+}
+
+/** Whether its agent is still at it: it waits to begin, works, asks somebody, or is to be stopped. */
+export function isAtWork({ status }: Pick<SessionLine, "status">): boolean {
+	return status !== "ended" && status !== "told";
+}
+
+/** The sessions whose agent is done, whatever becomes of the work: these leave the lists. */
+export function agentDoneIn(sessions: readonly SessionLine[]): SessionLine[] {
+	const busy = new Set(sessions.filter(isAtWork).map(({ session }) => session));
+	return sessions.filter(({ session }) => session !== NO_WORKSPACE && !busy.has(session));
 }
 
 /**
