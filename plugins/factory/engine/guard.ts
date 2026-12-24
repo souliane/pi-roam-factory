@@ -2,8 +2,8 @@
 // git settings, which win over the clone's. A repository's tools install hooks of their own, such as pre-commit, prek and
 // husky: they do so while its setup runs, into the clone's own place, and the guard calls them from there.
 
-import { exists, git, makeFolder, writeProgram } from "./gh.ts";
-import { hookFiles, OWN_BRANCH, type Rules } from "./push-guard.ts";
+import { exists, git, makeFolder, writeProgram, writeText } from "./gh.ts";
+import { hookFiles, linesFor, OWN_BRANCH, PASSAGES, type Rules } from "./push-guard.ts";
 import type { RunProgram } from "./run.ts";
 import { Trouble } from "./trouble.ts";
 
@@ -43,10 +43,21 @@ async function isWritten(run: RunProgram, hooks: string, files: ReadonlyMap<stri
 	return open.code === 0 && open.stdout === "";
 }
 
-/** Sets the guard in `folder`. `branch`: the one its session may push; `null`: a review's, which pushes nothing. */
-export async function guard(run: RunProgram, folder: string, branch: string | null): Promise<void> {
-	await setGuard(run, folder, `${await hooksIn(run, folder)}/${branch === null ? "review" : "work"}`);
-	if (branch !== null) await git(run, folder, "config", "--worktree", OWN_BRANCH, branch);
+/** Sets the guard in the folder of a review, which pushes nothing. */
+export async function guardReview(run: RunProgram, folder: string): Promise<void> {
+	await setGuard(run, folder, `${await hooksIn(run, folder)}/review`);
+}
+
+/** Sets the guard in `folder`. `branch`: the one its session may push; `passages`: what no commit of it may repeat. */
+export async function guardWork(
+	run: RunProgram,
+	folder: string,
+	{ branch, passages }: { readonly branch: string; readonly passages: readonly string[] },
+): Promise<void> {
+	await setGuard(run, folder, `${await hooksIn(run, folder)}/work`);
+	await git(run, folder, "config", "--worktree", OWN_BRANCH, branch);
+	const file = await git(run, folder, "rev-parse", "--path-format=absolute", "--git-path", PASSAGES);
+	await writeText(run, file.trim(), linesFor(passages));
 }
 
 /**

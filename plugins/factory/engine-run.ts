@@ -2,11 +2,11 @@
 // a report of an earlier version that no longer fits is told as one that can't be read.
 
 import { checkValue, type Schema, type Static } from "@earendil-works/pi-roam/v1";
+import { fits } from "../shared/json.ts";
 import { none } from "../shared/none.ts";
-import { isOursIn, setupFailureIn, setupWorkedIn } from "./brief.ts";
 import type { Run } from "./engine/shapes.ts";
-import { fits } from "./fits.ts";
 import { Answers, KeptReview, NothingBuilt, PullRequest, SecondReport } from "./reports.ts";
+import { factsOf, setupFailureIn } from "./session-facts.ts";
 import type { SessionLine } from "./tables.ts";
 
 const NONE = none<SessionLine["session"]>();
@@ -38,7 +38,7 @@ export function engineRun({ key, task, head, ended, report, facts, session }: Se
 				...run,
 				task,
 				...readAs(Answers, said),
-				...(facts !== "" && setupWorkedIn({ facts }) ? { setupWorks: true } : {}),
+				...(facts !== "" && setupWorked({ facts }) ? { setupWorks: true } : {}),
 			};
 	}
 }
@@ -52,9 +52,14 @@ function neverBegun({
 	session,
 	ended,
 }: Pick<SessionLine, "facts" | "session" | "ended">): Pick<Run, "setupFails"> {
-	if (session !== NONE || ended !== "failed" || facts === "" || !isOursIn({ facts })) return {};
+	if (session !== NONE || ended !== "failed" || facts === "" || !factsOf({ facts }).is_ours) return {};
 	const setupFails = setupFailureIn({ facts });
 	return setupFails === null ? {} : { setupFails };
+}
+
+function setupWorked(row: Pick<SessionLine, "facts">): boolean {
+	const { setup } = factsOf(row);
+	return setup !== undefined && setup.failed === undefined;
 }
 
 type Read<T> = { readonly report: T | null; readonly unreadable?: string };

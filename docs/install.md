@@ -2,8 +2,10 @@
 
 ## What you need
 
-- **[Pi Roam](https://pi.dev/roam) 1.11.0**, running, with a model provider signed in. The agents use your allowance or
-  your money there. It was tried with 1.10.0 as well; a newer version can break something here.
+- **[Pi Roam](https://pi.dev/roam) 1.10.0 or 1.11.0**, running, with a model provider signed in. The agents use your
+  allowance or your money there. A newer version can break something here.
+- **npm** on the machine Pi Roam runs on: `npm --version` shows it. It comes with [Node.js](https://nodejs.org), not with
+  Pi Roam's installer. Without it the install below ends with "installing its dependencies failed".
 - **A machine** its agents work on, Linux or macOS, with git 2.31 or newer and what your tests need, such as Python,
   Node or a database. It can be the one Pi Roam runs on, but [a user of its own](safety.md#give-it-a-user-of-its-own) is
   better. **Nobody has tried it on a Mac yet.** It is made for both, but was tried on Linux only; if you try it there,
@@ -11,8 +13,9 @@
 - **The [GitHub CLI](https://cli.github.com)** on that machine, signed in as the user the agents work as:
   `gh auth login`, then `gh auth setup-git` so that git can push. The factory acts on GitHub as that person, and keeps
   no token.
-- **[gitleaks](https://github.com/gitleaks/gitleaks#installing) 8.19 or newer** on that machine, if you can. It looks
-  for secrets before each push; without it only the best-known ones are found, and a warning says so.
+- **[gitleaks](https://github.com/gitleaks/gitleaks/releases) 8.19 or newer** on that machine, if you can; your system's
+  package may be too old. It looks for secrets before each push; without it only the best-known ones are found, and a
+  warning says so.
 - **One or more GitHub repositories** you may write to, each with a workflow that runs its tests. Any language will do.
   [What helps the agents there](your-repository.md).
 
@@ -42,15 +45,16 @@ server](../plugins/dictate/README.md#what-it-needs).
 
 ## Make a factory
 
-1. Open the app Factory. A new Pi opens with "Welcome": there, press Ctrl K (⌘K on a Mac), type "switch app", choose
+1. Open the link that `pi-roam` prints in the terminal: it signs you in.
+2. Open the app Factory. A new Pi opens with "Welcome": there, press Ctrl K (⌘K on a Mac), type "switch app", choose
    **Switch app…**, then **Factory**. Or put `?app=souliane.factory.app` after your Pi's address, for example
    <http://127.0.0.1:8799/?app=souliane.factory.app>.
-2. Press **Make a factory**.
-3. Choose the machine and one folder for the clones. What isn't cloned there yet is cloned when work begins.
-4. Name your repositories, one or more, as on GitHub: `acme/shop`.
-5. Choose the model the agents think with. If your Pi has a default model for new sessions, that one is taken and you
+3. Press **Make a factory**.
+4. Choose the machine and one folder for the clones. What isn't cloned there yet is cloned when work begins.
+5. Name your repositories, one or more, as on GitHub: `acme/shop`.
+6. Choose the model the agents think with. If your Pi has a default model for new sessions, that one is taken and you
    aren't asked. You can choose another one later in the settings.
-6. **Working** is chosen already. It builds the issues with the label `factory` and asks you before each merge. It also
+7. **Working** is chosen already. It builds the issues with the label `factory` and asks you before each merge. It also
    reviews every open pull request of people who may write to these repositories, with or without the label, once it is
    no draft, and posts the review on GitHub. That begins as soon as the factory is made. If you don't want that yet,
    choose **Off**.

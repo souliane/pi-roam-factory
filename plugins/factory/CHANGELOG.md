@@ -1,5 +1,45 @@
 # Changelog
 
+## [0.0.4]
+
+### Changed
+
+- The whole suite of tests runs once, on GitHub. Agents that build, review or repair run only the tests that reach the
+  change, by name, also where a repository's own `AGENTS.md` asks for all of them. Where no workflow runs the tests,
+  they still run them all, once. Before, each of them could run everything again.
+- "Look for a newer one" says which skills could no longer be used, and why, before you take the newer set.
+- A pull request is reviewed while its checks on GitHub still run, so their time is no longer added to the review's.
+  A red one is still repaired first, and nothing is merged before the checks are green. A check that turns red during
+  the review is repaired together with what the review found. A stranger's pull request and an update by Dependabot wait
+  for green checks, as before.
+- When a check turns red while a repair works, and that repair only answers, no second one of the same commit follows: a
+  card asks you.
+- A commit's checks count as done only once its workflows on GitHub are, on the default branch too: nothing is merged
+  between two jobs of a workflow, and no card says that no check has run while one is about to start. A workflow that
+  waits for a person's release on GitHub holds the merge until then. A red commit stays red.
+- A review looks at its pictures as a person would who knows nothing of the change: a hole, something cut off, crowded or
+  harder to read than before holds it up, also when everything asked for is done. Who builds looks the same way first.
+- The second look at the files you named also asks what of a stranger's text ends up there, and what is done with it next.
+- The next step begins as soon as the one before it is done: within seconds of what Factory knows by itself, and within a
+  minute of what only GitHub knows. While GitHub says that little is left of your allowance, Factory looks less often and
+  says so.
+- The settings "How often each loop looks at GitHub" are gone, with `everyMinutes` in `factory.json`: what you set there
+  no longer counts.
+
+### Fixed
+
+- The hook that looks at each push of an agent also refuses a passage of its private ticket, in a message or a file. What
+  a ticket gives in quotation marks may be used: that is often the very text to put in.
+- A name of several words in your private words is found however it is written, such as in two lines, with a hyphen or as
+  one word, and in a file's name too.
+- gitleaks looks at a push with its own rules alone. Nothing in the change can tell it to look away.
+- An agent at work lost its work when Pi was started again while a skill that its step always reads couldn't be loaded,
+  also one that waited for your answer. Now what an agent was told stands, and it goes on.
+- The question of an agent whose work was stopped or given up stayed in the Inbox, and an answer reached nobody. It goes now.
+- A pull request is reviewed whatever its files are called, also when a name begins with a colon.
+- Agents that work as a user of their own could reach what other programs of the same machine listen on between ports
+  20000 and 60999. Run `scripts/make-user.sh` once more where you used it. That ends what runs as that user just then.
+
 ## [0.0.3]
 
 ### Added

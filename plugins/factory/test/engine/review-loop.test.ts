@@ -151,22 +151,18 @@ describe("the review loop", () => {
 		assert.deepEqual(kinds(await shop.tick("review")), ["start"]);
 	});
 
-	for (const [state, note] of [
-		["PENDING", "Waits until its checks are done."],
-		["FAILURE", "Its checks fail. It is reviewed once they are green."],
-	] as const)
-		it(`waits while the checks are ${state}, and then reviews only the newest commit`, async (t) => {
-			const shop = new Shop(t);
-			const pull = shop.addPull({ ...by(COLLEAGUE), headRefName: "voucher" });
-			shop.setChecks(pull, state);
-			assert.deepEqual(kinds(await shop.tick("review")), []);
-			assert.equal(shop.item(12).note, note);
+	it("waits while a check is red, and then reviews only the newest commit", async (t) => {
+		const shop = new Shop(t);
+		const pull = shop.addPull({ ...by(COLLEAGUE), headRefName: "voucher" });
+		shop.setChecks(pull, "FAILURE");
+		assert.deepEqual(kinds(await shop.tick("review")), []);
+		assert.equal(shop.item(12).note, "Its checks fail. It is reviewed once they are green.");
 
-			shop.push(pull);
-			const [start, ...others] = (await shop.tick("review")).actions;
-			assert.ok(start?.type === "start" && start.head === HEAD_2);
-			assert.deepEqual(others, []);
-		});
+		shop.push(pull);
+		const [start, ...others] = (await shop.tick("review")).actions;
+		assert.ok(start?.type === "start" && start.head === HEAD_2);
+		assert.deepEqual(others, []);
+	});
 
 	it("reviews where no check runs at all", async (t) => {
 		const shop = new Shop(t);

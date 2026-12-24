@@ -1,7 +1,7 @@
 // Nothing private and no weakness gets onto GitHub by what the factory posts.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { tellsAWeakness, whatIsPrivateIn } from "../../engine/privacy.ts";
+import { passagesFor, tellsAWeakness, whatIsPrivateIn } from "../../engine/privacy.ts";
 import type { TickOutput } from "../../engine/shapes.ts";
 import { printedIn, repairTicket } from "../../setup-card.ts";
 import { by, COLLEAGUE, HEAD_2, OWNER } from "./played-github.ts";
@@ -147,10 +147,15 @@ describe("a weakness that a review found", () => {
 });
 
 describe("a review that holds something private", () => {
-	for (const [what, words, summary] of [
-		["a word of the list", ["Globex"], "Works for globex, too."],
-		["a secret", [], `It logs ${TOKEN}.`],
-		["a passage of a ticket", [], "Our biggest client still needs the OLD release, so it is right."],
+	for (const [what, words, summary, why] of [
+		["a word of the list", ["Globex"], "Works for globex, too.", /holds the word “Globex” from the private list/],
+		["a secret", [], `It logs ${TOKEN}.`, /holds something that looks like a secret/],
+		[
+			"a passage of a ticket",
+			[],
+			"Our biggest client still needs the OLD release, so it is right.",
+			/holds a passage of a private ticket/,
+		],
 	] as const)
 		it(`isn't posted, and a card says so: ${what}`, async (t) => {
 			const shop = new Shop(t);
@@ -162,6 +167,7 @@ describe("a review that holds something private", () => {
 			assert.deepEqual(kinds(await shop.finish("review", 12, { ...PASS, summary })), ["ask"]);
 			assert.deepEqual(shop.writes, []);
 			assert.match(shop.item(12).note, /^Its review isn't posted: it holds /);
+			assert.match(shop.item(12).note, why);
 		});
 
 	it("is posted with a word of the list where the repository is private", async (t) => {
@@ -242,6 +248,20 @@ describe("what a session hands in", () => {
 	});
 });
 
+it("an answer that names a weakness isn't posted, though the review said nothing of it", async (t) => {
+	const shop = new Shop(t);
+	shop.addPull();
+	await shop.tick("review");
+	await shop.finish("review", 12, CHANGES);
+	await shop.tick("ship");
+	const before = shop.writes.length;
+
+	await shop.finish("ship", 12, { answers: [{ thread: "thread-1", text: "It closes the SQL injection." }] });
+
+	assert.equal(shop.writes.length, before);
+	assert.equal(shop.item(12).note, "An answer of its session isn't posted: it holds words about a weakness.");
+});
+
 describe("our pull request", () => {
 	it("with something private in its text is left alone, never merged, and a warning says so", async (t) => {
 		const shop = new Shop(t);
@@ -317,18 +337,56 @@ describe("what is private", () => {
 		assert.equal(isPrivate("Peter's price list for Initech is not in the folder data."), true);
 	});
 
-	const words = ["Globex", "C++ Ltd.", " "];
+	const words = ["Globex", "C++ Ltd.", " Umbrella  ", " ", " - ", "Acme Bank", "Rolls-Royce"];
 	for (const [text, found] of [
 		["GLOBEX!", true],
 		["globex-prices.txt", true],
 		["my_globex_file", true],
 		["Globexian", false],
 		["for C++ Ltd., too", true],
+		["Umbrella", true],
 		["C Ltd.", false],
+		["for Acme\nBank", true],
+		["# for acme\n#   bank", true],
+		["*Acme* Bank", true],
+		["acme-bank.txt", true],
+		["my_acme_bank_file", true],
+		["class AcmeBank", true],
+		["Rolls Royce", true],
+		["acmebankers", false],
+		["the bank of Acme", false],
+		["Acme, our bank", false],
+		["a - b", false],
 	] as const)
 		it(`is ${found ? "" : "not "}in “${text}”`, () => {
 			assert.equal(whatIsPrivateIn(text, { words, tickets: [] }) !== null, found);
 		});
+
+	it("is for a commit only what the ticket doesn't give between marks", () => {
+		const text = [
+			"Ask Peter for all the numbers of the last year first.",
+			'Then write "Our prices hold until the end of this year" and `npm run a b c d e f g h`.',
+			"> We are closed on every first Monday of the month.",
+			"```\none two three four five six seven eight nine\n```",
+			"Short end.",
+		].join("\n");
+		const all = passagesFor({ key: "ticket:k1", title: "Initech gets a price list of its own", text });
+		assert.deepEqual(
+			all.filter((passage) => passage.split(" ").length !== 8),
+			["ask peter for all the numbers of the last year first then write"],
+		);
+		assert.equal(all[0], "initech gets a price list of its own");
+		assert.equal(all.length, 8);
+		assert.deepEqual(passagesFor({ key: "ticket:k2", title: "Move it", text: "To Python 3.14" }), []);
+		const own = { key: "ticket:k3", title: "Repair the setup of acme/shop, which fails", text: "x", unquotable: "" };
+		assert.deepEqual(passagesFor(own), [], "of the factory's own ticket nothing but what it says so of");
+	});
+
+	it("is a run of eight words, and none of seven", () => {
+		const isPrivate = (text: string) => whatIsPrivateIn(text, { words: [], tickets: [TICKET] }) !== null;
+		assert.equal(isPrivate("Old release, so keep both until March."), false);
+		assert.equal(isPrivate("The old release, so keep both until March."), true);
+	});
 
 	it("is no short run of words that a ticket shares with every text", () => {
 		assert.equal(whatIsPrivateIn("Bump Python, so keep both until March.", { words: [], tickets: [TICKET] }), null);

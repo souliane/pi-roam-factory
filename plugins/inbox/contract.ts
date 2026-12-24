@@ -7,7 +7,7 @@
 // - `ChoiceQuestion` (`souliane.inbox.choice`): a question with optional choices. The card offers the choices as radio
 //   buttons and always a text box for any other answer; the answer is the text either way. Unlike Things' own Question
 //   it accepts a text that is no choice, and it takes no choices at all (an open question). Its `links` are the card's
-//   to open: the texts are plain.
+//   to open and its `copies` the card's to copy: the texts are plain.
 // - `InboxAnswer` (`souliane.inbox.answer`): how a question ended, as the input that tells the asking agent.
 
 import {
@@ -22,7 +22,7 @@ import {
 	str,
 } from "@earendil-works/pi-roam/v1";
 import { toolSwitches } from "@earendil-works/pi-roam/v1/harness";
-import { LABEL_MAX, LINKS_MAX, URL_MAX } from "./links.ts";
+import { COPIES_MAX, LABEL_MAX, LINKS_MAX, URL_MAX } from "./links.ts";
 import { messages } from "./messages.ts";
 import { inboxPlugin } from "./plugin.ts";
 
@@ -68,15 +68,17 @@ export type QuestionLink = Static<typeof QuestionLink>;
 
 /** A question a person answers in the Inbox: a choice if there are any, or any text. The first answer settles it. */
 export const ChoiceQuestion = inboxPlugin.request("choice", {
-	// 2: `choices` (optional) instead of `options` (required). 3: `links` (optional). A changed shape at one version is
-	// refused by Things.
-	version: 3,
+	// 2: `choices` (optional) instead of `options` (required). 3: `links` (optional). 4: `copies` (optional). A changed
+	// shape at one version is refused by Things.
+	version: 4,
 	input: obj({
 		question: str({ min: 1, max: QUESTION_MAX }),
 		// Left out: an open question, the card is the text box alone.
 		choices: opt(arr(str({ min: 1, max: CHOICE_MAX }), { min: 1, max: CHOICES_MAX })),
 		// Left out: nothing to open.
 		links: opt(arr(QuestionLink, { min: 1, max: LINKS_MAX })),
+		// What the question and its reason had between backticks. Left out: nothing to copy.
+		copies: opt(arr(str({ min: 1, max: QUESTION_MAX }), { min: 1, max: COPIES_MAX })),
 	}),
 	answer: obj({ text: str({ min: 1, max: ANSWER_MAX }) }),
 	answeredBy: { atLeast: participant },
@@ -89,8 +91,8 @@ export const ChoiceQuestion = inboxPlugin.request("choice", {
 	title: messages.message("requestTitle"),
 	describe: ({ question }) => question,
 	waiting: "Waiting for an answer",
-	// A stored request of an older version keeps reading: version 1's `options` are the `choices`, and neither had
-	// `links`. The answer did not change.
+	// A stored request of an older version keeps reading: version 1's `options` are the `choices`, neither 1 nor 2 had
+	// `links`, and 3 reads as it is. The answer did not change.
 	migrate: {
 		input: (old: JsonValue, from: number) => inputNow(old, from),
 		answer: (old: JsonValue) => answerNow(old),
@@ -115,6 +117,9 @@ export const InboxAnswer = inboxPlugin.entry<InboxAnswerData>("answer");
 
 /** An older stored request's input as this version reads it. */
 function inputNow(old: JsonValue, from: number): { question: string; choices?: string[] } {
+	// Version 4 only added a field, so a version 3 input is one of today's, its links with it.
+	// biome-ignore lint/nursery/noUnsafeTypeAssertion: the type checks what a migration gives against its schema
+	if (from === 3) return old as { question: string };
 	if (typeof old !== "object" || old === null || Array.isArray(old)) return { question: "" };
 	const question = typeof old.question === "string" ? old.question : "";
 	const given = from === 1 ? old.options : old.choices;

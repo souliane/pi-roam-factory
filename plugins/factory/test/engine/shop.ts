@@ -42,6 +42,7 @@ export class Shop extends PlayedGitHub {
 	waits = 0;
 	onWait: () => void = () => {};
 	#now = Date.parse("2026-12-22T10:00:00Z");
+	minutesATick = 10;
 	readonly #hasRealGit: boolean;
 	/** Whether the loops are switched on. */
 	loopIsOn = true;
@@ -58,7 +59,7 @@ export class Shop extends PlayedGitHub {
 	}
 
 	async tick(loop: Loop, given: Partial<Pick<TickInput, "runs" | "answers">> = {}): Promise<TickOutput> {
-		this.#now += 10 * 60 * 1000;
+		this.#now += this.minutesATick * 60 * 1000;
 		const { settings, items, tickets, loopIsOn, loopsOn, first, onHold } = this;
 		const now = new Date(this.#now).toISOString();
 		const input = {

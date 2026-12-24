@@ -336,23 +336,31 @@ it("the card says of a link that it is one, and where it leads", async (t) => {
 	mkdirSync(join(work, ".factory"));
 	symlinkSync("../AGENTS.md", join(work, ".factory", "rules"));
 	writeFileSync(join(work, ".factory", "names"), "one line without an end");
+	// To git these say "but for" and "from the top", unless it is told to take them as they are.
+	const odd = [":!x", ":(top)y", ".factory/*"];
+	for (const name of odd) symlinkSync("elsewhere", join(work, name));
 	git(work, "add", ".");
 	pushBranch(work, "factory/7-add-a-gift-card", "# Shop\nMore\n");
 	git(work, "commit", "--quiet", "--amend", "--all", "-m", "Links");
 	const amended = git(work, "rev-parse", "HEAD");
 	git(work, "push", "--quiet", "--force", "origin", `${amended}:refs/pull/12/head`);
 	shop.addPull({ headRefOid: amended });
-	const added = (name: string, line: string) => ({
-		filename: `.factory/${name}`,
+	const added = (filename: string, line: string) => ({
+		filename,
 		status: "added",
 		changes: 1,
 		patch: `@@ -0,0 +1 @@\n+${line}\n\\ No newline at end of file`,
 	});
-	shop.files.set(12, [added("rules", "../AGENTS.md"), added("names", "one line without an end")]);
+	shop.files.set(12, [
+		added(".factory/rules", "../AGENTS.md"),
+		added(".factory/names", "one line without an end"),
+		...odd.map((name) => added(name, "elsewhere")),
+	]);
 	await shop.tick("review");
 	assert.deepEqual(shop.item(12).weakened, [
 		"It adds .factory/rules, a link to ../AGENTS.md.",
 		"It adds .factory/names, which gets the folder ready that its tests run in.",
+		"It adds .factory/*, a link to elsewhere.",
 	]);
 });
 

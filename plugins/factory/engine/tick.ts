@@ -13,7 +13,8 @@ import { look } from "./look.ts";
 import { readMarks } from "./look-twice.ts";
 import { ownNames } from "./own-names.ts";
 import { showsOnGitHub } from "./pictures.ts";
-import { whyNotToPost } from "./privacy.ts";
+import { passagesFor, whyNotToPost } from "./privacy.ts";
+import { repairOfMain } from "./red-main.ts";
 import { postWhatSessionsSay } from "./replies.ts";
 import { postReview } from "./review.ts";
 import type { RunProgram } from "./run.ts";
@@ -96,7 +97,29 @@ class Tick {
 				...decision.warnings,
 				...this.#clone.notes.map((text) => ({ text, url: null })),
 			],
+			...(this.#waitsUnseen() && { endsUnseen: true as const }),
 		};
+	}
+
+	/** Whether the loop waits for checks whose end a glance may not show. */
+	#waitsUnseen(): boolean {
+		const { pulls, repository } = this.#seen;
+		// The default branch holds no merge up unless its repair is open.
+		const isForMain = this.#given.loop !== "review" && repository.newest.endsUnseen === true;
+		if (isForMain && repairOfMain(this.#given, repository) !== null) return true;
+		return pulls.some((pull) => pull.endsUnseen && this.#isWaitedFor(pull));
+	}
+
+	/**
+	 * Shipping merges ours and runs its cancelled checks again, whatever its state. An outsider's change and an update are
+	 * asked about only once their checks are done.
+	 */
+	#isWaitedFor(pull: Pull): boolean {
+		const { loop } = this.#given;
+		if (pull.draft) return false;
+		if (loop === "ship") return pull.ours;
+		const state = this.#decision.items.get(keyOf(pull, this.#seen.repository.name))?.state;
+		return loop === "review" && state === "found" && (!pull.trusted || pull.isUpdate);
 	}
 
 	/** A repair that GitHub doesn't show yet would count as none. */
@@ -200,7 +223,8 @@ class Tick {
 	}
 
 	async #withItsFolder(start: Start, item: Item): Promise<Start> {
-		const { folder, note } = await this.#clone.prepare(start, item);
+		const ticket = this.#decision.ticketBehind(item);
+		const { folder, note } = await this.#clone.prepare(start, item, ticket === null ? [] : passagesFor(ticket));
 		const facts = {
 			...start.facts,
 			...(note === null ? {} : { folder_note: note }),

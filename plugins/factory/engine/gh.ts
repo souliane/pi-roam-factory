@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { posix } from "node:path";
 import { Answer } from "./answer.ts";
+import { GITLEAKS } from "./privacy.ts";
 import { NOT_STARTED, type Program, type Ran, type RunProgram, SAID_TOO_MUCH, TOOK_TOO_LONG } from "./run.ts";
 import { NOBODY_SIGNED_IN, says, Trouble } from "./trouble.ts";
 
@@ -56,15 +57,26 @@ export async function askRestPages(run: RunProgram, path: string): Promise<reado
 	return pages.list.flatMap((page) => page.list);
 }
 
-export async function askGraphql(
-	run: RunProgram,
-	query: string,
-	variables: Readonly<Record<string, string | null>>,
-): Promise<Answer> {
+type Variables = Readonly<Record<string, string | null>>;
+
+export async function askGraphql(run: RunProgram, query: string, variables: Variables): Promise<Answer> {
+	return answerIn(await gh(run, graphqlArgs(query, variables))).at("data");
+}
+
+/** For one question about several things: what GitHub answers stands where it refuses a part, which is `null` then. */
+export async function askGraphqlParts(run: RunProgram, query: string, variables: Variables): Promise<Answer> {
+	const program: Program = { program: "gh", args: graphqlArgs(query, variables), timeoutMs: READ_SECONDS * 1000 };
+	const ran = await run(program);
+	// With an error, too, gh prints what GitHub answered.
+	if (ran.code !== 0 && !ran.stdout.startsWith('{"data":{')) throw explained(program, ran);
+	return answerIn(ran.stdout).at("data");
+}
+
+function graphqlArgs(query: string, variables: Variables): readonly string[] {
 	const given = Object.entries(variables).flatMap(([name, value]) =>
 		value === null ? [] : ["-f", `${name}=${value}`],
 	);
-	return answerIn(await gh(run, ["api", "graphql", "-f", `query=${query}`, ...given])).at("data");
+	return ["api", "graphql", "-f", `query=${query}`, ...given];
 }
 
 export async function sendRest(
@@ -209,8 +221,9 @@ export async function gitMustBeNewEnough(run: RunProgram): Promise<void> {
 
 /** Whether gitleaks is there, in a version that reads what it is given. */
 export async function knowsGitleaks(run: RunProgram): Promise<boolean> {
-	const args = ["stdin", "--no-banner"];
-	return (await run({ program: "gitleaks", args, stdin: "nothing", timeoutMs: READ_SECONDS * 1000 })).code === 0;
+	return (
+		(await run({ program: "gitleaks", args: GITLEAKS, stdin: "nothing", timeoutMs: READ_SECONDS * 1000 })).code === 0
+	);
 }
 
 /** A folder or a file. What can't be removed stays: a leftover stops nothing. */

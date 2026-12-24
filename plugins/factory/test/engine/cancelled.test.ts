@@ -1,7 +1,7 @@
 // Checks that were cancelled run once more by themselves before anybody repairs.
 import assert from "node:assert/strict";
 import { describe, it, type TestContext } from "node:test";
-import { checkNamed, type PlayedCheck } from "./played-checks.ts";
+import { checkNamed, type PlayedCheck, suites } from "./played-checks.ts";
 import { by, COLLEAGUE, HEAD_1, type PlayedPull } from "./played-github.ts";
 import { kinds, Shop } from "./shop.ts";
 
@@ -18,7 +18,7 @@ function red(
 ) {
 	const shop = new Shop(test);
 	const rollup = { state, contexts: { nodes: [...checks] } };
-	const commits = { nodes: [{ commit: { oid: HEAD_1, statusCheckRollup: rollup } }] };
+	const commits = { nodes: [{ commit: { oid: HEAD_1, statusCheckRollup: rollup, checkSuites: suites() } }] };
 	shop.addPull({ commits, ...change });
 	shop.rest[RUN] = { status: "completed", run_attempt: 1, ...run };
 	shop.rest[`${RUN}/rerun-failed-jobs`] = {};
@@ -35,7 +35,7 @@ describe("a check that was cancelled", () => {
 
 		assert.deepEqual([actions, asked()], [[], 1]);
 		assert.deepEqual(log, ["#12: its checks were cancelled, so they run once more."]);
-		assert.deepEqual([shop.item(12).state, shop.item(12).note], ["found", "Waits until its checks are done."]);
+		assert.deepEqual([shop.item(12).state, shop.item(12).note], ["found", "Waits for Reviewing."]);
 	});
 
 	it("is waited for while it runs again, also when GitHub still shows the old end", async (t) => {
@@ -52,7 +52,7 @@ describe("a check that was cancelled", () => {
 			it(`is let be while ${what} still works on the same commit, though GitHub says ${state}`, async (t) => {
 				const { shop, asked } = red(t, [cancelled(), other], {}, {}, state);
 				assert.deepEqual([(await shop.tick("ship")).actions, asked()], [[], 0]);
-				assert.equal(shop.item(12).note, "Waits until its checks are done.");
+				assert.equal(shop.item(12).note, "Waits for Reviewing.");
 			});
 
 	it("is waited for when GitHub runs only one of two again", async (t) => {

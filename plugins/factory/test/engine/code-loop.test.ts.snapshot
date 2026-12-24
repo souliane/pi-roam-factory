@@ -57,6 +57,7 @@ exports[`a ticket > is built like an issue, and its title stays out of the branc
       "rule": null,
       "forPerson": null,
       "repairedHead": null,
+      "redAtRepair": false,
       "setupFails": null,
       "leftovers": "Its folder and its branch are still to be removed."
     }
@@ -137,6 +138,7 @@ exports[`the code loop > starts a session for an issue with the label 1`] = `
       "rule": null,
       "forPerson": null,
       "repairedHead": null,
+      "redAtRepair": false,
       "setupFails": null,
       "leftovers": "Its folder and its branch are still to be removed."
     }

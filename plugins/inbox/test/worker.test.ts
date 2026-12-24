@@ -43,6 +43,10 @@ describe("the rule's section", () => {
 		assert.match(rendered([ASK_TOOL])!, /\[words\]\(https:/);
 	});
 
+	it("tells the agent that what stands between backticks can be copied", () => {
+		assert.match(rendered([ASK_TOOL])!, /between backticks to copy/);
+	});
+
 	it("says nothing while the tool is not callable", () => {
 		assert.equal(rendered(["bash", BUILT_IN_ASK]), "");
 		assert.equal(rendered([]), "");

@@ -1,7 +1,7 @@
 // A factory in three figures, as every list shows it: what waits for a person, what an agent is on, what failed.
 
+import { fits } from "../shared/json.ts";
 import { FactorySummary, laneOf, type WorkItem } from "./contract.ts";
-import { fits } from "./fits.ts";
 
 /**
  * The figures of `works` (its pieces of work), `runs` (its loops, in every repository) and `asks`: how many open questions

@@ -183,8 +183,12 @@ describe("a run", () => {
 		const { session, running } = await world.seen(at, "the question", ({ waits }) => waits);
 		assert.equal(running, true);
 		Date.now = () => realNow() + 40 * 60_000;
-		const next = await world.seen(at, "the next run", (loop) => loop.session !== session && loop.session !== null);
+		const next = await world.seen(at, "the next question", (loop) => loop.session !== session && loop.waits);
 		assert.equal(next.failure!.text, "Its session waited for an answer until the loop's next time came.");
+		// The news and the question of the run under way: nobody is asked for the one that is over.
+		const questionOf = (cards: Awaited<ReturnType<typeof world.cards>>) =>
+			cards.filter(({ type }) => type.startsWith("souliane.inbox")).map(({ workspace }) => workspace);
+		assert.deepEqual(questionOf(await world.cards(2)), [next.session]);
 	});
 
 	it("is one at a time, however often it is asked for", async () => {

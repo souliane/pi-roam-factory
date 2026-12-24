@@ -6,6 +6,7 @@ import type { ServerRuntime } from "@earendil-works/pi-roam/v1/server";
 import type { MachineHost, MachineKeep } from "@earendil-works/pi-roam/v1/server/environments";
 import { machineFor } from "../shared/programs.ts";
 import { check } from "./engine/check.ts";
+import { glance } from "./engine/glance.ts";
 import { setUp } from "./engine/provision.ts";
 import { readOnGitHub } from "./engine/read-work.ts";
 import { repositories } from "./engine/repositories.ts";
@@ -25,6 +26,8 @@ import { NO_PLACE } from "./texts.ts";
 /** What looks outside: at GitHub, where it also decides, and at the machine. */
 export type Engine = {
 	readonly tick: typeof tick;
+	/** What is new on GitHub, for many repositories at once. */
+	readonly glance: typeof glance;
 	readonly check: typeof check;
 	readonly repositories: typeof repositories;
 	/** An issue or a pull request, for a chat. */
@@ -42,6 +45,7 @@ export type Engine = {
 /** The shipped engine. */
 export const ENGINE: Engine = {
 	tick,
+	glance,
 	check,
 	repositories,
 	onGitHub: readOnGitHub,

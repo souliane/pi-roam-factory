@@ -1,12 +1,11 @@
 // What the factory's script said in the pages of a review, read from its folder when it hands in its report, and what of
 // it is new. The answers are a stranger's word, as the pages are: they are bounded before anything reads them.
 
-import { arr, type Context, int, obj, str } from "@earendil-works/pi-roam/v1";
-import { objectIn } from "../shared/json.ts";
+import { arr, type Context, int, invalid, obj, str } from "@earendil-works/pi-roam/v1";
+import { fits, objectIn } from "../shared/json.ts";
 import { type Looked, MOST_FAULTS, type NewFault, newFaults } from "./engine/page-faults.ts";
 import type { HandedIn } from "./engine/reports.ts";
-import { fits } from "./fits.ts";
-import { type Folder, fileIn, refused } from "./inside-folder.ts";
+import { type Folder, fileIn } from "./inside-folder.ts";
 
 const BYTES_MAX = 512 * 1024;
 /** A scroll bar takes some of the width. */
@@ -43,9 +42,10 @@ async function answerIn(folder: Folder, path: string, width: number, ctx: Contex
 	);
 	const said = objectIn(new TextDecoder().decode(bytes));
 	if (!fits(Answer, said))
-		throw refused(`${path} isn't what the page check answered: write its answer into the file as it is.`);
+		throw invalid("args", `${path} isn't what the page check answered: write its answer into the file as it is.`);
 	if (Math.abs(said.width - width) > NEARLY)
-		throw refused(
+		throw invalid(
+			"args",
 			`${path} is from a page ${said.width} pixels wide, not ${width}: run the page check at that width.`,
 		);
 	return said;

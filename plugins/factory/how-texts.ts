@@ -50,7 +50,7 @@ export const howTexts = {
 	stepFixing: "Repairing",
 	stepFixingLine: "An agent repairs it. Then it is reviewed again.",
 	stepReady: "Ready",
-	stepReadyLine: "The review passed, the checks are green, nothing is open.",
+	stepReadyLine: "The review passed. A merge waits for green checks, and for nothing to be open.",
 	stepAskedToMerge: "Merge?",
 	stepAskedToMergeLine: "A card asks you.",
 	stepMerging: "Merging",

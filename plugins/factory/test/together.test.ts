@@ -9,7 +9,7 @@ import { BACKGROUND_CONTEXT, type JsonObject, until } from "@earendil-works/pi-r
 import { NodeExecutionEnv } from "@earendil-works/pi-roam/v1/server";
 import type { FactoryId } from "../contract.ts";
 import { tick } from "../engine/tick.ts";
-import { ENGINE } from "../engine-call.ts";
+import { ENGINE, type Engine } from "../engine-call.ts";
 import { lookAt } from "../look-at-change.ts";
 import type { Look } from "../stranger-review.ts";
 import { git, openOrigin, pushBranch } from "./engine/played-git.ts";
@@ -25,23 +25,25 @@ let work: string;
 let factory: FactoryId | undefined;
 /** Whether the repository's own setup runs. */
 let setsUp = false;
+/** The shipped engine, its gh played; git and the folders are real. It waits for nobody: this GitHub is never behind. */
+const shipped: Engine = {
+	tick: (_run, given) => tick(github.run, { ...given, folder: github.clone }, async () => {}),
+	glance: (_run, asked) => ENGINE.glance(github.run, asked),
+	check: (_run, given) => ENGINE.check(github.run, { ...given, folder: github.clone }),
+	repositories: async () => ({ repositories: [] }),
+	onGitHub: (_run, ...asked) => ENGINE.onGitHub(github.run, ...asked),
+	fullness: async () => undefined,
+	newestSkillSet: ENGINE.newestSkillSet,
+	readSkillSet: ENGINE.readSkillSet,
+	skillsFor: ENGINE.skillsFor,
+	setUp: async (_run, folder, goesTo) => (setsUp ? ENGINE.setUp(github.run, folder, goesTo) : { kind: "none" }),
+};
 beforeEach(async () => {
 	setsUp = false;
 	world = await World.open();
 	github = new PlayedGitHub();
 	work = openOrigin(github);
-	// The shipped engine, its gh played; git and the folders are real. It waits for nobody: this GitHub is never behind.
-	world.play({
-		tick: (_run, given) => tick(github.run, { ...given, folder: github.clone }, async () => {}),
-		check: (_run, given) => ENGINE.check(github.run, { ...given, folder: github.clone }),
-		repositories: async () => ({ repositories: [] }),
-		onGitHub: (_run, ...asked) => ENGINE.onGitHub(github.run, ...asked),
-		fullness: async () => undefined,
-		newestSkillSet: ENGINE.newestSkillSet,
-		readSkillSet: ENGINE.readSkillSet,
-		skillsFor: ENGINE.skillsFor,
-		setUp: async (_run, folder, goesTo) => (setsUp ? ENGINE.setUp(github.run, folder, goesTo) : { kind: "none" }),
-	});
+	world.play(shipped);
 });
 afterEach(async (t) => {
 	if (!(t as unknown as { passed: boolean }).passed && factory !== undefined) await sayWhatHappened(factory);
@@ -62,7 +64,7 @@ async function sayWhatHappened(factory: FactoryId): Promise<void> {
 		console.error(resultsOf(await world.transcript(session, "what it saw", () => true)));
 }
 
-it("takes a labelled issue to a merged pull request, with a yes before the merge", async () => {
+it("takes a labelled issue to a merged pull request whose checks take longer than its review", async () => {
 	github.addIssue();
 	const build: Step = {
 		tool: "bash",
@@ -86,7 +88,7 @@ it("takes a labelled issue to a merged pull request, with a yes before the merge
 	const head = git(github.origin, "rev-parse", BRANCH);
 	git(github.origin, "update-ref", `refs/pull/${number}/head`, head);
 	pull.headRefOid = head;
-	github.setChecks(pull, "SUCCESS");
+	github.setChecks(pull, "PENDING");
 
 	const report = {
 		verdict: "pass",
@@ -104,14 +106,71 @@ it("takes a labelled issue to a merged pull request, with a yes before the merge
 	const line = lines.find((row) => row.number === number)!;
 	assert.notEqual(line.review, building, "a session that wrote none of it");
 	assert.equal(pull.own.nodes.length, 1);
+	assert.equal(line.note, "The review passed. Not merged yet: its checks still run.");
 
 	await world.only(made, "ship");
+	await world.ran(made, "ship");
+	await world.cards(0);
+	github.setChecks(pull, "SUCCESS");
+	await world.ran(made, "ship");
 	const [card] = await world.cards(1);
 	assert.equal(pull.ended, null, "nothing is merged before the yes");
 	await world.settle(card!.request, (card!.input as { choices: string[] }).choices[0]);
 	await world.board(made, "the merge", (rows) => rows.some((row) => row.number === number && row.state === "merged"));
 	assert.equal(pull.ended, "merged");
 	assert.ok(readFileSync(join(github.clone, "README.md"), "utf8").length > 0, "the clone stays");
+});
+
+it("takes a labelled issue to its merge with every loop on, and nobody presses anything but the yes", async () => {
+	const arrived = new Set<number>();
+	// As GitHub does with a pull request that was just opened: its checks run, and are done a moment later.
+	const arrive = () => {
+		for (const [number, pull] of github.pulls) {
+			if (arrived.has(number)) continue;
+			arrived.add(number);
+			pull.headRefOid = git(github.origin, "rev-parse", BRANCH);
+			git(github.origin, "update-ref", `refs/pull/${number}/head`, pull.headRefOid);
+			github.setChecks(pull, "PENDING");
+			setTimeout(() => github.setChecks(pull, "SUCCESS"), 8000);
+		}
+	};
+	world.play({
+		...shipped,
+		tick: async (run, given) => {
+			const output = await shipped.tick(run, given);
+			arrive();
+			return output;
+		},
+	});
+	github.addIssue();
+	const build =
+		"printf 'gift card\\n' > gift.txt && git add . && " +
+		"git -c user.name=Dana -c user.email=dana@acme.example commit -qm 'Add a gift card' && git push -q origin HEAD";
+	const words = { title: "Add a gift card", text: "A gift card, as asked for in #7." };
+	const report = {
+		verdict: "pass",
+		summary: "Adds the gift card.",
+		findings: [],
+		asked: [{ what: "A gift card", done: true, how: "gift.txt is there" }],
+		no_proof: "Only a text was added.",
+	};
+	const made = await world.factory([
+		{ tool: "bash", input: { command: build } },
+		{ tool: "souliane__factory__code__pull_request", input: words },
+		"Pushed.",
+	]);
+	factory = made;
+	const { provider, model } = await world.model([
+		{ tool: "souliane__factory__review__report", input: report },
+		"Reviewed.",
+	]);
+	await world.with(made, (held, ctx) => held.changeStep!({ step: "review", model: { provider, model } }, ctx));
+	await world.with(made, (held, ctx) => held.choosePreset!({ preset: "working" }, ctx));
+
+	const [card] = await world.cards(1);
+	await world.settle(card!.request, (card!.input as { choices: string[] }).choices[0]);
+	await world.board(made, "the merge", (rows) => rows.some((row) => row.number === 12 && row.state === "merged"));
+	assert.equal(pullOf(12).ended, "merged");
 });
 
 const LOOK = { tool: "souliane__factory__stranger_review__look", input: {} } as const;

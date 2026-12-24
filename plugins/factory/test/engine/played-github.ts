@@ -8,6 +8,7 @@ import { dirname, join, relative } from "node:path";
 import { NOT_STARTED, type Program, QUIET, type Ran, TOOK_TOO_LONG } from "../../engine/run.ts";
 import { commitWith, type PlayedCommit } from "./played-checks.ts";
 import { git } from "./played-git.ts";
+import { glanceAnswer } from "./played-glance.ts";
 
 export const HEAD_1 = "1".repeat(40);
 export const HEAD_2 = "2".repeat(40);
@@ -103,6 +104,10 @@ export class PlayedGitHub {
 
 	viewer = OWNER;
 	pageSize = 50;
+	/** What GitHub says is left of the hour's allowance. */
+	allowance = { limit: 5000, remaining: 5000 };
+	/** By its number: when a pull request or an issue was last changed, where a test says. */
+	readonly changedAt = new Map<number, string>();
 	readonly permissions: Record<string, string> = { [OWNER]: "admin", [COLLEAGUE]: "write" };
 	/** By a part of the command line: what gh says instead of an answer. */
 	refusals: Record<string, Refusal> = {};
@@ -300,6 +305,7 @@ export class PlayedGitHub {
 		) as Record<string, string>;
 		const question = given.query ?? "";
 
+		if (question.includes("query Glance")) return glanceAnswer(this, given);
 		if (question.includes("resolveReviewThread")) return this.#resolve(given.thread);
 		if (question.includes("addPullRequestReviewThreadReply")) return this.#reply(given.thread, given.body ?? "");
 		if (question.includes("node(id: $pull)")) {

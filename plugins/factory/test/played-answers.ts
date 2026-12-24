@@ -2,6 +2,7 @@
 // place of the shipped one.
 
 import { setTimeout as pause } from "node:timers/promises";
+import type { Glance, Glanced } from "../engine/glance.ts";
 import type { SetUp } from "../engine/provision.ts";
 import type { OnGitHub } from "../engine/read-work.ts";
 import type {
@@ -81,6 +82,19 @@ export class PlayedAnswers implements Engine {
 		if (say.trouble !== undefined) throw new Trouble(say.trouble.text, say.trouble);
 		if (say.fault !== undefined) throw new TypeError(say.fault);
 		return say.answer ?? NOTHING;
+	};
+
+	/** What a glance shows of every repository, and what it says of the allowance; and how often it was asked. */
+	shows: Glance = { code: 0, review: 0, ship: 0 };
+	isAllowanceLow = false;
+	glanced = 0;
+
+	readonly glance = async (
+		_run: unknown,
+		{ repositories }: { readonly repositories: readonly string[] },
+	): Promise<Glanced> => {
+		this.glanced += 1;
+		return { isLow: this.isAllowanceLow, seen: new Map(repositories.map((name) => [name, this.shows])) };
 	};
 
 	readonly check = async (_run: unknown, input: CheckInput): Promise<CheckOutput> => {

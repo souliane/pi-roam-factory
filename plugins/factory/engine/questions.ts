@@ -1,15 +1,18 @@
 // The questions to GitHub's GraphQL API, as they are sent.
 
 const CHECKS = `
-fragment checks on StatusCheckRollup {
-  state
-  contexts(first: 100) {
-    nodes {
-      __typename
-      ... on CheckRun { name conclusion detailsUrl checkSuite { workflowRun { databaseId } } }
-      ... on StatusContext { context state targetUrl }
+fragment checks on Commit {
+  statusCheckRollup {
+    state
+    contexts(first: 100) {
+      nodes {
+        __typename
+        ... on CheckRun { name conclusion detailsUrl checkSuite { workflowRun { databaseId } } }
+        ... on StatusContext { context state targetUrl }
+      }
     }
   }
+  checkSuites(first: 100) { pageInfo { hasNextPage } nodes { status workflowRun { databaseId } } }
 }`;
 
 export const REPOSITORY = `
@@ -22,7 +25,7 @@ query($owner: String!, $name: String!) {
       target {
         ... on Commit {
           oid
-          statusCheckRollup { ...checks }
+          ...checks
         }
       }
     }
@@ -63,7 +66,7 @@ query($owner: String!, $name: String!, $viewer: String!, $after: String) {
           nodes {
             commit {
               oid
-              statusCheckRollup { ...checks }
+              ...checks
             }
           }
         }
@@ -97,6 +100,34 @@ query($pull: ID!) {
     }
   }
 }`;
+
+/** What a glance reads of one repository: 42 lists, so ten in one question cost 4 points of GitHub's allowance. */
+const GLANCED = `
+fragment glanced on Repository {
+  defaultBranchRef { target { ... on Commit { oid statusCheckRollup { state } } } }
+  issues(states: OPEN, labels: [$label], first: 50, orderBy: {field: UPDATED_AT, direction: DESC}) {
+    totalCount
+    nodes { number updatedAt }
+  }
+  pullRequests(states: OPEN, first: 20, orderBy: {field: UPDATED_AT, direction: DESC}) {
+    totalCount
+    nodes {
+      number updatedAt isDraft headRefOid mergeable mergeStateStatus reviewDecision
+      commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
+      reviewThreads(first: 100) { nodes { isResolved } }
+    }
+  }
+}`;
+
+/** About `count` repositories at once: `r0` is the one that `$o0` and `$n0` name, and so on. */
+export function glanceAt(count: number): string {
+	const each = Array.from({ length: count }, (_, at) => at);
+	return `
+query Glance($label: String!${each.map((at) => `, $o${at}: String!, $n${at}: String!`).join("")}) {
+  rateLimit { limit remaining }
+  ${each.map((at) => `r${at}: repository(owner: $o${at}, name: $n${at}) { ...glanced }`).join("\n  ")}
+}${GLANCED}`;
+}
 
 export const REPLY = `
 mutation($thread: ID!, $body: String!) {

@@ -302,7 +302,7 @@ export const pull: readonly FlowRow[] = [
 		from: ["found"],
 		when: "Reviewing is due",
 		to: "reviewing",
-		only: "its checks are fine and an agent may start",
+		only: "its checks allow a review and an agent may start",
 		and: ["start a session"],
 	},
 	{
@@ -478,6 +478,13 @@ export const pull: readonly FlowRow[] = [
 		when: "the session ended",
 		to: "stuck",
 		only: "a person stopped it",
+		and: ["ask a person"],
+	},
+	{
+		from: ["fixing"],
+		when: "the session ended",
+		to: "stuck",
+		only: "only its checks turned red meanwhile",
 		and: ["ask a person"],
 	},
 	{

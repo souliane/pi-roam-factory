@@ -100,6 +100,7 @@ The version stands in the `package.json` at the top, and `npm run check` holds t
 - Examples use the made-up shop `acme/shop`. No real names, servers or tokens.
 - After a change in `instructions/`, run `npm run instructions`: it puts the texts into the plugin's code. After one in
   `plugins/factory/engine/in-page.ts`, or of axe-core's version, run `npm run page-script`.
-- Add a line to the plugin's `CHANGELOG.md` when a user would notice the change.
+- Add a line to the plugin's `CHANGELOG.md` when a user would notice the change, under `## [Unreleased]` at the top; make
+  that heading if it isn't there. The sections with a number are published and stay as they are.
 
 Reporting a weakness: [`SECURITY.md`](SECURITY.md).

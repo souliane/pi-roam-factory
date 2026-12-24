@@ -11,8 +11,7 @@ import {
 	sleep,
 	type Tx,
 } from "@earendil-works/pi-roam/v1";
-import { SessionControl } from "@earendil-works/pi-roam/v1/sessions";
-import type { Ended } from "../shared/session-watch.ts";
+import { type Ended, letGo } from "../shared/session-watch.ts";
 import { placeOf } from "./endings.ts";
 import { judges } from "./engine/shapes.ts";
 import { wordsOf } from "./engine-call.ts";
@@ -26,7 +25,7 @@ import { crashed, settingsOf } from "./rows.ts";
 import { loopOf } from "./schedule.ts";
 import { noteModel } from "./score-note.ts";
 import { type Asked, type Desk, runSession } from "./session-run.ts";
-import { skillsOf, skillsReady } from "./skills-ready.ts";
+import { skillsReady } from "./skills-ready.ts";
 import { stepsOf } from "./step-members.ts";
 import { StepStore } from "./step-store.server.ts";
 import { inEffect, STEPS } from "./steps.ts";
@@ -46,7 +45,11 @@ type Own = Ctx<PiRoamPrincipal>;
 /** The job that runs one session. */
 export function workJob(parts: Parts) {
 	return parts.self.job(Work, {
-		run: ({ run }, ctx) => toItsEnd(parts, run, ctx),
+		run: async ({ run }, ctx) => {
+			const end = await toItsEnd(parts, run, ctx);
+			if (end.ended !== "finished") await letGoOf(parts, run, ctx);
+			return end;
+		},
 		finish: async (outcome, tx) => {
 			parts.pulse.beat();
 			const row = await tx.get(parts.rows.sessions, { run: outcome.args.run });
@@ -62,7 +65,7 @@ export function workJob(parts: Parts) {
 /** Runs a session until it ended or failed too often. */
 async function toItsEnd(parts: Parts, run: string, ctx: Own): Promise<End> {
 	const row = await parts.tx((tx) => tx.get(parts.rows.sessions, { run }), ctx);
-	if (row !== undefined && isGoneLook(row)) return stoppedLook(row, ctx);
+	if (row !== undefined && isGoneLook(row)) return STOPPED;
 	const desk = deskOf(parts, run);
 	for (let failed = 0; ; await sleep(failed * AGAIN_MS, ctx)) {
 		const tried = await once(parts, run, desk, ctx);
@@ -72,14 +75,18 @@ async function toItsEnd(parts: Parts, run: string, ctx: Own): Promise<End> {
 	}
 }
 
-/** Stops the agent of a session that looks at a wish: nobody wants its answer any more. */
-async function stoppedLook({ session }: SessionLine, ctx: Own): Promise<End> {
-	if (session !== NONE) await (await ctx.get(SessionControl, { session })).stop({}, ctx);
-	return { ended: "stopped", problem: "" };
+/** Lets go of a session that didn't finish: it does nothing more, and asks nobody anything. */
+async function letGoOf(parts: Parts, run: string, ctx: Own): Promise<void> {
+	const row = await parts.tx((tx) => tx.get(parts.rows.sessions, { run }), ctx);
+	// One that waits again is started once more.
+	if (row === undefined || row.session === NONE || row.status === "waiting") return;
+	await letGo(parts.reach.host(), row.session, ctx);
 }
 
 /** How a session ended, and what went wrong with it; `""`: nothing. */
 type End = { readonly ended: Ended; readonly problem: string };
+
+const STOPPED: End = { ended: "stopped", problem: "" };
 
 /** How one try to run a session went. `wasMade`: false for one that could not even be made, which is no agent's failed try. */
 type Tried =
@@ -88,13 +95,12 @@ type Tried =
 
 async function once(parts: Parts, run: string, desk: Desk, ctx: Own): Promise<Tried> {
 	try {
-		const isStopped = !(
-			(await hasModel(parts, desk, ctx)) &&
-			(await folderReady(parts, run, ctx)) &&
-			(await hasSkills(parts, desk, ctx))
-		);
-		if (isStopped) return { kind: "ended", end: { ended: "stopped", problem: "" } };
-		return { kind: "ended", end: { ended: await runSession(parts.reach.host(), desk, ctx), problem: "" } };
+		if (!((await hasModel(parts, desk, ctx)) && (await folderReady(parts, run, ctx))))
+			return { kind: "ended", end: STOPPED };
+		const asked = await desk.read(ctx);
+		const skills = asked && (await skillsReady(parts, asked, ctx));
+		if (skills === undefined) return { kind: "ended", end: STOPPED };
+		return { kind: "ended", end: { ended: await runSession(parts.reach.host(), desk, skills, ctx), problem: "" } };
 	} catch (error) {
 		ctx.abortSignal?.throwIfAborted();
 		reportError("souliane.factory: a session could not be run", error, ctx);
@@ -108,12 +114,6 @@ async function once(parts: Parts, run: string, desk: Desk, ctx: Own): Promise<Tr
 async function hasModel(parts: Parts, desk: Desk, ctx: Own): Promise<boolean> {
 	const asked = await desk.read(ctx);
 	return asked?.row.session !== NONE || (await modelThere(parts, desk, ctx)) !== undefined;
-}
-
-/** Whether the skills of a session that isn't made yet are there. */
-async function hasSkills(parts: Parts, desk: Desk, ctx: Own): Promise<boolean> {
-	const asked = await desk.read(ctx);
-	return asked === undefined || skillsReady(parts, asked, ctx);
 }
 
 function broken(problem: string): End {
@@ -165,11 +165,6 @@ function deskOf(parts: Parts, run: string): Desk {
 	return {
 		read,
 		halted,
-		skills: async (asked, own) => {
-			const skills = await skillsOf(parts, asked, own);
-			if (skills.kind === "missing") throw new Error(skills.why);
-			return skills.given;
-		},
 		chosen: (own) => modelNow({ read }, own),
 		model: (own) => modelThere(parts, { read, halted }, own),
 		made: (session, { model }, own) =>

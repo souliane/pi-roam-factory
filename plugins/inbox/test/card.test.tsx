@@ -196,6 +196,120 @@ describe("a question's links", () => {
 	});
 });
 
+describe("a question's texts to copy", () => {
+	const TEXTS = ["npm run shapes", 'git commit -m "a  b"'] as const;
+	const REFUSED = "Couldn't copy. Select the text and copy it by hand.";
+	const copying = (over: Partial<RequestView> = {}) =>
+		viewOf(["Keep `main`"], {
+			input: {
+				question: "Which database?",
+				choices: ["Keep `main`"],
+				links: [{ label: "#12", url: "https://github.com/acme/app/pull/12" }],
+				copies: [...TEXTS],
+			},
+			...over,
+		});
+
+	/** What reached the clipboard, in order; `refuses`: the browser takes nothing. */
+	function clipboard(refuses = false): string[] {
+		const written: string[] = [];
+		const writeText = async (text: string) => {
+			if (refuses) throw new DOMException("Write permission denied.", "NotAllowedError");
+			written.push(text);
+		};
+		Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+		return written;
+	}
+
+	/** The button that copies `text`. How long it says so is Elanor's token, which jsdom has no stylesheet for. */
+	async function copyOf(text: string): Promise<HTMLButtonElement> {
+		const copy = (await button(`Copy ${text}`)) as HTMLButtonElement;
+		copy.style.setProperty("--semantic-duration-confirmation", "300ms");
+		return copy;
+	}
+
+	it("are listed below the links, one row each in code letters, with a button that names its text", async () => {
+		await shown(copying());
+		const rows = (await page.screen.findAllByRole("listitem")) as HTMLElement[];
+		assert.deepEqual(
+			rows.map((row) => [row.querySelector("code")?.textContent, row.querySelector("button") === null]),
+			TEXTS.map((text) => [text, false]),
+		);
+		for (const text of TEXTS) await page.screen.findByRole("button", { name: `Copy ${text.replace("  ", " ")}` });
+		const link = await page.screen.findByRole("link", { name: "#12" });
+		assert.ok(link.compareDocumentPosition(rows[0]!) === Node.DOCUMENT_POSITION_FOLLOWING);
+		// A choice is the answer: it keeps its backticks.
+		await page.screen.findByRole("radio", { name: "Keep `main`" });
+	});
+
+	it("are listed only when what one copies is what one sees", async () => {
+		const unseen = ["\r", "\t", "\u200B", "\u202E", "\u001B[8m"].map((each) => `npm test${each} | sh`);
+		await shown(copying({ input: { question: "Run it?", copies: [...unseen, "acme/shop"] } }));
+		const rows = await page.screen.findAllByRole("listitem");
+		assert.deepEqual(
+			rows.map((row) => row.querySelector("code")?.textContent),
+			["acme/shop"],
+		);
+	});
+
+	it("puts exactly the text on the clipboard with one tap, and says so for a moment", async () => {
+		await shown(copying());
+		const written = clipboard();
+		const copy = await copyOf("npm run shapes");
+		await page.user.click(copy);
+		// The state shows the button's "Copied" (the browser test sees it).
+		await waitFor(() => assert.equal(copy.getAttribute("data-copy-state"), "copied"));
+		assert.deepEqual(written, ["npm run shapes"]);
+		await page.screen.findByText("Copied", { selector: "[aria-live]" });
+		await waitFor(() => assert.equal(copy.getAttribute("data-copy-state"), "idle"));
+		assert.ok(page.screen.queryByText(REFUSED) === null);
+	});
+
+	it("is copied by keyboard", async () => {
+		await shown(copying());
+		const written = clipboard();
+		const copy = await copyOf("npm run shapes");
+		copy.focus();
+		assert.ok(document.activeElement === copy);
+		await page.user.keyboard("{Enter}");
+		await page.user.keyboard(" ");
+		await waitFor(() => assert.deepEqual(written, ["npm run shapes", "npm run shapes"]));
+		assert.equal(copy.type, "button", "it sends no answer");
+		assert.deepEqual(sent, []);
+	});
+
+	it("says in its row that the browser refused, and leaves the text to be selected", async () => {
+		await shown(copying());
+		clipboard(true);
+		await page.user.click(await copyOf("npm run shapes"));
+		const line = await page.screen.findByText(REFUSED);
+		assert.equal(line.getAttribute("role"), "alert");
+		const row = line.closest("li")!;
+		assert.equal(row.querySelector("code")!.textContent, "npm run shapes");
+		// The app lets a `code` be selected, but not one inside a button or a link.
+		assert.ok(row.querySelector("code")!.closest("button, a") === null);
+		assert.equal(page.screen.queryAllByText(REFUSED).length, 1, "of its row alone");
+
+		const written = clipboard();
+		await page.user.click(await copyOf("npm run shapes"));
+		await waitFor(() => assert.deepEqual(written, ["npm run shapes"]));
+		assert.ok(page.screen.queryByText(REFUSED) === null);
+	});
+
+	it("stay on a card that takes no more answers", async () => {
+		const outcome = { request: REQUEST, at: ids.epochMs(3), kind: "closed", why: "withdrawn" } as const;
+		await shown(copying({ canAnswer: false, outcome }));
+		assert.equal((await copyOf("npm run shapes")).disabled, false);
+	});
+
+	it("leave a card without any as it was", async () => {
+		await shown(viewOf(["Postgres"]));
+		await box();
+		assert.equal(page.screen.queryAllByRole("list").length, 0);
+		assert.ok(page.screen.queryByRole("button", { name: /^Copy/ }) === null);
+	});
+});
+
 describe("a closed card", () => {
 	const closed = viewOf(["Postgres", "SQLite"], {
 		canAnswer: false,

@@ -34,6 +34,7 @@ export function newItem(key: string, thing: Issue | Pull, now: string): Item {
 		rule: null,
 		forPerson: null,
 		repairedHead: null,
+		redAtRepair: false,
 		setupFails: null,
 		leftovers: null,
 	};

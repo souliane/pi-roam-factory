@@ -33,13 +33,10 @@ factory: factory.json | steps.ship.thinking
 factory: factory.json | steps.ship.minutes
 factory: factory.json | steps.ship.skills[]
 factory: factory.json | loops.code.on
-factory: factory.json | loops.code.everyMinutes
 factory: factory.json | loops.code.text
 factory: factory.json | loops.review.on
-factory: factory.json | loops.review.everyMinutes
 factory: factory.json | loops.review.text
 factory: factory.json | loops.ship.on
-factory: factory.json | loops.ship.everyMinutes
 factory: factory.json | loops.ship.text
 factory: factory.json | ownLoops[].name
 factory: factory.json | ownLoops[].on
@@ -76,14 +73,11 @@ factory: page | Steps > Shipping > Longest time
 factory: page | Steps > Shipping > Instruction
 factory: page | Skills > style
 factory: page | Skills > Add a set
-factory: page | How often each loop looks at GitHub > Coding
-factory: page | How often each loop looks at GitHub > Reviewing
-factory: page | How often each loop looks at GitHub > Shipping
-factory: page | Agents at once
-factory: page | Label
-factory: page | Delete sessions after
-factory: page | Chats here hand their work to Factory
-factory: page | Private words
+factory: page | General > Agents at once
+factory: page | General > Label
+factory: page | General > Delete sessions after
+factory: page | General > Chats here hand their work to Factory
+factory: page | General > Private words
 factory: page | As files > Save as files
 factory: page | As files > Read from files
 factory: page | As files > Choose the archive, or factory.json with its texts

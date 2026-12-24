@@ -10,6 +10,7 @@ import {
 	type PiRoamPrincipal,
 	type SessionId,
 	SessionRequests,
+	SessionRequestWrites,
 	sleep,
 	ThingsList,
 	until,
@@ -64,7 +65,7 @@ const QUIET_LOOKS = 2;
 /** How often a session whose model can't be reached is told to go on before that counts as a failure of the work. */
 const RETRIES = 8;
 
-/** Watches a session until its work ended, and answers how. */
+/** Watches a session until its work ended, and answers how. One that didn't finish asks nobody anything any more. */
 export async function followed(
 	host: ServerRuntime["host"],
 	desk: WatchDesk,
@@ -74,9 +75,28 @@ export async function followed(
 	const watch = new Watch(host, desk, watched, ctx);
 	while (true) {
 		const ended = await watch.look();
-		if (ended !== undefined) return ended;
+		if (ended !== undefined) {
+			if (ended !== "finished") await letGo(host, watched.session, ctx);
+			return ended;
+		}
 		await sleep(LOOK_MS, ctx);
 	}
+}
+
+/** Ends what a session does that nobody waits for any more: its agent stops, and its open questions are taken back. */
+export async function letGo(host: ServerRuntime["host"], session: SessionId, ctx: Own): Promise<void> {
+	if ((await summaryOf(session, ctx)) === undefined) return;
+	await (await ctx.get(SessionControl, { session })).stop({}, ctx);
+	await asItself(
+		host,
+		session,
+		async (own) => {
+			const { rows } = await (await own.get(SessionRequests, { session })).page({ closed: false, limit: 100 }, own);
+			const writes = await own.get(SessionRequestWrites, { session });
+			for (const { request } of rows) await writes.withdraw({ request }, own);
+		},
+		ctx,
+	);
 }
 
 class Watch {
@@ -99,7 +119,7 @@ class Watch {
 
 	/** Looks once; answers how the session ended, once it did. */
 	async look(): Promise<Ended | undefined> {
-		if (await this.#desk.halted(this.#ctx)) return this.#stop("stopped");
+		if (await this.#desk.halted(this.#ctx)) return "stopped";
 		const now = await stateOf(this.#host, this.#watched.session, this.#ctx);
 		await this.#noteAsking(now.kind === "asking");
 		if (now.kind === "gone") return "stopped";
@@ -121,14 +141,9 @@ class Watch {
 		await this.#desk.asks(isAsking, this.#ctx);
 	}
 
-	async #worksOn(): Promise<Ended | undefined> {
+	#worksOn(): Ended | undefined {
 		this.#workedMs += LOOK_MS;
-		return this.#workedMs < this.#watched.minutes * 60_000 ? undefined : this.#stop("failed");
-	}
-
-	async #stop(as: Ended): Promise<Ended> {
-		await (await this.#ctx.get(SessionControl, { session: this.#watched.session })).stop({}, this.#ctx);
-		return as;
+		return this.#workedMs < this.#watched.minutes * 60_000 ? undefined : "failed";
 	}
 
 	/** It has no model: gives it one once there is one, which is no try. One that doesn't take it waits like any other. */
@@ -278,12 +293,23 @@ async function giveModel(
 
 /** Whether a question of the session's agents is open: its answer starts the next run. */
 function asksSomebody(host: ServerRuntime["host"], session: SessionId, ctx: Own): Promise<boolean> {
-	return host.root(
+	return asItself(
+		host,
+		session,
 		async (own) => {
 			const requests = await own.get(SessionRequests, { session });
 			return (await requests.page({ closed: false, limit: 1 }, own)).rows.length > 0;
 		},
 		ctx,
-		{ principal: { kind: "worker", session } },
 	);
+}
+
+/** Runs `fn` as `session`'s own worker, to which alone Pi shows what its agents ask. */
+function asItself<T>(
+	host: ServerRuntime["host"],
+	session: SessionId,
+	fn: (own: Own) => Promise<T>,
+	ctx: Own,
+): Promise<T> {
+	return host.root(fn, ctx, { principal: { kind: "worker", session } });
 }

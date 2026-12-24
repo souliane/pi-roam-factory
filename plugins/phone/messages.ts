@@ -21,7 +21,7 @@ export const messages = phonePlugin.messages({
 		// A person's own settings.
 		mineTitle: "Phone",
 		mineHelp:
-			"Your phone says when something waits for you in the Inbox: how many things and a link, never what they are. Once for each thing, at most every ten minutes, no reminders.",
+			"Ten minutes after you leave Pi, your phone says how many things wait for you and how much news there is, with a link and not a word of either: once until you're back, and only after twelve hours once more, if something new came.",
 		noServer: "An admin of Pi has to choose an ntfy server first, in Pi's Settings under Phone messages.",
 		topic: "Topic",
 		topicLine:
@@ -39,7 +39,11 @@ export const messages = phonePlugin.messages({
 		broken: "Something went wrong here; Pi's log says what.",
 
 		// On the phone.
-		waiting: (count: number) => (count === 1 ? "1 thing waits for you" : `${count} things wait for you`),
+		waiting: (things: number, news: number) => {
+			const asked = things === 1 ? "1 thing waits for you" : `${things} things wait for you`;
+			const brought = news === 1 ? "1 piece of news" : `${news} pieces of news`;
+			return [things > 0 ? asked : "", news > 0 ? brought : ""].filter(Boolean).join(", ");
+		},
 		testing: "This is a test. Your phone hears from Pi.",
 	},
 });

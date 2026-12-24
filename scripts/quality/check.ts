@@ -1,4 +1,4 @@
-// Runs every check that needs no git, network or test (`npm run check`), all of them even if one fails, and says which.
+// Runs every check that needs no network and no test (`npm run check`), all of them even if one fails, and says which.
 // `--json` says only how many faults each found: the gate compares them.
 
 import { spawn } from "node:child_process";
@@ -24,6 +24,7 @@ const CHECKS: Readonly<Record<string, readonly string[]>> = {
 	"git's hooks are there": ["node", "scripts/quality/hooks.ts"],
 	"one Node version": ["node", "scripts/quality/node-version.ts"],
 	"one version of ours": ["node", "scripts/quality/one-version.ts"],
+	"published changelogs stay": ["node", "scripts/quality/changelogs.ts"],
 	"links, pictures and the menu of the site": ["node", "scripts/site/site.ts", "check"],
 	...Object.fromEntries(
 		(await pluginFolders()).map((folder) => [`${folder} (Pi Roam)`, ["pi-roam", "plugin", "check", folder]]),

@@ -7,6 +7,8 @@ see and the sessions agents work in belong to the rest of the plugin.
 
 - One call, `tick(run, input)`, for one repository and one loop. It keeps nothing: the plugin stores what comes back and
   gives it again at the next tick.
+- Around it: `glance` (`glance.ts`) asks in one question what GitHub shows each loop of many repositories, so that a
+  tick is made where that changed, and `goesOn` (`next.ts`) says which loops a tick leaves something to do for.
 - `run` starts a program on the factory's machine. The engine reaches nothing else: `gh`, `git`, and small programs for
   folders and for what a session left running.
 - What could not be read is an error (`Trouble`) with a sentence for a person. It is never "nothing to do".
@@ -104,7 +106,7 @@ stateDiagram-v2
   fixing --> found: its author lost write access / the head moved / everything is repaired or answered
   found --> asked: an outsider wrote it and its checks are fine / it is an update and its checks are fine
   found --> second_look: it passed once and an agent may look again
-  found --> reviewing: its checks are fine and an agent may start
+  found --> reviewing: its checks allow a review and an agent may start
   found --> findings: it is ours and broken
   asked --> found: nobody has to be asked any more / what was shown changed and a card may come / a person says yes
   asked --> declined: a person says no
@@ -117,7 +119,7 @@ stateDiagram-v2
   findings --> stuck: it is ours and had all its rounds / it is ours and was sent back at the same commit / GitHub or git refused / a text must not go onto GitHub
   findings --> asked: it is an update and few are asked about
   findings --> fixing: it is ours and an agent may start
-  fixing --> stuck: a person stopped it / the session ended / GitHub or git refused / a text must not go onto GitHub
+  fixing --> stuck: a person stopped it / only its checks turned red meanwhile / the session ended / GitHub or git refused / a text must not go onto GitHub
   fixing --> findings: tries are left
   ready --> findings: it is ours and needs work
   ready --> merging: it may be merged without asking
@@ -145,7 +147,7 @@ stateDiagram-v2
 | found | Reviewing is due | an outsider wrote it and its checks are fine | asked | ask a person |
 | found | Reviewing is due | it is an update and its checks are fine | asked | ask a person |
 | found | Reviewing is due | it passed once and an agent may look again | second-look | start a session |
-| found | Reviewing is due | its checks are fine and an agent may start | reviewing | start a session |
+| found | Reviewing is due | its checks allow a review and an agent may start | reviewing | start a session |
 | found | Shipping is due | it is ours and broken | findings |  |
 | asked | seen open | nobody has to be asked any more | found |  |
 | asked | seen open | what was shown changed and a card may come | found |  |
@@ -171,6 +173,7 @@ stateDiagram-v2
 | fixing | the session ended | the head moved | found | count a round |
 | fixing | the session ended | everything is repaired or answered | found | count a round |
 | fixing | the session ended | a person stopped it | stuck | ask a person |
+| fixing | the session ended | only its checks turned red meanwhile | stuck | ask a person |
 | fixing | the session ended | tries are left | findings | count a try |
 | fixing | the session ended |  | stuck | count a try, ask a person |
 | ready | Shipping is due | it is ours and needs work | findings |  |
@@ -203,8 +206,10 @@ stateDiagram-v2
   is ever due: nothing begins, nothing is asked and nothing is merged by itself. What runs or was asked already goes on.
 - **A verdict** counts only from a run the plugin recorded as a review of exactly this head. The hidden mark in a posted
   review only keeps it from being posted twice.
-- **A review** starts when the checks of a commit are green or there are none, one at a time for a pull request. A pass
-  counts only with everything asked for done, and with a test that fails without the change or a reason why there is none.
+- **A review** starts as soon as an agent is free, also while the checks of a commit still run, one at a time for a pull
+  request. A red one is repaired first; an outsider's change and an update by Dependabot are reviewed only once they are
+  green or there are none. A pass counts only with everything asked for done, and with a test that fails without the
+  change or a reason why there is none.
 - **A second look:** when a change that passed its review touches files that `.factory/look-twice` names, a further session
   looks for mistakes with security and money alone. Only its pass makes the change ready. Its findings go the way of all
   findings. It holds for exactly that commit, as the review does. A stranger's change gets none: it is never merged.
@@ -212,7 +217,14 @@ stateDiagram-v2
   weeks, and names the one that is the same kind. Code checks that name; then the repair is asked for one line in
   `AGENTS.md`, once for each kind. Such a change always asks before the merge, and the card shows the line.
 - **A merge** names the head that was reviewed, so GitHub refuses it when somebody has pushed since.
+- **Checks are done** only once the commit's workflows are, since GitHub sums up only the checks there are: a workflow
+  may still be queued, or one of its jobs not made yet. Until then “green” and “none” count as running; red stays red.
+  Another app's suite may stay queued for good and holds up nothing. What can't be read, or is more than one page, never
+  counts as done.
 - **No checks** on a head is not green: it always asks.
+- **One repair for a commit:** where a repair brought only answers and something is to be repaired again, a person is
+  asked. So they are where a check that was not red at its start fails at its end. A session that left something of what
+  it was given undone is a try without a result, and is followed by another.
 - **Comments on lines** hold a merge up while they are open. One by somebody without write access doesn't, unless one of
   ours answers in it: no agent reads it, and the merge is asked for with the name of whoever wrote it.
 - **Clean-up:** finished work loses its folders and its local branch at once, and after a merge its `factory/…` branch on

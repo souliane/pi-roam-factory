@@ -1,28 +1,28 @@
 // The plugin on a session's worker: the report tools, each only while its thing is held, which is only in a session
-// the factory started for that; and the tool that writes a ticket, for a person who tells their agent to.
+// the factory started for that; and the tools of a factory for any other.
 
 import {
+	type AnyKind,
 	agentTool,
-	arr,
 	type Context,
 	defineFacet,
+	type FacetSelf,
 	forbidden,
 	obj,
 	type Reference,
 	type Schema,
-	Workspace,
 } from "@earendil-works/pi-roam/v1";
-import { chord } from "@earendil-works/pi-roam/v1/worker";
 import {
 	answered,
 	defineTool,
-	getThingWith,
+	type HarnessPart,
+	type HeldThing,
 	thingHarness,
 	thingTools,
 } from "@earendil-works/pi-roam/v1/worker/harness";
 import { onlyThese, onlyTools } from "../shared/fence/tools.ts";
 import { chatTools } from "./chat-tools.ts";
-import { FactoryId, FactoryKind, NEW_TICKET, RepositoryName, TicketId } from "./contract.ts";
+import { FactoryKind } from "./contract.ts";
 import { closeChats } from "./hand-over-worker.ts";
 import { namesHook } from "./names-hook.ts";
 import {
@@ -48,60 +48,65 @@ const PULL_REQUEST = agentTool(CodeKind.name, "pull-request");
 const NOTHING_TO_DO = agentTool(CodeKind.name, "nothing-to-do");
 const ANSWERS = agentTool(ShipKind.name, "answers");
 
+const REVIEW =
+	"Hands in your review of the commit you were given. Call it once, as your last step; a second call " +
+	"replaces the first. The factory posts it on GitHub: never post it yourself. `verdict` is `changes` when a " +
+	"finding is `blocking`, else `pass`. `asked`: one line for each thing that was asked for. `proof`: the " +
+	"change's tests you ran on the code without the change, and whether they fail there. Each new behaviour " +
+	"asked for needs one that does; one that passes there, too, says in `guards` what it holds. Or " +
+	"`no_proof`: why no test is possible. `weakened`: for each id in the facts' `weakened`, why it is right. `seen`: each " +
+	"page people see something new of, as pictures in your folder before and after, or `not_seen`: why there is nothing " +
+	"to see. A finding that " +
+	"describes a security weakness or exposed data is `private`: say it there only, never in `summary`, " +
+	"`asked` or `how`. `description`: with a `pass`, the whole new text of the pull request when the facts say " +
+	"`body_is_ours` and the old one is wrong. A `pass` that lacks something is refused with what it lacks.";
+
 export default defineFacet((host, self) => {
 	closeChats(host);
-	thingHarness(self, ReviewKind, (things) => {
-		const held = things.at(-1);
-		if (held === undefined) return {};
-		return {
-			hooks: [namesHook(() => held.ref.names?.value ?? {}), onlyTools(REPORT)],
-			description: "Hands in the verdict of the review this session was started for.",
-			tools: [reportTool(REPORT, ReviewReport, held.ref)],
-		};
-	});
-	thingHarness(self, SecondReviewKind, (things) => {
-		const held = things.at(-1);
-		if (held === undefined) return {};
-		return {
-			hooks: [namesHook(() => held.ref.names?.value ?? {}), onlyTools(SECOND)],
-			description: "Hands in the verdict of the second look this session was started for.",
-			tools: [secondTool(held.ref)],
-		};
-	});
-	thingHarness(self, StrangerReviewKind, (things) => {
-		const held = things.at(-1);
-		if (held === undefined) return {};
-		return {
-			hooks: [onlyThese(LOOK, STRANGER_REPORT)],
-			description: "Shows the change this session was started to review, and hands in the verdict.",
-			tools: [reportTool(STRANGER_REPORT, StrangersReport, held.ref), lookTool(held.ref)],
-		};
-	});
-	thingHarness(self, CodeKind, (things) => {
-		const held = things.at(-1);
-		if (held === undefined) return {};
-		return {
-			hooks: [namesHook(() => held.ref.names?.value ?? {}), onlyTools(PULL_REQUEST, NOTHING_TO_DO)],
-			description: "Hands in what came of the work this session was started for.",
-			tools: [pullRequestTool(held.ref), nothingToDoTool(held.ref)],
-		};
-	});
-	thingHarness(self, ShipKind, (things) => {
-		const held = things.at(-1);
-		if (held === undefined) return {};
-		return {
-			hooks: [namesHook(() => held.ref.names?.value ?? {}), onlyTools(ANSWERS)],
-			description: "Hands in what this session, which repairs a pull request, has to say about it.",
-			tools: [answersTool(held.ref)],
-		};
-	});
+	whileHeld(self, ReviewKind, (ref) => ({
+		hooks: [namesHook(() => ref.names?.value ?? {}), onlyTools(REPORT)],
+		description: "Hands in the verdict of the review this session was started for.",
+		tools: [handInTool(REPORT, REVIEW, ReviewReport, ref.handIn)],
+	}));
+	whileHeld(self, SecondReviewKind, (ref) => ({
+		hooks: [namesHook(() => ref.names?.value ?? {}), onlyTools(SECOND)],
+		description: "Hands in the verdict of the second look this session was started for.",
+		tools: [secondTool(ref)],
+	}));
+	whileHeld(self, StrangerReviewKind, (ref) => ({
+		hooks: [onlyThese(LOOK, STRANGER_REPORT)],
+		description: "Shows the change this session was started to review, and hands in the verdict.",
+		tools: [handInTool(STRANGER_REPORT, REVIEW, StrangersReport, ref.handIn), lookTool(ref)],
+	}));
+	whileHeld(self, CodeKind, (ref) => ({
+		hooks: [namesHook(() => ref.names?.value ?? {}), onlyTools(PULL_REQUEST, NOTHING_TO_DO)],
+		description: "Hands in what came of the work this session was started for.",
+		tools: [pullRequestTool(ref), nothingToDoTool(ref)],
+	}));
+	whileHeld(self, ShipKind, (ref) => ({
+		hooks: [namesHook(() => ref.names?.value ?? {}), onlyTools(ANSWERS)],
+		description: "Hands in what this session, which repairs a pull request, has to say about it.",
+		tools: [answersTool(ref)],
+	}));
 	mentionStatus(self);
 	thingTools(self, FactoryKind, {
 		description:
 			"The factory: loops that build, review and merge on GitHub repositories, and tickets for several of them.",
-		tools: () => [statusTool(), createTicket(), ...chatTools()],
+		tools: () => [statusTool(), ...chatTools()],
 	});
 });
+
+/** Gives a session what `part` says while it holds the thing of its work, of `Kind`. */
+function whileHeld<Kind extends AnyKind>(
+	self: FacetSelf,
+	Kind: Kind,
+	part: (ref: HeldThing<Kind>["ref"]) => HarnessPart,
+): void {
+	thingHarness(self, Kind, (things): HarnessPart => {
+		const held = things.at(-1);
+		return held === undefined ? {} : part(held.ref);
+	});
+}
 
 /** A tool whose arguments are handed in as they are. */
 function handInTool<Report extends object>(
@@ -134,19 +139,10 @@ function pullRequestTool(ref: Partial<Pick<Reference<typeof CodeKind.contract>, 
 
 /** Says that a repository needs no change. */
 function nothingToDoTool(ref: Partial<Pick<Reference<typeof CodeKind.contract>, "nothingToDo">>) {
-	return defineTool({
-		name: NOTHING_TO_DO,
-		description:
-			"Says that this repository needs no change for the work you were given: it is done already, or doesn't " +
-			"concern it. `reason` says why in one or two sentences, with the file that shows it. Then end your turn.",
-		parameters: NothingToDo,
-		structuredOutputSchema: obj({}),
-		direct: true,
-		execute: async (nothing, _api, context) => {
-			await granted(ref.nothingToDo)(nothing, context);
-			return answered({});
-		},
-	});
+	const description =
+		"Says that this repository needs no change for the work you were given: it is done already, or doesn't " +
+		"concern it. `reason` says why in one or two sentences, with the file that shows it. Then end your turn.";
+	return handInTool(NOTHING_TO_DO, description, NothingToDo, ref.nothingToDo);
 }
 
 /** Hands in what a repair answers to the findings. */
@@ -163,58 +159,6 @@ function answersTool(ref: Partial<Pick<Reference<typeof ShipKind.contract>, "han
 function granted<T>(member: T | undefined): T {
 	if (member === undefined) throw forbidden("souliane.factory: this session may not hand in anything any more");
 	return member;
-}
-
-/** `souliane__factory__factory__create_ticket`: a job for several repositories at once. */
-function createTicket() {
-	return defineTool({
-		name: "create-ticket",
-		description:
-			"Writes a ticket in a factory: one job for several repositories at once, for which the factory opens one pull " +
-			"request in each. Only when a person told you to. The ticket itself is not posted on GitHub. `factory` from " +
-			`\`${agentTool(Workspace.name, "things")}({ kind: "souliane__factory__factory" })\`. \`text\` is all the agents ` +
-			"get: say what must be true afterwards. `repositories`: names as `owner/name` from its list, or `public` or " +
-			"`all` for those of its list. Answers `{ ticket, repositories }`.",
-		parameters: obj({ factory: FactoryId, ...NEW_TICKET }),
-		structuredOutputSchema: obj({ ticket: TicketId, repositories: arr(RepositoryName) }),
-		execute: async ({ factory, ...ticket }, _api, context) =>
-			answered(
-				await chord(
-					async (ctx) => (await getThingWith(FactoryKind, factory, "write", ctx)).createTicket(ticket, ctx),
-					context,
-				),
-			),
-	});
-}
-
-/** Hands in a review's verdict through `ref`'s thing. */
-function reportTool(
-	name: string,
-	parameters: typeof ReviewReport | typeof StrangersReport,
-	ref: Partial<Pick<Reference<typeof ReviewKind.contract>, "handIn">>,
-) {
-	return defineTool({
-		name,
-		description:
-			"Hands in your review of the commit you were given. Call it once, as your last step; a second call " +
-			"replaces the first. The factory posts it on GitHub: never post it yourself. `verdict` is `changes` when a " +
-			"finding is `blocking`, else `pass`. `asked`: one line for each thing that was asked for. `proof`: the " +
-			"change's tests you ran on the code without the change, and whether they fail there. Each new behaviour " +
-			"asked for needs one that does; one that passes there, too, says in `guards` what it holds. Or " +
-			"`no_proof`: why no test is possible. `weakened`: for each id in the facts' `weakened`, why it is right. `seen`: each " +
-			"page people see something new of, as pictures in your folder before and after, or `not_seen`: why there is nothing " +
-			"to see. A finding that " +
-			"describes a security weakness or exposed data is `private`: say it there only, never in `summary`, " +
-			"`asked` or `how`. `description`: with a `pass`, the whole new text of the pull request when the facts say " +
-			"`body_is_ours` and the old one is wrong. A `pass` that lacks something is refused with what it lacks.",
-		parameters,
-		structuredOutputSchema: obj({}),
-		direct: true,
-		execute: async (report, _api, context) => {
-			await granted(ref.handIn)(report, context);
-			return answered({});
-		},
-	});
 }
 
 /** Hands in what a second look found. */

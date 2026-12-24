@@ -114,6 +114,22 @@ describe("a review of a change that brings its own rules", () => {
 });
 
 describe("work that is no longer wanted", () => {
+	it("takes the question of its session out of the Inbox, also while the issue itself stays", async () => {
+		const code = 'return await tools.souliane__inbox__questions__ask({ question: "Which colour?" });';
+		const factory = await world.factory([{ tool: "codemode", input: { code } }, "I wait."]);
+		const item = issue();
+		world.says(
+			{ answer: { ...nothing, items: [item], actions: [start(item, { folder: world.clones })] } },
+			{
+				answer: { ...nothing, items: [{ ...item, state: "stuck" }], actions: [{ type: "stop", key: item.key }] },
+			},
+		);
+		await world.only(factory, "code");
+		await world.cards(1);
+		await world.ran(factory, "code");
+		await world.cards(0);
+	});
+
 	it("stops the session that does it and starts none that waited for it", async () => {
 		const factory = await world.factory([{ tool: "bash", input: { command: "sleep 60" } }, "Done."]);
 		await world.with(factory, (held, ctx) => held.changeSettings!({ agents: 1 }, ctx));

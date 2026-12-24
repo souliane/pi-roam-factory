@@ -2,11 +2,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { checkValue, type SessionId } from "@earendil-works/pi-roam/v1";
-import { weakenedIn } from "../brief.ts";
 import { builtIn, repliesIn, verdictIn } from "../engine/reports.ts";
 import type { Run } from "../engine/shapes.ts";
 import { engineRun } from "../engine-run.ts";
 import { Answers, PullRequest, RepairReport, ReviewReport } from "../reports.ts";
+import { judgedIn } from "../session-facts.ts";
 import type { SessionLine } from "../tables.ts";
 import { missingIn } from "../verdict.ts";
 import { issue } from "./kit.ts";
@@ -17,7 +17,7 @@ const run = (task: Run["task"], report: unknown): Run =>
 
 describe("a report", () => {
 	it("of a review reaches the engine with its proof, its reasons and what is private", () => {
-		const facts = JSON.stringify({ weakened: [{ id: 1, what: "It silences a check at a.py:3" }] });
+		const facts = JSON.stringify({ outsider: false, weakened: [{ id: 1, what: "It silences a check at a.py:3" }] });
 		const bare = {
 			verdict: "pass",
 			summary: "Fine.",
@@ -28,13 +28,7 @@ describe("a report", () => {
 				{ test: "u", fails_without: false, guards: "The limit." },
 			],
 		} as const;
-		const change = {
-			nothingWasRun: false,
-			isVisible: false,
-			hasPageScript: false,
-			weakened: weakenedIn({ facts }),
-			shown: null,
-		};
+		const change = judgedIn({ facts });
 		assert.match(
 			missingIn({ ...bare, findings: [], asked: [...bare.asked], proof: [...bare.proof] }, change)!,
 			/weakens its own checks/,

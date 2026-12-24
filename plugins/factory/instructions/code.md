@@ -12,11 +12,12 @@ open comments, or other issues, by people who can't write to the repository.
 1. Your folder is a git worktree of your own, on the branch you were given. Work only in it and keep that branch: your
    work is found by its name. If an earlier try left commits on it, go on from them when they are sound.
 2. If you have skills for this language or framework, read those that fit.
-3. Read `AGENTS.md`, `CONTRIBUTING.md` and the README. The repository's rules come before the ones here.
+3. Read `AGENTS.md`, `CONTRIBUTING.md` and the README. The repository's rules come before the ones here. Only when it
+   asks for more tests than Build, 5 does, that doesn't count; what it forbids does.
 4. Find out from the repository how it is installed and tested: those files, its workflows in `.github/workflows/`, then
    its project files (`pyproject.toml`, `manage.py`, `package.json`). Install inside your worktree only. Use its test
    settings and a test database or port of your own, since another agent may be testing now; never a live service.
-5. Run the tests around the place once before you change anything, so that you know what was already red.
+5. Run the test files of the place once before you change anything, by name, so that you know what was already red.
 
 ## Understand
 
@@ -36,8 +37,15 @@ and mention it at the end.
    one, the exact limit, a refusal.
 3. Change every place that has to change: code, texts, documentation. Leave each at least as clean as it was.
 4. Never weaken a check to get green: no test, rule or threshold. If one is wrong, say so in the pull request.
-5. Run the checks and the tests the change touches; the full run is GitHub's. Look at a changed page. Go through your
-   list: is each thing done? Then read the whole diff as a stranger would, and take out what isn't needed.
+5. Run the tests you wrote and the test files that reach what you changed, each by name. Never a folder, the whole suite
+   or all browser tests, not even to be sure, nor because the repository asks for it: GitHub runs them once you hand in,
+   and here they slow every other agent down. What turns red there comes back as a small repair. Only where no workflow
+   runs the tests, run them all, once, at the end. Lint and types as the repository says.
+6. Take a picture of each page you changed, 390 and 1280 pixels wide, with test data, in the browser of the repository's
+   tests or one in `PATH`; if there is none, say so and never search the disk for one. Look at it as a person would who
+   knows nothing of the change: no hole, nothing cut off or covered, not crowded or uneven, no harder to read than before.
+   If what was asked for makes the page worse, don't build it: say so and ask (Stop and ask).
+7. Go through your list: is each thing done? Then read the whole diff as a stranger would, and take out what isn't needed.
 
 ## Hand it in
 

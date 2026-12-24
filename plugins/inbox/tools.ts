@@ -46,7 +46,7 @@ import {
 	SETTLE_TOOL,
 	WITHDRAW_TOOL,
 } from "./contract.ts";
-import { linkReader } from "./links.ts";
+import { textReader } from "./links.ts";
 import { AnswerText, notOpenHere, Reason, RequestKey, SessionQuestions } from "./own.ts";
 
 /** The namespace's one line in every request's `codemode` section. */
@@ -105,13 +105,20 @@ function askTool() {
 		execute: async ({ question, choices, why, to }, api, context) => {
 			const { conversationId } = api;
 			const after = (await api.commit((tx) => tx.latestEntryId(conversationId), context)) ?? 0;
-			const { read, links } = linkReader();
-			const said = { question: read(question), ...(choices === undefined ? {} : { choices: choices.map(read) }) };
+			const { read, readLinks, links, copies } = textReader();
+			const said = {
+				question: read(question),
+				...(choices === undefined ? {} : { choices: choices.map(readLinks) }),
+			};
 			const reason = read(why ?? DEFAULT_WHY);
 			const receipt = await raiseAsAgents(
 				ChoiceQuestion,
 				{
-					input: { ...said, ...(links.length === 0 ? {} : { links }) },
+					input: {
+						...said,
+						...(links.length === 0 ? {} : { links }),
+						...(copies.length === 0 ? {} : { copies }),
+					},
 					why: reason,
 					...(to === undefined ? {} : { to }),
 				},

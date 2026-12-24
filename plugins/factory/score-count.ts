@@ -2,9 +2,9 @@
 // on the way, since tries and rounds begin again from zero and nobody can read them off a finished item.
 
 import type { EpochMs } from "@earendil-works/pi-roam/v1";
+import { fits } from "../shared/json.ts";
 import { isDone } from "./endings.ts";
 import { CARDS } from "./engine/flow.ts";
-import { fits } from "./fits.ts";
 import type { ItemLine } from "./item-tables.ts";
 import { KeptReview } from "./reports.ts";
 import type { Count, ScoreLine } from "./score-tables.ts";

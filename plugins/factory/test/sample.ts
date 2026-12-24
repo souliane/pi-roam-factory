@@ -38,9 +38,9 @@ export const SETTINGS: Settings = {
 
 export function loops(on: readonly string[] = ["code", "review", "ship"]): Loop[] {
 	return [
-		{ loop: "code", everyMinutes: 10, instruction: "Build what the issue asks for." },
-		{ loop: "review", everyMinutes: 5, instruction: "Review the change." },
-		{ loop: "ship", everyMinutes: 10, instruction: "Bring it to the merge." },
+		{ loop: "code", instruction: "Build what the issue asks for." },
+		{ loop: "review", instruction: "Review the change." },
+		{ loop: "ship", instruction: "Bring it to the merge." },
 	].map((loop) => ({ ...loop, shipped: true, on: on.includes(loop.loop) }));
 }
 

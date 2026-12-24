@@ -8,7 +8,7 @@ import type { Loop as OwnLoop } from "../../loops/contract.ts";
 import { loop as ownLoop } from "../../loops/test/sample.ts";
 import { codeOf } from "../code.ts";
 import { filesOf } from "../code-files.ts";
-import { SHIPPED, SHIPPED_MINUTES } from "../shipped.ts";
+import { SHIPPED } from "../shipped.ts";
 import type { SkillSet } from "../skill-sync.ts";
 import { unzipped, zipped } from "../zip.ts";
 import { SONNET, withModels } from "./models-kit.ts";
@@ -25,7 +25,7 @@ afterEach(async () => {
 function shipped(over: Partial<State> = {}): State {
 	return state({
 		settings: { ...SETTINGS, ...SHIPPED },
-		loops: loops().map((loop) => ({ ...loop, everyMinutes: SHIPPED_MINUTES })),
+		loops: loops(),
 		...over,
 	});
 }

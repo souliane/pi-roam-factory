@@ -18,13 +18,14 @@ The factory's model, your repositories, the folder, sets of skills, private word
 | How much Factory does by itself | Ask me | "Ask me": a card before each merge. "By itself": it merges when checks are green and the review passed |
 | Steps | as below | which model works on each step, how long, and what it is told |
 | Label | `factory` | which issues are built, and which pull requests of yours are repaired and merged |
-| How often | 5 minutes | how often each loop looks at GitHub |
 | Pictures on GitHub | on in private repositories | whether what a review saw stands on the pull request, for each repository |
 | Chats here hand their work to Factory | on | chats in the factory's project write tickets instead of changing code |
 | Private words | none | such as the names of clients: Factory keeps them out of what it pushes and posts in a public repository |
 | Delete sessions after | 3 days | when a piece of work is done, its sessions leave the lists; after this time they are deleted |
 
-"By itself" still asks when a pull request
+### What always asks
+
+Also with "By itself" a card asks you before the merge when a pull request
 
 - has no checks at all, or makes the checks themselves weaker;
 - changes what agents are told or given in that repository (`AGENTS.md`, `CONTRIBUTING.md`, `.agents/`, `.pi/`,
@@ -72,11 +73,11 @@ your Inbox. A skill that names files itself and can't be had whole never holds w
 in the settings says what is wrong. A stranger's pull request is reviewed without skills, since that agent can open no
 file.
 
-**A set stays at the commit you took.** "Look for a newer one" tells which skills would change and which would have to
-be read elsewhere than now, and nothing changes before you take it. Only commits on the default branch of the set are
-taken: GitHub also hands out those of a stranger's pull request. Look at the changes first, and take only sets you
-trust: they steer your agents. What you set here doesn't outrank the rules that are shipped, nor a repository's own
-`AGENTS.md`.
+**A set stays at the commit you took.** "Look for a newer one" tells which skills would change, which would have to be
+read elsewhere than now, and which could no longer be used, and nothing changes before you take it. Only commits on the
+default branch of the set are taken: GitHub also hands out those of a stranger's pull request. Look at the changes
+first, and take only sets you trust: they steer your agents. What you set here doesn't outrank the rules that are
+shipped, nor a repository's own `AGENTS.md`.
 
 Under **More**, **Steps** on its line of the Board you see which skills each agent of a piece of work had, and from which
 commit.

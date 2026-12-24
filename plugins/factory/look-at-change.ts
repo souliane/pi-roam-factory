@@ -2,10 +2,10 @@
 // really leads, through every link, and only what lies in the worktree is read. The change itself is one file beside it,
 // which the engine wrote.
 
-import type { Context } from "@earendil-works/pi-roam/v1";
+import { type Context, invalid } from "@earendil-works/pi-roam/v1";
 import type { ExecutionEnv } from "@earendil-works/pi-roam/v1/server";
 import { withSigns } from "./engine/marks.ts";
-import { insideFolder, refused } from "./inside-folder.ts";
+import { insideFolder } from "./inside-folder.ts";
 import { LOOK_BYTES, type Look, type Seen } from "./stranger-review.ts";
 
 /** What there is to see: the worktree, and the file with the change. */
@@ -23,16 +23,16 @@ export async function lookAt(
 	if (path === undefined) return linesOf(env, diff, from, context);
 	const real = await insideFolder(env, folder, path, context);
 	const info = await env.fileInfo(real, context);
-	if (!info.ok) throw refused(`${path} can't be read.`);
+	if (!info.ok) throw invalid("args", `${path} can't be read.`);
 	if (info.value.kind === "directory") return namesIn(env, real, context);
-	if (info.value.kind !== "file") throw refused(`${path} is no file.`);
+	if (info.value.kind !== "file") throw invalid("args", `${path} is no file.`);
 	if (await isBinary(env, real, context)) return { text: "(no text: a picture or another binary file)", next: null };
 	return linesOf(env, real, from, context);
 }
 
 async function namesIn(env: Env, folder: string, context: Context): Promise<Seen> {
 	const listed = await env.listDir(folder, context);
-	if (!listed.ok) throw refused("This folder can't be read.");
+	if (!listed.ok) throw invalid("args", "This folder can't be read.");
 	const names = listed.value
 		.filter(({ name }) => name !== ".git")
 		.map(({ name, kind }) => (kind === "directory" ? `${name}/` : name))
@@ -119,10 +119,10 @@ async function bytesOf(
 	context: Context,
 ): Promise<Uint8Array> {
 	const opened = await env.openBinaryReader(file, { noFollow: true }, context);
-	if (!opened.ok) throw refused("This file can't be read.");
+	if (!opened.ok) throw invalid("args", "This file can't be read.");
 	try {
 		const read = await opened.value.read(from, most, context);
-		if (!read.ok) throw refused("This file can't be read.");
+		if (!read.ok) throw invalid("args", "This file can't be read.");
 		return read.value;
 	} finally {
 		await opened.value.close(context);

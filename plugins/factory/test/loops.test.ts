@@ -75,7 +75,7 @@ describe("the loops", () => {
 		const good = await world.run(factory, "code", "the first run", ({ lastRunAt }) => lastRunAt !== null);
 		assert.deepEqual([good.did, good.failure], [["Found #7."], null]);
 		const minutes = ({ nextRunAt, lastRunAt }: typeof good) => Math.round((nextRunAt! - lastRunAt!) / 60_000);
-		assert.equal(minutes(good), 5);
+		assert.equal(minutes(good), 15);
 		const first = await world.ran(factory, "code");
 		assert.deepEqual(
 			[first.failure!.text, first.failure!.retry, minutes(first)],
@@ -112,6 +112,28 @@ describe("the loops", () => {
 			under += at === "start" ? 1 : -1;
 			assert.ok(under <= 1, "two at once");
 		}
+	});
+});
+
+describe("the instruction of a loop", () => {
+	it("is somebody's own once they wrote one, and the shipped one again when they take it back", async () => {
+		const factory = await world.factory([]);
+		const write = (instruction: string | null) =>
+			world.with(factory, (held, ctx) => held.changeLoop!({ loop: "review", instruction }, ctx));
+		const told = (isShipped: boolean) =>
+			world.with(factory, async (held, ctx) => {
+				const loops = await until(
+					held.loops!,
+					(all) => all.some(({ loop, shipped }) => loop === "review" && shipped === isShipped),
+					within("its instruction", ctx),
+				);
+				return loops.find(({ loop }) => loop === "review")!.instruction;
+			});
+		const shipped = await told(true);
+		await write("Review the change. Be kind.");
+		assert.equal(await told(false), "Review the change. Be kind.");
+		await write(null);
+		assert.equal(await told(true), shipped);
 	});
 });
 

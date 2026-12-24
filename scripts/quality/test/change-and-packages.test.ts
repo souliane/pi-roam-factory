@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { addedLines, functionsIn, linesNotRun } from "../changed-lines.ts";
-import { inexact, isTooNew } from "../package-age.ts";
+import { inexact, isAsPublished, isTooNew } from "../package-age.ts";
 
 const DIFF = `diff --git a/plugins/x/a.ts b/plugins/x/a.ts
 --- a/plugins/x/a.ts
@@ -46,6 +46,16 @@ describe("a package", () => {
 		["of Pi Roam", "@earendil-works/pi-roam", "2026-12-21T12:00:00Z", false],
 	] as const)
 		it(`${what} is ${tooNew ? "too new" : "fine"}`, () => assert.equal(isTooNew(name, published, now), tooNew));
+});
+
+it("a package is what npm has under its name only with the same address and checksum", () => {
+	const tarball = "https://registry.npmjs.org/is-number/-/is-number-7.0.0.tgz";
+	const dist = { tarball, integrity: "sha512-a" };
+	assert.equal(isAsPublished({ resolved: tarball, integrity: "sha512-a" }, dist), true);
+	assert.equal(isAsPublished({ resolved: tarball.replaceAll("number", "odd"), integrity: "sha512-a" }, dist), false);
+	assert.equal(isAsPublished({ resolved: tarball, integrity: "sha512-b" }, dist), false);
+	assert.equal(isAsPublished({ resolved: tarball }, { tarball }), false, "without a checksum nobody knows");
+	assert.equal(isAsPublished({ resolved: tarball, integrity: "sha512-a" }, undefined), false);
 });
 
 describe("a version", () => {

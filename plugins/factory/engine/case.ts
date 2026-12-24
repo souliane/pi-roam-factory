@@ -93,15 +93,21 @@ export function faultOfReport(about: Case): string {
 	return run.unreadable ?? "";
 }
 
+/** What its checks keep a merge waiting for; `null`: nothing. */
+export function whatItsChecksHold({ checks }: Pull): string | null {
+	if (checks === "running") return "its checks still run";
+	return checks === "red" ? "its checks fail" : null;
+}
+
 /** Why the pull request can't be merged now, in plain words. */
 export function hindrancesOf(about: Case): readonly string[] {
 	const pull = pullOf(about);
+	const checks = whatItsChecksHold(pull);
 	const reasons: readonly (readonly [string, boolean])[] = [
 		["the factory leaves it alone", pull.leftAlone !== null],
 		["it is a draft", pull.draft],
 		[`the checks of ${pull.base} fail`, about.isHeldByMain],
-		["its checks fail", pull.checks === "red"],
-		["its checks still run", pull.checks === "running"],
+		[checks ?? "", checks !== null],
 		[`it conflicts with ${pull.base}`, pull.mergeState === "conflict"],
 		[`it is behind ${pull.base}`, pull.mergeState === "behind"],
 		["comments on it are still open", openThreads(pull).length > strangersThreads(pull).length],
@@ -171,9 +177,18 @@ export function anAgentMayStart(about: Case): boolean {
 	return about.freeAgents > 0 && !aPersonHasToSayYes(about);
 }
 
-/** Green, or there are none: a review of anything else would soon be worth nothing. */
+/** Green, or there are none. */
 function itsChecksAreFine(about: Case): boolean {
 	return ["green", "none"].includes(pullOf(about).checks);
+}
+
+/**
+ * Also while they run: agents run the tests before they push, so the checks seldom turn red. An outsider's change and an
+ * update's new packages are left alone until the checks are done.
+ */
+export function itsChecksAllowAReview(about: Case): boolean {
+	const { checks, trusted, isUpdate } = pullOf(about);
+	return itsChecksAreFine(about) || (checks === "running" && trusted && !isUpdate);
 }
 
 export function anOutsiderWroteItAndItsChecksAreFine(about: Case): boolean {
@@ -188,8 +203,8 @@ export function itIsAnUpdateAndItsChecksAreFine(about: Case): boolean {
 	return itIsAnUpdateAndFewAreAskedAbout(about) && itsChecksAreFine(about);
 }
 
-export function itsChecksAreFineAndAnAgentMayStart(about: Case): boolean {
-	return itsChecksAreFine(about) && anAgentMayStart(about);
+export function itsChecksAllowAReviewAndAnAgentMayStart(about: Case): boolean {
+	return itsChecksAllowAReview(about) && anAgentMayStart(about);
 }
 
 export function itIsTheRepairOfMainAndNobodyWasAsked({ item }: Case): boolean {
@@ -263,7 +278,7 @@ export function itPassedOnce({ item, thing }: Pick<Case, "item" | "thing">): boo
 }
 
 export function itPassedOnceAndAnAgentMayLookAgain(about: Case): boolean {
-	return itPassedOnce(about) && itsChecksAreFineAndAnAgentMayStart(about);
+	return itPassedOnce(about) && itsChecksAllowAReviewAndAnAgentMayStart(about);
 }
 
 export function theReviewFoundSomething(about: Case): boolean {
@@ -334,10 +349,17 @@ export function itIsOursAndHadAllItsRounds(about: Case): boolean {
 	return pullOf(about).ours && about.item.rounds >= MOST_ROUNDS;
 }
 
-/** Its repair brought no new commit, only answers, and the review after it wants the same again. */
+/** Its repair brought no new commit, only answers, and something is to be repaired again. */
 export function itIsOursAndWasSentBackAtTheSameCommit(about: Case): boolean {
-	const { head, repairedHead, tries } = about.item;
-	return pullOf(about).ours && repairedHead !== null && repairedHead === head && tries === 0;
+	const { head, repairedHead } = about.item;
+	return pullOf(about).ours && repairedHead !== null && repairedHead === head;
+}
+
+/** All else that its repair was given is answered or repaired: what is left is a check it didn't get. */
+export function onlyItsChecksTurnedRedMeanwhile(about: Case): boolean {
+	const pull = pullOf(about);
+	const besides = { ...about, thing: { ...pull, checks: "green" as const } };
+	return !about.item.redAtRepair && pull.checks === "red" && everythingIsRepairedOrAnswered(besides);
 }
 
 export function itIsOursAndAnAgentMayStart(about: Case): boolean {

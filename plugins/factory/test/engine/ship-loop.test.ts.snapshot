@@ -5,7 +5,7 @@ exports[`a merge > ends a history that tells each step, its reason and who took 
     "from": "found",
     "to": "reviewing",
     "when": "Reviewing is due",
-    "only": "its checks are fine and an agent may start",
+    "only": "its checks allow a review and an agent may start",
     "by": "factory",
     "note": "An agent reviews it."
   },

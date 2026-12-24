@@ -4,7 +4,17 @@ import { describe, it } from "node:test";
 import { type EpochMs, epochOf, epochPlus, NO_TIME } from "@earendil-works/pi-roam/v1";
 import { ids } from "@earendil-works/pi-roam/v1/testing";
 import { FactoryKind } from "../contract.ts";
-import { dueLoops, nextRun, placeKey, startable, TICKS_MAX, wantsAnotherCheck } from "../schedule.ts";
+import {
+	dueLoops,
+	Looks,
+	loopKey,
+	nextRun,
+	placeKey,
+	startable,
+	TICKS_MAX,
+	wantsAnotherCheck,
+	withNews,
+} from "../schedule.ts";
 import type { LoopRunLine, RepositoryLine } from "../tables.ts";
 import { repositoryLine, sessionLine } from "./rows.ts";
 
@@ -61,6 +71,80 @@ describe("the loops that are due", () => {
 		const many = [4, 3, 2, 1].map((ms) => run({ name: `acme/${ms}`, nextRunAt: at(ms) }));
 		assert.deepEqual(names(many), ["acme/1 code", "acme/2 code", "acme/3 code"]);
 		assert.equal(names([...many, run({ name: "acme/9", running: true })]).length, TICKS_MAX - 1);
+	});
+
+	it("wait, where work moved, for their time and no longer", () => {
+		const soon = (ms: number) => [run({ wanted: "soon", nextRunAt: at(ms) })];
+		assert.deepEqual([dueLoops(soon(1_000_001), NOW), dueLoops(soon(1_000_000), NOW, 0).length], [[], 1]);
+		assert.deepEqual(dueLoops([run({ wanted: "soon" })], NOW), [], "one that is off has no time");
+	});
+
+	it("keep to the spare looks for what only the time or GitHub asks, never for what Factory knows by itself", () => {
+		const rows = [
+			run({ name: "acme/1", nextRunAt: at(1) }),
+			run({ name: "acme/2", nextRunAt: at(2) }),
+			run({ name: "acme/3", nextRunAt: at(3), wanted: "told" }),
+		];
+		const chosen = (spare: number) => dueLoops(rows, NOW, spare).map(({ name }) => name);
+		assert.deepEqual(chosen(0), ["acme/3"]);
+		assert.deepEqual(chosen(1), ["acme/3", "acme/1"]);
+		assert.deepEqual(chosen(2), ["acme/3", "acme/1", "acme/2"]);
+	});
+});
+
+describe("the looks nobody asked for", () => {
+	const SECOND = 1000;
+
+	it("are 30 that are saved up, then one every 18 seconds", () => {
+		const looks = new Looks();
+		assert.equal(looks.spare(NOW), 30);
+		looks.take(30, NOW);
+		const spare = [0, 17, 18, 36, 540, 5400].map((seconds) => looks.spare(epochPlus(NOW, seconds * SECOND)));
+		assert.deepEqual(spare, [0, 0, 1, 2, 30, 30]);
+	});
+
+	it("are fewer after looks that were asked for, which are owed, but no more than can be saved up", () => {
+		const looks = new Looks();
+		looks.take(2, NOW);
+		assert.equal(looks.spare(NOW), 28);
+		looks.take(29, NOW);
+		assert.deepEqual([looks.spare(epochPlus(NOW, 18 * SECOND)), looks.spare(epochPlus(NOW, 36 * SECOND))], [0, 1]);
+		looks.take(500, NOW);
+		const spare = [30, 31].map((after) => looks.spare(epochPlus(NOW, after * 18 * SECOND)));
+		assert.deepEqual(spare, [0, 1]);
+	});
+});
+
+describe("the loops GitHub has news for", () => {
+	const later = at(2_000_000);
+	const resting = run({ nextRunAt: later, lastRunAt: at(1) });
+	const seen = new Map([["acme/shop", { code: ["#7"], review: [], ship: [] }]]);
+	const shown = new Map([[loopKey(resting), ["#7"]]]);
+	const news = (change: Partial<LoopRunLine>, before: ReadonlyMap<string, unknown> = new Map()) =>
+		withNews([{ ...resting, ...change }], seen, before, NOW).length;
+
+	it("are those it shows something else than at their last look, or that haven't looked since the start", () => {
+		assert.deepEqual([news({}, shown), news({}, new Map([[loopKey(resting), ["#6"]]])), news({})], [0, 1, 1]);
+	});
+
+	it("are none that look now, pause after a failure, are due anyway, are off, or whose repository it can't see", () => {
+		const not: Partial<LoopRunLine>[] = [
+			{ running: true },
+			{ failures: 1 },
+			{ nextRunAt: NOW },
+			{ nextRunAt: NO_TIME },
+			{ repository: "acme/gone" },
+			{ loop: "digest" },
+		];
+		assert.deepEqual(
+			not.map((change) => news(change)),
+			[0, 0, 0, 0, 0, 0],
+		);
+		assert.equal(
+			news({ failure: { text: "Sign in.", at: NOW, retry: false } }),
+			1,
+			"one that only a person can help",
+		);
 	});
 });
 
@@ -153,10 +237,13 @@ describe("the order and the reasons of what waits", () => {
 });
 
 describe("the next run", () => {
-	it("comes after the loop's minutes, sooner after a failure, then slower, never slower than the loop", () => {
-		const minutes = [0, 1, 2, 3, 4, 9].map((failures) => (nextRun(NOW, 10, failures) - NOW) / 60_000);
-		assert.deepEqual(minutes, [10, 1, 2, 4, 8, 10]);
-		assert.equal(nextRun(NOW, 1440, 5000) - NOW, 60 * 60_000, "at least once an hour, however long it fails");
+	it("comes at the latest a quarter of an hour after a good look, sooner after a failure, then slower", () => {
+		const minutes = [null, 0, 1, 2, 3, 4, 5000].map((failures) => (nextRun(NOW, failures) - NOW) / 60_000);
+		assert.deepEqual(minutes, [15, 5, 1, 2, 4, 5, 5]);
+	});
+
+	it("comes within a minute where the look waits for checks whose end no glance may show", () => {
+		assert.equal(nextRun(NOW, null, true) - NOW, 45_000);
 	});
 });
 

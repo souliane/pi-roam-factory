@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.4]
+
+### Added
+
+- What an agent writes between backticks in a question or its reason is listed on the card, each with a button that
+  copies it.
+
 ## [0.0.3]
 
 Nothing changed here: all plugins of this repository carry the same number.

@@ -69,7 +69,7 @@ it("the built engine gives each step's reason in words", async (t) => {
 		[
 			"found > building: an agent may start",
 			"building > proposed: its pull is open",
-			"found > reviewing: its checks are fine and an agent may start",
+			"found > reviewing: its checks allow a review and an agent may start",
 			"reviewing > ready: the review passed",
 			"ready > asked-to-merge: it may be merged",
 		],

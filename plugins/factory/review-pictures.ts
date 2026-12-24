@@ -4,6 +4,7 @@
 import {
 	type Context,
 	type Ctx,
+	invalid,
 	isChordError,
 	type PiRoamPrincipal,
 	reportError,
@@ -14,7 +15,7 @@ import {
 import { isPlainPath } from "./engine/pictures.ts";
 import type { HandedIn } from "./engine/reports.ts";
 import { machineOf, wordsOf } from "./engine-call.ts";
-import { type Folder, fileIn, refused } from "./inside-folder.ts";
+import { type Folder, fileIn } from "./inside-folder.ts";
 import { ForgetPictures } from "./jobs.ts";
 import { faultsIn } from "./page-check.ts";
 import { PictureStore } from "./picture-store.server.ts";
@@ -89,10 +90,10 @@ async function readLooks(folder: Folder, looks: Looks, ctx: Own): Promise<Pictur
 async function readPicture(folder: Folder, path: string, ctx: Own): Promise<Uint8Array> {
 	// GitHub takes no other: the address stands in a text.
 	if (!isPlainPath(path))
-		throw refused(`“${path}” has to be a plain path in your folder: letters, digits, . _ - and /.`);
+		throw invalid("args", `“${path}” has to be a plain path in your folder: letters, digits, . _ - and /.`);
 	const tooLarge = "3 MB: take the part that matters, or a JPEG.";
 	const picture = await fileIn(folder, path, { most: PICTURE_BYTES_MAX, tooLarge }, ctx);
-	if (pictureKind(picture) === undefined) throw refused(`${path} is no PNG, JPEG or WebP.`);
+	if (pictureKind(picture) === undefined) throw invalid("args", `${path} is no PNG, JPEG or WebP.`);
 	return picture;
 }
 

@@ -32,20 +32,20 @@ exports[`the Board > puts every state in its lane, with a sentence of its own, a
 exports[`the Loops > tell their runs in words, and what they did 1`] = `
 [
   [
-    "Every 10 minutes",
+    "It looks as soon as there is something new.",
     "Last run 4 minutes ago",
     "Next run in 5 minutes",
     "Started on #14.",
     "Opened #21."
   ],
   [
-    "Every 5 minutes",
+    "It looks as soon as there is something new.",
     "Last run 2 hours ago",
     "Next run in 1 hour",
     "Looked, and there was nothing to do."
   ],
   [
-    "Every 10 minutes",
+    "It looks as soon as there is something new.",
     "Hasn't run yet",
     "Off: runs only when you press Run now"
   ]

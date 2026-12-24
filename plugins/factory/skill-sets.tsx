@@ -96,6 +96,9 @@ function Newer({ set: { repository, commit, newer }, may }: Reader & { readonly 
 				<Text>
 					{newer.changed.length === 0 ? t("skillSetNewerSame") : t("skillSetNewer", names)} {t("skillSetOthers")}
 				</Text>
+				{newer.lost.map(({ name, why }) => (
+					<Text key={name}>{t("skillSetLost", name, why ?? t("skillSetGone"))}</Text>
+				))}
 				{newer.paths.map(({ name, before, after }) => (
 					<Text key={name}>{t("skillSetPaths", name, whereRead(after), whereRead(before))}</Text>
 				))}

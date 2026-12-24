@@ -13,14 +13,13 @@ import {
 	LOOPS,
 	type Loop,
 	MergeRule,
-	Minutes,
 	type Repository,
 	RepositoryName,
 	type Settings,
 	Tries,
 } from "./contract.ts";
 import { INSTRUCTIONS } from "./instructions.generated.ts";
-import { SHIPPED, SHIPPED_MINUTES } from "./shipped.ts";
+import { SHIPPED } from "./shipped.ts";
 import type { SkillSet } from "./skill-sync.ts";
 import { STEP_FIELDS, type StepName, type StepSettings } from "./steps.ts";
 
@@ -31,8 +30,7 @@ export const VERSION = 1;
 /** A text lives in a file of its own, named from the folder of `factory.json`. */
 const TextFile = str({ min: 4, max: 200, pattern: "^[A-Za-z0-9][A-Za-z0-9._/-]*\\.md$" });
 
-const LoopFields = { on: opt(bool()), everyMinutes: opt(Minutes) };
-const LoopFile = obj({ ...LoopFields, text: opt(union([TextFile, nul()])) });
+const LoopFile = obj({ on: opt(bool()), text: opt(union([TextFile, nul()])) });
 const OwnFields = { name: OwnLoopName, on: opt(bool()), when: When, model: opt(ModelChoiceOrNull) };
 
 /** The steps a factory's code speaks of: those that an agent does today, and what holds for all of them. */
@@ -87,7 +85,7 @@ export type StepCode = Partial<Pick<StepSettings, "model" | "thinking" | "minute
 export type LoopName = (typeof LOOPS)[number];
 
 /** A loop: `text: null` is the shipped one. */
-export type LoopCode = { readonly on?: boolean; readonly everyMinutes?: number; readonly text?: string | null };
+export type LoopCode = { readonly on?: boolean; readonly text?: string | null };
 
 /** A loop of one's own, known by its name. */
 export type OwnLoopCode = Omit<NonNullable<FactoryFile["ownLoops"]>[number], "text"> & { readonly text: string };
@@ -129,9 +127,9 @@ export function codeOf({
 		settings,
 		steps: stepsWith((name) => steps.find(({ step }) => step === name)),
 		loops: Object.fromEntries(
-			loops.map(({ loop, on, everyMinutes, instruction, shipped }) => [
+			loops.map(({ loop, on, instruction, shipped }) => [
 				loop,
-				{ on, everyMinutes, text: shipped || isShippedText(loop, instruction) ? null : instruction },
+				{ on, text: shipped || isShippedText(loop, instruction) ? null : instruction },
 			]),
 		),
 		ownLoops: ownLoops.map(({ name, on, when, model, instruction: text }) => ({ name, on, when, model, text })),
@@ -159,7 +157,7 @@ const { model: _own, ...SHIPPED_SETTINGS } = SHIPPED;
 export const SHIPPED_CODE: Code = {
 	settings: SHIPPED_SETTINGS,
 	steps: stepsWith(() => undefined),
-	loops: Object.fromEntries(LOOPS.map((loop) => [loop, { everyMinutes: SHIPPED_MINUTES, text: null }])),
+	loops: Object.fromEntries(LOOPS.map((loop) => [loop, { text: null }])),
 };
 
 /** The shipped text of `loop`. */

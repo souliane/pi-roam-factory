@@ -18,7 +18,16 @@ export async function runCancelledAgain(run: RunProgram, given: TickInput, seen:
 	for (const pull of seen.pulls.filter(mayRunAgain)) {
 		const now = await askedFor(run, seen.repository.name, pull.cancelledRuns);
 		if (now === "tried before") continue;
-		waiting.set(pull.number, { ...pull, checks: "running", redChecks: [], cancelledRuns: [] });
+		const runningChecks = [...pull.runningChecks, ...pull.redChecks];
+		// GitHub's sum still says they failed, and may say so again when they are done.
+		waiting.set(pull.number, {
+			...pull,
+			checks: "running",
+			redChecks: [],
+			runningChecks,
+			cancelledRuns: [],
+			endsUnseen: true,
+		});
 		if (now === "asked") log.push(`#${pull.number}: its checks were cancelled, so they run once more.`);
 	}
 	const asItIs = <T extends Seen["things"][number]>(thing: T): T | Pull =>

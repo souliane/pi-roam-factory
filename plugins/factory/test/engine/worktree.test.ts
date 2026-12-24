@@ -42,7 +42,7 @@ afterEach(() => github.remove());
 /** What a tick does before it starts a session. */
 async function start(task: Task, head: string | null = null) {
 	await clone.makeReady();
-	return clone.prepare({ task, head }, task === "code" ? ISSUE : PULL);
+	return clone.prepare({ task, head }, task === "code" ? ISSUE : PULL, []);
 }
 
 /** Git as a session starts it. */

@@ -19,19 +19,20 @@ import { fenced } from "../shared/fence/close.ts";
 import { none } from "../shared/none.ts";
 import { giveName, makeSession, type NewSession, tell } from "../shared/session.ts";
 import { type Ended, followed, type WatchDesk } from "../shared/session-watch.ts";
-import { briefOf, byOutsider } from "./brief.ts";
+import { briefOf } from "./brief.ts";
 import { judges } from "./engine/shapes.ts";
 import type { GivenSkill } from "./engine/skills-for.ts";
 import { STRANGER_REVIEW } from "./instructions.generated.ts";
 import { factoryPlugin } from "./plugin.ts";
 import { CodeKind, ReviewKind, SecondReviewKind, ShipKind } from "./reports.ts";
+import { byOutsider } from "./session-facts.ts";
 import type { StepInEffect } from "./steps.ts";
 import { StrangerReviewKind } from "./stranger-review.ts";
 import type { FactoryLine, SessionLine } from "./tables.ts";
 import { NO_PLACE } from "./texts.ts";
 
 /** Who speaks to the factory's sessions. */
-const FACTORY = { plugin: factoryPlugin.name, name: "Factory" };
+export const FACTORY = { plugin: factoryPlugin.name, name: "Factory" };
 
 /** A session to run, as the store has it now. */
 export type Asked = {
@@ -48,13 +49,19 @@ export type Asked = {
 export type Desk = WatchDesk & {
 	/** What to start with; `undefined`: its repository or its factory is gone. */
 	readonly read: (ctx: Ctx<PiRoamPrincipal>) => Promise<Asked | undefined>;
-	/** The skills it has to read, with their texts, and those it is offered. */
-	readonly skills: (asked: Asked, ctx: Ctx<PiRoamPrincipal>) => Promise<readonly GivenSkill[]>;
 	readonly made: (session: SessionId, step: Asked["step"], ctx: Ctx<PiRoamPrincipal>) => Promise<unknown>;
 };
 
-/** Starts the session `desk` gives, unless it is there already, and answers how it ended. */
-export async function runSession(host: ServerRuntime["host"], desk: Desk, ctx: Ctx<PiRoamPrincipal>): Promise<Ended> {
+/**
+ * Starts the session `desk` gives, unless it is there already, and answers how it ended. `skills`: those it has to read,
+ * with their texts, and those it is offered; `null`: it was told its work already, and hears nothing of it again.
+ */
+export async function runSession(
+	host: ServerRuntime["host"],
+	desk: Desk,
+	skills: readonly GivenSkill[] | null,
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<Ended> {
 	const asked = await desk.read(ctx);
 	if (asked === undefined || (await desk.halted(ctx))) return "stopped";
 	let { session } = asked.row;
@@ -62,21 +69,17 @@ export async function runSession(host: ServerRuntime["host"], desk: Desk, ctx: C
 		session = await makeSession(host, newSession(asked), ctx);
 		await desk.made(session, asked.step, ctx);
 	}
-	await giveName(host, newSession(asked), session, ctx);
-	if (await desk.halted(ctx)) return "stopped";
 	const { person, workspace } = asked.factory;
+	await giveName(host, { person, title: asked.row.title, run: asked.row.run }, session, ctx);
+	if (await desk.halted(ctx)) return "stopped";
 	const machine = asked.factory.location?.machine ?? none<MachineId>();
 	await fenced({ workspace, session, person, machine }, ctx);
 	await giveReport(asked, session, ctx);
 	const { repository, instruction, ticket, row } = asked;
-	const told = isStrangers(asked) ? STRANGER_REVIEW : instruction;
-	await tell(
-		session,
-		briefOf(told, { repository, ticket, ...row }, await desk.skills(asked, ctx)),
-		row.run,
-		FACTORY,
-		ctx,
-	);
+	if (skills !== null) {
+		const told = isStrangers(asked) ? STRANGER_REVIEW : instruction;
+		await tell(session, briefOf(told, { repository, ticket, ...row }, skills), row.run, FACTORY, ctx);
+	}
 	return followed(host, desk, { session, run: row.run, minutes: asked.step.minutes, from: FACTORY }, ctx);
 }
 

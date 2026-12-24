@@ -24,7 +24,8 @@ for real](safety.md#what-nobody-has-tried-yet).
 
 ## Reviewing
 
-- Reviews each new commit of an open pull request in a fresh session, once its checks are green or when it has none
+- Reviews each new commit of an open pull request in a fresh session, also while its checks still run; one with a red
+  check is repaired first, and a stranger's pull request and an update by Dependabot wait for green checks
 - Refuses a pass whose report leaves out something asked for, or a test that failed without the change
 - Finds by code what a change weakens about its own checks, and refuses a pass without a reason for each
 - Has a further agent look for mistakes with security and money alone, when a change that passed touches files you
@@ -44,11 +45,15 @@ for real](safety.md#what-nobody-has-tried-yet).
 - Lets one branch whose setup fails hold up no other work, and has it merge or repair that first
 - Runs a check once more that was only cancelled, before anybody repairs it
 - Repairs a failing check, a conflict and open findings of its own pull requests
+- Repairs what a review found without waiting for the checks; one that turns red during the review goes into the same
+  repair
 - Keeps the text of its own pull requests right, when a repair changes what they do or a review finds it wrong
 - Stops after three rounds of repair and asks
 - Merges exactly the reviewed commit, after a yes or by itself
 - Asks before the merge when there are no checks, or when the change weakens some or touches what agents are told,
   whatever the rule
+- Takes checks for done only once every workflow of the commit is, so one that waits for a person's release on GitHub
+  holds the merge
 - Reviews and merges updates by Dependabot that change nothing but packages like its own, in a public repository after
   your yes
 - Merges nothing more while the default branch is red, and offers to repair it
@@ -71,7 +76,10 @@ for real](safety.md#what-nobody-has-tried-yet).
 
 ## Running
 
-- Looks at each repository at its interval, or when you press Run now
+- Goes on within seconds when an agent hands in, when you answer a card and when a place for an agent becomes free
+- Sees within a minute what is new on GitHub, and takes no more than half of your sign-in's allowance for ten
+  repositories
+- Looks less often while GitHub says that little is left of that allowance, and says so
 - Keeps to the number of agents at once, over all repositories, and starts repairs first, then reviews, then new work
 - Waits while the machine is short of memory, disk or processors, and says so
 - Waits when the model can't be reached, and goes on by itself without counting a try

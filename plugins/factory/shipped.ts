@@ -15,6 +15,3 @@ export const SHIPPED = {
 	keepDays: 3,
 	chatsHandOver: true,
 } as const satisfies Omit<Settings, "location" | "privateWords">;
-
-/** How often each loop looks, in minutes. */
-export const SHIPPED_MINUTES = 5;

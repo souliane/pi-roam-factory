@@ -46,8 +46,11 @@ async function checkOnceADay(parts: Parts, tx: Tx): Promise<void> {
 			checkAgain(parts, tx, { factory, name });
 }
 
-async function startTicks({ rows, jobs }: Parts, tx: Tx): Promise<void> {
-	for (const due of dueLoops(await rows.everyLoopRun(tx), epochNow())) {
+async function startTicks({ rows, jobs, looks }: Parts, tx: Tx): Promise<void> {
+	const now = epochNow();
+	const dueNow = dueLoops(await rows.everyLoopRun(tx), now, looks.spare(now));
+	looks.take(dueNow.length, now);
+	for (const due of dueNow) {
 		const { factory, name, loop } = due;
 		tx.update(rows.loopRuns, { factory, name, loop }, { running: true, wanted: "" });
 		tx.start(jobs.tick, due, { key: `${factory} ${name}` });

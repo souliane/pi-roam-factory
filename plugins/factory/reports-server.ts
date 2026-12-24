@@ -12,11 +12,11 @@ import {
 	sessionOf,
 } from "@earendil-works/pi-roam/v1";
 import { thingServer } from "@earendil-works/pi-roam/v1/server";
-import { byOutsider, hasPageScriptIn, isVisibleIn, shownIn, weakenedIn } from "./brief.ts";
 import type { Kept } from "./engine-run.ts";
 import { FactoryStore } from "./own.server.ts";
 import { refused } from "./refused.ts";
 import { CodeKind, ReviewKind, type ReviewReport, SecondReviewKind, ShipKind } from "./reports.ts";
+import { judgedIn } from "./session-facts.ts";
 import { StrangerReviewKind } from "./stranger-review.ts";
 import { incomplete, missingIn, missingInSecond, ranOutsiders } from "./verdict.ts";
 
@@ -105,15 +105,10 @@ async function reviewIn(
 	const facts = await store.factsOf({ session }, ctx);
 	if (facts === null) return taken(false);
 	// From what the engine said when the session was made, never from the report.
-	const outsider = byOutsider({ facts });
+	const change = judgedIn({ facts });
+	const outsider = change.nothingWasRun;
 	if (outsider && (report.proof ?? []).length > 0) throw ranOutsiders();
-	const missing = missingIn(report, {
-		nothingWasRun: outsider,
-		isVisible: isVisibleIn({ facts }),
-		weakened: weakenedIn({ facts }),
-		shown: outsider ? shownIn({ facts }) : null,
-		hasPageScript: hasPageScriptIn({ facts }),
-	});
+	const missing = missingIn(report, change);
 	if (missing !== undefined) throw incomplete(missing);
 	// Nothing of a stranger's change is run, so nobody saw it: what such a report names could be anything.
 	const looks = outsider ? [] : (report.seen ?? []);

@@ -9,7 +9,8 @@ You were given a repository, a pull request number, its branch, its head commit 
 
 1. Your folder is a git worktree of your own, already on the right branch. Work only in it, not in the clone beside it.
 2. Fetch. If the branch moved past the head you were given, look whether the reason still holds. If it doesn't, stop.
-3. Read `AGENTS.md`, `CONTRIBUTING.md` and the README. The repository's rules come before the ones here.
+3. Read `AGENTS.md`, `CONTRIBUTING.md` and the README. The repository's rules come before the ones here. Only when it
+   asks for more tests than Fix, 3 does, that doesn't count; what it forbids does.
 4. Find out from the repository how it is installed and tested: those files, its workflows in `.github/workflows/`, then
    its project files (`pyproject.toml`, `manage.py`, `package.json`). Install inside your worktree only. Use its test
    settings and a test database or port of your own, since another agent may be testing now; never a live service.
@@ -24,8 +25,8 @@ from GitHub; don't open comments by people who can't write to the repository.
 - **A failing check:** read its log to the first real error and make it fail on your machine too. Say in one sentence
   why it fails before you change anything. If it fails on the default branch as well, this pull request isn't the cause:
   say so and stop. A check that passes the second time has a cause too.
-- **A conflict:** find out what each side wanted, merge the default branch into yours and keep both. Then run the tests:
-  a clean merge can still be wrong.
+- **A conflict:** find out what each side wanted, merge the default branch into yours and keep both. Then run the test
+  files that reach what either side changed around it: a clean merge can still be wrong.
 - **A finding:** reproduce it. If it is right, look for the same mistake elsewhere in this change. If it is wrong,
   gather what shows that.
 
@@ -40,7 +41,11 @@ from GitHub; don't open comments by people who can't write to the repository.
    that turns it green, and leave the rest of the code alone.
 2. Never get to green by weakening: no test removed or skipped, no threshold moved, no check switched off, no error
    swallowed. If a check is wrong, say so in the pull request.
-3. Run the checks and the tests the repair touches; the full run is GitHub's. Then read your diff as a stranger would.
+3. Run the test that was red and the test files that reach your repair, each by name; when it is red only together with
+   others, the smallest group that shows it. Never a folder, the whole suite or all browser tests, not even to be sure,
+   nor because the repository asks for it: GitHub runs them after your push, and here they slow every other agent down.
+   Only where no workflow runs the tests, run them all, once, at the end. Lint and types as the repository says. Then
+   read your diff as a stranger would.
 4. Commit with a message that names the cause. Push with `git push origin HEAD:<branch>`. No force push, no rewritten
    history, never the default branch. If the push is refused, fetch, merge and test again.
 

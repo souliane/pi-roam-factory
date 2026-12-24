@@ -1,6 +1,7 @@
 // The plugin's store (`FactoryStore`), put together: its tables and what everything shares (`store-parts.ts`), its lists
-// (`store-reads.ts`), what people change (`store-changes.ts`), its persisted jobs (`jobs.ts`, `*-job.ts`, `*-jobs.ts`), and
-// the routine that starts what is due (`store-routine.ts`). Nothing else writes its tables.
+// (`store-reads.ts`), what people change (`store-changes.ts`), its persisted jobs (`jobs.ts`, `*-job.ts`, `*-jobs.ts`), the
+// routine that starts what is due (`store-routine.ts`), and the one that sees what is new on GitHub (`watch.ts`). Nothing
+// else writes its tables.
 
 import type { FacetHost, Implementation, PiRoamPrincipal } from "@earendil-works/pi-roam/v1";
 import { chatMembers } from "./chat-server.ts";
@@ -17,6 +18,7 @@ import { keepGoing } from "./store-routine.ts";
 import { tickJob } from "./tick-job.ts";
 import { heldBack } from "./to-post.ts";
 import { turnMembers } from "./turn-server.ts";
+import { watchGitHub } from "./watch.ts";
 import { workJob } from "./work-job.ts";
 
 /** Serves `FactoryStore` on `host`. */
@@ -35,6 +37,7 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 			work: workJob(parts),
 		} satisfies Parts["jobs"]);
 		keepGoing(parts);
+		watchGitHub(parts);
 		return {
 			...storeReads(parts),
 			...factoryChanges(parts),

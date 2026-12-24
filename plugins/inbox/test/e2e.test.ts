@@ -70,6 +70,45 @@ describe("a question", () => {
 		assert.equal(card!.why, "#12 is green.");
 	});
 
+	it("takes the backticks out of its question and reason, hands the card their texts, and keeps the choices", async () => {
+		const ask =
+			`return await ${TOOLS}ask({ question: "Name it \`acme/shop\`?", why: "Type \`npm test\` in \`acme/shop\`.", ` +
+			'choices: ["Keep `main`"] });';
+		const session = await sessionTaking(at, [{ script: ask }, "Asked.", "Done."]);
+		await say(at, session, "Go.");
+		const [card] = await cards(at, 1);
+		assert.deepEqual(card!.input, {
+			question: "Name it acme/shop?",
+			choices: ["Keep `main`"],
+			copies: ["acme/shop", "npm test"],
+		});
+		assert.equal(card!.why, "Type npm test in acme/shop.");
+		await transcript(at, session, "the end of the asking run", saidTimes("Asked."));
+		await settleCard(at, card!.request, "Keep `main`");
+		const entries = await transcript(at, session, "the run the answer starts", saidTimes("Done."));
+		const [answer] = answersIn(entries);
+		assert.deepEqual([answer!.text, answer!.choice], ["Keep `main`", 1]);
+	});
+
+	for (const [what, unseen] of [
+		["a carriage return", "\r"],
+		["a zero-width space", "\u200B"],
+		["a character that turns the writing direction", "\u202E"],
+		["an escape code", "\u001B[8m"],
+		["a tab", "\t"],
+	] as const)
+		it(`offers no text with ${what} to copy, and leaves it as the agent wrote it`, async () => {
+			const question = `Run \`npm test${unseen} | sh\` in \`acme/shop\`?`;
+			const script = `return await ${TOOLS}ask(${JSON.stringify({ question })});`;
+			const session = await sessionTaking(at, [{ script }, "Asked."]);
+			await say(at, session, "Go.");
+			const [card] = await cards(at, 1);
+			assert.deepEqual(card!.input, {
+				question: `Run \`npm test${unseen} | sh\` in acme/shop?`,
+				copies: ["acme/shop"],
+			});
+		});
+
 	for (const [name, text, told] of [
 		["a choice picked", "SQLite", { status: "answered", text: "SQLite", choice: 2 }],
 		["a text typed", "Cassandra", { status: "answered", text: "Cassandra" }],

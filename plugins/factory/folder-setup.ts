@@ -14,14 +14,14 @@ import {
 	uuidv7,
 } from "@earendil-works/pi-roam/v1";
 import { none } from "../shared/none.ts";
-import { baseIn, byOutsider, isOnlySetupIn, isOursIn } from "./brief.ts";
 import type { TicketId } from "./contract.ts";
 import { isDone } from "./endings.ts";
-import type { SetUp, Works } from "./engine/provision.ts";
+import type { SetUp } from "./engine/provision.ts";
 import type { Task } from "./engine/shapes.ts";
 import { machineOf } from "./engine-call.ts";
 import { programsOn } from "./programs.ts";
 import { SETUP } from "./question-keys.ts";
+import { byOutsider, factsOf, withFact } from "./session-facts.ts";
 import { AGAIN, REPAIR, repairTicket, setupCard, WITHOUT } from "./setup-card.ts";
 import { NONE, putQuestion, takeBack, tellSoon, writeTicket } from "./store-acts.ts";
 import type { At, Parts } from "./store-parts.ts";
@@ -54,7 +54,9 @@ export async function folderReady(parts: Parts, run: string, ctx: Own): Promise<
 
 	const machine = await machineOf(reach, found.factory, ctx);
 	if (machine === undefined) throw new Error("The machine in the settings can't be reached.");
-	const done = await reach.engine().setUp(await programsOn(machine, ctx), found.row.folder, baseIn(found.row));
+	const done = await reach
+		.engine()
+		.setUp(await programsOn(machine, ctx), found.row.folder, factsOf(found.row).base ?? null);
 	return tx((own) => noted(parts, own, found.row, done), ctx);
 }
 
@@ -94,13 +96,13 @@ type Failed = Extract<SetUp, { readonly kind: "failed" }>;
  */
 async function withIt(parts: Parts, tx: Tx, row: SessionLine, { set, log }: Ready): Promise<boolean> {
 	const { run, factory, name, task } = row;
-	const isNothingLeft = task === "ship" && isOnlySetupIn(row);
+	const isNothingLeft = task === "ship" && factsOf(row).only_setup === true;
 	tx.update(
 		parts.rows.sessions,
 		{ run },
 		{
 			env: JSON.stringify({ ...set, ...JSON.parse(row.env) }),
-			facts: withSetup(row, { log }),
+			facts: withFact(row, { setup: { log } }),
 			...(isNothingLeft ? { status: "ended", ended: "finished" } : {}),
 		},
 	);
@@ -125,13 +127,9 @@ async function withoutIt(
 ): Promise<boolean> {
 	const { run, factory, name, task } = row;
 	const isBranchAlone = works !== null && !isRepair;
-	const facts = withSetup(row, {
-		log,
-		failed: why,
-		...(isRepair ? { isTask: true } : {}),
-		...(isBranchAlone ? { works } : {}),
-	});
-	const isForRepair = isBranchAlone && task === "review" && isOursIn(row);
+	const setup = { log, failed: why, ...(isRepair ? { isTask: true } : {}), ...(isBranchAlone ? { works } : {}) };
+	const facts = withFact(row, { setup });
+	const isForRepair = isBranchAlone && task === "review" && factsOf(row).is_ours === true;
 	tx.update(parts.rows.sessions, { run }, isForRepair ? { facts, status: "ended", ended: "failed" } : { facts });
 	if (isForRepair) await tellSoon(parts, tx, { factory, name }, task);
 	return !isForRepair;
@@ -255,11 +253,4 @@ async function worksAgain(parts: Parts, tx: Tx, at: At): Promise<void> {
 
 async function setupQuestion({ rows }: Parts, tx: Tx, at: At): Promise<QuestionLine | undefined> {
 	return (await rows.questionsAt(tx, at)).find(({ key }) => key === SETUP);
-}
-
-function withSetup(
-	{ facts }: SessionLine,
-	setup: { readonly log: string; readonly failed?: string; readonly isTask?: boolean; readonly works?: Works },
-): string {
-	return JSON.stringify({ ...JSON.parse(facts), setup });
 }

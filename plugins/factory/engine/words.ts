@@ -8,15 +8,19 @@ import {
 	faultOfReport,
 	hindrancesOf,
 	itIsTheRepairOfMainAndNobodyWasAsked,
+	itsChecksAllowAReview,
 	MOST_ROUNDS,
 	nothingToDo,
+	onlyItsChecksTurnedRedMeanwhile,
 	pullOf,
 	theReviewFoundAWeakness,
 	theReviewTellsOfOthersWork,
 	verdictOf,
+	whatItsChecksHold,
 } from "./case.ts";
+import { isAnswer, isReview } from "./marks.ts";
 import type { Loop, State } from "./shapes.ts";
-import { isPull, type Pull, strangersThreads } from "./things.ts";
+import { isPull, type Pull, strangersThreads, type Thread, trustedComments } from "./things.ts";
 
 const PLAIN_NOTES: Partial<Record<State, string>> = {
 	building: "An agent builds it.",
@@ -94,13 +98,23 @@ export function whyStuck(about: Case, refusal: string): string {
 	return whatTheSessionsBrought(about);
 }
 
+const CHECKS_TURNED_RED =
+	"Its repair left the commit as it was. All that was found is answered, but its checks turned red while it worked.";
+
+/** A finding of a review that no answer has met: a repair that left the commit as it was had answered all before. */
+function aReviewFoundMore({ threads, remarks }: Pull): boolean {
+	const isNew = (thread: Thread) =>
+		thread.byFactory && !thread.resolved && !trustedComments(thread).some(({ text }) => isAnswer(text));
+	return threads.some(isNew) || remarks.some(({ text, answered }) => !answered && isReview(text));
+}
+
 function whatRepairsDidNotSolve(about: Case): string {
 	const hindrances = hindrancesOf(about);
 	const why = hindrances.length === 0 ? "" : `: ${hindrances.join(", ")}`;
+	const again = aReviewFoundMore(pullOf(about)) ? ", and the review wants the same again" : "";
 	if (about.item.rounds < MOST_ROUNDS && about.item.setupFails !== null)
 		return "Its setup failed once more before its review, and its repair changed nothing. It works on the branch it goes to.";
-	if (about.item.rounds < MOST_ROUNDS)
-		return `Its repair left the commit as it was, and the review wants the same again${why}.`;
+	if (about.item.rounds < MOST_ROUNDS) return `Its repair left the commit as it was${again}${why}.`;
 	return `After ${MOST_ROUNDS} rounds of repairs it still isn't ready${why}.`;
 }
 
@@ -112,6 +126,7 @@ const BROUGHT_NOTHING: Partial<Record<State, string>> = {
 
 function whatTheSessionsBrought(about: Case): string {
 	const { state, tries } = about.item;
+	if (state === "fixing" && onlyItsChecksTurnedRedMeanwhile(about)) return CHECKS_TURNED_RED;
 	const sessions = tries === 0 ? "One session" : `${tries + 1} sessions`;
 	return `${sessions} ${BROUGHT_NOTHING[state] ?? "ended and left it as it was"}. ${faultOfReport(about)}`.trim();
 }
@@ -129,7 +144,7 @@ const UPDATE_WAITS = "An update by Dependabot. Other such questions are to be an
 
 function whatFoundWaitsFor(about: Case): string {
 	const { item, thing, freeAgents } = about;
-	const itself = thing !== null && isPull(thing) ? whatThePullWaitsFor(thing) : null;
+	const itself = thing !== null && isPull(thing) ? whatThePullWaitsFor(about) : null;
 	if (itself !== null) return itself;
 	if (anotherCardWaits(about)) return "You were asked about it already. The next card comes a day after the last one.";
 	if (anOutsiderWroteItAndNobodySaidYes(about))
@@ -139,10 +154,13 @@ function whatFoundWaitsFor(about: Case): string {
 	return item.kind === "pull" ? waitsFor("review", about) : waitsFor("code", about);
 }
 
-function whatThePullWaitsFor({ draft, checks }: Pull): string | null {
+function whatThePullWaitsFor(about: Case): string | null {
+	const { draft, checks } = pullOf(about);
 	if (draft) return "A draft: the factory waits until it is ready for review.";
-	if (checks === "running") return "Waits until its checks are done.";
-	return checks === "red" ? "Its checks fail. It is reviewed once they are green." : null;
+	if (itsChecksAllowAReview(about)) return null;
+	return checks === "red"
+		? "Its checks fail. It is reviewed once they are green."
+		: "Waits until its checks are done.";
 }
 
 /** As the pages call them. */
@@ -167,8 +185,9 @@ function whatFindingsWaitFor(about: Case): string {
 function whatReadyWaitsFor(about: Case): string {
 	const pull = pullOf(about);
 	if (!pull.ours) return "The review passed. It isn't the factory's own, so a person merges it.";
-	// What was read before this review was posted says nothing about it yet.
-	const hindrances = verdictOf(about) === null ? hindrancesOf(about) : [];
+	// What was read before this review was posted says nothing about its comments yet. Of its checks it does.
+	const isFresh = verdictOf(about) !== null;
+	const hindrances = isFresh ? [whatItsChecksHold(pull)].filter(Boolean) : hindrancesOf(about);
 	if (hindrances.length > 0) return `The review passed. Not merged yet: ${hindrances.join(", ")}.`;
 	return pull.mergeState === "unknown"
 		? "The review passed. GitHub still works out whether it can be merged."

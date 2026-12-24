@@ -11,7 +11,19 @@ export type PlayedCheck =
 	  }
 	| { __typename: "StatusContext"; context: string; state: string; targetUrl: string | null };
 
-export type PlayedCommit = { oid: string; statusCheckRollup: Rollup | null };
+export type PlayedSuite = { status: string; workflowRun: { databaseId: number } | null };
+
+/** `null` for the whole list, or for one suite: GitHub leaves it out. */
+export type PlayedSuites = { pageInfo: { hasNextPage: boolean }; nodes: (PlayedSuite | null)[] };
+
+export type PlayedCommit = { oid: string; statusCheckRollup: Rollup | null; checkSuites: PlayedSuites | null };
+
+/** A workflow of GitHub with a run that hasn't begun. */
+export const QUEUED: PlayedSuite = { status: "QUEUED", workflowRun: { databaseId: 7 } };
+
+export function suites(...nodes: (PlayedSuite | null)[]): PlayedSuites {
+	return { pageInfo: { hasNextPage: false }, nodes };
+}
 
 /** One check named "test"; `null`: no check at all. */
 export function commitWith(oid: string, state: string | null): PlayedCommit {
@@ -19,6 +31,7 @@ export function commitWith(oid: string, state: string | null): PlayedCommit {
 	return {
 		oid,
 		statusCheckRollup: state === null ? null : { state, contexts: { nodes: [checkNamed("test", conclusion)] } },
+		checkSuites: suites(),
 	};
 }
 

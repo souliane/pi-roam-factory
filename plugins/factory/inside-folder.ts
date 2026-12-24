@@ -17,20 +17,16 @@ export async function insideFolder(
 	context: Context,
 ): Promise<string> {
 	if (path.startsWith("/") || path.startsWith("~") || path.includes("\0"))
-		throw refused("`path` goes from the worktree on, such as `src/cart.py`.");
+		throw invalid("args", "`path` goes from the worktree on, such as `src/cart.py`.");
 	const root = await env.canonicalPath(folder, context);
-	if (!root.ok) throw refused("The worktree can't be read.");
+	if (!root.ok) throw invalid("args", "The worktree can't be read.");
 	const real = await env.canonicalPath(`${root.value}/${path}`, context);
-	if (!real.ok) throw refused(`There is no ${path} in the change's worktree.`);
+	if (!real.ok) throw invalid("args", `There is no ${path} in the change's worktree.`);
 	if (real.value !== root.value && !real.value.startsWith(`${root.value}/`))
-		throw refused(`${path} leads out of the change's worktree. That may be a finding.`);
+		throw invalid("args", `${path} leads out of the change's worktree. That may be a finding.`);
 	if (/^\/\.git(\/|$)/i.test(real.value.slice(root.value.length)))
-		throw refused(`${path} is git's own, not the change's.`);
+		throw invalid("args", `${path} is git's own, not the change's.`);
 	return real.value;
-}
-
-export function refused(why: string) {
-	return invalid("args", why);
 }
 
 /** Its size is asked for first: a whole disk could stand there. `tooLarge`: what is wrong with more than `most` bytes. */
@@ -42,9 +38,9 @@ export async function fileIn(
 ): Promise<Uint8Array> {
 	const real = await insideFolder(env, folder, path, ctx);
 	const info = await env.fileInfo(real, ctx);
-	if (!info.ok || info.value.kind !== "file") throw refused(`${path} is no file.`);
-	if (info.value.size > most) throw refused(`${path} is larger than ${tooLarge}`);
+	if (!info.ok || info.value.kind !== "file") throw invalid("args", `${path} is no file.`);
+	if (info.value.size > most) throw invalid("args", `${path} is larger than ${tooLarge}`);
 	const read = await env.readBinaryFile(real, ctx);
-	if (!read.ok) throw refused(`${path} can't be read.`);
+	if (!read.ok) throw invalid("args", `${path} can't be read.`);
 	return read.value;
 }

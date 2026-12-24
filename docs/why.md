@@ -29,7 +29,8 @@ Every change is read by a second agent, often more than once, and that takes tim
 GitHub. A machine has to be there, best with a user of its own. For a small change that fits into one conversation,
 which you read yourself anyway, this isn't worth it.
 
-There is no limit on what the agents cost. Fewer at once and longer intervals are the means there are.
+There is no limit on what the agents cost. What you label, which pull requests are open and how often your own loops run
+decide that. Fewer agents at once make it slower, not cheaper. To stop, switch it **Off**.
 
 ## Where it comes from
 

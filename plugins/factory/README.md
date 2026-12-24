@@ -25,8 +25,27 @@ Loops of your own are the plugin [Loops](../loops/README.md): the factory shows 
 them off too.
 
 If the engine fails for a repository, nothing is stored for it, the loop shows the sentence it gave beside that
-repository, and it tries again: after one minute, then two, then four, and never later than at the loop's usual pace.
-What only a person can put right waits for the usual pace at once. The others go on.
+repository, and it tries again: after one minute, then two, then four, and never later than after five. What only a
+person can put right waits five minutes at once. The others go on.
+
+## When it looks
+
+A look costs GitHub's allowance, which your agents use too, so it is made when there is something to see. Nobody sets
+how often.
+
+- **What Factory knows by itself:** an agent handed in, a card was answered, more agents may work. The loop looks at
+  once, and after a look in which work moved, so does each loop that can take it on
+  ([`engine/next.ts`](engine/next.ts)).
+- **What only GitHub knows:** every 15 seconds one question glances at all repositories of a factory
+  ([`engine/glance.ts`](engine/glance.ts), [`watch.ts`](watch.ts)). A loop looks where GitHub shows something else than
+  just before its last look.
+- **What no glance shows:** each loop looks every 15 minutes anyway. Checks can count as running although GitHub's sum
+  of them says otherwise, as while a workflow is still at work, and their end may not change it. A loop that waits for
+  such checks looks again within a minute.
+- **The allowance:** what the glances and the time ask for is rationed, so that ten busy repositories stay below half of
+  what a sign-in has in an hour. While GitHub says that little is left, it is glanced at every five minutes only.
+
+[`test/pace.test.ts`](test/pace.test.ts) plays a day and an hour, and counts both.
 
 ## One piece of work
 

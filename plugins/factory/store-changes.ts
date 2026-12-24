@@ -6,9 +6,8 @@ import { type FactoryId, LOOPS, type Settings } from "./contract.ts";
 import type { FactoryStore } from "./own.server.ts";
 import { refused } from "./refused.ts";
 import { chosenOf, loopsOn, settingsOf } from "./rows.ts";
-import { nextRun } from "./schedule.ts";
 import { forgetScores } from "./score-note.ts";
-import { SHIPPED, SHIPPED_MINUTES } from "./shipped.ts";
+import { SHIPPED } from "./shipped.ts";
 import {
 	checkAgain,
 	findAgain,
@@ -21,7 +20,7 @@ import {
 	writeTicket,
 } from "./store-acts.ts";
 import type { At, Parts } from "./store-parts.ts";
-import type { FactoryLine, LoopLine, LoopRunLine, RepositoryLine } from "./tables.ts";
+import type { FactoryLine, LoopLine, RepositoryLine } from "./tables.ts";
 import { ticketKey } from "./ticks.ts";
 
 type Members = Implementation<typeof FactoryStore>;
@@ -88,7 +87,7 @@ async function made(
 	});
 	const on = loopsOn(preset ?? "off");
 	const loops = LOOPS.map((loop, place) => ({ factory, loop, place, on: on.includes(loop) }));
-	for (const line of loops) tx.put(rows.loops, { ...line, everyMinutes: SHIPPED_MINUTES, instruction: "" });
+	for (const line of loops) tx.put(rows.loops, { ...line, instruction: "" });
 	const listed = await rows.everyRepository(tx);
 	const each = new Map(repositories.map((repository) => [repository.toLowerCase(), repository]));
 	for (const [name, repository] of each) {
@@ -116,7 +115,15 @@ async function changed(parts: Parts, tx: Tx, row: FactoryLine, set: Partial<Fact
 	const isNewStart = set.model !== undefined || set.location !== undefined;
 	if (isNewStart) goOn(parts, tx, factory);
 	if (isNewStart || set.label !== undefined) await checkAll(parts, tx, factory);
+	// More agents free a place, and the merge rule says what may go on.
+	if (set.agents !== undefined || set.merge !== undefined) await lookAll(parts, tx, factory);
 	return settingsOf({ ...row, ...set });
+}
+
+/** Has every loop that is on look, without waiting for news of GitHub. */
+async function lookAll(parts: Parts, tx: Tx, factory: FactoryId): Promise<void> {
+	for (const { name, loop, nextRunAt } of await parts.rows.loopRunsOf(tx, factory))
+		if (nextRunAt !== NO_TIME) await tellSoon(parts, tx, { factory, name }, loop);
 }
 
 async function checkAll(parts: Parts, tx: Tx, factory: FactoryId): Promise<void> {
@@ -177,30 +184,18 @@ export function loopChanges(parts: Parts): Pick<Members, "choosePreset" | "switc
 				},
 				ctx,
 			),
-		changeLoop: ({ factory, loop, everyMinutes, instruction }, ctx) =>
+		changeLoop: ({ factory, loop, instruction }, ctx) =>
 			change(
 				parts,
 				factory,
 				async (tx) => {
-					const line = await loopThere(tx, factory, loop);
+					await loopThere(tx, factory, loop);
 					if (instruction !== undefined) tx.update(rows.loops, { factory, loop }, { instruction });
-					if (everyMinutes !== undefined) await retimed(parts, tx, line, everyMinutes);
 					return null;
 				},
 				ctx,
 			),
 	};
-}
-
-/** Has a loop run every `everyMinutes` from its last run on. */
-async function retimed({ rows }: Parts, tx: Tx, { factory, loop, on }: LoopLine, everyMinutes: number): Promise<void> {
-	tx.update(rows.loops, { factory, loop }, { everyMinutes });
-	const ran = (row: LoopRunLine) => row.loop === loop && row.lastRunAt !== NO_TIME;
-	const runs = on ? (await rows.loopRunsOf(tx, factory)).filter(ran) : [];
-	for (const { name, lastRunAt, failures } of runs) {
-		const nextRunAt = nextRun(lastRunAt, everyMinutes, failures);
-		tx.update(rows.loopRuns, { factory, name, loop }, { nextRunAt });
-	}
 }
 
 /** Switches loops: `on` says which; one that is as asked already stays as it is. */

@@ -8,7 +8,6 @@ import { pull, work } from "../../engine/flow.generated.ts";
 import { figuresOf } from "../../figures.ts";
 import type { PictureId, Seen } from "../../pictures.ts";
 import type { FactoryQuestion } from "../../question.ts";
-import { SHIPPED_MINUTES } from "../../shipped.ts";
 import type { TakenStep } from "../../step-history.ts";
 import { stepsOf } from "../../step-members.ts";
 import { unset } from "../../step-store.ts";
@@ -139,14 +138,12 @@ export function told(scene: Scene, request: Parameters<typeof shop>[0], place: P
 	return {
 		kind: {
 			...rest,
-			// As often as shipped, so that nothing in the settings is marked as changed.
 			settings: {
 				...rest.settings,
 				agents: 3,
 				model: place.model,
 				location: { ...rest.settings.location, machine: place.machine },
 			},
-			loops: rest.loops.map((loop) => ({ ...loop, everyMinutes: SHIPPED_MINUTES })),
 			repositories: repositories.map((each) => ({ ...each, warnings: [] })),
 			tickets: { rows: scene === "start" ? [] : [ticket], moreAfter: false },
 			board: { rows: rows.sort((a, b) => b.since - a.since), moreAfter: false },

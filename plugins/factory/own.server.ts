@@ -4,7 +4,6 @@
 import {
 	arr,
 	bool,
-	int,
 	method,
 	nul,
 	obj,
@@ -108,7 +107,7 @@ export const FactoryStore = factoryPlugin.local("store", {
 			obj({ ...ONE, change: SettingsChange, moved: opt(obj({ location: Location, person: PersonId })) }),
 			Settings,
 		),
-		changeLoop: method(obj({ ...ONE, loop: LoopId, everyMinutes: opt(int()), instruction: opt(str()) })),
+		changeLoop: method(obj({ ...ONE, loop: LoopId, instruction: opt(str()) })),
 		createTicket: method(
 			obj({ ...ONE, ticket: NewTicket, by: str() }),
 			obj({ ticket: TicketId, repositories: arr(RepositoryName) }),

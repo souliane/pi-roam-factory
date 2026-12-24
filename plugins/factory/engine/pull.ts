@@ -179,29 +179,55 @@ function wantsChanges(opinion: Answer): boolean {
 	return opinion.at("state").text === "CHANGES_REQUESTED";
 }
 
-type ChecksOfACommit = Pick<Pull, "checks" | "redChecks" | "cancelledRuns">;
+type ChecksOfACommit = Pick<Pull, "checks" | "redChecks" | "runningChecks" | "cancelledRuns" | "endsUnseen">;
 
 function checksIn(commits: Answer, head: string): ChecksOfACommit {
 	const newest = commits.list[0]?.at("commit");
 	// Another commit: GitHub has not caught up with the push.
-	if (newest?.at("oid").text !== head) return { checks: "running", redChecks: [], cancelledRuns: [] };
+	if (newest?.at("oid").text !== head)
+		return { checks: "running", redChecks: [], runningChecks: [], cancelledRuns: [], endsUnseen: true };
 
 	return checksOf(newest);
 }
 
 /** What the checks of a commit came to. */
 export function checksOf(commit: Answer): ChecksOfACommit {
+	const summed = sumOfChecks(commit);
+	// GitHub sums up only the checks there are: a workflow may still be queued, or one of its jobs not made yet.
+	const mayTurn = summed.checks === "green" || summed.checks === "none";
+	const found: ChecksOfACommit = mayTurn && mayAWorkflowBeAtWork(commit) ? { ...summed, checks: "running" } : summed;
+	// Only an open sum is sure to change when they are done.
+	const sum = commit.at("statusCheckRollup").maybe?.at("state").text;
+	const isOpen = sum === "PENDING" || sum === "EXPECTED";
+	return found.checks === "running" && !isOpen ? { ...found, endsUnseen: true } : found;
+}
+
+/** What GitHub doesn't tell counts as at work. Another app's suite may stay queued for good, so it doesn't. */
+function mayAWorkflowBeAtWork(commit: Answer): boolean {
+	const suites = commit.at("checkSuites").maybe;
+	if (suites === null || suites.at("pageInfo", "hasNextPage").flag) return true;
+	return suites.at("nodes").list.some(isWorkflowAtWork);
+}
+
+function isWorkflowAtWork(suite: Answer): boolean {
+	if (suite.maybe === null) return true;
+	return suite.at("workflowRun").maybe !== null && suite.at("status").text !== "COMPLETED";
+}
+
+function sumOfChecks(commit: Answer): ChecksOfACommit {
 	const rollup = commit.at("statusCheckRollup").maybe;
-	if (rollup === null) return { checks: "none", redChecks: [], cancelledRuns: [] };
+	if (rollup === null) return { checks: "none", redChecks: [], runningChecks: [], cancelledRuns: [] };
 	const contexts = rollup.at("contexts", "nodes").list;
 	const red = contexts.flatMap(redCheck);
 	const cancelled = red.flatMap(({ cancelledRun }) => (cancelledRun === null ? [] : [cancelledRun]));
 	const isOnlyCancelled = red.length > 0 && cancelled.length === red.length;
+	const running = contexts.filter(isRunning).map(nameAndPage);
 	// One that still runs may really fail, and a run asked for again can end it: some workflows allow one at a time.
-	const isUndecided = isOnlyCancelled && contexts.some(isRunning);
+	const isUndecided = isOnlyCancelled && running.length > 0;
 	return {
 		checks: isUndecided ? "running" : rollup.at("state").oneOf(CHECKS),
 		redChecks: isUndecided ? [] : red.map(({ words }) => words),
+		runningChecks: running,
 		cancelledRuns: isOnlyCancelled && !isUndecided ? [...new Set(cancelled)] : [],
 	};
 }
@@ -219,10 +245,9 @@ function redCheck(context: Answer): readonly RedCheck[] {
 	const isRun = context.at("__typename").text === "CheckRun";
 	const end = context.at(isRun ? "conclusion" : "state").maybe?.text ?? "";
 	if (!RED_CHECK.includes(end)) return [];
-	const page = context.at(isRun ? "detailsUrl" : "targetUrl").maybe?.text;
 	return [
 		{
-			words: [context.at(isRun ? "name" : "context").text, ...(page ? [page] : [])].join(" "),
+			words: nameAndPage(context),
 			// Only GitHub's own runs can be asked for again.
 			cancelledRun:
 				isRun && end === "CANCELLED"
@@ -230,6 +255,12 @@ function redCheck(context: Answer): readonly RedCheck[] {
 					: null,
 		},
 	];
+}
+
+function nameAndPage(context: Answer): string {
+	const isRun = context.at("__typename").text === "CheckRun";
+	const page = context.at(isRun ? "detailsUrl" : "targetUrl").maybe?.text;
+	return [context.at(isRun ? "name" : "context").text, ...(page ? [page] : [])].join(" ");
 }
 
 function whyLeftAlone(node: Answer, threads: Answer | null): string | null {

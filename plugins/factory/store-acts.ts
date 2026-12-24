@@ -62,7 +62,8 @@ export function unreachable(why: string): string {
 export async function sayOn({ rows }: Parts, tx: Tx, { factory, name }: At, mark: string, text: string | undefined) {
 	const row = await tx.get(rows.repositories, { factory, name });
 	if (row === undefined) return;
-	const { [mark]: _before, ...others } = row.warnings;
+	const { [mark]: before, ...others } = row.warnings;
+	if (before?.[0]?.text === text) return;
 	const warnings = text === undefined ? others : { ...others, [mark]: [{ text }] };
 	tx.update(rows.repositories, { factory, name }, { warnings });
 }
@@ -70,7 +71,7 @@ export async function sayOn({ rows }: Parts, tx: Tx, { factory, name }: At, mark
 /** Has `loop` run in one repository as soon as it can: there is something to tell the engine. */
 export async function tellSoon({ rows, pulse }: Parts, tx: Tx, at: At, loop: string): Promise<void> {
 	const run = await tx.get(rows.loopRuns, { ...at, loop });
-	if (run?.wanted === "") tx.update(rows.loopRuns, { ...at, loop }, { wanted: "told" });
+	if (run?.wanted === "" || run?.wanted === "soon") tx.update(rows.loopRuns, { ...at, loop }, { wanted: "told" });
 	pulse.beat();
 }
 
@@ -127,10 +128,11 @@ type NewTicketRow = Pick<TicketLine, "factory" | "title" | "text" | "by"> & {
 
 /** Writes a ticket with a line on the Board in each of its repositories. */
 export async function writeTicket(
-	{ rows }: Parts,
+	parts: Parts,
 	tx: Tx,
 	{ factory, title, text, by, chosen }: NewTicketRow,
 ): Promise<TicketId> {
+	const { rows } = parts;
 	const now = epochNow();
 	// biome-ignore lint/nursery/noUnsafeTypeAssertion: this makes the ticket's id.
 	const ticket = uuidv7() as TicketId;
@@ -140,7 +142,7 @@ export async function writeTicket(
 	for (const { name, repository } of chosen) {
 		tx.put(rows.items, newTicketLine({ factory, name, repository, ticket, title, now }));
 		// Off, it waits: the loop's next run finds it.
-		if (isOn) tx.update(rows.loopRuns, { factory, name, loop: "code" }, { nextRunAt: now });
+		if (isOn) await tellSoon(parts, tx, { factory, name }, "code");
 	}
 	return ticket;
 }

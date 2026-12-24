@@ -1,10 +1,16 @@
 // The git hooks of the sessions' folders. A push that must not happen is refused on the machine, before anything of it is
 // on GitHub. The repository's own hooks still run: each of these calls the one of the same name.
 
-import { SECRETS, wordsForGrep } from "./privacy.ts";
+import { GITLEAKS, SECRETS, wordsForGrep } from "./privacy.ts";
 
 /** Set in the folder of a branch: the one its session may push. */
 export const OWN_BRANCH = "factory.branch";
+
+/** Those that `tr` can't make small. */
+const CAPITALS = "ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÑÒÓÔÕÖØÙÚÛÜÝ";
+
+/** In the folder's own git folder: the passages of its private ticket, one on each line. */
+export const PASSAGES = "factory-passages";
 
 /** The hooks a repository may bring along. */
 const OTHERS = [
@@ -71,8 +77,15 @@ refuse() {
 
 own=$(git config --worktree --get ${OWN_BRANCH}) || refuse 'this folder has no branch of its own.'
 [ "$2" = "$(git remote get-url --push origin)" ] || refuse 'it goes to another place than origin.'
-texts=$(mktemp) && changes=$(mktemp) && pushed=$(mktemp) || refuse 'there is no room for a temporary file.'
-trap 'rm -f "$texts" "$changes" "$pushed"' EXIT
+passages=$(git rev-parse --path-format=absolute --git-path ${PASSAGES})
+room=$(mktemp -d) && mkdir "$room/empty" || refuse 'there is no room for temporary files.'
+trap 'rm -rf "$room"' EXIT
+texts=$room/texts changes=$room/changes pushed=$room/pushed
+finds_a_secret() { (cd "$room/empty" && unset GITLEAKS_CONFIG GITLEAKS_CONFIG_TOML && gitleaks ${GITLEAKS.join(" ")}) > /dev/null 2>&1; }
+plain_words() {
+	{ echo; cat; echo; } | sed -e 's/[^[:alnum:]]\\{1,\\}/ /g' -e 'y/${CAPITALS}/${CAPITALS.toLowerCase()}/' |
+		LC_ALL=C tr 'A-Z\\n\\000' 'a-z  ' | LC_ALL=C tr -s ' '
+}
 cat > "$pushed"
 
 while read -r _ commit to old; do
@@ -88,7 +101,7 @@ while read -r _ commit to old; do
 	{
 		printf '%s\\n' "$own" && git log --format=%B "$commit" --not --remotes=origin
 	} > "$texts" &&
-		git log -p --cc --text --no-renames --no-color --no-ext-diff --no-textconv --format= \\
+		git -c core.quotePath=false log -p --cc --text --no-renames --no-color --no-ext-diff --no-textconv --format= \\
 			"$commit" --not --remotes=origin > "$changes" || refuse 'its commits could not be read.'
 	grep -a '^[ +]*[+]' "$changes" >> "$texts"
 
@@ -96,12 +109,32 @@ while read -r _ commit to old; do
 	[ -z "$found" ] ||
 		refuse "it holds what looks like a secret, beginning with $(printf %.6s "$found"). Take it out of every commit."
 	if [ -n "$words" ]; then
-		found=$(grep -aEio -m 1 -e "$words" "$texts" | head -n 1)
+		# As one line, since a name may go on in the next one.
+		found=$(LC_ALL=C tr '\\n\\000' '  ' < "$texts" | grep -aEio -m 1 -e "$words" | head -n 1)
 		[ -z "$found" ] || refuse "it holds a word of the private list: “$found”. Take it out of every commit."
 	fi
+	if [ -s "$passages" ]; then
+		cat "$passages" > "$room/looked-for"
+		plain_words < "$texts" > "$room/said"
+		# What the files it changes held before, with all their lines: that isn't private.
+		: > "$room/known"
+		base=$(git merge-base "$commit" "refs/remotes/origin/$default" 2> /dev/null) &&
+			git diff --text --no-renames --no-color --no-ext-diff --no-textconv -U99999999 "$base" "$commit" |
+			grep -a '^[- ]' | plain_words > "$room/known"
+		while found=$(LC_ALL=C grep -a -F -o -m 1 -f "$room/looked-for" "$room/said" | head -n 1) && [ -n "$found" ]; do
+			LC_ALL=C grep -a -q -F -e "$found" "$room/known" ||
+				refuse "it repeats a passage of the private ticket: “$found”. Say it in your own words, in every commit."
+			LC_ALL=C grep -v -x -F -e "$found" "$room/looked-for" > "$room/rest"
+			mv "$room/rest" "$room/looked-for"
+		done
+	fi
 	if command -v gitleaks > /dev/null; then
-		gitleaks stdin --no-banner --redact --exit-code 3 < "$texts" > /dev/null 2>&1
-		[ $? -ne 3 ] || refuse 'gitleaks finds a secret in it. Run "gitleaks git" to see where.'
+		finds_a_secret < "$texts"
+		case $? in
+			0) ;;
+			3) refuse 'gitleaks finds a secret in it. Run "gitleaks git --ignore-gitleaks-allow" to see where.' ;;
+			*) ! echo | finds_a_secret || refuse 'gitleaks could not look through it. Try again.' ;;
+		esac
 	fi
 done < "$pushed" || exit 1
 
@@ -112,4 +145,9 @@ ${find("pre-push")}"$theirs/pre-push" "$@" < "$pushed"
 /** As one word of a shell. */
 function quoted(text: string): string {
 	return `'${text.replaceAll("'", `'\\''`)}'`;
+}
+
+/** The passages as the hook looks for them: each as whole words. */
+export function linesFor(passages: readonly string[]): string {
+	return passages.map((passage) => ` ${passage} \n`).join("");
 }

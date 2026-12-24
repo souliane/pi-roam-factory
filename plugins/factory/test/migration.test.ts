@@ -30,9 +30,11 @@ import { type Count, Scores } from "../score-tables.ts";
 import {
 	Factories,
 	FirstFactories,
+	FirstLoops,
 	FirstQuestions,
 	FirstRepositories,
 	FirstSessions,
+	Loops,
 	Questions,
 	Repositories,
 	Sessions,
@@ -53,6 +55,7 @@ const {
 	told: _told,
 	forPerson: _forPerson,
 	repairedHead: _repairedHead,
+	redAtRepair: _redAtRepair,
 	visible: _visible,
 	isByOutsider: _isBy,
 	setupFails: _setupFails,
@@ -78,6 +81,10 @@ const {
 	setupRepair: _repair,
 	...repositoryV1
 } = repositoryV3;
+
+/** A loop as version 1 stored it: with how often it looks, which a person had set. */
+const loopV2 = { factory: THING, loop: "code", place: 0, on: true, instruction: "Build." };
+const loopV1 = { ...loopV2, everyMinutes: 60 };
 
 /** A table this plugin had once, and has no more: the loops people made are a plugin of their own now. */
 const Gone = factoryPlugin.table("own-loops", { version: 2, columns: { loop: str(), name: str() }, key: ["loop"] });
@@ -147,6 +154,7 @@ const old = defineFacet((host) => {
 		];
 		const [questions, repositories] = [self.table(FirstQuestions), self.table(FirstRepositories)];
 		const [gone, scores] = [self.table(Gone), self.table(FirstScores)];
+		const loops = self.table(FirstLoops);
 		return {
 			write: (ctx) =>
 				self.tx(async (tx) => {
@@ -157,6 +165,7 @@ const old = defineFacet((host) => {
 					tx.put(questions, questionV1);
 					tx.put(repositories, repositoryV1);
 					tx.put(scores, { ...scored, count: { ...counted, reviews: 3 } });
+					tx.put(loops, loopV1);
 					return null;
 				}, ctx),
 			read: async () => [],
@@ -168,6 +177,7 @@ const now = defineFacet((host) => {
 	host.serve(Store, (_params, self) => {
 		const [factories, items, sessions] = [self.table(Factories), self.table(Items), self.table(Sessions)];
 		const [questions, repositories, scores] = [self.table(Questions), self.table(Repositories), self.table(Scores)];
+		const loops = self.table(Loops);
 		return {
 			write: async () => null,
 			read: (_args, ctx) =>
@@ -179,6 +189,7 @@ const now = defineFacet((host) => {
 						...(await tx.page(questions, query(Questions), 10)).items,
 						...(await tx.page(repositories, query(Repositories), 10)).items,
 						...(await tx.page(scores, query(Scores), 10)).items,
+						...(await tx.page(loops, query(Loops), 10)).items,
 					],
 					ctx,
 				),
@@ -201,6 +212,7 @@ it("opens what version 1 stored", async () => {
 			questionLine(),
 			repositoryLine(),
 			{ ...scored, count: counted },
+			loopV2,
 		]);
 	} finally {
 		rmSync(folder, { recursive: true, force: true });

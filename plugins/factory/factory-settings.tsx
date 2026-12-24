@@ -21,7 +21,6 @@ import { AsFiles } from "./code-rows.tsx";
 import type { FactoryKind, Settings } from "./contract.ts";
 import { GeneralRows } from "./general-rows.tsx";
 import look from "./look.module.css";
-import { LoopTimes } from "./loop-settings.tsx";
 import { MergeRule } from "./merge-rule.tsx";
 import { messages } from "./messages.ts";
 import { Repositories } from "./repositories.tsx";
@@ -57,7 +56,6 @@ export function FactorySettings({
 			<MergeRule may={may} repositories={repositories} rule={settings.merge} />
 			<StepList loops={loops} may={may} steps={steps} tries={settings.tries} workspace={workspace} />
 			<SkillSets may={may} sets={skillSets} />
-			<LoopTimes loops={loops} may={may} />
 			<GeneralRows may={may} settings={settings} workspace={workspace} />
 			{may === undefined || loaded === undefined ? null : (
 				<AsFiles may={may} now={now} own={own} workspace={workspace} />

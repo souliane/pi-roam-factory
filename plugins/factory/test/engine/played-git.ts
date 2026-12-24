@@ -3,7 +3,7 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import type { PlayedGitHub } from "./played-github.ts";
 
 /** A real repository to clone and to fetch from, with one commit on main. Answers a clone of it to push from. */
@@ -28,8 +28,9 @@ export function pushBranch(work: string, branch: string, text: string): string {
 	return git(work, "rev-parse", "HEAD");
 }
 
-/** What a person does with git. */
+/** What a person does with git. Without a folder of its own a test would work in this very repository, and push from it. */
 export function git(folder: string, ...args: readonly string[]): string {
+	if (!isAbsolute(folder)) throw new Error(`“${folder}” is no folder of a test: git ${args.join(" ")}`);
 	const dana = ["-c", "user.name=Dana", "-c", "user.email=dana@acme.example", "-c", "init.defaultBranch=main"];
 	const env = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
 	const { status, stdout, stderr } = spawnSync("git", ["-C", folder, ...dana, ...args], { env, encoding: "utf8" });

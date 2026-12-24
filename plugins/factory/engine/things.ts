@@ -23,7 +23,7 @@ export type Repository = {
 	readonly isPublic: boolean;
 	readonly mergeMethod: string;
 	/** The newest commit of the default branch. */
-	readonly newest: Pick<Pull, "head" | "checks" | "redChecks">;
+	readonly newest: Pick<Pull, "head" | "checks" | "redChecks" | "endsUnseen">;
 };
 
 export type Comment = {
@@ -83,6 +83,10 @@ export type Pull = {
 	readonly base: string;
 	readonly checks: Checks;
 	readonly redChecks: readonly string[];
+	/** Those that haven't ended, as far as GitHub names them. */
+	readonly runningChecks: readonly string[];
+	/** `checks` is `running` though GitHub's sum of them says otherwise, so the sum needn't change when they are done. */
+	readonly endsUnseen?: true;
 	/** The runs of its red checks on GitHub, if each of them was cancelled; else empty. */
 	readonly cancelledRuns: readonly number[];
 	readonly mergeState: MergeState;
