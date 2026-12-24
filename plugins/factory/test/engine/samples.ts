@@ -30,6 +30,7 @@ export const ITEM: Item = {
 	forPerson: null,
 	isByOutsider: false,
 	repairedHead: null,
+	redAtRepair: false,
 	leftovers: null,
 };
 

@@ -1,5 +1,5 @@
-// What an admin sets for the whole Pi (`souliane.phone.server`, one in Pi) and what each person sets for themself
-// (`MyPhone`).
+// What an admin sets for the whole Pi (`souliane.phone.server`, one in Pi), what each person sets for themself
+// (`MyPhone`), and what their pages say while they are there (`PageHere`).
 
 import { bool, invalid, method, obj, PersonId, Server, str } from "@earendil-works/pi-roam/v1";
 import { messages } from "./messages.ts";
@@ -48,6 +48,19 @@ export const MyPhone = phonePlugin.remote("mine", {
 		test: method(),
 	},
 });
+
+/** A page of the person's saying that they are there. Nobody reads it: it only keeps their phone quiet. */
+export const PageHere = phonePlugin.remote("here", {
+	version: 1,
+	params: {},
+	hostAddress: () => Server(),
+	admission: obj({ person: PersonId }),
+	/** `inbox`: the page shows the Inbox, or did until now, so what waits there is seen. */
+	methods: { here: method(obj({ inbox: bool() })) },
+});
+
+/** The Inbox's piece of the coding app's address. */
+export const INBOX = "~inbox";
 
 /** This machine itself: only what goes there may go unencrypted. */
 const HERE: readonly string[] = ["localhost", "127.0.0.1", "[::1]"];

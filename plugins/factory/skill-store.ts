@@ -249,6 +249,7 @@ function shown(row: SkillSetLine): SkillSet {
 						commit: newer,
 						changed: changedIn(skills, newerSkills),
 						paths: movedIn(skills, newerSkills),
+						lost: lostIn(skills, newerSkills),
 					},
 	};
 }
@@ -263,10 +264,19 @@ function changedIn(before: readonly StoredSkill[], after: readonly StoredSkill[]
 	];
 }
 
+/** The skills that can be used now and couldn't be then. */
+function lostIn(before: readonly StoredSkill[], after: readonly StoredSkill[]) {
+	const usable = new Set(after.filter(({ problem }) => problem === null).map(({ name }) => name));
+	return before
+		.filter(({ name, problem }) => problem === null && !usable.has(name))
+		.map(({ name }) => ({ name, why: after.find((skill) => skill.name === name)?.problem ?? null }));
+}
+
 /** The skills whose files are others than before: what makes an agent read them changes with them. */
 function movedIn(before: readonly StoredSkill[], after: readonly StoredSkill[]) {
 	const known = new Map(before.map(({ name, paths }) => [name, paths]));
 	return after
+		.filter(({ problem }) => problem === null)
 		.map(({ name, paths }) => ({ name, before: known.get(name) ?? [], after: paths ?? [] }))
 		.filter((each) => each.before.join() !== each.after.join());
 }

@@ -22,6 +22,12 @@ export const SECRETS = [
 	"-----BEGIN [A-Z ]*PRIVATE KEY-----",
 ].join("|");
 
+/**
+ * How gitleaks is asked: about what it is given, with its own rules alone. A comment beside a secret could tell it to look
+ * away, and so could a file in the folder it is started in: so that is an empty one.
+ */
+export const GITLEAKS = ["stdin", "--ignore-gitleaks-allow", "--no-banner", "--redact", "--exit-code", "3"];
+
 /** For the case that a review forgets to say so. Better one finding too many in private than one too many in public. */
 const WEAKNESS = new RegExp(
 	[
@@ -65,28 +71,43 @@ export function wordsForGrep(words: readonly string[]): string | null {
 }
 
 function wordsIn(list: readonly string[]): readonly string[] {
-	return list.map((word) => word.trim()).filter((word) => word !== "");
+	return list.map((word) => word.trim()).filter((word) => /[\p{L}\p{N}]/u.test(word));
 }
 
+/** Between the pieces of a name stands whatever is no letter: a line's end, the mark of a comment, a hyphen, or nothing. */
 function asWholeWords(words: readonly string[], letters: string): string {
-	const plain = words.map((word) => word.replace(/[.[\]{}()*+?^$|\\/]/g, "\\$&"));
-	return `(^|[^${letters}])(${plain.join("|")})([^${letters}]|$)`;
+	const names = words.map((word) => {
+		const pieces = word.split(/[\s_-]+/).filter((piece) => piece !== "");
+		return pieces.map((piece) => piece.replace(/[.[\]{}()*+?^$|\\/]/g, "\\$&")).join(`[^${letters}]*`);
+	});
+	return `(^|[^${letters}])(${names.join("|")})([^${letters}]|$)`;
 }
 
 /** The passage of `ticket` that `text` repeats, in plain words; `null`: none. A net, no lock: what is said in other words passes. */
 function quoted(text: string, ticket: Ticket): string | null {
 	const said = ` ${plainWords(text).join(" ")} `;
-	const holds = (passage: readonly string[]) => said.includes(` ${passage.join(" ")} `);
-	const words = plainWords(ticket.unquotable ?? ticket.text);
-	const title = ticket.unquotable === undefined ? plainWords(ticket.title) : [];
-	const whole = [title, words].find((all) => all.length >= SHORTEST_WHOLE && holds(all));
-	if (whole !== undefined) return whole.join(" ");
-	const start = words.findIndex((_, at) => at + LONGEST_SHARED < words.length && holds(passageAt(words, at)));
-	return start === -1 ? null : passageAt(words, start).join(" ");
+	const parts = [ticket.unquotable === undefined ? ticket.title : "", ticket.unquotable ?? ticket.text];
+	return parts.flatMap(passagesIn).find((passage) => said.includes(` ${passage} `)) ?? null;
 }
 
-function passageAt(words: readonly string[], start: number): readonly string[] {
-	return words.slice(start, start + LONGEST_SHARED + 1);
+/** What is given between marks, or as a quotation. */
+const GIVEN = /```[\s\S]*?(?:```|(?![\s\S]))|`[^`\n]+`|"[^"\n]+"|“[^”\n]+”|„[^“”\n]+[“”]|«[^»\n]+»|^\s*>.*$/gm;
+
+/**
+ * The passages of `ticket` that no commit may repeat, in plain words. A ticket often says between marks what is to stand in
+ * a file, so that may.
+ */
+export function passagesFor({ title, text, unquotable }: Ticket): readonly string[] {
+	const parts = [unquotable === undefined ? title : "", unquotable ?? text];
+	return [...new Set(parts.flatMap((part) => part.split(GIVEN)).flatMap(passagesIn))];
+}
+
+/** `text` whole, unless it is short, and each run of words that is too long to be shared by chance. */
+function passagesIn(text: string): readonly string[] {
+	const words = plainWords(text);
+	const whole = words.length >= SHORTEST_WHOLE ? [words] : [];
+	const runs = words.slice(LONGEST_SHARED).map((_, at) => words.slice(at, at + LONGEST_SHARED + 1));
+	return [...whole, ...runs].map((passage) => passage.join(" "));
 }
 
 function plainWords(text: string): readonly string[] {

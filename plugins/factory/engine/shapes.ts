@@ -94,6 +94,8 @@ export type Item = {
 	readonly forPerson: string | null;
 	/** The commit whose repair last began. A second repair of the same one would bring nothing new. */
 	readonly repairedHead: string | null;
+	/** A check was red already when its last repair began, so that repair was given it. */
+	readonly redAtRepair: boolean;
 	/**
 	 * Why the setup fails on this commit, though it works on the branch it goes to: a repair comes before its review.
 	 * `null`: it doesn't, or nobody tried.
@@ -221,6 +223,8 @@ export type TickOutput = {
 	readonly actions: readonly Action[];
 	readonly log: readonly string[];
 	readonly warnings: readonly Warn[];
+	/** It waits for checks whose end a glance may not show, so it has to look again soon by itself. */
+	readonly endsUnseen?: true;
 };
 
 export type CheckInput = Pick<TickInput, "repository" | "folder" | "settings"> & {

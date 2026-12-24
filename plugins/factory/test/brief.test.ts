@@ -4,10 +4,11 @@ import { describe, it } from "node:test";
 import { agentTool } from "@earendil-works/pi-roam/v1";
 import { ASK_TOOL } from "../../inbox/contract.ts";
 import { moduleOf } from "../../shared/test/module-of.ts";
-import { briefOf, byOutsider } from "../brief.ts";
+import { briefOf } from "../brief.ts";
 import { INSTRUCTIONS } from "../instructions.generated.ts";
 import { instructionsModule } from "../instructions.ts";
 import { CodeKind, ReviewKind, SecondReviewKind, ShipKind } from "../reports.ts";
+import { byOutsider } from "../session-facts.ts";
 
 const work = {
 	task: "code",
@@ -46,6 +47,24 @@ describe("a session's first message", () => {
 			assert.ok(fence.length > length);
 		}
 	});
+});
+
+it("a session is told that checks still run, and what that means for its task", () => {
+	const rules = (task: "review" | "second" | "ship", facts: object) => {
+		const text = briefOf("Do it.", { ...work, task, facts: JSON.stringify({ outsider: false, ...facts }) });
+		return text
+			.split("## The work")[0]!
+			.split("\n")
+			.filter((line) => line.includes("checks still run"));
+	};
+	for (const task of ["review", "second", "ship"] as const) assert.deepEqual(rules(task, {}), []);
+	for (const task of ["review", "second"] as const)
+		assert.match(rules(task, { running_checks: ["test"] }).join(), /aren't your concern: don't wait for them/);
+	const repair = rules("ship", { running_checks: [] }).join();
+	assert.match(repair, /Before you push, look at what they came to.*red one is yours.*only once they are done/);
+	// GitHub may name none of them yet, so no rule promises names.
+	for (const task of ["review", "second", "ship"] as const)
+		assert.match(rules(task, { running_checks: [] }).join(), /`running_checks`.*may be empty/);
 });
 
 it("a session whose branch alone has a broken setup is told what to do about it, by its task", (t) => {

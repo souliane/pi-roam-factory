@@ -2,9 +2,9 @@
 // still there and says it in other words, and its work isn't stopped for a sentence.
 
 import type { Context, SessionId } from "@earendil-works/pi-roam/v1";
-import { titleAndBodyIn } from "./brief.ts";
 import { type Private, tellsAWeakness, whyNotToPost } from "./engine/privacy.ts";
 import type { Ticket } from "./engine/shapes.ts";
+import { titleAndBodyIn } from "./session-facts.ts";
 import { printedIn } from "./setup-card.ts";
 import type { At, Parts, Rows } from "./store-parts.ts";
 import type { RepositoryLine } from "./tables.ts";

@@ -2,7 +2,15 @@
 // are kept, whether chats hand their work over, and the private words.
 
 import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { ErrorLine, PickRow, RowList, useAction, useMessages, ValueRow } from "@earendil-works/pi-roam/v1/web";
+import {
+	ErrorLine,
+	PickRow,
+	RowHeading,
+	RowList,
+	useAction,
+	useMessages,
+	ValueRow,
+} from "@earendil-works/pi-roam/v1/web";
 import { SavedField } from "../shared/saved-field.tsx";
 import { lengthInWords } from "../shared/when.ts";
 import type { MayConfigure } from "./access.ts";
@@ -29,7 +37,8 @@ export function GeneralRows({ settings, may, workspace }: Props & { readonly wor
 	const pick = (agents: number) =>
 		may === undefined ? undefined : action.overlap((ctx) => may.changeSettings({ agents }, ctx));
 	return (
-		<>
+		<section aria-label={t("general")} data-factory-general="">
+			<RowHeading>{t("general")}</RowHeading>
 			<RowList>
 				<PickRow
 					data={{ "data-factory-agents": "" }}
@@ -45,7 +54,7 @@ export function GeneralRows({ settings, may, workspace }: Props & { readonly wor
 				<PrivateWordsRow may={may} words={settings.privateWords} />
 			</RowList>
 			<ErrorLine text={action.error} />
-		</>
+		</section>
 	);
 }
 

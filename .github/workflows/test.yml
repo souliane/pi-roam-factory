@@ -17,8 +17,9 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Where the change begins that is judged; a scheduled run judges the whole alone.
-  BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+  # Where the change begins that is judged; a scheduled run judges the whole alone. For a pull request GitHub checks out its
+  # merge into the newest default branch, so the first parent it is: `base.sha` stays at the state it was opened on.
+  BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
 
 # Only this repository, by its name, uses GitHub's machines. A copy, a fork too, runs on a machine of its owner's (the
 # variable RUNNER); without one its runs wait, and cost nothing. The name and not "private": a scheduled run doesn't know.
@@ -77,8 +78,9 @@ jobs:
           node-version-file: .node-version
       - run: npm ci --ignore-scripts
       - run: npm run coverage
+      # Also after a red test: the run stays red, and says what the browser saw.
       - name: The tests that need a browser
-        if: ${{ github.repository != 'souliane/pi-roam-factory' }}
+        if: ${{ !cancelled() && github.repository != 'souliane/pi-roam-factory' }}
         run: npm run browser
 
   mutation:

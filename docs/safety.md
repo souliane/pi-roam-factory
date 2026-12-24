@@ -16,7 +16,7 @@ network. No instruction changes that. So, before you add a public repository:
    ```
 
    It makes a user `factory` that can't become root, takes at most half of the memory, and reaches the internet and its
-   own test servers, but no other service of that server and nothing in the private network. It ends by saying how to
+   own test servers over TCP, but no other service of that server and nothing in the private network. It ends by saying how to
    undo all of it. Elsewhere, make a user without `sudo` by hand, or take a machine of its own.
 2. Add that server to Pi Roam as an SSH host with this user.
 3. As that user, sign in to GitHub: `gh auth login`, then `gh auth setup-git`. For a public repository, best with a
@@ -40,7 +40,7 @@ the web without asking you first, and its session has a shell. If it works as th
 ## What the factory never does by itself
 
 - **Merge without everything in place:** checks green, exactly this commit passed by a session that wrote none of it, no
-  finding open. A pull request without any checks isn't green: a card asks, whatever the rule.
+  finding open. And [some changes always ask you](settings.md#what-always-asks), whatever you chose.
 - **Hand a stranger's work to an agent.** For an issue or a pull request by someone who can't write to the repository, a
   card asks first. Your yes holds for what you were shown; a changed text or a new commit asks again. Of a long text the
   agent gets as much as the card showed, 3,000 characters.
@@ -50,7 +50,8 @@ the web without asking you first, and its session has a shell. If it works as th
   is shown as an error, never as "nothing to do".
 - **Say in public what is private.** Pull requests, reviews and answers are posted by code, which first looks for
   secrets, your private words and what a ticket says: more than seven of its words in a row, or its title or whole text
-  from six words on. It is a net, no lock: the same thing in other words gets through, and what a chat or a loop of your
+  from six words on. A git hook looks for the same in what an agent pushes, but lets it use what the ticket gives in
+  quotation marks. It is a net, no lock: the same thing in other words gets through, and what a chat or a loop of your
   own writes on GitHub isn't searched. A weakness that a review finds is told to you alone.
 - **Try for ever, or twice at once.** After two tries, or three rounds of repair, a card says that it is stuck.
 
@@ -73,9 +74,9 @@ The same goes for [chats in the factory's project](work.md#chats-beside-it). The
 keeps a chat from quickly doing it itself; that is no lock against somebody who means harm. While the factory's part on
 the server doesn't answer, a chat it knows stays closed, but a new one can change code.
 
-[A message to your phone](../plugins/phone/README.md) says only how many things wait for you. Still, whoever runs the ntfy
-server sees that, when, and the address of your Pi in the link. Where that server lets anybody in, so does everyone who
-knows your topic.
+[A message to your phone](../plugins/phone/README.md) says only how many things wait for you and how much news there
+is. Still, whoever runs the ntfy server sees that, when, and the address of your Pi in the link. Where that server lets
+anybody in, so does everyone who knows your topic.
 
 [A set of skills](settings.md#skills) is text your agents follow, so take only sets you trust. Whoever changes its
 repository later reaches your agents only once you take the newer commit. Agents that work on a public repository read
@@ -94,10 +95,16 @@ Tests hold all of this, but they play GitHub and the model. So watch it the firs
   leaves their texts out.
 - **A branch where a rule demands somebody else's approval.**
 - **In a public repository:** the card before an update by Dependabot.
-- **The look at a changed page:** it found text that is too pale. Something cut off, or out of the keyboard's reach,
-  hasn't come up yet.
-- **The second look at files you marked:** it ran twice and found nothing, where nothing was. Nobody has tried it on a
-  real mistake, nor the card for a change of the list itself.
+- **The look at a changed page:** a hole, a crowded place and text that is too pale have come up. Something cut off, or
+  out of the keyboard's reach, hasn't yet.
+- **The second look at files you marked:** it has run a few times and found one real mistake. The card for a change of the
+  list itself wasn't tried.
+- **Checks on GitHub:** one that turns red while a review or a repair goes on, a workflow of several jobs, one that waits
+  for a person's release, a repository where no workflow runs the tests, and little left of what GitHub allows in an hour.
+- **A name of several words** in your private words.
+- **Several very large projects in one factory:** GitHub may refuse the one small question that asks for news of all of
+  them. Then Factory looks every fifteen minutes.
+- **The phone, over whole days:** how few messages it really sends to somebody who comes and goes.
 - **What asks before a merge:** a moved workflow and a link inside `.factory` did. A moved hook, moved settings of a
   check, and a link in the place of a whole folder weren't tried.
 - **Smaller things:** "Do this first" and "On hold" for a whole ticket, a card with more to say than fits on it, a setup

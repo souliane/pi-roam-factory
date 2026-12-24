@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.0.4]
+
+### Fixed
+
+- The question of a run that was stopped or given up leaves the Inbox with it.
+
 ## [0.0.3]
 
 ### Changed

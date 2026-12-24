@@ -181,7 +181,7 @@ export const PULL: readonly Row[] = [
 		and: ["count from zero"],
 	},
 
-	// A review once its checks are done, or a repair first
+	// A review, also while its checks run, or first the repair of what is red
 	{
 		from: ["found"],
 		when: "Reviewing is due",
@@ -206,7 +206,7 @@ export const PULL: readonly Row[] = [
 	{
 		from: ["found"],
 		when: "Reviewing is due",
-		only: is.itsChecksAreFineAndAnAgentMayStart,
+		only: is.itsChecksAllowAReviewAndAnAgentMayStart,
 		to: "reviewing",
 		and: ["start a session"],
 	},
@@ -315,6 +315,13 @@ export const PULL: readonly Row[] = [
 		and: ["count a round"],
 	},
 	{ from: ["fixing"], when: "the session ended", only: is.aPersonStoppedIt, to: "stuck", and: ["ask a person"] },
+	{
+		from: ["fixing"],
+		when: "the session ended",
+		only: is.onlyItsChecksTurnedRedMeanwhile,
+		to: "stuck",
+		and: ["ask a person"],
+	},
 	{ from: ["fixing"], when: "the session ended", only: is.triesAreLeft, to: "findings", and: ["count a try"] },
 	{ from: ["fixing"], when: "the session ended", only: is.always, to: "stuck", and: ["count a try", "ask a person"] },
 

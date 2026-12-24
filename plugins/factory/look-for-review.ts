@@ -2,9 +2,9 @@
 // review can't pass what its agent never saw (`engine/pass.ts`).
 
 import { type Context, invalid, type SessionId, type Tx } from "@earendil-works/pi-roam/v1";
-import { diffIn, withPiece } from "./brief.ts";
 import { machineOf } from "./engine-call.ts";
 import { lookAt, notShownIn } from "./look-at-change.ts";
+import { factsOf, withPiece } from "./session-facts.ts";
 import type { Parts } from "./store-parts.ts";
 import type { Look, Seen } from "./stranger-review.ts";
 
@@ -28,7 +28,7 @@ export async function lookForReview(parts: Parts, { session, look }: Asked, ctx:
 async function underReview({ rows }: Parts, tx: Tx, session: SessionId) {
 	const run = (await rows.runsOf(tx, session)).find(({ status }) => status === "working");
 	const factory = run === undefined ? undefined : await tx.get(rows.factories, { factory: run.factory });
-	const diff = run === undefined ? undefined : diffIn(run);
+	const diff = run === undefined ? undefined : factsOf(run).diff;
 	if (run === undefined || factory === undefined || diff === undefined)
 		throw invalid("args", "There is no change to look at any more.");
 	return { run, factory, diff };

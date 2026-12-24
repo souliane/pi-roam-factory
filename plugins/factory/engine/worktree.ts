@@ -15,7 +15,7 @@ import {
 	signInWithGh,
 	writeText,
 } from "./gh.ts";
-import { guard, writeGuard } from "./guard.ts";
+import { guardReview, guardWork, writeGuard } from "./guard.ts";
 import { PAGE_SCRIPT } from "./page-script.generated.ts";
 import { removeBeside, tearDown } from "./provision.ts";
 import type { RunProgram } from "./run.ts";
@@ -86,15 +86,20 @@ export class Clone {
 		return (await this.#git("ls-remote", "origin", `refs/heads/${branch}`)).split("\t")[0] || null;
 	}
 
-	async prepare({ task, head }: Pick<Start, "task" | "head">, work: Work): Promise<Place> {
+	/** `passages`: what no commit of the session may repeat. */
+	async prepare(
+		{ task, head }: Pick<Start, "task" | "head">,
+		work: Work,
+		passages: readonly string[],
+	): Promise<Place> {
 		const folder = this.folderOf(work, task);
 		if (judges(task)) {
 			await this.#checkOutHead(folder, work.number, head ?? "");
-			await guard(this.#run, folder, null);
+			await guardReview(this.#run, folder);
 			return { folder, note: null };
 		}
 		const note = await this.#checkOutBranch(folder, work.branch ?? "");
-		await guard(this.#run, folder, work.branch);
+		await guardWork(this.#run, folder, { branch: work.branch ?? "", passages });
 		return { folder, note };
 	}
 
@@ -102,7 +107,9 @@ export class Clone {
 	async linksIn(folder: string, files: readonly { readonly name: string }[]): Promise<ReadonlySet<string>> {
 		if (files.length === 0) return new Set();
 		const names = files.map(({ name }) => name);
-		const listed = (await git(this.#run, folder, "ls-tree", "-z", "HEAD", "--", ...names)).split("\0");
+		const listed = (
+			await git(this.#run, folder, "--literal-pathspecs", "ls-tree", "-z", "HEAD", "--", ...names)
+		).split("\0");
 		const links = listed.filter((line) => line.startsWith("120000 "));
 		return new Set(links.map((line) => line.slice(line.indexOf("\t") + 1)));
 	}

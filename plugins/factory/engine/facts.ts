@@ -34,6 +34,8 @@ export function factsFor(task: Task, about: Case, base: string, wish: Wish): Sta
 		...ofThing(pull),
 		base: pull.base,
 		head: pull.head,
+		// A red check says nothing of the others, which may still run.
+		...(pull.checks === "running" || pull.runningChecks.length > 0 ? { running_checks: pull.runningChecks } : {}),
 		ticket: wish.ticket && { title: wish.ticket.title, text: wish.ticket.text },
 		issues: wish.issues.map(ofIssue),
 		// Comments of people without write access reach no agent.

@@ -1,7 +1,7 @@
 # Phone
 
-`souliane.phone`: your phone says when something waits for you in Pi's Inbox: "2 things wait for you", and a link.
-Not a word of what it is about.
+`souliane.phone`: once you have left Pi, your phone says that something waits for you in the Inbox: "2 things wait for
+you, 1 piece of news", and a link. Not a word of what it is about.
 
 ## Set it up
 
@@ -20,24 +20,32 @@ messages have no link.
 
 ## When it tells you
 
-- Once for each thing that waits for you: a question of an agent, a card before a merge, the news of a loop. It counts
-  what Pi's Inbox counts, whoever asked.
-- What is new waits about half a minute. More that comes meanwhile is in the same message, and what you answered by then
-  is in none.
-- At most one message in ten minutes. What comes sooner is in the next one.
-- No reminders. The next message comes with the next new thing, and counts everything that still waits.
-- When you write your first topic, what waits already is one message. Take the topic out, and nothing is sent any more.
+- Never while you are in Pi: on whatever device, a page of it is open in front and you touched it in the last five
+  minutes. You see the Inbox there, and what you saw open in it is no reason for a message later.
+- Ten minutes after you left, one message, if something still waits for you. Its numbers are the ones of that moment,
+  so what was answered in a chat or went away by itself is in none.
+- One message for each absence. Whatever comes after it sends no further one until you have been in Pi again. Only
+  when twelve hours have gone by and something new waits, one more.
+- What waits for an answer, such as a question of an agent or a card before a merge, is counted as things. A loop's news
+  is counted by itself; with nothing else the message is "1 piece of news".
+- When you write your first topic, what waits already is one message, once you have left. Take the topic out, and
+  nothing is sent any more.
 - Only to the person whose Inbox it is. Nobody else sees or changes your topic in Pi, an admin neither.
 
-A message that didn't go out is tried again ten minutes later, and your settings say why it didn't. If Pi stops in just
-the wrong moment, one message may come twice.
+For this, a page tells Pi's server that you are there, at most once a minute, and at once when the Inbox comes into
+view or goes out of it. The server keeps the time in memory only, and nobody can read it. After a start, Pi waits ten
+minutes before it takes anybody for gone.
+
+A message that didn't go out counts as none: it is tried again ten minutes later, and your settings say why it didn't.
+If Pi stops in just the wrong moment, one message may come twice.
 
 ## What leaves Pi
 
-The number of things, the link to your Inbox, and your topic. Whoever runs the ntfy server sees these, and so learns
-from the link where your Pi lives. With a public server, better give Pi no public address, or run a server of your own.
+The number of things and of pieces of news, the link to your Inbox, and your topic. Whoever runs the ntfy server sees
+these, and so learns from the link where your Pi lives. With a public server, better give Pi no public address, or run a
+server of your own.
 No title, no name, no repository.
 
 Pi's server calls the address an admin wrote, which has to be https unless it is this machine itself, and follows no
 redirect to another one. The access token lies in Pi's Secrets, and no page shows it again. Another address forgets it.
-Any person of this Pi can have it write to a topic of their choice, but only the number and the test.
+Any person of this Pi can have it write to a topic of their choice, but only the numbers and the test.

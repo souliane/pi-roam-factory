@@ -1,9 +1,9 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "souliane.phone",
-	"version": "0.0.3",
+	"version": "0.0.4",
 	"title": "Phone",
-	"description": "Your phone says how many things wait for you in Pi's Inbox, with a link and not a word of what they are: one message for each thing, no reminders, through an ntfy server you choose.",
+	"description": "Your phone says how many things wait for you in Pi's Inbox, with a link and not a word of what they are: one message once you have left Pi, no reminders, through an ntfy server you choose.",
 	"icon": "chat_bubble",
 	"requires": ["pi.secrets", "pi.preferences", "pi.coding"]
 }

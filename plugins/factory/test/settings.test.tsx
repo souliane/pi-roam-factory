@@ -68,13 +68,10 @@ describe("the settings", () => {
 		await page.user.click(part("agents", ""));
 		await page.user.click(await page.screen.findByRole("menuitemradio", { name: "4" }));
 		await page.user.click(page.screen.getByText("By itself"));
-		await page.user.click(part("every", "review"));
-		await page.user.click(await page.screen.findByRole("menuitemradio", { name: "Every 1 hour" }));
 		await waitFor(() =>
 			assert.deepEqual(sent(), [
 				["changeSettings", { agents: 4 }],
 				["changeSettings", { merge: "by-itself" }],
-				["changeLoop", { loop: "review", everyMinutes: 60 }],
 			]),
 		);
 	});

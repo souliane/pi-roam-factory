@@ -21,6 +21,7 @@ exports[`an open pull request > is read whole 1`] = `
     "redChecks": [
       "test https://ci.example/1"
     ],
+    "runningChecks": [],
     "cancelledRuns": [],
     "mergeState": "clean",
     "needsApproval": false,
@@ -77,21 +78,24 @@ query($owner: String!, $name: String!) {
       target {
         ... on Commit {
           oid
-          statusCheckRollup { ...checks }
+          ...checks
         }
       }
     }
   }
 }
-fragment checks on StatusCheckRollup {
-  state
-  contexts(first: 100) {
-    nodes {
-      __typename
-      ... on CheckRun { name conclusion detailsUrl checkSuite { workflowRun { databaseId } } }
-      ... on StatusContext { context state targetUrl }
+fragment checks on Commit {
+  statusCheckRollup {
+    state
+    contexts(first: 100) {
+      nodes {
+        __typename
+        ... on CheckRun { name conclusion detailsUrl checkSuite { workflowRun { databaseId } } }
+        ... on StatusContext { context state targetUrl }
+      }
     }
   }
+  checkSuites(first: 100) { pageInfo { hasNextPage } nodes { status workflowRun { databaseId } } }
 }
 -f
 owner=acme
@@ -155,7 +159,7 @@ query($owner: String!, $name: String!, $viewer: String!, $after: String) {
           nodes {
             commit {
               oid
-              statusCheckRollup { ...checks }
+              ...checks
             }
           }
         }
@@ -170,15 +174,18 @@ query($owner: String!, $name: String!, $viewer: String!, $after: String) {
 fragment review on PullRequestReview {
   state body submittedAt authorAssociation author { __typename login } commit { oid }
 }
-fragment checks on StatusCheckRollup {
-  state
-  contexts(first: 100) {
-    nodes {
-      __typename
-      ... on CheckRun { name conclusion detailsUrl checkSuite { workflowRun { databaseId } } }
-      ... on StatusContext { context state targetUrl }
+fragment checks on Commit {
+  statusCheckRollup {
+    state
+    contexts(first: 100) {
+      nodes {
+        __typename
+        ... on CheckRun { name conclusion detailsUrl checkSuite { workflowRun { databaseId } } }
+        ... on StatusContext { context state targetUrl }
+      }
     }
   }
+  checkSuites(first: 100) { pageInfo { hasNextPage } nodes { status workflowRun { databaseId } } }
 }
 -f
 owner=acme

@@ -12,6 +12,16 @@ export function isTooNew(name: string, published: string | undefined, now: numbe
 	return published === undefined || !(Date.parse(published) <= now - WEEK_MS);
 }
 
+/** Where the registry has a version, and its checksum. */
+export type Dist = { readonly tarball: string; readonly integrity?: string };
+/** The same as the lock file names it. */
+export type Locked = { readonly resolved?: string; readonly integrity?: string };
+
+/** Whether the lock file means what the registry has: it could name another package's address and checksum. */
+export function isAsPublished({ resolved, integrity }: Locked, dist: Dist | undefined): boolean {
+	return dist?.integrity !== undefined && resolved === dist.tarball && integrity === dist.integrity;
+}
+
 /** What a package.json asks for in no exact version. A plugin's range of Pi Roams (`peerDependencies`) is meant as one. */
 export function inexact(wanted: Readonly<Record<string, string>>): readonly string[] {
 	return Object.entries(wanted)

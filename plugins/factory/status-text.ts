@@ -101,17 +101,23 @@ function failuresText({ runs, repositories, ownLoops }: Standing): string {
 		failure === null ? [] : [`- ${pageTexts.of(what, withoutIds(failure.text))}`],
 	);
 	const machine = repositories.find((each) => each.machine !== null)?.machine;
-	const warnings = [
-		...(machine ? [`- ${machine.text}`] : []),
-		...repositories.flatMap((each) =>
-			each.warnings.map(({ text, url }) => `- ${linked(each.repository, url)}: ${withoutIds(text)}`),
-		),
-	];
+	const warnings = [...(machine ? [`- ${machine.text}`] : []), ...warningLines(repositories)];
 	const parts = [
 		...(lines.length === 0 ? [] : [withRest("Failed", lines, 0)]),
 		...(warnings.length === 0 ? [] : [withRest("To look at", warnings, 0)]),
 	];
 	return parts.join("\n\n");
+}
+
+/** Each warning once, as on the page: one that several repositories have is about none of them. */
+function warningLines(repositories: Standing["repositories"]): readonly string[] {
+	const lines = new Map<string, string>();
+	for (const { repository, warnings } of repositories)
+		for (const { text, url } of warnings) {
+			const said = withoutIds(text);
+			lines.set(text, lines.has(text) ? `- ${said}` : `- ${linked(repository, url)}: ${said}`);
+		}
+	return [...lines.values()];
 }
 
 function withRest(title: string, lines: readonly string[], more: number): string {

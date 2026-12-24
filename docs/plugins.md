@@ -8,7 +8,7 @@ plugin of its own: it works with Factory switched off and knows nothing of it. F
 |:--|:--|:--|
 | `souliane.factory` | `plugins/factory` | Factory: loops that build, review and merge on your GitHub repositories, tickets that go to several of them. Needs git, the GitHub CLI, `souliane.inbox` and `souliane.loops`. |
 | `souliane.loops` | `plugins/loops` | Loops of your own in any place of Pi: an instruction and its times, a new session each time, the result as a document and in your Inbox. Ready-made ones come with it, such as a press review. |
-| `souliane.phone` | `plugins/phone` | Your phone says how many things wait for you in Pi's Inbox, with a link and not a word of what they are. Needs an ntfy server; sends nothing until an admin wrote its address and you a topic. |
+| `souliane.phone` | `plugins/phone` | Once you have left Pi, your phone says how many things wait for you in the Inbox and how much news is there, with a link and not a word of either. Needs an ntfy server; sends nothing until an admin wrote its address and you a topic. |
 | `souliane.status` | `plugins/status` | One line on every page: how much room Pi's machine has, what is left of your AI allowance, and what other plugins add, such as what is at work in Factory. |
 | `souliane.dictate` | `plugins/dictate` | Two buttons beside Send: one writes what a person says into the message, the other reads the agent's new answers aloud. They show once a speech server answers. |
 | `souliane.inbox` | `plugins/inbox` | The agents ask a person every question in the Inbox, on a card with choices and a free-text box that also closes when the answer comes in the chat or the question became needless. |
@@ -44,9 +44,9 @@ running Pi's own copy is the one a plugin gets.
 ## Releasing
 
 1. Raise the version in the `package.json` at the top, in every plugin's `plugin.json` and `package.json`, and in the
-   lock file: `npm run check` holds them together. README and `docs/install.md` name none. Each `CHANGELOG.md` gets its
-   heading, which the Plugins page shows as what is new. It names whoever's change was taken over and who wants to be
-   named.
+   lock file: `npm run check` holds them together. README and `docs/install.md` name none. In each `CHANGELOG.md`
+   `[Unreleased]` becomes its heading, which the Plugins page shows as what is new. It names whoever's change was taken
+   over and who wants to be named.
 2. Stored data and the shapes of kinds and requests only ever change by a new version with a migration. A Pi can't go
    back to a plugin version older than such a change.
 3. Tag the commit.

@@ -1,0 +1,37 @@
+/* The texts a card offers to copy (copy-list.tsx). Elanor's tokens only. */
+
+.rows {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+/* Its spaces as written: selected by hand it is the same text. */
+.text {
+	min-inline-size: 0;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.words {
+	display: inline-grid;
+}
+
+.words > * {
+	grid-area: 1 / 1;
+}
+
+.row [data-copy-state="copied"] .copy,
+.row [data-copy-state]:not([data-copy-state="copied"]) .copied {
+	visibility: hidden;
+}

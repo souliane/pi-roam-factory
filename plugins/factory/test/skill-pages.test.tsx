@@ -71,6 +71,10 @@ describe("the sets of skills", () => {
 			commit: "b".repeat(40),
 			changed: ["style", "new"],
 			paths: [{ name: "style", before: [], after: ["*.css", "web/*.ts"] }],
+			lost: [
+				{ name: "django", why: "django/SKILL.md, line 2: it has no description" },
+				{ name: "older", why: null },
+			],
 		};
 		const { page, sent } = await open(state({ skillSets: [{ ...SET, newer }] }));
 		await page.screen.findByText("4 skills, as of aaaaaaa. There is a newer one.");
@@ -79,6 +83,11 @@ describe("the sets of skills", () => {
 			/^There is a newer one\. It changes: style and new\. Other files of the set may have changed, too/,
 		);
 		await page.screen.findByText("style: Read where there is *.css, web/*.ts. Before: Offered.");
+		const waits = "Work waits where a step always reads it.";
+		await page.screen.findByText(
+			`django can't be used then: django/SKILL.md, line 2: it has no description. ${waits}`,
+		);
+		await page.screen.findByText(`older can't be used then: it is no longer in the set. ${waits}`);
 		await press("Take the newer one");
 		await waitFor(() =>
 			assert.deepEqual(sent(), [["takeNewerSkills", { repository: "acme/skills", commit: newer.commit }]]),

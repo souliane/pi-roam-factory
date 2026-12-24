@@ -22,7 +22,7 @@ export async function readRepository(run: RunProgram, name: string): Promise<Rep
 	const viewer = data.at("viewer");
 	const login = viewer.at("login").text;
 	// One that was cancelled there isn't run again: on the default branch it may be a delivery.
-	const { checks, redChecks } = checksOf(branch.at("target"));
+	const { checks, redChecks, endsUnseen } = checksOf(branch.at("target"));
 	const permission = repository.at("viewerPermission").maybe?.text ?? "";
 	return {
 		name: repository.at("nameWithOwner").text,
@@ -34,7 +34,7 @@ export async function readRepository(run: RunProgram, name: string): Promise<Rep
 		mayWrite: ["ADMIN", "MAINTAIN", "WRITE"].includes(permission),
 		isPublic: !repository.at("isPrivate").flag,
 		mergeMethod: repository.at("viewerDefaultMergeMethod").text.toLowerCase(),
-		newest: { head: branch.at("target", "oid").text, checks, redChecks },
+		newest: { head: branch.at("target", "oid").text, checks, redChecks, ...(endsUnseen && { endsUnseen }) },
 	};
 }
 

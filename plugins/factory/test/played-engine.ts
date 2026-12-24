@@ -17,6 +17,7 @@ const played = () => globalThis.playedEngine;
 export default defineFacet((_host, self) => {
 	self.contribute(Engine, {
 		tick: (...given) => played().tick(...given),
+		glance: (...given) => played().glance(...given),
 		check: (...given) => played().check(...given),
 		repositories: (...given) => played().repositories(...given),
 		onGitHub: (...given) => played().onGitHub(...given),

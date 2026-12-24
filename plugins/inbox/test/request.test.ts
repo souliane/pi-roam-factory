@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { Question } from "@earendil-works/pi-roam/v1";
 import { ANSWER_MAX, CHOICE_MAX, CHOICES_MAX, ChoiceQuestion, QUESTION_MAX } from "../contract.ts";
+import { COPIES_MAX } from "../links.ts";
 
 const input = { question: "Which database?", choices: ["Postgres", "SQLite"] };
 const open = { question: "Which database?" };
@@ -142,7 +143,29 @@ describe("the input", () => {
 	});
 });
 
+describe("the texts to copy", () => {
+	const reads = (copies: unknown): boolean => passes(() => ChoiceQuestion.inputAt({ question: "Which?", copies }));
+	const texts = (count: number) => Array.from({ length: count }, (_, index) => `text-${index}`);
+
+	it("are 1 to 20, each of 1 to 4,000 characters, or left out", () => {
+		assert.equal(COPIES_MAX, 20);
+		assert.ok(reads(texts(1)));
+		assert.ok(reads(texts(COPIES_MAX)));
+		assert.ok(reads(["x".repeat(QUESTION_MAX)]));
+		assert.ok(!reads(texts(COPIES_MAX + 1)));
+		assert.ok(!reads([]));
+		assert.ok(!reads([""]));
+		assert.ok(!reads(["x".repeat(QUESTION_MAX + 1)]));
+	});
+});
+
 describe("a stored question of an older version", () => {
+	it("keeps its links, and has nothing to copy", () => {
+		const links = [{ label: "#12", url: "https://github.com/acme/app/pull/12" }];
+		for (const stored of [open, { ...input, links }, { question: "Run `npm test`?" }])
+			assert.deepEqual(ChoiceQuestion.inputAt(stored, 3), stored);
+	});
+
 	it("keeps its question and choices, and has no links", () => {
 		assert.deepEqual(ChoiceQuestion.inputAt({ question: "Which?", choices: ["A"] }, 2), {
 			question: "Which?",

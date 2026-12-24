@@ -71,8 +71,6 @@ export const MergeRule = oneOf("ask", "by-itself");
 
 export const AgentCount = int({ min: 1, max: 10 });
 export const Tries = int({ min: 1, max: 5 });
-/** How often a loop looks, in minutes. */
-export const Minutes = int({ min: 1, max: 1440 });
 export const Label = str({ min: 1, max: 50 });
 export const KeepDays = int({ min: 0, max: 365 });
 export const PrivateWords = arr(str({ min: 1, max: 100 }), { max: 200 });
@@ -129,7 +127,6 @@ export type Failure = Static<typeof Failure>;
 export const Loop = obj({
 	loop: LoopId,
 	on: bool(),
-	everyMinutes: Minutes,
 	/** What its sessions are told: the person's own text, else the shipped one. */
 	instruction: str(),
 	/** Whether `instruction` is the shipped text. */
@@ -345,7 +342,7 @@ export type FactorySummary = Static<typeof FactorySummary.schema>;
 
 /** The factory: its repositories, the loops that work on them, its tickets and its board. A new one has every loop off. */
 export const FactoryKind = factoryPlugin.thing("factory", {
-	version: 10,
+	version: 12,
 	make: { atLeast: editor, for: "people" },
 	input: NewFactory,
 	summary: FactorySummary,
@@ -401,10 +398,8 @@ export const FactoryKind = factoryPlugin.thing("factory", {
 		removeRepository: method(obj({ repository: RepositoryName })),
 		changeRepository: method(obj({ repository: RepositoryName, ...REPOSITORY_CHANGE })),
 		changeSettings: method(SettingsChange, Settings),
-		/** Changes how often a loop runs, or its instruction; `instruction: null`: back to the shipped text. */
-		changeLoop: method(
-			obj({ loop: LoopId, everyMinutes: opt(Minutes), instruction: opt(union([Instruction, nul()])) }),
-		),
+		/** Changes a loop's instruction; `instruction: null`: back to the shipped text. */
+		changeLoop: method(obj({ loop: LoopId, instruction: opt(union([Instruction, nul()])) })),
 		...stepMethods,
 		...skillMethods,
 		...pictureMethods,

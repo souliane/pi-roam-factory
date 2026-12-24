@@ -1,11 +1,10 @@
-// The Loops: each with its switch, how often it looks and Run now, and, per repository, its last and next run in words,
-// what it did, or why it failed and what to do.
+// The Loops: each with its switch and Run now, and, per repository, its last and next run in words, what it did, or why it
+// failed and what to do.
 
 import { Button, Stack, Text } from "@earendil-works/elanor-react";
 import { ErrorLine, RowList, useAction, useMessages, ValueRow } from "@earendil-works/pi-roam/v1/web";
 import { OnSwitch } from "../shared/on-switch.tsx";
 import { RunTimes } from "../shared/run-times.tsx";
-import { lengthInWords } from "../shared/when.ts";
 import type { MaySwitch } from "./access.ts";
 import type { Loop, LoopRun } from "./contract.ts";
 import { Fold } from "./fold.tsx";
@@ -46,7 +45,7 @@ function LoopSection({
 	located,
 	may,
 }: Reader & { readonly loop: Loop; readonly runs: readonly LoopRun[] }) {
-	const { t, locale } = useMessages(messages);
+	const { t } = useMessages(messages);
 	const name = useLoopName(loop.loop);
 	return (
 		<section aria-label={name} className={`${look.card} ${styles.loop}`} data-factory-loop={loop.loop}>
@@ -68,7 +67,7 @@ function LoopSection({
 				)}
 			</RowList>
 			<div className={styles.facts}>
-				<Text className={styles.quiet}>{t("every", lengthInWords(loop.everyMinutes, locale))}</Text>
+				<Text className={styles.quiet}>{t("looksWhen")}</Text>
 				<Runs mayRun={may !== undefined} runs={runs} />
 				{may === undefined || runs.length === 0 ? null : (
 					<RunNow located={located} loop={loop} may={may} name={name} running={runs.some((run) => run.running)} />
@@ -79,7 +78,7 @@ function LoopSection({
 }
 
 /** A loop's name in words; one this version doesn't know keeps its id. */
-export function useLoopName(loop: string): string {
+function useLoopName(loop: string): string {
 	const { t } = useMessages(messages);
 	const name = loopName(loop);
 	return name === undefined ? loop : t(name);

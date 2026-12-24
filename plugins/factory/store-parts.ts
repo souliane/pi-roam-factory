@@ -22,6 +22,7 @@ import type { FactoryId } from "./contract.ts";
 import { EngineInUse, type Reach } from "./engine-call.ts";
 import { Items } from "./item-tables.ts";
 import type * as jobs from "./jobs.ts";
+import { Looks } from "./schedule.ts";
 import { Scores } from "./score-tables.ts";
 import { SessionSkills, SkillWaits } from "./skill-tables.ts";
 import * as tables from "./tables.ts";
@@ -53,6 +54,10 @@ export type Parts = {
 	readonly self: StoreSelf<PiRoamPrincipal>;
 	readonly rows: Rows;
 	readonly pulse: Pulse;
+	/** What may still look at GitHub without being asked to. */
+	readonly looks: Looks;
+	/** By `loopKey`: what GitHub showed a loop just before it last looked, since the server started. */
+	readonly shown: Map<string, unknown>;
 	readonly reach: Reach;
 	/** Filled while the store is put together: a job starts another only once it runs. */
 	readonly jobs: Handles;
@@ -68,6 +73,8 @@ export function openParts(self: StoreSelf<PiRoamPrincipal>): Parts {
 		self,
 		rows: openRows(self),
 		pulse: new Pulse(),
+		looks: new Looks(),
+		shown: new Map(),
 		reach: { host: () => runtime.value.host, keep: () => machines.value, engine: () => engine.value },
 		// biome-ignore lint/nursery/noUnsafeTypeAssertion: `serveStore` fills it before anything runs.
 		jobs: {} as Handles,

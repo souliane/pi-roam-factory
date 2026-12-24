@@ -1,6 +1,6 @@
 // What comes from outside as JSON text, looked at before it is used.
 
-import { checkValue, type Schema } from "@earendil-works/pi-roam/v1";
+import { checkValue, type Schema, type Static } from "@earendil-works/pi-roam/v1";
 
 /** The object `text` holds; an empty one for anything else, so that no field of it is there. */
 export function objectIn(text: string): Readonly<Record<string, unknown>> {
@@ -22,7 +22,7 @@ export function isObject(value: unknown): value is Readonly<Record<string, unkno
 }
 
 /** Whether `value` is what `schema` describes. */
-export function fits<T>(schema: Schema<T>, value: unknown): value is T {
+export function fits<S extends Schema>(schema: S, value: unknown): value is Static<S> {
 	return checkValue(schema, value) === undefined;
 }
 

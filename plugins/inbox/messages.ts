@@ -18,6 +18,11 @@ export const messages = inboxPlugin.messages({
 		submit: "Submit",
 		submitting: "Submitting…",
 		decline: "Decline",
+		// The card: a row per text to copy, its button, the button's name, and what the row says when it was refused.
+		copy: "Copy",
+		copied: "Copied",
+		copyText: (text: string) => `Copy ${text}`,
+		copyRefused: "Couldn't copy. Select the text and copy it by hand.",
 		invalid: "Pick an option or type an answer of 1 to 4,000 characters.",
 		failed: "Couldn't send your answer. Check the request and try again.",
 		// A card its agent closed because the person had answered in the chat.

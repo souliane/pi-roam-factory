@@ -68,6 +68,10 @@ export const FirstItems = factoryPlugin.table("items", {
 	indexes: { by_since: ["factory", "since", "name", "key"] },
 });
 
+// The steps. Of the column `item` only the newest version has a `migrate`: Chord gives it a cell of any version before, and
+// never asks the versions between. That holds as long as no step goes over the rows (`rows`): such a step reads them as the
+// version before it has them, which then needs a `migrate` of its own.
+
 /** Version 2: what its sessions cost, in US dollars. */
 export const ItemsWithCost = evolveTable(FirstItems, (t) => t.add("cost", num({ default: 0 })));
 
@@ -88,14 +92,7 @@ export const StoredSeen = arr(
  */
 export const ItemsWithSeen = evolveTable(ItemsWithCost, (t) =>
 	t
-		.json(
-			"item",
-			json(SecondStoredItem, {
-				version: 2,
-				// biome-ignore lint/nursery/noUnsafeTypeAssertion: what the version before stored.
-				migrate: (old) => ({ ...(old as Static<typeof FirstStoredItem>), told: null }),
-			}),
-		)
+		.json("item", json(SecondStoredItem, { version: 2 }))
 		.add("seen", opt(json(StoredSeen, { version: 1 })))
 		.add("busy", str({ default: "" })),
 );
@@ -114,14 +111,7 @@ const FOURTH_ITEM = {
 const FourthStoredItem = obj(FOURTH_ITEM);
 
 export const ItemsWithVisible = evolveTable(ItemsWithSeen, (t) =>
-	t.json(
-		"item",
-		json(FourthStoredItem, {
-			version: 3,
-			// biome-ignore lint/nursery/noUnsafeTypeAssertion: what the version before stored.
-			migrate: (old) => ({ told: null, ...(old as Static<typeof FirstStoredItem>), ...NEW_IN_ITEMS }),
-		}),
-	),
+	t.json("item", json(FourthStoredItem, { version: 3 })),
 );
 
 /**
@@ -131,17 +121,7 @@ export const ItemsWithVisible = evolveTable(ItemsWithSeen, (t) =>
 const FIFTH_ITEM = { ...FOURTH_ITEM, isByOutsider: bool() };
 
 export const ItemsWithAuthor = evolveTable(ItemsWithVisible, (t) =>
-	t.json(
-		"item",
-		json(obj(FIFTH_ITEM), {
-			version: 4,
-			migrate: (old) => {
-				// biome-ignore lint/nursery/noUnsafeTypeAssertion: what any version before stored; the first has the least.
-				const item = { told: null, ...NEW_IN_ITEMS, ...(old as Static<typeof FirstStoredItem>) };
-				return { ...item, isByOutsider: isFromGitHub(item) };
-			},
-		}),
-	),
+	t.json("item", json(obj(FIFTH_ITEM), { version: 4 })),
 );
 
 /** What version 6 added to a piece of work, for one from before it. */
@@ -151,18 +131,7 @@ const NO_SETUP_FAILURE = { setupFails: null };
 const SIXTH_ITEM = { ...FIFTH_ITEM, setupFails: noneOr(str()) };
 
 export const ItemsWithSetup = evolveTable(ItemsWithAuthor, (t) =>
-	t.json(
-		"item",
-		json(obj(SIXTH_ITEM), {
-			version: 5,
-			migrate: (old) => {
-				// biome-ignore lint/nursery/noUnsafeTypeAssertion: what any version before stored; the first has the least.
-				const known = old as Static<typeof FirstStoredItem> & { readonly isByOutsider?: boolean };
-				const item = { told: null, ...NEW_IN_ITEMS, ...NO_SETUP_FAILURE, ...known };
-				return { ...item, isByOutsider: known.isByOutsider ?? isFromGitHub(item) };
-			},
-		}),
-	),
+	t.json("item", json(obj(SIXTH_ITEM), { version: 5 })),
 );
 
 /** What version 7 added to a piece of work, for one from before it. */
@@ -181,18 +150,7 @@ const StoredGroundwork = obj({
 const SEVENTH_ITEM = { ...SIXTH_ITEM, checked: noneOr(str()), groundwork: noneOr(StoredGroundwork) };
 
 export const ItemsWithCheck = evolveTable(ItemsWithSetup, (t) =>
-	t.json(
-		"item",
-		json(obj(SEVENTH_ITEM), {
-			version: 6,
-			migrate: (old) => {
-				// biome-ignore lint/nursery/noUnsafeTypeAssertion: what any version before stored; the first has the least.
-				const known = old as Static<typeof FirstStoredItem> & { readonly isByOutsider?: boolean };
-				const item = { told: null, ...NEW_IN_ITEMS, ...NO_SETUP_FAILURE, ...NOT_CHECKED, ...known };
-				return { ...item, isByOutsider: known.isByOutsider ?? isFromGitHub(item) };
-			},
-		}),
-	),
+	t.json("item", json(obj(SEVENTH_ITEM), { version: 6 })),
 );
 
 /** What version 8 added to a piece of work, for one from before it. */
@@ -223,11 +181,24 @@ const EIGHTH_ITEM = {
 	outdated: bool(),
 };
 
-export const Items = evolveTable(ItemsWithCheck, (t) =>
-	t.add("turn", str<"" | "first" | "hold">({ default: "" })).json(
+export const ItemsWithRules = evolveTable(ItemsWithCheck, (t) =>
+	t.add("turn", str<"" | "first" | "hold">({ default: "" })).json("item", json(obj(EIGHTH_ITEM), { version: 7 })),
+);
+
+/**
+ * What version 9 added to a piece of work, for one from before it. Nobody knows what a repair from before was given: it
+ * counts as a red check, so one that brought nothing is tried again.
+ */
+const NEW_IN_NINE = { redAtRepair: true };
+
+/** Version 9: whether a check was red already when its last repair began. */
+const NINTH_ITEM = { ...EIGHTH_ITEM, redAtRepair: bool() };
+
+export const Items = evolveTable(ItemsWithRules, (t) =>
+	t.json(
 		"item",
-		json(obj(EIGHTH_ITEM), {
-			version: 7,
+		json(obj(NINTH_ITEM), {
+			version: 8,
 			migrate: (old) => {
 				// biome-ignore lint/nursery/noUnsafeTypeAssertion: what any version before stored; the first has the least.
 				const known = old as Static<typeof FirstStoredItem> & { readonly isByOutsider?: boolean };
@@ -251,6 +222,7 @@ export const SINCE_THE_FIRST = {
 	...NEW_IN_ITEMS,
 	...NO_SETUP_FAILURE,
 	...NEW_IN_EIGHT,
+	...NEW_IN_NINE,
 };
 
 /** Whether other people can have written it: a ticket and the default branch's repair are the factory's own. */

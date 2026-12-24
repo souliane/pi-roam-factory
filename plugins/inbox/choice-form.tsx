@@ -22,7 +22,8 @@ import type { Static } from "@earendil-works/pi-roam/v1";
 import { type RequestFormProps, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useId, useState } from "react";
 import { ANSWER_MAX, type ChoiceQuestion } from "./contract.ts";
-import { opens } from "./links.ts";
+import { CopyList } from "./copy-list.tsx";
+import { isAsSeen, opens } from "./links.ts";
 import { messages } from "./messages.ts";
 import { ChatAnswer } from "./own.ts";
 
@@ -38,25 +39,29 @@ function sendable(text: string): boolean {
 	return text.trim() !== "" && text.length <= ANSWER_MAX;
 }
 
-/** The card: the question's links, always, and what its status leaves to do. */
+/** The card: the question's links and its texts to copy, always, and what its status leaves to do. */
 export function ChoiceForm(props: Props) {
 	const links = (props.input.links ?? []).filter(({ url }) => opens(url));
-	if (links.length === 0) return <Answering {...props} />;
+	const copies = (props.input.copies ?? []).filter(isAsSeen);
+	if (links.length === 0 && copies.length === 0) return <Answering {...props} />;
 	return (
 		<Stack align="stretch" gap={props.compact ? "small" : "medium"}>
-			<Stack direction="row" gap="small" wrap="wrap">
-				{links.map(({ label, url }) => (
-					<Link key={url} href={url} rel="noopener noreferrer" target="_blank" title={url}>
-						{label}
-					</Link>
-				))}
-			</Stack>
+			{links.length === 0 ? null : (
+				<Stack direction="row" gap="small" wrap="wrap">
+					{links.map(({ label, url }) => (
+						<Link key={url} href={url} rel="noopener noreferrer" target="_blank" title={url}>
+							{label}
+						</Link>
+					))}
+				</Stack>
+			)}
+			{copies.length === 0 ? null : <CopyList texts={copies} />}
 			<Answering {...props} />
 		</Stack>
 	);
 }
 
-/** What the card shows below its links: the form, or how the question was settled. */
+/** What the card shows below those: the form, or how the question was settled. */
 function Answering(props: Props) {
 	const { t } = useMessages(messages);
 	const { request, compact, status, mine, canAnswer, refreshing } = props;

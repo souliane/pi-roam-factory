@@ -1,5 +1,5 @@
-// What a phone is told on a real server: a played ntfy server takes the messages, and the things that wait are real cards
-// in the Inbox.
+// What a phone is told on a real server, and when: a played ntfy server takes the messages, the things that wait are real
+// cards in the Inbox, and the test sets the clock.
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer, type Server } from "node:http";
@@ -13,6 +13,7 @@ import {
 	type KindName,
 	type PersonId,
 	type PiRoamPrincipal,
+	Question,
 	Request,
 	type RequestId,
 	until,
@@ -23,7 +24,7 @@ import { Secrets } from "@earendil-works/pi-roam/v1/server/secrets";
 import { type PagePerson, person, within } from "@earendil-works/pi-roam/v1/testing";
 import { LoopNews } from "../../loops/contract.ts";
 import { opened, PiWorld } from "../../shared/test/pi-world.ts";
-import { isAToken, MyPhone, PhoneServerKind, serverIn } from "../contract.ts";
+import { isAToken, MyPhone, PageHere, PhoneServerKind, serverIn } from "../contract.ts";
 
 type Got = { readonly token: string | undefined; readonly body: Record<string, unknown> };
 
@@ -54,24 +55,57 @@ class Ntfy {
 	}
 }
 
+/** Between two looks at the Inbox: the one timer of this length here. It doesn't run by itself: `looks` ends it. */
+const LOOK_MS = 20_000;
+let endPause: (() => void) | undefined;
+const realTimeout = globalThis.setTimeout;
+function heldTimeout(fn: () => void, ms?: number, ...args: readonly unknown[]) {
+	if (ms !== LOOK_MS) return Reflect.apply(realTimeout, globalThis, [fn, ms, ...args]);
+	endPause = fn;
+	// Never runs out, can be cleared as any other, and doesn't keep the test's process from ending.
+	return realTimeout(() => undefined, 2 ** 31 - 1).unref();
+}
+
+/** Has the routine look `count` times, each to its end. */
+async function looks(count: number): Promise<void> {
+	for (let left = count; left >= 0; left -= 1) {
+		for (let waited = 0; endPause === undefined; waited += 1) {
+			assert.ok(waited < 3000, "the routine looks no more");
+			await pause(10);
+		}
+		if (left === 0) return;
+		const end = endPause;
+		endPause = undefined;
+		end();
+	}
+}
+
 let world: PiWorld;
 let ntfy: Ntfy;
 const realNow = Date.now;
 beforeEach(async () => {
+	endPause = undefined;
+	globalThis.setTimeout = heldTimeout as typeof setTimeout;
 	ntfy = await new Ntfy().open();
 	world = new PiWorld(await opened());
+	zero = realNow();
+	at(0);
 });
 afterEach(async () => {
 	Date.now = realNow;
+	globalThis.setTimeout = realTimeout;
 	ntfy.close();
 	assert.deepEqual(world.server.errors, []);
 	await world.close();
 });
 
-/** Time goes on by `seconds`, in all. */
-const later = (seconds: number) => {
-	Date.now = () => realNow() + seconds * 1000;
+/** The clock stands still at `seconds` after the test's beginning, until it is set again. */
+let zero = 0;
+const at = (seconds: number) => {
+	Date.now = () => zero + seconds * 1000;
 };
+const MINUTES_10 = 600;
+const HOURS_12 = 12 * 3600;
 
 const asServer = <T>(fn: (ctx: Ctx<PiRoamPrincipal>) => Promise<T>) => world.server.host.root(fn, context);
 
@@ -95,6 +129,9 @@ const sender = () => admin((held, ctx) => until(held.sender!, () => true, within
 const setTopic = (topic: string, who: PiRoamPrincipal = world.owner) =>
 	world.as(async (ctx) => (await ctx.get(MyPhone, {})).setTopic({ topic }, ctx), who);
 const test = () => world.as(async (ctx) => (await ctx.get(MyPhone, {})).test(ctx));
+/** What a page of `who` says while it is used; `inbox`: it shows the Inbox. */
+const here = (inbox = false, who: PiRoamPrincipal = world.owner) =>
+	world.as(async (ctx) => (await ctx.get(PageHere, {})).here({ inbox }, ctx), who);
 /** What the person's page says about the last message, once `done` passes. */
 async function failure(done: (now: string) => boolean): Promise<string> {
 	for (let looks = 0; ; looks += 1) {
@@ -105,134 +142,236 @@ async function failure(done: (now: string) => boolean): Promise<string> {
 	}
 }
 
-/** Something that waits for `who` in the Inbox. */
-async function waits(key: string, who: PersonId = world.owner.person): Promise<RequestId> {
-	const input = { name: "Secret plan", text: "of acme/shop", document: null, session: null };
-	const asked = {
+const raised = (who: PersonId, key: string) =>
+	({
 		workspace: world.pi,
-		input,
 		why: "Secret plan",
 		by: { kind: "person", person: who },
 		to: [who] as PersonId[],
 		key,
-	} as const;
-	const { request } = await asServer(async (ctx) => raiseAsServer(await ctx.get(Things, {}), LoopNews, asked, ctx));
+	}) as const;
+
+/** A card that waits for `who`'s answer in the Inbox. */
+async function waits(key: string, who: PersonId = world.owner.person): Promise<RequestId> {
+	const asked = { ...raised(who, key), input: { question: "Secret plan of acme/shop?" } };
+	const { request } = await asServer(async (ctx) => raiseAsServer(await ctx.get(Things, {}), Question, asked, ctx));
 	return request;
 }
+/** A loop's news in the Inbox of the owner: it only waits to be put away. */
+async function news(key: string): Promise<void> {
+	const input = { name: "Secret plan", text: "of acme/shop", document: null, session: null };
+	const asked = { ...raised(world.owner.person, key), input };
+	await asServer(async (ctx) => raiseAsServer(await ctx.get(Things, {}), LoopNews, asked, ctx));
+}
 const settle = (request: RequestId) =>
-	world.as(async (ctx) => (await ctx.get(Request, { request })).answer!({ answer: {} }, ctx));
+	world.as(async (ctx) => (await ctx.get(Request, { request })).answer!({ answer: { text: "No" } }, ctx));
 
-async function told(count: number): Promise<readonly unknown[]> {
-	for (let waited = 0; ntfy.got.length < count; waited += 1) {
-		assert.ok(waited < 600, `${count} messages, there are ${ntfy.got.length}`);
-		await pause(100);
-	}
-	return ntfy.got.map(({ body }) => body.message);
+/** What the phone was told, in all. */
+const told = () => ntfy.got.map(({ body }) => body.message);
+
+const ann = (): Promise<PagePerson> =>
+	asServer((ctx) => person(world.server, { name: "Ann", in: [world.pi], role: "editor" }, ctx));
+
+async function restart(): Promise<void> {
+	endPause = undefined;
+	await world.restart();
 }
 
-/** Long enough for the routine to have looked twice: what is new waits for the second look. */
-const twoLooks = () => pause(45_000);
-
-/** Each of these waits for several looks at the Inbox, twenty seconds apart, some over a restart: a minute and a half at best. */
-const LOOKS = { timeout: 240_000 };
-
 describe("a phone", () => {
-	it(
-		"hears once of what waits, how many and nothing else, and again of what is new, also after a restart",
-		LOOKS,
-		async () => {
-			await setAddress(ntfy.address);
-			await setTopic("mine");
-			await waits("a");
-			await waits("b");
-			assert.deepEqual(await told(1), ["2 things wait for you"]);
-			assert.deepEqual(ntfy.got[0], { token: undefined, body: { topic: "mine", message: "2 things wait for you" } });
-
-			await waits("c");
-			await world.restart();
-			await twoLooks();
-			assert.equal(ntfy.got.length, 1, "ten minutes lie between two");
-			later(700);
-			assert.deepEqual((await told(2)).at(-1), "3 things wait for you");
-			later(1500);
-			await twoLooks();
-			assert.equal(ntfy.got.length, 2, "no reminder");
-		},
-	);
-
-	it("hears nothing of what was answered at once, nor without a topic", LOOKS, async () => {
+	beforeEach(async () => {
 		await setAddress(ntfy.address);
 		await setTopic("mine");
-		await settle(await waits("a"));
-		await waits("b");
-		await setTopic("");
-		await twoLooks();
-		assert.deepEqual(ntfy.got, []);
-		await setTopic("mine");
-		assert.deepEqual(await told(1), ["1 thing waits for you"]);
 	});
 
-	it("hears only what waits for its own person", LOOKS, async () => {
-		const other: PagePerson = await asServer((ctx) =>
-			person(world.server, { name: "Ann", in: [world.pi], role: "editor" }, ctx),
-		);
-		await setAddress(ntfy.address);
+	it("hears nothing in an hour at work, once after leaving, and once again after the next visit", async () => {
+		const cards: RequestId[] = [];
+		// A page speaks every minute; every fifth is enough to be there.
+		for (let card = 0; card < 10; card += 1) {
+			at(card * 360);
+			await here();
+			cards.push(await waits(`work ${card}`));
+			await looks(2);
+		}
+		const left = 9 * 360;
+		for (const card of cards.slice(2)) await settle(card);
+		at(left + MINUTES_10 - 1);
+		await looks(2);
+		assert.deepEqual(told(), [], "not before ten minutes away");
+		at(left + MINUTES_10);
+		await looks(1);
+		assert.deepEqual(told(), ["2 things wait for you"]);
+		assert.deepEqual(ntfy.got[0], { token: undefined, body: { topic: "mine", message: "2 things wait for you" } });
+
+		for (let card = 0; card < 5; card += 1) await waits(`away ${card}`);
+		at(left + 3600);
+		await looks(2);
+		assert.equal(ntfy.got.length, 1, "one message for each absence");
+
+		await here();
+		at(left + 3660);
+		await here();
+		await waits("after the visit");
+		at(left + 3660 + MINUTES_10);
+		await looks(2);
+		assert.deepEqual(told().slice(1), ["8 things wait for you"]);
+	});
+
+	it("hears one more only after twelve hours, and only of something new", async () => {
+		await waits("a");
+		at(MINUTES_10);
+		await looks(2);
+		await waits("b");
+		at(MINUTES_10 + HOURS_12 - 1);
+		await looks(2);
+		assert.deepEqual(told(), ["1 thing waits for you"]);
+		at(MINUTES_10 + HOURS_12);
+		await looks(1);
+		assert.deepEqual(told().slice(1), ["2 things wait for you"]);
+		at(MINUTES_10 + 2 * HOURS_12);
+		await looks(2);
+		assert.equal(ntfy.got.length, 2, "no reminder");
+	});
+
+	it("is never told of what its person saw open in the Inbox", async () => {
+		const first = await waits("a");
+		await waits("b");
+		await news("seen");
+		await here(true);
+		// Said again while it stays open: nothing new to keep.
+		await here(true);
+		at(MINUTES_10);
+		await looks(2);
+		assert.deepEqual(told(), []);
+		await settle(first);
+		await waits("c");
+		await looks(2);
+		assert.deepEqual(told(), ["2 things wait for you, 1 piece of news"], "what was seen counts, it is no reason");
+	});
+
+	it("hears of a loop's news as of a card, and how much of it there is by itself", async () => {
+		await news("a");
+		at(MINUTES_10);
+		await looks(2);
+		assert.deepEqual(told(), ["1 piece of news"]);
+		await here();
+		await news("b");
+		await waits("c");
+		await waits("d");
+		at(2 * MINUTES_10 - 1);
+		await looks(2);
+		assert.equal(ntfy.got.length, 1, "none while in Pi");
+		at(2 * MINUTES_10);
+		await looks(1);
+		assert.deepEqual(told().slice(1), ["2 things wait for you, 2 pieces of news"]);
+	});
+
+	it("hears the number of all that waits when it is sent, also past a page of the Inbox", async () => {
+		const cards: RequestId[] = [];
+		for (let card = 0; card < 102; card += 1) cards.push(await waits(`card ${card}`));
+		await looks(2);
+		await settle(cards[0]!);
+		at(MINUTES_10);
+		await looks(1);
+		assert.deepEqual(told(), ["101 things wait for you"]);
+	});
+
+	it("hears nothing of what was answered before it was due, nor without a topic", async () => {
+		const answered = await waits("a");
+		await looks(1);
+		at(MINUTES_10 - 1);
+		await settle(answered);
+		at(MINUTES_10);
+		await looks(2);
+		assert.deepEqual(told(), []);
+		await setTopic("");
+		await here(true);
+		await waits("b");
+		at(3 * MINUTES_10);
+		await looks(2);
+		assert.deepEqual(told(), []);
 		await setTopic("mine");
+		await looks(2);
+		assert.deepEqual(told(), ["1 thing waits for you"]);
+	});
+
+	it("takes a start of Pi for no absence, and keeps to the one message of an absence across it", async () => {
+		await waits("a");
+		at(MINUTES_10);
+		await restart();
+		await looks(2);
+		at(2 * MINUTES_10 - 1);
+		await looks(2);
+		assert.deepEqual(told(), [], "nobody has been seen since the start: ten minutes from it on");
+		at(2 * MINUTES_10);
+		await looks(1);
+		assert.deepEqual(told(), ["1 thing waits for you"]);
+		await waits("b");
+		await restart();
+		at(4 * MINUTES_10);
+		await looks(3);
+		assert.equal(ntfy.got.length, 1, "nobody seen is no absence of twelve hours");
+		await here();
+		at(5 * MINUTES_10);
+		await looks(2);
+		assert.deepEqual(told().slice(1), ["2 things wait for you"]);
+	});
+
+	it("hears only what waits for its own person, and only while that one is away", async () => {
+		const other = await ann();
 		await setTopic("anns", other);
-		await waits("a", other.person);
-		await told(1);
-		await twoLooks();
+		await waits("mine");
+		await waits("anns", other.person);
+		at(MINUTES_10);
+		await here();
+		await looks(3);
+		assert.deepEqual(
+			ntfy.got.map(({ body }) => [body.topic, body.message]),
+			[["anns", "1 thing waits for you"]],
+		);
+	});
+
+	it("is told at a later look when its Inbox couldn't be read, which is said and holds up nobody else", async (t) => {
+		const log = t.mock.method(console, "error", () => undefined);
+		const other = await ann();
+		const { host } = world.server;
+		let isShut = true;
+		const root = host.root.bind(host);
+		t.mock.method(host, "root", (async (fn: never, own: never, as?: { principal?: PiRoamPrincipal }) => {
+			const who = as?.principal;
+			if (isShut && who?.kind === "person" && who.person === world.owner.person)
+				throw new Error("the Inbox is shut");
+			return root(fn, own, as as never);
+		}) as never);
+		await setTopic("anns", other);
+		await waits("a");
+		await waits("b", other.person);
+		at(MINUTES_10);
+		await looks(2);
 		assert.deepEqual(
 			ntfy.got.map(({ body }) => body.topic),
 			["anns"],
 		);
+		const said = log.mock.calls.map((call) => call.arguments.join(" ")).join("\n");
+		assert.match(said, /what waits for a person could not be read: Error: the Inbox is shut/);
+		isShut = false;
+		await looks(2);
+		assert.equal(ntfy.got[1]!.body.topic, "mine");
 	});
 
-	it(
-		"is told at a later look when its Inbox couldn't be read, which is said and holds up nobody else",
-		LOOKS,
-		async (t) => {
-			const log = t.mock.method(console, "error", () => undefined);
-			const other: PagePerson = await asServer((ctx) =>
-				person(world.server, { name: "Ann", in: [world.pi], role: "editor" }, ctx),
-			);
-			const { host } = world.server;
-			let isShut = true;
-			const root = host.root.bind(host);
-			t.mock.method(host, "root", (async (fn: never, own: never, as?: { principal?: PiRoamPrincipal }) => {
-				const who = as?.principal;
-				if (isShut && who?.kind === "person" && who.person === world.owner.person)
-					throw new Error("the Inbox is shut");
-				return root(fn, own, as as never);
-			}) as never);
-			await setAddress(ntfy.address);
-			await setTopic("mine");
-			await setTopic("anns", other);
-			await waits("a");
-			await waits("b", other.person);
-			await told(1);
-			assert.deepEqual(
-				ntfy.got.map(({ body }) => body.topic),
-				["anns"],
-			);
-			const said = log.mock.calls.map((call) => call.arguments.join(" ")).join("\n");
-			assert.match(said, /what waits for a person could not be read: Error: the Inbox is shut/);
-			isShut = false;
-			await told(2);
-			assert.equal(ntfy.got[1]!.body.topic, "mine");
-		},
-	);
-
-	it("is told ten minutes later when the server refuses, and why is on its person's page", LOOKS, async () => {
+	it("counts a message that didn't go out as none: it is tried again, and why is on its person's page", async () => {
 		ntfy.status = 403;
-		await setAddress(ntfy.address);
-		await setTopic("mine");
 		await waits("a");
+		at(MINUTES_10);
+		await looks(2);
 		assert.match(await failure((now) => now !== ""), /^The ntfy server refuses it/);
 		ntfy.status = 200;
 		await setToken("tk_good");
-		later(700);
-		await told(1);
+		await here();
+		at(2 * MINUTES_10 - 1);
+		await looks(1);
+		assert.deepEqual(told(), [], "not tried again at once");
+		at(2 * MINUTES_10);
+		await looks(1);
 		assert.equal(ntfy.got[0]!.token, "Bearer tk_good");
 		await failure((now) => now === "");
 	});
@@ -313,6 +452,10 @@ describe("the server", () => {
 		);
 		await assert.rejects(
 			asServer(async (ctx) => (await ctx.get(MyPhone, {})).test(ctx)),
+			/only a person has a phone/,
+		);
+		await assert.rejects(
+			asServer(async (ctx) => (await ctx.get(PageHere, {})).here({ inbox: false }, ctx)),
 			/only a person has a phone/,
 		);
 	});

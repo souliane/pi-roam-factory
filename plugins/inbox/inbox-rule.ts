@@ -24,7 +24,8 @@ export const RULE_TEXT =
 	"`choices` when there are options: the card shows them as radio buttons and always adds a text box for any other " +
 	'answer, so don\'t number the choices or add a "something else" choice. Leave `choices` out for an open question. ' +
 	"One question per call, with what the person needs to decide in `why`. Whatever you name that has an address (a pull " +
-	"request, an issue, a page) is a Markdown link there, `[words](https://…)`: the card lists the links to click. The call returns at once; the answer comes " +
+	"request, an issue, a page) is a Markdown link there, `[words](https://…)`: the card lists the links to click, and " +
+	"offers what the question or `why` has between backticks to copy. The call returns at once; the answer comes " +
 	`later as a message, "${ANSWER_LEAD} {…}", naming the question. Go on with what doesn't depend on it, then end ` +
 	"your turn: don't wait or poll. If they decline, don't ask the same question again.\n\n" +
 	"The person may answer in the chat instead of on the card. When their message plainly answers an open question, " +

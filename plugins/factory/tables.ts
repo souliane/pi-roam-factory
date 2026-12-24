@@ -88,7 +88,7 @@ export const Factories = evolveTable(FactoriesWithCheck, (t) => t.drop("check"))
 export type FactoryLine = RowOf<ColumnsOf<typeof Factories>>;
 
 /** A factory's loops. */
-export const Loops = factoryPlugin.table("loops", {
+export const FirstLoops = factoryPlugin.table("loops", {
 	version: 1,
 	columns: {
 		factory: FactoryId,
@@ -102,6 +102,9 @@ export const Loops = factoryPlugin.table("loops", {
 	},
 	key: ["factory", "loop"],
 });
+
+/** Version 2: nobody sets how often a loop looks. */
+export const Loops = evolveTable(FirstLoops, (t) => t.drop("everyMinutes"));
 
 /** A loop's row. */
 export type LoopLine = RowOf<ColumnsOf<typeof Loops>>;
@@ -167,10 +170,11 @@ export const LoopRuns = factoryPlugin.table("loop-runs", {
 		running: bool(),
 		/**
 		 * To run as soon as it can, also while it is off: `hand`, a person said so, and what it starts starts; `told`, there
-		 * is an answer or a session's end to tell the engine, and what it starts waits until the loop is on.
+		 * is an answer, a session's end or a change to tell the engine, and what it starts waits until the loop is on.
+		 * `soon`: work moved that it can take on, so it looks at `nextRunAt`, whatever GitHub's allowance has been used for.
 		 */
-		wanted: str<"" | "told" | "hand">(),
-		/** When it is due; 0: it is off. */
+		wanted: str<"" | "soon" | "told" | "hand">(),
+		/** When it is due at the latest; 0: it is off. */
 		nextRunAt: EpochMs,
 		/** 0: never. */
 		lastRunAt: EpochMs,

@@ -14,7 +14,7 @@ import { type CodeFile, filesOf, withoutNames, wordsInside } from "../code-files
 import { type Read, readCode } from "../code-read.ts";
 import type { Settings } from "../contract.ts";
 import { messages } from "../messages.ts";
-import { SHIPPED, SHIPPED_MINUTES } from "../shipped.ts";
+import { SHIPPED } from "../shipped.ts";
 import type { SkillSet } from "../skill-sync.ts";
 import { stepsOf } from "../step-members.ts";
 import type { SkillName, StepSettings } from "../steps.ts";
@@ -32,7 +32,6 @@ function factory(over: Partial<Now> = {}, settings: Partial<Settings> = {}): Now
 		loops: ["code", "review", "ship"].map((loop) => ({
 			loop,
 			on: false,
-			everyMinutes: SHIPPED_MINUTES,
 			instruction: shippedText(loop),
 			shipped: true,
 		})),
@@ -74,7 +73,7 @@ function changed(own: Partial<OwnLoop> = {}): Now {
 			steps: stepsOf([reviewing], { ...SETTINGS, ...settings }),
 			loops: [
 				{ ...code!, on: true },
-				{ ...review!, everyMinutes: 60 },
+				{ ...review!, on: true },
 				{ ...ship!, instruction: "Bring it to the merge.\nBe quick.", shipped: false },
 			],
 			ownLoops: [ownLoop({ model: MODEL, when, ...own })],
@@ -254,6 +253,15 @@ describe("reading files", () => {
 		const { code, problems } = read(files);
 		t.assert.snapshot(code);
 		t.assert.snapshot(problems.map((problem) => JSON.stringify(problem)));
+	});
+
+	it("reads a file that says how often a loop looks, and says of that alone that it isn't taken", () => {
+		const { code, problems } = read([factoryFile({ loops: { review: { on: true, everyMinutes: 60 } } })]);
+		assert.deepEqual(code.loops, { review: { on: true } });
+		assert.deepEqual(
+			problems.map(({ where, what }) => [where, what.kind]),
+			[["loops.review.everyMinutes", "unknown"]],
+		);
 	});
 
 	it("names parts that aren't what they should be", (t) => {

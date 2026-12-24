@@ -4,8 +4,9 @@ The factory works with any repository that you can write to. These things make i
 
 ## Tests on GitHub
 
-A workflow that runs the tests for each pull request is what everything rests on: a review waits for green checks, and
-so does a merge. A pull request without any checks is never merged without asking you.
+A workflow that runs the tests for each pull request is what everything rests on: a merge waits for green checks, and a
+red one is repaired. A review doesn't wait, except for a stranger's pull request and an update by Dependabot. A pull
+request without any checks is never merged without asking you.
 
 [Protect the default
 branch](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)
@@ -17,6 +18,9 @@ protection: in private repositories of its free plan.
 An agent reads in the repository how to install, start and test it. Write that down in `AGENTS.md` or the README, with
 the commands. What a change must never do belongs there too: the review holds a change against these rules as they are
 on the default branch.
+
+Say there how to run a single test file, and one browser test. The agents run only the tests that reach their change;
+the whole suite runs on GitHub, once for each push. Only where no workflow runs the tests, the agents run them all.
 
 ## `.factory/setup` and `.factory/teardown`
 

@@ -1,17 +1,37 @@
-// The tools with which a chat looks after the factory's work: one piece of it whole, another try, a stop.
+// The tools with which a chat looks after the factory's work: a ticket, one piece of it whole, another try, a stop.
 
-import { obj, str } from "@earendil-works/pi-roam/v1";
+import {
+	agentTool,
+	arr,
+	type Context,
+	type Ctx,
+	obj,
+	type PiRoamPrincipal,
+	str,
+	Workspace,
+} from "@earendil-works/pi-roam/v1";
 import { chord } from "@earendil-works/pi-roam/v1/worker";
 import { answered, defineTool, getThingWith } from "@earendil-works/pi-roam/v1/worker/harness";
-import { FactoryId, FactoryKind, WORK_ASKED } from "./contract.ts";
+import { FactoryId, FactoryKind, NEW_TICKET, RepositoryName, TicketId, WORK_ASKED } from "./contract.ts";
+
+type Held = Awaited<ReturnType<typeof getThingWith<typeof FactoryKind, "write">>>;
 
 const WHICH =
 	"`number`: of the issue or the pull request; or `key`, as `work` tells it, for work that has no number yet.";
 const PARAMETERS = obj({ factory: FactoryId, ...WORK_ASKED });
 
-/** `souliane__factory__factory__work`, `…__try_again` and `…__stop`. */
+/** `souliane__factory__factory__create_ticket`, `…__work`, `…__try_again` and `…__stop`. */
 export function chatTools() {
-	return [workTool(), tryAgainTool(), stopTool()];
+	return [createTicket(), workTool(), tryAgainTool(), stopTool()];
+}
+
+/** Asks a factory something in the name of the chat's agent; refused to one that may not write to it. */
+function ask<Said>(
+	factory: FactoryId,
+	context: Context,
+	what: (held: Held, ctx: Ctx<PiRoamPrincipal>) => Promise<Said>,
+): Promise<Said> {
+	return chord(async (ctx) => what(await getThingWith(FactoryKind, factory, "write", ctx), ctx), context);
 }
 
 function workTool() {
@@ -24,12 +44,7 @@ function workTool() {
 		parameters: PARAMETERS,
 		structuredOutputSchema: obj({ text: str() }),
 		execute: async ({ factory, ...asked }, _api, context) =>
-			answered(
-				await chord(
-					async (ctx) => (await getThingWith(FactoryKind, factory, "write", ctx)).work(asked, ctx),
-					context,
-				),
-			),
+			answered(await ask(factory, context, (held, ctx) => held.work(asked, ctx))),
 	});
 }
 
@@ -43,10 +58,7 @@ function tryAgainTool() {
 		parameters: PARAMETERS,
 		structuredOutputSchema: obj({}),
 		execute: async ({ factory, ...asked }, _api, context) => {
-			await chord(
-				async (ctx) => (await getThingWith(FactoryKind, factory, "write", ctx)).tryAgain(asked, ctx),
-				context,
-			);
+			await ask(factory, context, (held, ctx) => held.tryAgain(asked, ctx));
 			return answered({});
 		},
 	});
@@ -61,8 +73,25 @@ function stopTool() {
 		parameters: PARAMETERS,
 		structuredOutputSchema: obj({}),
 		execute: async ({ factory, ...asked }, _api, context) => {
-			await chord(async (ctx) => (await getThingWith(FactoryKind, factory, "write", ctx)).stop(asked, ctx), context);
+			await ask(factory, context, (held, ctx) => held.stop(asked, ctx));
 			return answered({});
 		},
+	});
+}
+
+/** `souliane__factory__factory__create_ticket`: a job for several repositories at once. */
+function createTicket() {
+	return defineTool({
+		name: "create-ticket",
+		description:
+			"Writes a ticket in a factory: one job for several repositories at once, for which the factory opens one pull " +
+			"request in each. Only when a person told you to. The ticket itself is not posted on GitHub. `factory` from " +
+			`\`${agentTool(Workspace.name, "things")}({ kind: "souliane__factory__factory" })\`. \`text\` is all the agents ` +
+			"get: say what must be true afterwards. `repositories`: names as `owner/name` from its list, or `public` or " +
+			"`all` for those of its list. Answers `{ ticket, repositories }`.",
+		parameters: obj({ factory: FactoryId, ...NEW_TICKET }),
+		structuredOutputSchema: obj({ ticket: TicketId, repositories: arr(RepositoryName) }),
+		execute: async ({ factory, ...ticket }, _api, context) =>
+			answered(await ask(factory, context, (held, ctx) => held.createTicket(ticket, ctx))),
 	});
 }

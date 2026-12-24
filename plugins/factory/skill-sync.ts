@@ -28,12 +28,14 @@ export const SkillSet = obj({
 	/** Of two skills with one name the one of the earlier set counts. */
 	skills: arr(Skill),
 	/** What its default branch has now, once somebody looked; `null`: the same. `changed`: the names of its skills that differ;
-	 *  `paths`: those that would have to be read elsewhere than now. */
+	 *  `paths`: those that would have to be read elsewhere than now; `lost`: those no agent could have any more, and why, `null`: they
+	 *  are no longer in it. */
 	newer: union([
 		obj({
 			commit: str(),
 			changed: arr(str()),
 			paths: arr(obj({ name: str(), before: arr(str()), after: arr(str()) })),
+			lost: arr(obj({ name: str(), why: union([str(), nul()]) })),
 		}),
 		nul(),
 	]),

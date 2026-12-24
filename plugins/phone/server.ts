@@ -1,8 +1,9 @@
-// The plugin on the server: the store, and over it what an admin sets and each person their own phone.
+// The plugin on the server: the store, and over it what an admin sets, each person their own phone and what their pages
+// say.
 
-import { allow, constant, defineFacet, deny, invalid } from "@earendil-works/pi-roam/v1";
+import { allow, constant, defineFacet, deny, invalid, type PiRoamPrincipal } from "@earendil-works/pi-roam/v1";
 import { thingServer } from "@earendil-works/pi-roam/v1/server";
-import { isAToken, MyPhone, PhoneServerKind, refusal, serverIn } from "./contract.ts";
+import { isAToken, MyPhone, PageHere, PhoneServerKind, refusal, serverIn } from "./contract.ts";
 import { PhoneStore, serveStore } from "./store.ts";
 
 export default defineFacet((host) => {
@@ -44,11 +45,21 @@ export default defineFacet((host) => {
 				},
 			};
 		},
-		{
-			admit: (_params, principal) =>
-				constant(principal.kind === "person" ? allow({ person: principal.person }) : NOT_A_PERSON),
+		{ admit },
+	);
+	host.serve(
+		PageHere,
+		(_params, _principal, { person }, self) => {
+			const store = self.get(PhoneStore, {});
+			return { here: ({ inbox }, ctx) => store.here({ person, inbox }, ctx) };
 		},
+		{ admit },
 	);
 });
 
 const NOT_A_PERSON = deny("souliane.phone: only a person has a phone");
+
+/** Each person their own, and nobody else's. */
+function admit(_params: unknown, principal: PiRoamPrincipal) {
+	return constant(principal.kind === "person" ? allow({ person: principal.person }) : NOT_A_PERSON);
+}

@@ -39,6 +39,8 @@ const skill = (name: string, tree = "t1", over: Partial<SetSkill> = {}): SetSkil
 
 const [FIRST, SECOND] = ["a".repeat(40), "b".repeat(40)] as const;
 
+const WHY = "tests/SKILL.md, line 2: it has no description";
+
 const setsOf = (factory: FactoryId, what: string, done: (sets: readonly SkillSet[]) => boolean) =>
 	world.with(factory, (held, ctx) => until(held.skillSets!, done, within(what, ctx)));
 
@@ -50,7 +52,12 @@ describe("the sets of a factory", () => {
 		const factory = await world.factory([], []);
 		world.engine.skillSet = {
 			commit: FIRST,
-			skills: [skill("python"), skill("style", "t1", { paths: ["*.css"] }), skill("old")],
+			skills: [
+				skill("python"),
+				skill("style", "t1", { paths: ["*.css"] }),
+				skill("old"),
+				skill("tests", "t1", { paths: ["b.py"] }),
+			],
 		};
 		await add(factory, "acme/skills");
 		const [set] = await setsOf(factory, "the set", ([one]) => one?.commit === FIRST && !one.looking);
@@ -60,21 +67,32 @@ describe("the sets of a factory", () => {
 				["python", []],
 				["style", ["*.css"]],
 				["old", []],
+				["tests", ["b.py"]],
 			],
 		);
 		world.engine.skillSet = {
 			commit: SECOND,
-			skills: [skill("python"), skill("style", "t2"), skill("new", "t3", { paths: ["a", "b"] })],
+			skills: [
+				skill("python"),
+				skill("style", "t2"),
+				skill("new", "t3", { paths: ["a", "b"] }),
+				skill("tests", "t2", { problem: WHY }),
+				skill("other", "t1", { problem: WHY }),
+			],
 		};
 		await world.with(factory, (held, ctx) => held.lookAtSkillSet!({ repository: "acme/skills" }, ctx));
 		const [seen] = await setsOf(factory, "the newer one", ([one]) => one?.newer !== null);
 		assert.equal(seen?.commit, FIRST);
 		assert.deepEqual(seen.newer, {
 			commit: SECOND,
-			changed: ["style", "new", "old"],
+			changed: ["style", "new", "tests", "other", "old"],
 			paths: [
 				{ name: "style", before: ["*.css"], after: [] },
 				{ name: "new", before: [], after: ["a", "b"] },
+			],
+			lost: [
+				{ name: "old", why: null },
+				{ name: "tests", why: WHY },
 			],
 		});
 		await assert.rejects(
@@ -87,7 +105,10 @@ describe("the sets of a factory", () => {
 			held.takeNewerSkills!({ repository: "acme/skills", commit: SECOND }, ctx),
 		);
 		const [taken] = await setsOf(factory, "the taken one", ([one]) => one?.commit === SECOND);
-		assert.deepEqual([taken?.newer, taken?.skills.map(({ name }) => name)], [null, ["python", "style", "new"]]);
+		assert.deepEqual(
+			[taken?.newer, taken?.skills.map(({ name }) => name)],
+			[null, ["python", "style", "new", "tests", "other"]],
+		);
 	});
 
 	it("come at the commit that a file names, also over one that is there, and then see what is newer", async () => {

@@ -6,8 +6,8 @@
 
 **Alpha.** Start where a mistake is cheap. Factory is a plugin for [Pi Roam](https://pi.dev/roam), which calls itself
 [experimental](https://github.com/earendil-works/pi/blob/main/apps/roam/docs/pi-roam.md) and changes often. So expect
-breaking changes, from there and from here. It is made for and tested with Pi Roam 1.11.0, and tried with 1.10.0. An
-update can ask for a restart; [save your settings as files](docs/settings.md#as-files) before one.
+breaking changes, from there and from here. It is tested with Pi Roam 1.11.0, and works with 1.10.0. An update can ask
+for a restart; [save your settings as files](docs/settings.md#as-files) before one.
 
 It lets AI agents work on your GitHub repositories, and is made to get **better work than a model does alone**. A model
 left to itself stops when its work looks done. Here one agent builds and another one, which saw nothing of the building,
@@ -21,7 +21,7 @@ Only then can it be merged, and by default you are asked first.
 | Loop | Looks for | Does |
 |:--|:--|:--|
 | **Coding** | an issue with the label `factory`, or a ticket, without a pull request yet | an agent lists what is asked, builds it with tests, and shows in the pull request where each thing on the list is done |
-| **Reviewing** | an open pull request whose newest commit hasn't been reviewed, once no check is running or failing | a fresh agent checks that list, runs the new tests without the change to see them fail, and tries to break it |
+| **Reviewing** | an open pull request whose newest commit hasn't been reviewed and fails no check | a fresh agent checks that list, runs the new tests without the change to see them fail, and tries to break it |
 | **Shipping** | a pull request of the factory's own that has a failing check, a conflict or open findings, or is ready | an agent repairs the cause, and the new commit is reviewed again; when everything is fine, it is merged by your rule |
 
 One ticket can go to many repositories: each gets an agent, a branch and a pull request of its own, and you follow them
@@ -32,7 +32,8 @@ review of the morning's news. Ready-made ones come along, off until you switch t
 
 ## Try it
 
-You need a [Pi Roam](https://pi.dev/roam) of your own, a machine its agents work on, and a GitHub repository with tests.
+You need a [Pi Roam](https://pi.dev/roam) of your own with npm on its machine, a machine its agents work on, and a GitHub
+repository with tests.
 It is made for Linux and macOS; so far it was tried on Linux only.
 
 In a terminal on the machine Pi Roam runs on:

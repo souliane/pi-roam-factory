@@ -46,10 +46,8 @@ it("says how much waits, and says it again after a restart", { timeout: 120_000 
 	const factory = await world.factory([]);
 	assert.deepEqual(await said(factory, "none"), NOTHING);
 	const waits = issue({ state: "stuck", note: "Two tries didn't solve it." });
-	world.says(
-		{ answer: { ...nothing, items: [waits] } },
-		{ answer: { ...nothing, items: [{ ...waits, state: "closed" }] } },
-	);
+	// The same at every look: after a start each loop looks by itself.
+	world.says({ answer: { ...nothing, items: [waits] } });
 	await world.only(factory, "code");
 	assert.deepEqual(await said(factory, "needs-you"), { ...NOTHING, waiting: 1 });
 	await world.with(factory, (held, ctx) =>
@@ -57,6 +55,7 @@ it("says how much waits, and says it again after a restart", { timeout: 120_000 
 	);
 	await world.restart();
 	assert.deepEqual(await said(factory, "needs-you"), { ...NOTHING, waiting: 1 });
+	world.says({ answer: { ...nothing, items: [{ ...waits, state: "closed" }] } });
 	await world.ran(factory, "code");
 	assert.deepEqual(await said(factory, "none"), NOTHING);
 });

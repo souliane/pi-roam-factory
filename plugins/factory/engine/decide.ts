@@ -44,6 +44,7 @@ import {
 	type State,
 	type Step,
 	type Task,
+	type Ticket,
 	type TickInput,
 	type Warn,
 } from "./shapes.ts";
@@ -232,7 +233,7 @@ export class Decision {
 			...learntAfter(to, isARefusal(event), about, [...this.items.values()]),
 			since: this.#given.now,
 			passedHead: passedHeadAfter(event, about),
-			repairedHead: repairedHeadAfter(to, fromZero, item),
+			...repairAfter(to, fromZero, about),
 			setupFails: setupFailsAfter(to, about),
 			// A session gets a folder, and that stays until the clean-up.
 			leftovers: TASKS[to] ? "Its folder and its branch are still to be removed." : item.leftovers,
@@ -284,12 +285,17 @@ export class Decision {
 		};
 	}
 
+	/** The ticket a piece of work was asked for in, if it was one. */
+	ticketBehind({ branch }: Pick<Item, "branch">): Ticket | null {
+		const { name } = this.#seen.repository;
+		return this.#given.tickets.find((each) => branchFor(asIssue(each, name)) === branch) ?? null;
+	}
+
 	#wishBehind({ item, thing }: Case): Wish {
 		const { repository, issues } = this.#seen;
-		const ticket = this.#given.tickets.find((each) => branchFor(asIssue(each, repository.name)) === item.branch);
 		const closes = thing !== null && isPull(thing) ? thing.closes : [];
 		return {
-			ticket: ticket ?? null,
+			ticket: this.ticketBehind(item),
 			earlier: earlierThan(item, [...this.items.values()]),
 			lessons: [...lessonsOf(item, [...this.items.values()]).values()],
 			issues: closes.map((number) => {
@@ -410,9 +416,13 @@ function passedHeadAfter(event: Event, about: Case): string | null {
 	return itPassedOnceAndIsSensitive(about) ? about.item.head : about.item.passedHead;
 }
 
-function repairedHeadAfter(to: State, fromZero: boolean, { head, repairedHead }: Item): string | null {
-	if (to === "fixing") return head;
-	return fromZero ? null : repairedHead;
+/** What is known of its newest repair. */
+function repairAfter(to: State, fromZero: boolean, about: Case): Pick<Item, "repairedHead" | "redAtRepair"> {
+	const { state, head, repairedHead, redAtRepair } = about.item;
+	if (to === "fixing") return { repairedHead: head, redAtRepair: pullOf(about).checks === "red" };
+	// A repair that brought nothing is tried again, so its commit isn't done with.
+	const isUndone = fromZero || (state === "fixing" && to === "findings");
+	return { repairedHead: isUndone ? null : repairedHead, redAtRepair };
 }
 
 /** It is said of one commit: what starts afresh or is over knows nothing of it. */

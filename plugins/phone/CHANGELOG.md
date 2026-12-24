@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.0.4]
+
+### Changed
+
+- Your phone stays quiet while you are in Pi, on any device. Ten minutes after you left comes one message, if something
+  still waits for you, and no further one until you have been back; after twelve hours one more, if something new waits.
+  Before, each new thing could bring one, every ten minutes.
+- What you saw open in the Inbox is no reason for a message later.
+- A loop's news is counted by itself: "2 things wait for you, 1 piece of news".
+
 ## [0.0.3]
 
 The first version, an alpha.

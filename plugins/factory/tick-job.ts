@@ -3,6 +3,7 @@
 import {
 	type EpochMs,
 	epochNow,
+	epochPlus,
 	type JobImplementation,
 	NO_TIME,
 	type PiRoamPrincipal,
@@ -10,8 +11,10 @@ import {
 	uuidv7,
 } from "@earendil-works/pi-roam/v1";
 import { isInReview } from "./contract.ts";
+import { type GoesOn, goesOn } from "./engine/next.ts";
+import type { RunProgram } from "./engine/run.ts";
 import type { Loop, TickInput, TickOutput } from "./engine/shapes.ts";
-import { askEngine, cloneOf, engineSettings } from "./engine-call.ts";
+import { askEngine, cloneOf, type Engine, engineSettings } from "./engine-call.ts";
 import { type EngineFailure, shownWarning, tickAnswer } from "./engine-kept.ts";
 import { engineRun } from "./engine-run.ts";
 import { repairOver } from "./folder-setup.ts";
@@ -26,6 +29,7 @@ import type { At, Parts } from "./store-parts.ts";
 import type { FactoryLine, LoopLine, LoopRunLine, RepositoryLine, TakenStepLine } from "./tables.ts";
 import { type After, applied, type Before, type Told } from "./ticks.ts";
 import { ticketsFor } from "./to-post.ts";
+import { beforeLook } from "./watch.ts";
 
 type Run = JobImplementation<
 	{ factory: At["factory"]; name: string; loop: Loop; byHand: boolean },
@@ -37,6 +41,7 @@ type Run = JobImplementation<
 /** What a tick ends with: its repository and its loop, both still there. */
 type Ending = {
 	readonly at: At;
+	readonly name: Loop;
 	readonly loop: LoopLine;
 	readonly run: LoopRunLine;
 	readonly repository: RepositoryLine;
@@ -51,7 +56,11 @@ export function tickJob(parts: Parts) {
 		const told = await tx((own) => toTell(parts, own, at, byHand), ctx);
 		if (told === undefined) return { kind: "failed", text: "This repository is gone.", retry: false };
 		const { factory, input, ...rest } = told;
-		const said = await askEngine(reach, factory, async (use, go) => JSON.stringify(await use.tick(go, input)), ctx);
+		const look = async (engine: Engine, run: RunProgram) => {
+			await beforeLook(parts, { engine, run }, at, input);
+			return JSON.stringify(await engine.tick(run, input));
+		};
+		const said = await askEngine(reach, factory, look, ctx);
 		return said.kind === "failed" ? said : { ...said, told: rest.told };
 	};
 	const finish: Run["finish"] = async (outcome, own) => {
@@ -61,7 +70,7 @@ export function tickJob(parts: Parts) {
 		const loop = await own.get(parts.rows.loops, { factory: at.factory, loop: name });
 		const line = await own.get(parts.rows.loopRuns, { ...at, loop: name });
 		if (repository === undefined || loop === undefined || line === undefined) return;
-		const ending = { at, loop, run: line, repository, byHand, now: epochNow() };
+		const ending = { at, name, loop, run: line, repository, byHand, now: epochNow() };
 		const said = outcome.kind === "done" ? outcome.result : crashed(outcome.error);
 		await noteSignIn(parts, own, repository, said);
 		if (said.kind === "failed") return failed(parts, own, ending, said);
@@ -125,7 +134,7 @@ function failed({ rows }: Parts, tx: Tx, { at, loop, run, now }: Ending, { text,
 /** Writes what the engine answered: the list of work, and the start of all it asks for. */
 async function answered(parts: Parts, tx: Tx, ending: Ending, answer: TickOutput, told: Told): Promise<void> {
 	const { rows } = parts;
-	const { at, loop, repository, byHand, now } = ending;
+	const { at, name, loop, repository, byHand, now } = ending;
 	const sessions = await rows.sessionsAt(tx, at);
 	const before: Before = {
 		repository,
@@ -157,8 +166,27 @@ async function answered(parts: Parts, tx: Tx, ending: Ending, answer: TickOutput
 	for (const question of told.questions) tx.delete(rows.questions, { question });
 	const warnings = { ...repository.warnings, [loop.loop]: answer.warnings.map(shownWarning) };
 	tx.update(rows.repositories, at, { warnings });
-	const went = { ...ranAt(loop, now, 0), ...soonFor(loop, after, now), did: [...answer.log], failure: null };
+	const went = { ...ranAt(loop, now, null, answer.endsUnseen), did: [...answer.log], failure: null };
 	tx.update(rows.loopRuns, { ...at, loop: loop.loop }, went);
+	await lookAgain(parts, tx, ending, whatGoesOn(name, answer, told, after));
+}
+
+/** `goesOn`, and the coding loop hears at once of a ticket that was written while it looked. */
+function whatGoesOn(name: Loop, answer: TickOutput, { sessions }: Told, { hasNews }: After): GoesOn {
+	const next = goesOn(name, answer, sessions.length);
+	return hasNews && name === "code" ? { loops: new Set([...next.loops, name]), inMs: 0 } : next;
+}
+
+/** Has the loops that can take work on look again, without waiting for news of GitHub. */
+async function lookAgain({ rows }: Parts, tx: Tx, { at, name, now }: Ending, { loops, inMs }: GoesOn): Promise<void> {
+	const on = new Set((await rows.loopsOf(tx, at.factory)).filter((each) => each.on).map(({ loop }) => loop));
+	const runs = (await rows.loopRunsOf(tx, at.factory)).filter((run) => run.name === at.name);
+	for (const { loop, failures, wanted } of runs) {
+		// One that pauses after a failure waits for its time; this one has just looked, and well.
+		if (!(on.has(loop) && isShippedLoop(loop) && loops.has(loop)) || (failures > 0 && loop !== name)) continue;
+		const asked = wanted === "" ? "soon" : wanted;
+		tx.update(rows.loopRuns, { ...at, loop }, { nextRunAt: epochPlus(now, inMs), wanted: asked });
+	}
 }
 
 /** The steps of one tick as each piece of work's history keeps them, an agent's with its session. */
@@ -178,17 +206,12 @@ function stepLines(
 	});
 }
 
-/** The coding loop looks again at once when a ticket was written while it looked. */
-function soonFor({ loop, on }: LoopLine, { hasNews }: After, now: EpochMs): { readonly nextRunAt?: EpochMs } {
-	return hasNews && on && loop === "code" ? { nextRunAt: now } : {};
-}
-
-/** A loop's times once it ended at `now`. */
-function ranAt({ on, everyMinutes }: LoopLine, now: EpochMs, failures: number) {
+/** A loop's times once it ended at `now`; `failures`: `null` when it went well. */
+function ranAt({ on }: LoopLine, now: EpochMs, failures: number | null, endsUnseen?: boolean) {
 	return {
 		running: false,
 		lastRunAt: now,
-		nextRunAt: on ? nextRun(now, everyMinutes, failures) : NO_TIME,
-		failures,
+		nextRunAt: on ? nextRun(now, failures, endsUnseen) : NO_TIME,
+		failures: failures ?? 0,
 	};
 }

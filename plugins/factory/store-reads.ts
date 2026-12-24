@@ -30,10 +30,9 @@ function settingsReads({ self, rows }: Parts) {
 		loops: self.queries(
 			rows.loops,
 			{
-				map: ({ loop, on, everyMinutes, instruction }) => ({
+				map: ({ loop, on, instruction }) => ({
 					loop,
 					on,
-					everyMinutes,
 					instruction: instruction === "" ? (INSTRUCTIONS[loop] ?? "") : instruction,
 					shipped: instruction === "",
 				}),

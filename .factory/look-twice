@@ -1,0 +1,24 @@
+# Files where a small mistake lets a stranger do something, or lets something private out. A second agent looks at each
+# change of them, for that alone. A path or a pattern on each line. Few lines: each makes changes there dearer.
+
+# What a person copies or opens from a card.
+plugins/inbox/links.ts
+plugins/inbox/copy-list.tsx
+
+# What is posted and pushed: private words, secrets, hidden characters.
+plugins/factory/engine/privacy.ts
+plugins/factory/engine/push-guard.ts
+plugins/factory/engine/marks.ts
+
+# Whose word counts, what always asks, and what may be merged.
+plugins/factory/engine/people.ts
+plugins/factory/engine/weakened.ts
+plugins/factory/engine/case.ts
+plugins/factory/engine/pull.ts
+
+# Which tools a session has, and what a loop reads of strangers.
+plugins/shared/fence
+plugins/loops/github-look.ts
+
+# The user that agents work as.
+scripts/make-user.sh

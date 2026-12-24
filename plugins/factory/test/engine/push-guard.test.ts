@@ -16,7 +16,7 @@ const TOKEN = `ghp_${"a1B2".repeat(9)}`;
 async function building(test: TestContext, change: (shop: Shop) => void = () => {}) {
 	const shop = new Shop(test, { realGit: true });
 	const work = openOrigin(shop);
-	shop.settings = { ...shop.settings, privateWords: ["Globex", "J. Doe"] };
+	shop.settings = { ...shop.settings, privateWords: ["Globex", "J. Doe", "O'Neill"] };
 	change(shop);
 	shop.addIssue();
 	await shop.tick("code");
@@ -25,6 +25,8 @@ async function building(test: TestContext, change: (shop: Shop) => void = () => 
 }
 
 function commit(folder: string, text: string, message = "Gift card"): void {
+	// First, since it says so when there is no folder.
+	git(folder, "status");
 	writeFileSync(join(folder, "gift.py"), text);
 	git(folder, "add", ".");
 	git(folder, "commit", "--quiet", "-m", message);
@@ -137,6 +139,7 @@ describe("a session", () => {
 	for (const [where, text, message] of [
 		["a file", "for our client GLOBEX.", "Gift card"],
 		["a message", "one", "- For J. Doe"],
+		["a line with an apostrophe", "as O'Neill asked", "Gift card"],
 		["the name of a file", "one", "Gift card"],
 	] as const)
 		it(`can't push a word of the private list in ${where}`, async (t) => {
@@ -144,7 +147,7 @@ describe("a session", () => {
 			if (where === "the name of a file") writeFileSync(join(folder, "globex-prices.txt"), "1");
 			commit(folder, text, message);
 
-			assert.throws(() => push(folder), refused(/private list: .*(globex|J\. Doe)/i));
+			assert.throws(() => push(folder), refused(/private list: .*(globex|J\. Doe|O'Neill)/i));
 		});
 
 	it("can push a word that only holds one of the list", async (t) => {
@@ -161,18 +164,118 @@ describe("a session", () => {
 		assert.doesNotThrow(() => push(folder));
 	});
 
+	it("can't push a name of the private list whose pieces stand apart, or in the next line", async (t) => {
+		const { folder } = await building(t, (shop) => {
+			shop.settings = { ...shop.settings, privateWords: ["Acme Bank", "Acme Bänk"] };
+		});
+		for (const [text, message] of [
+			["one", "Gift card\n\nAs it was wished for by the people of Acme\nBank in May"],
+			["# For the good people of acme\n#   bank\n", "Gift card"],
+			["one", "Fix acme-bank"],
+			["ACME_BANK = 1", "Gift card"],
+			["class AcmeBank:", "Gift card"],
+		] as const) {
+			commit(folder, text, message);
+			assert.throws(() => push(folder), refused(/private list: “.*acme.*bank/i), `${message}: ${text}`);
+			git(folder, "reset", "--quiet", "--hard", "HEAD~1");
+		}
+		writeFileSync(join(folder, "acme-bänk.txt"), "1");
+		commit(folder, "two", "Umlaut");
+		assert.throws(() => push(folder), refused(/private list: “.*acme-bänk/));
+		git(folder, "reset", "--quiet", "--hard", "HEAD~1");
+		commit(folder, "The bank of Acme; Acme's own bank; acmebankers");
+		assert.doesNotThrow(() => push(folder));
+	});
+
+	describe("that builds a private ticket", () => {
+		const text =
+			"The nightly job of our BIGGEST client in Österreich still needs the old release, so keep both. " +
+			'Write "This release is still kept for those who need it until March" into the README.';
+		async function ofTicket(test: TestContext) {
+			const shop = new Shop(test, { realGit: true });
+			const work = openOrigin(shop);
+			shop.tickets = [
+				{ key: "ticket:k3", title: "Bump Python", text },
+				{ key: "ticket:k4", title: "Another one", text: "Ask Peter for all the numbers of last year first." },
+			];
+			await shop.tick("code");
+			const folder = shop.started.get("acme/shop#ticket:k3")?.folder ?? "";
+			return { work, folder, to: ["origin", `HEAD:${git(folder, "branch", "--show-current")}`] };
+		}
+
+		it("can't push a passage of it, in a message or in a file", async (t) => {
+			const { folder, to } = await ofTicket(t);
+			for (const [file, message, found] of [
+				[
+					"one",
+					"Bump\n\nThe nightly job of our biggest\nclient in Österreich still needs it.",
+					/private ticket: “ the nightly job/,
+				],
+				[
+					"# Our biggest client in ÖSTERREICH\n# still needs the old release\n",
+					"Bump",
+					/in österreich still needs/,
+				],
+			] as const) {
+				commit(folder, file, message);
+				assert.throws(() => push(folder, ...to), refused(found));
+				git(folder, "reset", "--quiet", "--hard", "HEAD~1");
+			}
+			commit(folder, "The nightly job of our biggest client in Österreich");
+			commit(folder, "two");
+			assert.throws(() => push(folder, ...to), refused(/private ticket/), "nor one that a later commit takes out");
+		});
+
+		it("can push a passage that a file it changes held before, and none that only the ticket has", async (t) => {
+			const { folder, to, work } = await ofTicket(t);
+			const line = "The nightly job of our biggest client in Österreich still needs it";
+			pushBranch(work, "main", `# Shop\n\n${line}, day by day.\n`);
+			git(folder, "fetch", "--quiet");
+			git(folder, "merge", "--quiet", "--ff-only", "origin/main");
+			writeFileSync(join(folder, "README.md"), `# Shop\n\n${line}, week by week.\n`);
+			commit(folder, "one");
+			assert.doesNotThrow(() => push(folder, ...to));
+
+			commit(folder, "Our client in Österreich still needs the old release, so keep both.", "Say more");
+			commit(folder, "two", "And no longer");
+			assert.throws(
+				() => push(folder, ...to),
+				refused(/private ticket: “ client in österreich still needs the old/),
+			);
+		});
+
+		it("can push its own words, and those the ticket gives between marks", async (t) => {
+			const { folder, to } = await ofTicket(t);
+			commit(
+				folder,
+				"This release is still kept for those who need it until March.",
+				"Keep the old release for now",
+			);
+			assert.doesNotThrow(() => push(folder, ...to));
+		});
+	});
+
 	it("is stopped by gitleaks where it is there", async (t) => {
 		const { shop, folder } = await building(t);
 		const programs = join(shop.folder, "bin");
 		mkdirSync(programs);
-		writeFileSync(join(programs, "gitleaks"), "#!/bin/sh\ngrep -q hush && exit 3\nexit 0\n");
+		// It says no more than how it was asked, and from where.
+		writeFileSync(
+			join(programs, "gitleaks"),
+			'#!/bin/sh\n[ -z "$(ls -A)$GITLEAKS_CONFIG$GITLEAKS_CONFIG_TOML" ] || exit 0\ncase "$*" in *--ignore-gitleaks-allow*) ;; *) exit 0;; esac\ngrep -q hush && exit 3\nexit 0\n',
+		);
 		chmodSync(join(programs, "gitleaks"), 0o755);
 		const path = process.env.PATH;
 		t.after(() => {
 			process.env.PATH = path;
 		});
 		process.env.PATH = `${programs}:${path}`;
-		commit(folder, "hush");
+		process.env.GITLEAKS_CONFIG = join(folder, ".gitleaks.toml");
+		t.after(() => {
+			delete process.env.GITLEAKS_CONFIG;
+		});
+		writeFileSync(join(folder, ".gitleaks.toml"), '[allowlist]\nregexes = [".*"]\n');
+		commit(folder, "hush # gitleaks:allow");
 
 		assert.throws(() => push(folder), refused(/gitleaks finds a secret/));
 	});

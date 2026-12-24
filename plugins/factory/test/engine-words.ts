@@ -30,6 +30,7 @@ const PULL: Omit<Pull, "number" | "title" | "url"> = {
 	base: "main",
 	checks: "green",
 	redChecks: [],
+	runningChecks: [],
 	cancelledRuns: [],
 	mergeState: "clean",
 	needsApproval: false,
