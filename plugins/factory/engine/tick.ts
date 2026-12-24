@@ -1,38 +1,46 @@
 // One tick: look at GitHub, decide, do what the engine does itself, and hand the rest to the plugin.
 
 import { runCancelledAgain } from "./cancelled.ts";
+import { isPublishedHere } from "./case-here.ts";
+import { broughtBy, changedHere, unreadableIn } from "./changed-here.ts";
 import { protectionWarnings } from "./check.ts";
+import { logsOf } from "./check-logs.ts";
 import { cleanUp } from "./cleanup.ts";
 import { Decision, type MergeToDo, privateFor, type Unposted } from "./decide.ts";
 import { refusalOf, TASKS } from "./flow.ts";
 import { gitMustBeNewEnough } from "./gh.ts";
 import { gotWhatIsNew, merge, openPull, readChangedFiles, readPullNow } from "./github.ts";
 import { keyOf } from "./identity.ts";
+import { signedOut } from "./kept-here.ts";
 import { ruleIn } from "./lessons.ts";
 import { look } from "./look.ts";
 import { readMarks } from "./look-twice.ts";
+import { makeCommit, sendCommit, whyNotToSend } from "./one-commit.ts";
 import { ownNames } from "./own-names.ts";
 import { showsOnGitHub } from "./pictures.ts";
-import { passagesFor, passagesOfSaid, whyNotToPost } from "./privacy.ts";
+import { passagesFor, passagesOfSaid, placesOf, whyNotToPost } from "./privacy.ts";
 import { repairOfMain } from "./red-main.ts";
 import { postWhatSessionsSay } from "./replies.ts";
-import { postReview } from "./review.ts";
+import { postReview, sayThatItWasRead } from "./review.ts";
 import type { RunProgram } from "./run.ts";
+import { type Hands, Sender, shownToItsReviewer } from "./send-here.ts";
 import { sensitiveIn } from "./sensitive.ts";
 import {
 	DONE,
 	type Item,
+	judges,
 	type ReviewToPost,
 	type Seen,
 	type Start,
 	type TickInput,
 	type TickOutput,
+	type Unsent,
 } from "./shapes.ts";
 import { type Issue, isPull, type Pull, type PullNow } from "./things.ts";
 import { DAY } from "./time.ts";
 import { says, Trouble } from "./trouble.ts";
 import { whatPeopleSee } from "./visible.ts";
-import { mayBeALink, whatIsWeakened } from "./weakened.ts";
+import { type ChangedFile, mayBeALink, whatIsWeakened } from "./weakened.ts";
 import { nameOf } from "./words.ts";
 import { Clone } from "./worktree.ts";
 
@@ -45,7 +53,12 @@ export type Wait = () => Promise<void>;
 const fiveSeconds: Wait = () => new Promise((done) => setTimeout(done, 5000));
 
 /** Throws `Trouble` when the tick failed. Then nothing may be stored, and the same input can be given again. */
-export async function tick(run: RunProgram, given: TickInput, wait: Wait = fiveSeconds): Promise<TickOutput> {
+export async function tick(
+	run: RunProgram,
+	given: TickInput,
+	wait: Wait = fiveSeconds,
+	hands: Hands = { makeCommit, sendCommit, whyNotToSend },
+): Promise<TickOutput> {
 	await gitMustBeNewEnough(run);
 	if (given.runs.some(({ task }) => task === "code" || task === "ship")) await wait();
 	const before = await look(run, given);
@@ -53,9 +66,18 @@ export async function tick(run: RunProgram, given: TickInput, wait: Wait = fiveS
 	if (count > 0) await wait();
 	const now = count === 0 ? before : await look(run, given);
 	const { seen, log } = await runCancelledAgain(run, given, now);
-	const output = await new Tick(run, given, seen, wait, unposted).go();
+	const output = await new Tick({ run, given, seen, wait, unposted, hands }).go();
 	return { ...output, log: [...log, ...output.log] };
 }
+
+type Work = {
+	readonly run: RunProgram;
+	readonly given: TickInput;
+	readonly seen: Seen;
+	readonly wait: Wait;
+	readonly unposted: Unposted;
+	readonly hands: Hands;
+};
 
 class Tick {
 	readonly #run: RunProgram;
@@ -65,8 +87,9 @@ class Tick {
 	readonly #decision: Decision;
 	readonly #clone: Clone;
 	readonly #things: ReadonlyMap<string, Issue | Pull>;
+	readonly #sender: Sender;
 
-	constructor(run: RunProgram, given: TickInput, seen: Seen, wait: Wait, unposted: Unposted) {
+	constructor({ run, given, seen, wait, unposted, hands }: Work) {
 		this.#run = run;
 		this.#given = given;
 		this.#seen = seen;
@@ -74,14 +97,18 @@ class Tick {
 		this.#decision = new Decision(given, seen, unposted);
 		this.#clone = new Clone(run, seen.repository, given.folder, given.settings.privateWords);
 		this.#things = new Map(seen.things.map((thing) => [keyOf(thing, seen.repository.name), thing]));
+		const { things, clone, decision } = { things: this.#things, clone: this.#clone, decision: this.#decision };
+		this.#sender = new Sender({ run, given, seen, decision, clone, things, hands });
 	}
 
 	async go(): Promise<TickOutput> {
 		const decision = this.#decision;
 		await this.#mustKnowWhatWasPushed();
 		decision.decide();
+		await this.#sender.makeAll();
 		await this.#bringUpToDate();
 		if (decision.actions.some(({ type }) => type === "start")) await this.#clone.makeReady();
+		if (await this.#sender.sendAll()) await this.#wait();
 		await this.#openPulls();
 		await this.#postReviews();
 		await this.#mergeAll();
@@ -125,9 +152,13 @@ class Tick {
 
 	/** A repair that GitHub doesn't show yet would count as none. */
 	async #mustKnowWhatWasPushed(): Promise<void> {
-		for (const { key, task } of this.#given.runs) {
+		const { runs, items } = this.#given;
+		const repaired = runs.filter(({ task }) => task === "ship").map(({ key }) => key);
+		// What we sent ourselves: its old commit would be taken for a new one, and be reviewed on GitHub.
+		const sent = items.filter((item) => item.state === "found" && item.sent !== null).map(({ key }) => key);
+		for (const key of new Set([...repaired, ...sent])) {
 			const pull = this.#things.get(key);
-			if (task !== "ship" || pull === undefined || !isPull(pull) || !(await this.#clone.exists())) continue;
+			if (pull === undefined || !isPull(pull) || !(await this.#clone.exists())) continue;
 			const pushed = await this.#clone.headOnGitHub(pull.branch);
 			if (pushed !== null && pushed !== pull.head)
 				throw new Trouble(`GitHub doesn't show the newest commit of #${pull.number} yet.`, { retry: true });
@@ -171,6 +202,10 @@ class Tick {
 		for (const review of reviews) {
 			const trouble = await troubleOf(this.#postReview(review));
 			if (trouble) this.#refused(review.item, trouble);
+		}
+		for (const { item, pull } of this.#decision.wereRead) {
+			const trouble = await troubleOf(sayThatItWasRead(this.#run, this.#seen.repository, pull));
+			if (trouble) this.#refused(item, trouble);
 		}
 		if (reviews.length > 0) await this.#wait();
 	}
@@ -249,8 +284,22 @@ class Tick {
 			...(await this.#lookThroughTheChange(start, folder)),
 			...(await this.#showAStrangersChange(start, folder)),
 			...(await this.#helpToCheckPages(start, folder)),
+			...(await this.#tellWhatStaysHere(start, folder)),
 		};
-		return { ...start, folder, facts, env: ownNames(folder) };
+		const env = { ...ownNames(folder), ...(this.#seen.repository.isPublic ? signedOut(folder) : {}) };
+		return { ...start, folder, facts, env };
+	}
+
+	/** In a public repository no session is signed in (`kept-here.ts`), so it is told what it can't look up. */
+	async #tellWhatStaysHere({ key, task }: Start, folder: string): Promise<Start["facts"]> {
+		const { isPublic, name } = this.#seen.repository;
+		const thing = this.#things.get(key);
+		if (judges(task) || !isPublishedHere({ isPublic, thing: thing ?? null })) return {};
+		const pull = thing;
+		const red = pull && isPull(pull) ? pull.redChecks : [];
+		if (red.length === 0) return { sent_by_factory: true };
+		const logs = await logsOf(this.#run, name, red);
+		return { sent_by_factory: true, check_logs: await this.#clone.writeCheckLogs(folder, logs) };
 	}
 
 	/** Its reviewer runs nothing, git neither. */
@@ -260,20 +309,28 @@ class Tick {
 		return { diff: await this.#clone.writeChange(folder, pull) };
 	}
 
+	#shownAs(key: string): Pull | null {
+		const item = this.#decision.items.get(key);
+		return item === undefined ? null : shownToItsReviewer(item, this.#things.get(key), this.#seen);
+	}
+
 	/** What its reviewer runs in the pages. Nothing of a stranger's change is opened. */
 	async #helpToCheckPages({ key, task }: Start, folder: string): Promise<Start["facts"]> {
-		const pull = this.#things.get(key);
+		const pull = this.#shownAs(key);
 		const isSeen = (this.#decision.items.get(key)?.visible.length ?? 0) > 0;
-		if (task !== "review" || !isSeen || !pull || !isPull(pull) || !pull.trusted) return {};
+		if (task !== "review" || !isSeen || !pull?.trusted) return {};
 		return { page_check: await this.#clone.writePageScript(folder) };
 	}
 
 	/** What a review has to give reasons for, and to look at. The item keeps it: the verdict is held against it. */
 	async #lookThroughTheChange({ key, task }: Start, folder: string): Promise<Start["facts"]> {
 		const item = this.#decision.items.get(key);
-		const pull = this.#things.get(key);
-		if (task !== "review" || !item || !pull || !isPull(pull)) return {};
-		const files = await readChangedFiles(this.#run, this.#seen.repository, pull.number);
+		const pull = this.#shownAs(key);
+		if (task !== "review" || !item || !pull) return {};
+		const files =
+			item.unsent === null
+				? await readChangedFiles(this.#run, this.#seen.repository, pull.number)
+				: await changedHere(this.#run, folder, pull);
 		const links = await this.#clone.linksIn(folder, files.filter(mayBeALink));
 		const known = files.map((file) => (links.has(file.name) ? { ...file, isLink: true as const } : file));
 		const weakened = whatIsWeakened(known, pull.isUpdate);
@@ -281,7 +338,22 @@ class Tick {
 		const sensitive = sensitiveIn(files, (await readMarks(this.#run, this.#seen.repository)).patterns);
 		const rule = item.taught.length === 0 ? null : ruleIn(files);
 		this.#decision.items.set(key, { ...item, weakened, visible, sensitive, rule });
-		return { weakened: weakened.map((what, i) => ({ id: i + 1, what })), visible };
+		const here = item.unsent === null ? {} : await this.#whatNobodySearched(files, item.unsent);
+		return { weakened: weakened.map((what, i) => ({ id: i + 1, what })), visible, ...here };
+	}
+
+	/**
+	 * What its reader has to look at: what no search can read, and plain words that are names here, only where they stand.
+	 * The others would tell the reader what is private.
+	 */
+	async #whatNobodySearched(files: readonly ChangedFile[], { title, text, answers }: Unsent): Promise<Start["facts"]> {
+		const texts = [
+			{ place: "the title", text: title },
+			{ place: "the text", text },
+			...answers.map((answer) => ({ place: "an answer", text: answer.text })),
+		];
+		const known = placesOf((await this.#sender.known()).told, [...broughtBy(files), ...texts]);
+		return { unreadable: unreadableIn(files), ...(known.length === 0 ? {} : { known_words: known }) };
 	}
 
 	/** A failure that may pass ends the tick, and nothing of it is stored. Any other is this item's alone. */

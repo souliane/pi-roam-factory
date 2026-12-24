@@ -33,7 +33,10 @@ export async function look(run: RunProgram, given: TickInput): Promise<Seen> {
 	const isCode = given.loop === "code";
 	const repair = repairOfMain(given, repository);
 	const tickets = given.tickets.map((ticket) => asIssue(ticket, name));
-	const things = isCode ? [...(repair ? [repair] : []), ...issues, ...tickets] : pulls;
+	const work = [...(repair ? [repair] : []), ...issues, ...tickets];
+	// What isn't on GitHub yet is reviewed and repaired by the loops that do so with pull requests.
+	const isHere = ({ key }: Issue) => given.items.some((item) => item.key === key && item.unsent !== null);
+	const things = isCode ? work : [...pulls, ...work.filter(isHere)];
 
 	const ended = new Set(given.runs.filter(({ task }) => task === "code").map(({ key }) => key));
 	const built = given.items.filter(({ key, state }) => state === "building" && ended.has(key));

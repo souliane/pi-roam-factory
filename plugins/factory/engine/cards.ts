@@ -13,6 +13,7 @@ import { nameOf, strangersComments } from "./words.ts";
 /** The choice of each card that says yes. */
 export const YES: Record<Card, string> = { outsider: "Yes, go ahead", merge: "Merge", stuck: "Try again" };
 const REPAIR_IT = "Let an agent repair it";
+const SEND_IT = "Send it";
 const NO: Record<Card, string> = { outsider: "No", merge: "Not now", stuck: "Leave it" };
 /** A yes says yes, with words or without. All else that comes with words is what the person wants done. */
 export function readAnswer(card: Card, answer: string, words = "", isByOutsider = false): Event {
@@ -21,6 +22,13 @@ export function readAnswer(card: Card, answer: string, words = "", isByOutsider 
 	if (words !== "" && card === "merge") return "sent back with a wish";
 	// On a stranger's work a button decides: words alone never start an agent on it.
 	return words !== "" && answer === "" && card === "stuck" && !isByOutsider ? "a person says yes" : "a person says no";
+}
+
+/** What only a person may send goes by its button alone. Words are what is to be changed first, and all else has it read anew. */
+export function readSending(answer: string, words: string, isByOutsider: boolean): Event {
+	if (answer.trim().toLowerCase() === SEND_IT.toLowerCase()) return "a person lets it go";
+	if (answer === "" && words !== "" && !isByOutsider) return "sent back with a wish";
+	return saysYes("stuck", answer) ? "a person says yes" : "a person says no";
 }
 
 /** Somebody may be writing on the card that asks to merge: while its work goes on, it stays for their words. */
@@ -84,6 +92,12 @@ type Question = { readonly text: string; readonly choices: readonly string[] };
 function askHowItGoesOn(about: Case, name: string, repository: string): Question {
 	const { kind, note, secret, told } = about.item;
 	if (isAsidesCard(about.item)) return askAboutAllAside(about, name, repository);
+
+	const asks = about.item.unsent?.asks;
+	if (asks) {
+		const text = `${name} in ${repository} was read here and passed. Only a person may send it to GitHub: ${asks}.`;
+		return { text, choices: [SEND_IT, NO.stuck] };
+	}
 
 	if (nothingToDo(about) !== null) {
 		const text = `${name} in ${repository}: ${note} If that is so, close it on GitHub. Shall an agent look again?`;

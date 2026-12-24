@@ -9,7 +9,9 @@ import {
 	type AtWork,
 	dueLoops,
 	Looks,
+	leaderOf,
 	loopKey,
+	type Mending,
 	nextRun,
 	placeKey,
 	startable,
@@ -288,9 +290,28 @@ describe("the order and the reasons of what waits", () => {
 		assert.deepEqual(all({}), [["r3"], ["r4 busy", "r2 off", "r1 busy"]]);
 	});
 
+	it("is the repair of a red default branch before all of that, but for what a person wants first elsewhere", () => {
+		const main = row("r9");
+		const order = (turns: Turns, more: readonly ReturnType<typeof row>[] = []) => {
+			const all = [...rows, ...more, main];
+			const { now, later } = startable(all, atWork(10), [on("m1")], loops, { ...FREE, turns, leader: "r9" });
+			assert.deepEqual(now, []);
+			return later.map(({ row: each }) => each.run);
+		};
+		assert.deepEqual(order(new Map()), ["r9", "r3", "r4", "r2", "r1"]);
+		assert.deepEqual(order(new Map([["r1", "first"]])), ["r9", "r1", "r3", "r4", "r2"], "in the same repository");
+		const elsewhere = row("r5", { name: "acme/bakery" });
+		const both: Turns = new Map([
+			["r5", "first"],
+			["r1", "first"],
+		]);
+		assert.deepEqual(order(new Map([["r5", "first"]]), [elsewhere])[0], "r5");
+		assert.deepEqual(order(both, [elsewhere]).slice(0, 2), ["r9", "r1"]);
+	});
+
 	it("says that a repository's setup fails, and holds up no other", () => {
 		const held = new Map([[placeKey(rows[0]!), new Set<string>()]]);
-		const other = row("r5", { name: "acme/books" });
+		const other = row("r5", { name: "acme/bakery" });
 		const { now, later } = startable([...rows, other], [], [on("m1")], loops, { ...FREE, held });
 		assert.deepEqual(
 			[now, later.map(({ waits }) => waits)].flat().map((each) => (typeof each === "string" ? each : each.run)),
@@ -412,4 +433,30 @@ describe("a repository's next check", () => {
 		["waits for the one that runs", { ...warned, checkedAt: old, checking: true }, false],
 	] as const)
 		it(what, () => assert.equal(wantsAnotherCheck(repositoryLine(change as Partial<RepositoryLine>), at), expected));
+});
+
+describe("which repair of a red default branch leads", () => {
+	const mending = (run: string, repair: string, over: Partial<Mending> = {}): Mending => ({
+		run,
+		repair,
+		isAtWork: false,
+		isFirstTry: true,
+		...over,
+	});
+
+	it("is the oldest one alone, and what its pull request needs", () => {
+		assert.equal(leaderOf([]), undefined);
+		assert.equal(leaderOf([mending("r2", "shop red-b"), mending("r1", "bakery red-a")]), "r1");
+		assert.equal(leaderOf([mending("r3", "shop red-b"), mending("r5", "shop red-b")]), "r3");
+	});
+
+	it("is none while the leading one is at work, so that a check that is red now and then takes one place at most", () => {
+		const atIt = mending("r1", "shop red-a", { isAtWork: true });
+		assert.equal(leaderOf([atIt, mending("r0", "bakery red-b")]), undefined);
+		assert.equal(leaderOf([atIt, mending("r4", "shop red-a")]), "r4", "another session of the same repair");
+	});
+
+	it("takes its turn like all other work from its second try on", () => {
+		assert.equal(leaderOf([mending("r1", "shop red-a", { isFirstTry: false })]), undefined);
+	});
 });

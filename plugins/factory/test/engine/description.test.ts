@@ -4,6 +4,8 @@ import { describe, it, type TestContext } from "node:test";
 import { nodes, type PlayedPull } from "./played-github.ts";
 import { CHANGES, PASS, Shop } from "./shop.ts";
 
+/** Put together here, so that nobody takes this file for a leak. */
+const TOKEN = `ghp_${"a1B2".repeat(9)}`;
 const NEW = "Adds a gift card that lowers the total, never below zero.";
 
 /** #12 while a session repairs it; what the pull request's text became once that handed in `description`. */
@@ -64,12 +66,13 @@ describe("the text of a pull request that the factory opened", () => {
 	});
 
 	it("isn't changed to one that holds what is private, and a person is asked", async (t) => {
-		const { shop, edits } = await repaired(t, "As Globex wished.", {}, (_pull, played) => {
-			played.settings = { ...played.settings, privateWords: ["Globex"] };
-		});
+		const { shop, edits } = await repaired(t, `It takes ${TOKEN}.`);
 		assert.equal(edits(), 0);
 		assert.equal(shop.item(12).state, "stuck");
-		assert.match(shop.item(12).note, /The new text of its pull request isn't posted: it holds the word “Globex”/);
+		assert.match(
+			shop.item(12).note,
+			/The new text of its pull request isn't posted: it holds something that looks like a secret/,
+		);
 	});
 
 	it("that GitHub never takes is said on this pull request, and Shipping goes on with the others", async (t) => {
@@ -169,11 +172,7 @@ describe("a review that finds the text of the factory's pull request wrong", () 
 
 	const secret = { text: "Its number opens another customer's basket.", blocking: false, private: true };
 	for (const [what, report, why] of [
-		[
-			"holds a private word",
-			{ description: "As Globex wished." },
-			": it holds the word “Globex” from the private list.",
-		],
+		["holds a secret", { description: `It takes ${TOKEN}.` }, ": it holds something that looks like a secret."],
 		[
 			"comes with something private, in whatever words",
 			{ description: "Any customer can read another's basket by its number.", findings: [secret] },
@@ -181,9 +180,7 @@ describe("a review that finds the text of the factory's pull request wrong", () 
 		],
 	] as const)
 		it(`passes all the same when the new text ${what}: that isn't posted, and the merge card says so`, async (t) => {
-			const { shop, edits } = await reviewedWith(t, { ...PASS, ...report }, {}, (played) => {
-				played.settings = { ...played.settings, privateWords: ["Globex"] };
-			});
+			const { shop, edits } = await reviewedWith(t, { ...PASS, ...report });
 			assert.deepEqual([edits, shop.item(12).state], [0, "ready"]);
 			const [ask] = (await shop.tick("ship")).actions;
 			assert.ok(ask?.type === "ask");

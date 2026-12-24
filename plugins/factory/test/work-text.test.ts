@@ -34,6 +34,7 @@ describe("a piece of work for a chat", () => {
 			by: "factory",
 			note: "",
 			words: "",
+			found: [],
 			session: null,
 			...over,
 		});
@@ -74,6 +75,23 @@ describe("a piece of work for a chat", () => {
 				"**Skills its agents had**\n- 2026-12-22T10:05 Building: had to read style; could look up extra (acme/skills@aaaaaaa)",
 			].join("\n\n"),
 		);
+	});
+
+	it("leaves out what a review found that GitHub didn't get: an agent that may write there reads this", () => {
+		const at = { at: Date.UTC(2026, 11, 22) as EpochMs, order: 0, from: "reviewing", to: "findings" } as const;
+		const step = {
+			...at,
+			when: "the session ended",
+			only: "",
+			by: "agent",
+			note: "",
+			words: "",
+			session: null,
+		} as const;
+		const steps: TakenStep[] = [{ ...step, found: ["Anybody gets in."] }];
+		const text = workText(item(12, "findings"), { ...NOTHING, steps }, null);
+		assert.match(text, /Findings/);
+		assert.doesNotMatch(text, /Anybody gets in/);
 	});
 
 	it("says so when the factory doesn't work on it, and when GitHub couldn't be read", () => {

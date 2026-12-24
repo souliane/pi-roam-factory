@@ -29,16 +29,20 @@ for real](safety.md#what-nobody-has-tried-yet).
 
 - Reviews each new commit of an open pull request in a fresh session, also while its checks still run; one with a red
   check is repaired first, and a stranger's pull request and an update by Dependabot wait for green checks
+- In a public repository reviews and repairs its own work on your machine, before any of it is on GitHub, and sends
+  exactly what passed
 - Refuses a pass whose report leaves out something asked for, or a test that failed without the change
 - Finds by code what a change weakens about its own checks, and refuses a pass without a reason for each
 - Has a further agent look for mistakes with security and money alone, when a change that passed touches files you
   marked
 - Adds a line to `AGENTS.md` when reviews find the same kind of mistake again in another pull request; you see it on the
   card before the merge
-- Posts the review on GitHub once, with its findings at their lines, and closes the findings of the one before
+- Posts the review on GitHub once, with its findings at their lines, and closes the findings of the one before; in a
+  public repository one sentence, and shows the findings on the Board, under Steps, to those who may answer its cards
 - Throws a verdict away when a newer commit came during the review
-- Tells a weakness in safety to a person on a card, and keeps it out of the posted review
-- Shows a changed page before and after on the pull request: in a private repository, or where you switch it on
+- Tells a weakness in safety to a person on a card, and keeps it out of the posted review; in its own work for a public
+  repository has it repaired before anything is there, and shows it under Steps
+- Shows a changed page before and after on the pull request in a private repository, unless you switch it off
 - Shows the same on the Board and on the card that asks for the merge
 - Finds by code what a change newly breaks on a page: cut off, too pale, out of the keyboard's reach; says it, holds
   nothing up
@@ -81,8 +85,11 @@ for real](safety.md#what-nobody-has-tried-yet).
 - Never merges a pull request by such a person, and gives its reviewer no shell
 - Tries what the agents' user may do on the machine, and warns of it
 - Refuses to start while git on the agents' machine is older than 2.31, and says which version it found
-- Refuses a push to another branch than the session's own, over somebody's commits, or with a secret in it
-- Keeps your private words out of public repositories: in pushes, pull requests and reviews
+- Refuses a push to another branch than the session's own, over somebody's commits, or with a secret in it; in a public
+  repository lets no agent push, and signs none in
+- Keeps your private words out of public repositories, and the names it knows by itself, such as those of your private
+  repositories, projects and machines; tells the reviewer of those that are ordinary words
+- Asks before it sends a change of `.github/` to a public repository
 - Gives its sessions only the tools their work needs, and none that reach other sessions or Pi's plugins
 - Closes the tools that change code to the chats in its project, unless you switch that off
 
@@ -92,8 +99,8 @@ for real](safety.md#what-nobody-has-tried-yet).
 - Sees within a minute what is new on GitHub, and takes no more than half of your sign-in's allowance for ten
   repositories
 - Looks less often while GitHub says that little is left of that allowance, and says so
-- Starts as many agents as their machine can carry, one after the other and ten at most over all repositories: repairs
-  first, then reviews, then new work
+- Starts as many agents as their machine can carry, one after the other and ten at most over all repositories: the
+  repair of a red default branch before all, then repairs, then reviews, then new work
 - Waits while the machine is short of memory, disk or processors, and says so
 - Never has two agents at one piece of work or on one branch
 - Waits when the model can't be reached, and goes on by itself without counting a try

@@ -1,7 +1,7 @@
 // Nothing private and no weakness gets onto GitHub by what the factory posts.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { passagesFor, tellsAWeakness, whatIsPrivateIn } from "../../engine/privacy.ts";
+import { passagesFor, tellsAWeakness, whatIsPrivateIn, wordsForGrep } from "../../engine/privacy.ts";
 import type { TickOutput } from "../../engine/shapes.ts";
 import { printedIn, repairTicket } from "../../setup-card.ts";
 import { by, COLLEAGUE, HEAD_2, OWNER } from "./played-github.ts";
@@ -147,12 +147,10 @@ describe("a weakness that a review found", () => {
 });
 
 describe("a review that holds something private", () => {
-	for (const [what, words, summary, why] of [
-		["a word of the list", ["Globex"], "Works for globex, too.", /holds the word “Globex” from the private list/],
-		["a secret", [], `It logs ${TOKEN}.`, /holds something that looks like a secret/],
+	for (const [what, summary, why] of [
+		["a secret", `It logs ${TOKEN}.`, /holds something that looks like a secret/],
 		[
 			"a passage of a ticket",
-			[],
 			"Our biggest client still needs the OLD release, so it is right.",
 			/holds a passage of a private ticket/,
 		],
@@ -160,7 +158,6 @@ describe("a review that holds something private", () => {
 		it(`isn't posted, and a card says so: ${what}`, async (t) => {
 			const shop = new Shop(t);
 			shop.tickets = [TICKET];
-			shop.settings = { ...shop.settings, privateWords: words };
 			shop.addPull();
 			await shop.tick("review");
 
@@ -191,13 +188,12 @@ function whyItStopped({ steps }: TickOutput): readonly (readonly string[])[] {
 
 describe("what a session hands in", () => {
 	for (const [what, text] of [
-		["a word of the list", "Globex wanted it."],
+		["a secret", `It takes ${TOKEN}.`],
 		["a passage of a ticket", "Our biggest client still needs the old release, so it is right."],
 		["words about a weakness", "Closes an SQL injection."],
 	] as const)
 		it(`is no pull request with ${what} in it`, async (t) => {
 			const shop = new Shop(t);
-			shop.settings = { ...shop.settings, privateWords: ["Globex"] };
 			shop.tickets = [TICKET];
 			await shop.tick("code");
 			shop.branches.add("factory/ticket-k3");
@@ -228,14 +224,13 @@ describe("what a session hands in", () => {
 
 	it("is no answer with something private in it", async (t) => {
 		const shop = new Shop(t);
-		shop.settings = { ...shop.settings, privateWords: ["Globex"] };
 		shop.addPull();
 		await shop.tick("review");
 		await shop.finish("review", 12, CHANGES);
 		await shop.tick("ship");
 		const before = shop.writes.length;
 
-		const answers = [{ thread: "thread-1", text: "Globex wants it so." }];
+		const answers = [{ thread: "thread-1", text: `It takes ${TOKEN}.` }];
 		const said = await shop.finish("ship", 12, { answers });
 		assert.deepEqual(kinds(said), ["ask"]);
 		assert.deepEqual(whyItStopped(said), OUR_OWN_CHECK);
@@ -243,7 +238,7 @@ describe("what a session hands in", () => {
 		assert.equal(shop.writes.length, before);
 		assert.equal(
 			shop.item(12).note,
-			"An answer of its session isn't posted: it holds the word “Globex” from the private list.",
+			"An answer of its session isn't posted: it holds something that looks like a secret.",
 		);
 	});
 });
@@ -265,6 +260,7 @@ it("an answer that names a weakness isn't posted, though the review said nothing
 describe("our pull request", () => {
 	it("with something private in its text is left alone, never merged, and a warning says so", async (t) => {
 		const shop = new Shop(t);
+		shop.repository.isPrivate = false;
 		shop.settings = { ...shop.settings, privateWords: ["Globex"], merge: "by-itself" };
 		const pull = shop.addPull();
 		await shop.tick("review");
@@ -394,4 +390,14 @@ describe("what is private", () => {
 			null,
 		);
 	});
+});
+
+it("a long list is looked for in portions: grep gives up on all of it at once", () => {
+	const names = Array.from({ length: 501 }, (_, at) => `Name-${at}`);
+	const patterns = wordsForGrep([...names, " - "]);
+	assert.deepEqual(
+		patterns.map((each) => each.split("|").length),
+		[252, 252, 3],
+	);
+	assert.deepEqual(wordsForGrep(["", " - "]), []);
 });

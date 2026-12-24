@@ -1,6 +1,6 @@
 // What a person said on a card, their own words above all, and what that does to a piece of work.
 
-import { asksAboutAStrangers, readAnswer } from "./cards.ts";
+import { asksAboutAStrangers, readAnswer, readSending } from "./cards.ts";
 import { type Case, itIsNotOursAndTheOwnerWasTold, pullOf, theHeadMoved } from "./case.ts";
 import { CARDS, type Deed, type Event } from "./flow.ts";
 import { type CardAnswer, DONE, type Item, type State, type Step } from "./shapes.ts";
@@ -13,7 +13,11 @@ export function readingOf({ card, answer, words = "", isLate = false }: CardAnsw
 	// A card that is gone takes no yes or no any more, but what was written there still counts.
 	if (!(isOpen || words !== "")) return null;
 	const asksForAReview = answer === "" && card === "stuck" && !isByOutsider && itIsNotOursAndTheOwnerWasTold(about);
-	const event = asksForAReview ? "sent back with a wish" : readAnswer(card, answer, words, isByOutsider);
+	const read = () =>
+		isOpen && about.item.unsent?.asks
+			? readSending(answer, words, isByOutsider)
+			: readAnswer(card, answer, words, isByOutsider);
+	const event = asksForAReview ? "sent back with a wish" : read();
 	const isSentBack = event === "sent back with a wish";
 	// What a person wants done: not the reason for a no, nor what only goes along with “Merge”.
 	const isWanted = isSentBack || (event === "a person says yes" && card !== "merge");

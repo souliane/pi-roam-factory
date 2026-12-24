@@ -8,7 +8,7 @@ import { type Private, tellsAWeakness, whatIsPrivateIn } from "./privacy.ts";
 import { RESOLVE_THREAD } from "./questions.ts";
 import type { RunProgram } from "./run.ts";
 import { type Finding, isPass, privateFindings, type ReviewToPost } from "./shapes.ts";
-import { isFromATicket, openThreads, type Repository } from "./things.ts";
+import { isFromATicket, openThreads, type Pull, type Repository } from "./things.ts";
 import { says, Trouble } from "./trouble.ts";
 
 /** GitHub takes 65,536 characters. */
@@ -31,6 +31,10 @@ export async function postReview(
 	const mark: ReviewMark = { head: verdict.head, verdict: isPass(verdict) ? "pass" : "changes", begun };
 	const place = `repos/${repository.name}/pulls/${pull.number}/reviews`;
 
+	if (repository.isPublic) {
+		await sayOnce(run, place, repository.viewer, mark);
+		return null;
+	}
 	if (!(await isPosted(run, place, repository.viewer, mark))) {
 		const changed = await readChangedLines(run, repository, pull.number);
 		await send(run, { place, review, mark, priv, changed });
@@ -41,6 +45,26 @@ export async function postReview(
 	await closeEarlierFindings(run, review);
 	if (folder === null || verdict.seen.length === 0 || !mayBeShown(review)) return null;
 	return whyNot(showPictures(run, repository, review, folder));
+}
+
+/** GitHub hears that exactly this commit was read before it came there. */
+export function sayThatItWasRead(run: RunProgram, { name, viewer }: Repository, { number, head }: Pull): Promise<void> {
+	return sayOnce(run, `repos/${name}/pulls/${number}/reviews`, viewer, { head, verdict: "pass", begun: head });
+}
+
+/** In a public repository nobody has read what a reviewer writes, so these words are always the same. */
+async function sayOnce(run: RunProgram, place: string, viewer: string, mark: ReviewMark): Promise<void> {
+	if (await isPosted(run, place, viewer, mark)) return;
+	const commit = mark.head.slice(0, 7);
+	const body =
+		mark.verdict === "pass"
+			? `The factory reviewed ${commit}: nothing to change.`
+			: `The factory reviewed ${commit} and found something to change. Whoever runs the factory has the review.\n\n${FINDINGS_IN_TEXT}`;
+	await sendRest(run, "POST", place, {
+		commit_id: mark.head,
+		event: "COMMENT",
+		body: `${body}\n\n${reviewMark(mark)}`,
+	});
 }
 
 /** All or none: one that isn't what it should be may be no mistake. */

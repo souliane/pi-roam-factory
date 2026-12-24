@@ -236,11 +236,48 @@ const ELEVENTH_ITEM = {
 	alsoAsked: noneOr(arr(str())),
 };
 
-export const Items = evolveTable(ItemsWithWishes, (t) =>
+export const ItemsWithSecondTries = evolveTable(ItemsWithWishes, (t) =>
 	t.json(
 		"item",
 		json(obj(ELEVENTH_ITEM), {
 			version: 10,
+		}),
+	),
+);
+
+/** What version 12 added to a piece of work, for one from before it. */
+const NEW_IN_TWELVE = { unsent: null, sent: null };
+
+const StoredFound = obj({
+	id: str(),
+	text: str(),
+	file: noneOr(str()),
+	line: noneOr(int()),
+	answer: noneOr(str()),
+});
+
+const StoredUnsent = obj({
+	commit: noneOr(str()),
+	before: noneOr(str()),
+	base: str(),
+	title: str(),
+	text: str(),
+	answers: arr(obj({ thread: noneOr(str()), text: str() })),
+	found: arr(StoredFound),
+	at: str(),
+	asks: noneOr(str()),
+	allowed: noneOr(str()),
+	read: noneOr(str()),
+});
+
+/** Version 12: what was handed in and isn't on GitHub yet, and the newest commit that was read here before it was sent. */
+const TWELFTH_ITEM = { ...ELEVENTH_ITEM, unsent: noneOr(StoredUnsent), sent: noneOr(str()) };
+
+export const Items = evolveTable(ItemsWithSecondTries, (t) =>
+	t.json(
+		"item",
+		json(obj(TWELFTH_ITEM), {
+			version: 11,
 			migrate: (old) => {
 				// biome-ignore lint/nursery/noUnsafeTypeAssertion: what any version before stored; the first has the least.
 				const known = old as Static<typeof FirstStoredItem> & { readonly isByOutsider?: boolean };
@@ -267,6 +304,7 @@ export const SINCE_THE_FIRST = {
 	...NEW_IN_NINE,
 	...NEW_IN_TEN,
 	...NEW_IN_ELEVEN,
+	...NEW_IN_TWELVE,
 };
 
 /** Whether other people can have written it: a ticket and the default branch's repair are the factory's own. */

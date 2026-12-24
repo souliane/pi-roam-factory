@@ -307,18 +307,18 @@ describe("the list of repositories", () => {
 		await waitFor(() => assert.deepEqual(sent(), [["addRepository", { repository: "acme/new-shop" }]]));
 	});
 
-	it("puts a review's pictures on GitHub or not, one by one", async () => {
+	it("puts a review's pictures on GitHub or not, one private repository by another", async () => {
 		const repositories = [
 			repository("acme/shop", { picturesOnGitHub: false }),
 			repository("acme/stock", { picturesOnGitHub: true, public: false }),
 		];
 		const { page, sent } = await open(state({ repositories }));
-		await press(/^Pictures on GitHub.*on in 1 of 2$/);
-		await page.screen.findByText("The repository is public, so everybody sees them.");
-		await page.user.click(await page.screen.findByRole("switch", { name: /^acme\/shop/ }));
+		await press(/^Pictures on GitHub.*on in 1 of 1$/);
+		await page.user.click(await page.screen.findByRole("switch", { name: /^acme\/stock/ }));
 		await waitFor(() =>
-			assert.deepEqual(sent(), [["changeRepository", { repository: "acme/shop", picturesOnGitHub: true }]]),
+			assert.deepEqual(sent(), [["changeRepository", { repository: "acme/stock", picturesOnGitHub: false }]]),
 		);
+		assert.ok(page.screen.queryByRole("switch", { name: /^acme\/shop/ }) === null, "a public one gets none");
 	});
 
 	it("removes one after a question", async () => {

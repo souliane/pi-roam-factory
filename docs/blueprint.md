@@ -18,13 +18,13 @@ flowchart LR
   Engine -- "what to do" --> Store
   Store -- "starts and follows" --> Agents["The sessions<br>build, review, repair"]
   Agents -- "a report" --> Store
-  Engine -- "reads, posts, merges" --> GitHub
-  Agents -- "push their own branch" --> GitHub
+  Engine -- "reads, sends, posts, merges" --> GitHub
+  Agents -- "push their own branch, if the repository is private" --> GitHub
 ```
 
 - **The engine decides** ([`plugins/factory/engine/`](../plugins/factory/engine/)). It looks at one repository at a
   time: reads GitHub, moves each piece of work through the table below, and says what is to be done. Pull requests,
-  reviews and merges on GitHub are its own doing. It keeps nothing.
+  reviews and merges on GitHub are its own doing, and in a public repository every commit, too. It keeps nothing.
 - **The agents work.** Each session gets one piece of work, one folder and the few tools it needs. It hands in a report;
   what counts is what GitHub shows afterwards.
 - **The store keeps and wakes.** It holds what the engine returned, wakes it when a loop is due, starts the sessions and
@@ -51,6 +51,7 @@ stateDiagram-v2
   found --> proposed: its pull is open
   found --> building: start a session
   building --> proposed: open the pull request
+  building --> built: make the one commit
   aside --> found: a person says yes
 ```
 
@@ -60,6 +61,7 @@ stateDiagram-v2
 stateDiagram-v2
   [*] --> found
   merging --> merged: merged on GitHub
+  found --> ready: say that it was read
   found --> second_look: start a session
   found --> reviewing: start a session
   found --> findings: it is ours and broken
@@ -71,6 +73,7 @@ stateDiagram-v2
   second_look --> ready: post the review
   findings --> aside: it is ours and was sent back at the same commit
   findings --> fixing: start a session
+  fixing --> built: make the one commit
   fixing --> found: everything is repaired or answered
   fixing --> aside: only its checks turned red meanwhile
   ready --> findings: it is ours and needs work
@@ -86,6 +89,11 @@ stateDiagram-v2
 
 A ticket or an issue is "proposed" once it has a pull request, which then goes its own way. A pull request is "found"
 again after each repair: the new commit is reviewed like the first.
+
+In a public repository a third table comes in between, for the factory's own work. What an agent hands in is "built":
+one commit, on the machine alone. It is reviewed and repaired there, in the same steps, and sent once it passed. On
+GitHub that commit isn't reviewed a second time: it waits for its checks and for the merge. Why, and what it doesn't
+hold, is in [how it stays safe](safety.md#what-gets-into-a-public-repository).
 
 ## What is kept where
 
@@ -107,11 +115,11 @@ It keeps no sign-in. On GitHub it acts with the GitHub CLI of the user its agent
 |:--|:--|:--|
 | Texts from GitHub | issues, descriptions, comments; anybody can write them | A stranger's issue or pull request needs your yes, and strangers' comments are left out. The rest is handed over marked as data. |
 | A stranger's code | pull requests | It is reviewed only after your yes, by an agent that can look and report but has no shell, and never merged. |
-| The agents | whatever they were talked into | A short list of tools, a report the server checks, and a git hook that refuses a push to a foreign branch or with a secret in it. |
-| What is posted | pull requests, reviews, answers | The engine posts them, after looking for secrets, your private words and quotations from a ticket. |
+| The agents | whatever they were talked into | A short list of tools, a report the server checks, and a git hook that refuses a push to a foreign branch or with a secret in it. For a public repository they aren't signed in and can't push. |
+| What is posted | pull requests, reviews, answers | The engine posts them, after looking for secrets, your private words and quotations from a ticket. In a public repository it sends the commits, too, and only what another agent has reviewed here. |
 | The machine | everything the agents' user can reach | Nothing in the factory. Give it [a user of its own](safety.md#give-it-a-user-of-its-own). |
 | The models | all that an agent reads goes to the provider you chose | Nothing in the factory. Choose the provider accordingly. |
 
-The marks and the instructions make a planted order less likely to work. The git hook stops mistakes; an agent set on it
-can get round it. What holds lies outside the factory: what the agents' user may do on the machine, and what its sign-in
-may do on GitHub, a protected default branch included.
+The marks and the instructions make a planted order less likely to work. The git hook and the missing sign-in stop
+mistakes; an agent set on it can get round them. What holds lies outside the factory: what the agents' user may do on
+the machine, and what its sign-in may do on GitHub, a protected default branch included.

@@ -83,6 +83,10 @@ describe("a report", () => {
 		assert.equal(checkValue(RepairReport, report), undefined);
 		assert.notEqual(checkValue(RepairReport, { answers }), undefined, "a session always says how the text stands");
 		assert.deepEqual(run("ship", report).report, report);
+		const renamed = { ...report, title: "Add a gift card" };
+		assert.equal(checkValue(RepairReport, renamed), undefined);
+		assert.deepEqual(run("ship", renamed).report, renamed);
+		assert.notEqual(checkValue(RepairReport, { ...report, title: "Two\nlines" }), undefined);
 	});
 
 	it("of a review that never began says that only its own setup fails: for a pull request of ours, and no other way", () => {

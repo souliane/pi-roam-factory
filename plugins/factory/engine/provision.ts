@@ -7,6 +7,7 @@
 import { stripVTControlCharacters } from "node:util";
 import { exists, git, isClean, removeFolder } from "./gh.ts";
 import { unguarded } from "./guard.ts";
+import { isKeptHere, signedOut } from "./kept-here.ts";
 import { endWhatRuns, ownNames } from "./own-names.ts";
 import { type RunProgram, TOOK_TOO_LONG } from "./run.ts";
 import { Trouble } from "./trouble.ts";
@@ -256,9 +257,8 @@ async function start(
 	const program = `.factory/${name}`;
 	const known = name === "setup" ? {} : await whatItSet(run, { log, set });
 	if (name === "setup") await run({ program: "rm", args: ["-f", "--", set], timeoutMs: 40 * SECOND });
-	const names = Object.entries({ ...known, ...ownNames(folder), FACTORY_ENV: set }).map(
-		([key, value]) => `${key}=${value}`,
-	);
+	const own = { ...ownNames(folder), ...((await isKeptHere(run, folder)) ? signedOut(folder) : {}) };
+	const names = Object.entries({ ...known, ...own, FACTORY_ENV: set }).map(([key, value]) => `${key}=${value}`);
 	const args = ["-c", PROGRAM, "sh", folder, log, program, ...names];
 	const { code } = await run({ program: "sh", args, timeoutMs });
 	if (code === 0) return null;
@@ -300,7 +300,7 @@ async function whatItSet(run: RunProgram, { set }: Files): Promise<Readonly<Reco
 	return Object.fromEntries(lines);
 }
 
-const OURS: ReadonlySet<string> = new Set([...Object.keys(ownNames("")), "FACTORY_ENV"]);
+const OURS: ReadonlySet<string> = new Set([...Object.keys(ownNames("")), ...Object.keys(signedOut("")), "FACTORY_ENV"]);
 
 async function settingOf(run: RunProgram, folder: string): Promise<string> {
 	try {

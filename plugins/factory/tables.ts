@@ -303,7 +303,10 @@ export const FirstTakenSteps = factoryPlugin.table("steps", {
 });
 
 /** Version 2: what a person wrote on the card (`""`: nothing). */
-export const TakenSteps = evolveTable(FirstTakenSteps, (t) => t.add("words", str({ default: "" })));
+export const TakenStepsWithWords = evolveTable(FirstTakenSteps, (t) => t.add("words", str({ default: "" })));
+
+/** Version 3: what a review found that GitHub didn't get (left out: nothing). */
+export const TakenSteps = evolveTable(TakenStepsWithWords, (t) => t.add("found", opt(json(Texts, { version: 1 }))));
 
 /** A step a piece of work took. */
 export type TakenStepLine = RowOf<ColumnsOf<typeof TakenSteps>>;

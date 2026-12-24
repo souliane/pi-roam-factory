@@ -73,6 +73,28 @@ export const Finding = obj(FINDING);
 /** The whole new text of a pull request that the factory opened; `null`: the old one still holds, or isn't the factory's. */
 const Description = union([str({ min: 1, max: 60_000 }), nul()]);
 
+/** A place in the change, and what a stranger would find there. */
+const Told = arr(
+	obj({
+		what: str({ min: 1, max: 2000 }),
+		file: str({ min: 1, max: 1000 }),
+		line: opt(union([int({ min: 1 }), nul()])),
+	}),
+	{ max: 100 },
+);
+
+/** What a change would tell the world, looked for before it is public. Each empty: nothing. */
+const Tells = obj({
+	/** About its owner, their projects, customers, machines or habits. */
+	owner: Told,
+	/** An example that isn't made up, or carries the name of something of theirs. */
+	examples: Told,
+	/** Of a weakness that is still open. */
+	weakness: Told,
+	/** What could not be read. */
+	unread: Told,
+});
+
 const FOUND = {
 	verdict: oneOf("pass", "changes"),
 	/** One or two sentences: what was looked at and what came out. */
@@ -111,6 +133,8 @@ const REVIEWED = {
 	/** `again`: the earlier finding in another pull request, by its id in the facts, that is the same kind of mistake. */
 	findings: arr(obj({ ...FINDING, again: opt(union([str({ max: 100 }), nul()])) }), { max: 100 }),
 	seen: opt(CheckedLooks),
+	/** Asked for where the facts hold `read_first`. */
+	tells: opt(Tells),
 	/** Why the factory's script could not run in the pages. */
 	not_checked: opt(str({ min: 1, max: 2000 })),
 	description: opt(Description),
@@ -126,7 +150,7 @@ export type ReviewReport = Static<typeof ReviewReport>;
 
 /** In a review session: hands in its verdict. A later one replaces it until the session's run ended. */
 export const ReviewKind = factoryPlugin.thing("review", {
-	version: 5,
+	version: 6,
 	input: obj({}),
 	state: NAMES,
 	methods: { handIn: method(ReviewReport) },
@@ -172,6 +196,9 @@ export const CodeKind = factoryPlugin.thing("code", {
 	},
 });
 
+/** A new title for work of which nothing is on GitHub yet; `null` or left out: the old one still holds. */
+const NewTitle = union([str({ min: 1, max: 200, pattern: "^[^\\r\\n]+$" }), nul()]);
+
 const AnswerList = arr(obj({ thread: union([str({ max: 300 }), nul()]), text: str({ min: 1, max: 8000 }) }), {
 	max: 200,
 });
@@ -181,14 +208,15 @@ export const Answers = obj({
 	answers: AnswerList,
 	/** Left out: an earlier version's. */
 	description: opt(Description),
+	title: opt(NewTitle),
 });
 
 /** What a repair hands in: its answers, and in any case a word about the text of its pull request. */
-export const RepairReport = obj({ answers: AnswerList, description: Description });
+export const RepairReport = obj({ answers: AnswerList, description: Description, title: opt(NewTitle) });
 
 /** In a session that repairs a pull request: hands in its answers to the findings and the new text, which the factory posts. */
 export const ShipKind = factoryPlugin.thing("ship", {
-	version: 3,
+	version: 4,
 	input: obj({}),
 	state: NAMES,
 	methods: { handIn: method(RepairReport) },

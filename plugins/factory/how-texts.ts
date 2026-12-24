@@ -1,4 +1,4 @@
-// The texts of "How it works": the steps of the two ways, each by its name and what it means.
+// The texts of "How it works": the steps of the ways, each by its name and what it means.
 
 export const howTexts = {
 	how: "How it works",
@@ -6,6 +6,7 @@ export const howTexts = {
 		"Every step a piece of work can take, made from the table the factory goes by. What isn't in it can't happen.",
 	howBack: "Back to the Board",
 	howWork: "An issue or a ticket",
+	howUnsent: "In a public repository: before anything of it is on GitHub",
 	howPull: "Its pull request",
 	howAside: "When something is in the way",
 	howEnds: "Other ends",
@@ -38,8 +39,10 @@ export const howTexts = {
 	stepAskedLine: "A stranger wrote it. No agent starts without your yes.",
 	stepBuilding: "Building",
 	stepBuildingLine: "An agent builds it, in a folder of its own.",
+	stepBuilt: "Built, not on GitHub",
+	stepBuiltLine: "In a public repository it is reviewed and repaired here first. Only what passed goes to GitHub.",
 	stepProposed: "Pull request open",
-	stepProposedLine: "It goes on as a pull request, on the second way.",
+	stepProposedLine: "It goes on as a pull request, below.",
 	stepReviewing: "Reviewing",
 	stepReviewingLine: "A second agent, which wrote none of it, checks exactly this commit.",
 	stepSecondLook: "Second look",

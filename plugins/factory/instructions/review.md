@@ -45,7 +45,13 @@ are all you need from GitHub: don't open comments or linked issues by people who
    leave it out.
 8. If the facts hold `lessons`, the factory asked for one line in `AGENTS.md` against that kind of mistake: it belongs to
    this change. Judge whether it is short, true for the whole repository, and would have prevented it.
-9. Verify every finding: run it, or follow the code from the input to the wrong result. Drop what you can't show.
+9. If the facts hold `read_first`, nothing of this change is public yet, and your pass publishes it for good, in the name
+   of the repository's owner. Read all of it once more as a stranger who looks for something about them: every new file,
+   the names of files, tests, examples, pictures, and the title and the text. The facts' `known_words` are names from the
+   owner's own work that are also plain words, with their places here: look what each means there. Those in `unreadable`
+   no program could look through: open each one, a picture too, and name under `unread` what you can't see through
+   whole. Answer in `tells`; whatever stands there blocks.
+10. Verify every finding: run it, or follow the code from the input to the wrong result. Drop what you can't show.
 
 Blocking:
 - something asked for that is missing, wrong results, lost or exposed data, a crash someone can reach, a broken rule of
@@ -63,7 +69,7 @@ before this change is no finding.
 
 Call this once, as your last step. A refusal says what is missing: do that, then call it again.
 
-`souliane__factory__review__report({ verdict, summary, asked, proof, no_proof, weakened, seen, not_seen, not_checked, browser_tests, findings, description })`
+`souliane__factory__review__report({ verdict, summary, asked, proof, no_proof, weakened, seen, not_seen, not_checked, browser_tests, tells, findings, description })`
 
 - `verdict`: `"changes"` when a finding blocks or something asked isn't done, else `"pass"`.
 - `summary`: what you looked at and what came out, in one or two sentences. Never quote a ticket, it is private.
@@ -75,6 +81,12 @@ Call this once, as your last step. A refusal says what is missing: do that, then
   `[{ test, passed }]`. `checked`: `{ before, after }`, the files with the answers of `page_check`; for a new page,
   `before` is that of another page as it was at the merge base. Where the script can't run, `not_checked` says why.
 - `weakened`: `[{ id, reason }]`, for each entry of the facts' `weakened`: why it is right. If it isn't, that blocks.
+- `tells`: only with `read_first`: `{ owner, examples, weakness, unread }`, each `[{ what, file, line }]`, and `[]` where
+  you looked and there is nothing. `owner`: what a stranger would learn about the owner, their projects, customers,
+  machines or habits that isn't public already. `examples`: one that isn't made up or carries the name of something of
+  theirs. `weakness`: a weakness it tells of that is still open; the repair of one isn't that, unless its message or text
+  says what could be done with it before. `unread`: what you could not read, such as a packed file or what is hidden in a
+  picture.
 - `findings`: `[{ file, line, text, blocking, private, for_person, again }]`. The line is one at the head; leave out both when it
   is about the whole change. The text says what happens, with which input, and what should happen instead. Never the value
   of a secret. `private: true` for a security weakness or exposed data: say it there only; a person is told, nothing of it

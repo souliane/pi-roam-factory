@@ -58,7 +58,7 @@ it("starts no session of a line on hold, also when a look that began before asks
 });
 
 it("holds for a ticket in each of its repositories", async () => {
-	const factory = await world.factory([], [SHOP, "acme/books"]);
+	const factory = await world.factory([], [SHOP, "acme/bakery"]);
 	const { ticket } = await world.with(factory, (held, ctx) =>
 		held.createTicket!({ title: "Bump Python", text: "Everywhere.", repositories: "all" }, ctx),
 	);

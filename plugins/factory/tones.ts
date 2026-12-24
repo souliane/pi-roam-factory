@@ -15,6 +15,7 @@ export const STATE_TONES: Readonly<Record<WorkState, Tone>> = {
 	found: "waiting",
 	asked: "you",
 	building: "working",
+	built: "waiting",
 	proposed: "waiting",
 	reviewing: "reviewing",
 	"second-look": "reviewing",

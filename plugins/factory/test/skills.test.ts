@@ -266,6 +266,7 @@ describe("a session", () => {
 			folder: `${world.clones}/7`,
 			sets: [{ repository: "acme/skills", commit: FIRST }],
 			always: ["style"],
+			isPublic: false,
 		});
 		await world.with(factory, (held, ctx) => held.removeRepository!({ repository: SHOP }, ctx));
 		await world.as(async (ctx) =>

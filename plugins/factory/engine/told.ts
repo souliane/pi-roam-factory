@@ -1,7 +1,7 @@
 // What a review says to the owner alone, and how long that holds.
 
 import { type Case, itPassedOnce, verdictOf } from "./case.ts";
-import { DONE, type Finding, type Item, privateFindings, type State, type Verdict } from "./shapes.ts";
+import { DONE, type Finding, type Item, privateFindings, type State, type Step, type Verdict } from "./shapes.ts";
 
 /** Each review says anew what isn't for the public. Until the next one, what the last one said stays. */
 export function toldAfter(
@@ -27,6 +27,12 @@ export function toldAfter(
 	return { secret, told: to === "found" && !itPassedOnce(about) ? null : told, forPerson };
 }
 
+/** In a public repository GitHub gets none of it, so it stands with the step in which the review ended. */
+export function foundUnderSteps(about: Case): Pick<Step, "found"> {
+	const found = about.isPublic ? (verdictOf(about)?.findings ?? []) : [];
+	return found.length === 0 ? {} : { found: found.map(asText) };
+}
+
 function joined(...texts: readonly (string | null | undefined)[]): string | null {
 	return texts.filter(Boolean).join("\n\n") || null;
 }
@@ -36,8 +42,9 @@ function textOfPrivate(verdict: Verdict, blocking: boolean): string | null {
 }
 
 function textOf(findings: readonly Finding[]): string | null {
-	const texts = findings.map(({ file, line, text }) =>
-		[[file, line].filter(Boolean).join(":"), text].filter(Boolean).join(": "),
-	);
-	return texts.length === 0 ? null : texts.join("\n\n");
+	return findings.length === 0 ? null : findings.map(asText).join("\n\n");
+}
+
+function asText({ file, line, text }: Finding): string {
+	return [[file, line].filter(Boolean).join(":"), text].filter(Boolean).join(": ");
 }

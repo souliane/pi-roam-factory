@@ -223,8 +223,13 @@ describe("what goes onto GitHub", () => {
 	const TITLE = "Give Initech a price list of its own";
 	const pullRequest = "souliane__factory__code__pull_request";
 
-	/** The engine hears the end of a session on `item`, whose calls answered this. */
-	const handedIn = async (factory: FactoryId, item: ReturnType<typeof issue>, begin: ReturnType<typeof start>) => {
+	/** The engine hears the end of a session on `item`, whose `calls` answered this. */
+	const handedIn = async (
+		factory: FactoryId,
+		item: ReturnType<typeof issue>,
+		begin: ReturnType<typeof start>,
+		calls = 2,
+	) => {
 		world.says(
 			{ answer: { ...nothing, items: [item], actions: [begin] } },
 			{ answer: { ...nothing, items: [{ ...item, state: "proposed" }] } },
@@ -233,7 +238,7 @@ describe("what goes onto GitHub", () => {
 		const [run] = (await world.told(1)) as { report: unknown }[];
 		const lines = await world.board(factory, "its line", (rows) => rows.some((row) => row.building !== null));
 		const session = lines.find((row) => row.building !== null)!.building!;
-		const entries = await world.transcript(session, "both calls", (now) => resultsOf(now).length === 2);
+		const entries = await world.transcript(session, `${calls} calls`, (now) => resultsOf(now).length === calls);
 		return { report: run!.report, said: resultsOf(entries) };
 	};
 
@@ -254,20 +259,23 @@ describe("what goes onto GitHub", () => {
 		assert.match(said[0]!, /other words/);
 	});
 
-	it("is told at once when it quotes what a person wrote on a card", async () => {
+	// Three calls and an answer each: a busy machine needs longer than other tests get.
+	it("is told at once when it quotes what a person wrote on a card", { timeout: 300_000 }, async () => {
 		const words = "Keep the total at zero when the voucher is worth more than the cart.";
 		const answers = (text: string) => ({ answers: [{ thread: null, text }], description: null });
 		const tool = "souliane__factory__ship__answers";
 		const factory = await world.factory([
 			{ tool, input: answers(`As asked: ${words}`) },
+			{ tool, input: { ...answers("Renamed."), title: words } },
 			{ tool, input: answers("The total stops at zero now.") },
 			"Done.",
 		]);
 		const item = { ...pull, state: "fixing" as const, wishes: [words] };
 		const begin = start(item, { task: "ship", title: "Repair #12", head: HEAD, folder: world.clones });
-		const { report, said } = await handedIn(factory, item, begin);
+		const { report, said } = await handedIn(factory, item, begin, 3);
 		assert.deepEqual(report, answers("The total stops at zero now."));
-		assert.match(said[0]!, /a passage of what a person wrote on a card: “keep the total at zero when/);
+		for (const each of said.slice(0, 2))
+			assert.match(each, /a passage of what a person wrote on a card: “keep the total at zero when/);
 	});
 
 	it("is told of a repair's answers, too, and a weakness that the pull request tells itself is none there", async () => {

@@ -67,7 +67,7 @@ describe("the commands", () => {
 
 	it("are about the factory used last", async () => {
 		const factories = [
-			{ thing: THING, name: "Blog", board: [] },
+			{ thing: THING, name: "Garden", board: [] },
 			{ thing: SHOP, name: "Shop", board: [] },
 		];
 		on = await shown(state(), { address: `/?app=${FactoryApp}`, commandMenu: true, factories });

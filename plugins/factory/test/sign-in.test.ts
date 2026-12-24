@@ -6,7 +6,7 @@ import type { FactoryId } from "../contract.ts";
 import { NOBODY_SIGNED_IN, Trouble } from "../engine/trouble.ts";
 import { nothing, SHOP, World } from "./kit.ts";
 
-const BOOKS = "acme/books";
+const BOOKS = "acme/bakery";
 const OUT = { trouble: { text: NOBODY_SIGNED_IN, retry: false } };
 
 let world: World;

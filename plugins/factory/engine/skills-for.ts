@@ -2,6 +2,7 @@
 // text, taken from the set's commit; one that can't be had is said, and then the session must not start.
 
 import { git } from "./gh.ts";
+import { readRepository } from "./github.ts";
 import type { RunProgram } from "./run.ts";
 import { withNeeds } from "./skill-needs.ts";
 import { readSkillSet, type SetSkill, type SkillSet, textOf } from "./skill-set.ts";
@@ -17,6 +18,8 @@ export type SkillWish = {
 	/** Where the session works. */
 	readonly folder: string;
 	readonly sets: readonly { readonly repository: string; readonly commit: string }[];
+	/** Its repository is public: then a set that isn't gives it nothing. */
+	readonly isPublic: boolean;
 	/** The names of those it always reads. */
 	readonly always: readonly string[];
 };
@@ -40,14 +43,10 @@ type Placed = SetSkill & { readonly from: SkillSet & { readonly repository: stri
 
 /** The skills of a session; trouble names a required one that can't be had. */
 export async function skillsFor(run: RunProgram, wish: SkillWish): Promise<readonly GivenSkill[]> {
-	const all: Placed[] = [];
-	for (const { repository, commit } of wish.sets) {
-		const from = { repository, ...(await readSkillSet(run, wish.root, repository, commit)) };
-		all.push(...from.skills.map((skill) => ({ ...skill, from })));
-	}
+	const { all, hidden } = await placed(run, wish);
 	const offered = all.filter(({ problem }) => problem === null);
 	const needs = withNeeds(wish.always, offered);
-	if (needs.kind === "missing") throw missing(needs, all);
+	if (needs.kind === "missing") throw missing(needs, all, hidden);
 	if (needs.kind === "circle") throw new Trouble(`Skills need each other in a circle: ${needs.names.join(", ")}.`);
 	let required = await withTexts(run, needs.skills);
 	if (lengthOf(required) > TEXT_MOST)
@@ -71,6 +70,20 @@ export async function skillsFor(run: RunProgram, wish: SkillWish): Promise<reado
 		...required.map(({ skill, text }) => given(skill, whyOf(skill), text)),
 		...others.map((skill) => given(skill, "offered", null)),
 	];
+}
+
+/** The skills of the sets. `hidden`: the sets left out, since they aren't public and what the session makes gets so. */
+async function placed(run: RunProgram, { sets, root, isPublic }: SkillWish) {
+	const all: Placed[] = [];
+	const hidden: string[] = [];
+	for (const { repository, commit } of sets) {
+		if (isPublic && !(await readRepository(run, repository)).isPublic) hidden.push(repository);
+		else {
+			const from = { repository, ...(await readSkillSet(run, root, repository, commit)) };
+			all.push(...from.skills.map((skill) => ({ ...skill, from })));
+		}
+	}
+	return { all, hidden };
 }
 
 type Read = { readonly skill: Placed; readonly text: string };
@@ -103,8 +116,16 @@ async function fittingIn(run: RunProgram, folder: string, all: readonly Placed[]
 	return names;
 }
 
-function missing({ name, by }: { readonly name: string; readonly by: string | null }, all: readonly Placed[]): Trouble {
-	const problem = all.find(({ name: its }) => its === name)?.problem ?? "no set has it";
+function missing(
+	{ name, by }: { readonly name: string; readonly by: string | null },
+	all: readonly Placed[],
+	hidden: readonly string[],
+): Trouble {
+	const without =
+		hidden.length === 0
+			? ""
+			: `, and this repository is public, so it gets none of ${hidden.join(", ")}, which isn't`;
+	const problem = all.find(({ name: its }) => its === name)?.problem ?? `no set has it${without}`;
 	const need = by === null ? "" : `, which ${by} needs,`;
 	return new Trouble(`The required skill ${name}${need} can't be loaded: ${problem}.`);
 }

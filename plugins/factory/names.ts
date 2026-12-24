@@ -52,6 +52,7 @@ export const STEP_WORDS: Record<WorkState, Named> = {
 	found: { name: "stepFound", line: "stepFoundLine" },
 	asked: { name: "stepAsked", line: "stepAskedLine" },
 	building: { name: "stepBuilding", line: "stepBuildingLine" },
+	built: { name: "stepBuilt", line: "stepBuiltLine" },
 	proposed: { name: "stepProposed", line: "stepProposedLine" },
 	reviewing: { name: "stepReviewing", line: "stepReviewingLine" },
 	"second-look": { name: "stepSecondLook", line: "stepSecondLookLine" },

@@ -34,7 +34,9 @@ export function goesOn(loop: Loop, { items, steps }: Pick<TickOutput, "items" | 
 }
 
 /** The loop that takes a piece of work on from where it is; none: a session, a person or GitHub comes first. */
-function takenOnBy({ kind, state }: Item): readonly Loop[] {
+function takenOnBy({ kind, state, unsent }: Item): readonly Loop[] {
+	if (state === "built") return ["review"];
+	if (unsent !== null) return state === "findings" ? ["ship"] : [];
 	// A pull request of ours that is broken isn't reviewed but repaired.
 	if (state === "found") return kind === "pull" ? ["review", "ship"] : ["code"];
 	return kind === "pull" && (state === "findings" || state === "ready") ? ["ship"] : [];

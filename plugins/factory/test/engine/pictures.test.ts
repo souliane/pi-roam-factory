@@ -115,11 +115,11 @@ describe("a change that people see", () => {
 	});
 
 	for (const [what, isPrivate, chosen, count] of [
-		["a public repository until somebody chose it", false, null, 0],
-		["a public repository once somebody chose it", false, true, 1],
+		["never of a public repository", false, true, 0],
+		["none once somebody said so", true, false, 0],
 		["a private repository", true, null, 1],
 	] as const)
-		it(`goes onto GitHub as people chose: ${what}`, async (t) => {
+		it(`goes onto GitHub where only the owner's people see it: ${what}`, async (t) => {
 			const { shop, pull } = await reviewing(t);
 			shop.repository.isPrivate = isPrivate;
 			shop.settings = { ...shop.settings, picturesOnGitHub: chosen };

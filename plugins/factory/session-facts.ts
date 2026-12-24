@@ -19,6 +19,12 @@ type Facts = {
 	readonly base?: string;
 	/** GitHub's checks that haven't ended; there while any runs. */
 	readonly running_checks?: readonly string[];
+	/** Nothing of the change is public yet: this review comes first. */
+	readonly read_first?: true;
+	/** It publishes nothing itself: the factory sends its commit once it was read here. */
+	readonly sent_by_factory?: true;
+	/** The file with what the red checks printed. */
+	readonly check_logs?: string;
 	/** Whether the factory may repair the pull request a review is of. */
 	readonly is_ours?: boolean;
 	/** Whether a repair is for nothing but a setup that failed: where that works after all, there is nothing to repair. */
@@ -64,7 +70,7 @@ const NOTHING_SHOWN = { to: 0, isWhole: false, files: [] };
 
 /** What a review's report is held against. */
 export function judgedIn(work: Work): Judged {
-	const { visible = [], weakened = [], shown = NOTHING_SHOWN, page_check } = factsOf(work);
+	const { visible = [], weakened = [], shown = NOTHING_SHOWN, page_check, read_first } = factsOf(work);
 	const outsider = byOutsider(work);
 	return {
 		// Nothing of a stranger's change is.
@@ -73,6 +79,7 @@ export function judgedIn(work: Work): Judged {
 		weakened: weakened.map(({ id }) => id),
 		shown: outsider ? shown : null,
 		hasPageScript: page_check !== undefined,
+		isReadFirst: read_first === true,
 	};
 }
 

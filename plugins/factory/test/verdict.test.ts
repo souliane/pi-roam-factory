@@ -1,5 +1,8 @@
 // A review's "pass" that lacks a check is not taken, and the refusal says what is missing.
+import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { verdictIn } from "../engine/reports.ts";
+import type { Run } from "../engine/shapes.ts";
 import type { ReviewReport } from "../reports.ts";
 import { missingIn } from "../verdict.ts";
 
@@ -13,15 +16,30 @@ const pass: ReviewReport = {
 };
 const { proof: _proof, ...unproved } = pass;
 const guard = { test: "test_limit", fails_without: false, guards: "A basket of 100 still works." };
-const own = { nothingWasRun: false, isVisible: false, hasPageScript: false, weakened: [], shown: null };
+const own = {
+	nothingWasRun: false,
+	isVisible: false,
+	hasPageScript: false,
+	weakened: [],
+	shown: null,
+	isReadFirst: false,
+};
 const outsiders = {
 	nothingWasRun: true,
 	isVisible: false,
 	hasPageScript: false,
 	weakened: [],
 	shown: { isWhole: true, files: [] },
+	isReadFirst: false,
 };
-const weaker = { nothingWasRun: false, isVisible: false, hasPageScript: false, weakened: [1, 2], shown: null };
+const weaker = {
+	nothingWasRun: false,
+	isVisible: false,
+	hasPageScript: false,
+	weakened: [1, 2],
+	shown: null,
+	isReadFirst: false,
+};
 const blocking = { text: "It crashes.", blocking: true };
 
 describe("a review's report", () => {
@@ -67,5 +85,39 @@ describe("a review's report", () => {
 			"an outsider's change without proof": missingIn(unproved, outsiders) ?? null,
 			"an outsider's change, nothing asked": missingIn({ ...unproved, asked: [] }, outsiders),
 		});
+	});
+});
+
+describe("a review of what isn't public yet", () => {
+	const first = { ...own, isReadFirst: true };
+	const nothing = { owner: [], examples: [], weakness: [], unread: [] };
+	const found = { what: "The name of a customer.", file: "test/shop.test.ts", line: 3 };
+
+	it("says what the change would tell the world before it passes", () => {
+		assert.match(missingIn(pass, first) ?? "", /say in `tells` what a stranger would learn/);
+		assert.equal(missingIn({ ...pass, tells: nothing }, first), undefined);
+		assert.equal(missingIn(pass, own), undefined, "what is public already isn't asked about");
+	});
+
+	for (const kind of ["owner", "examples", "weakness", "unread"] as const)
+		it(`never passes with something under \`${kind}\`, which is a finding for its repair`, () => {
+			const tells = { ...nothing, [kind]: [found] };
+			assert.match(missingIn({ ...pass, tells }, first) ?? "", /the verdict is `changes`/);
+			const report = { ...pass, verdict: "changes" as const, tells };
+			assert.equal(missingIn(report, first), undefined);
+
+			const run = { key: "k", task: "review", head: "h", ended: "finished", report } as unknown as Run;
+			const about = { head: "h", weakened: [], visible: [] };
+			const read = verdictIn(run, about, false, true);
+			const [finding] = read.fault === undefined ? read.value.findings : [];
+			assert.match(finding?.text ?? "", /: The name of a customer\.$/);
+			assert.deepEqual([finding?.blocking, finding?.file, finding?.line], [true, found.file, found.line]);
+		});
+
+	it("counts for nothing in the engine either when it says none of it", () => {
+		const run = { key: "k", task: "review", head: "h", ended: "finished", report: pass } as unknown as Run;
+		const about = { head: "h", weakened: [], visible: [] };
+		assert.match(verdictIn(run, about, false, true).fault ?? "", /doesn't say what the change would tell the world/);
+		assert.equal(verdictIn(run, about, false).fault, undefined);
 	});
 });

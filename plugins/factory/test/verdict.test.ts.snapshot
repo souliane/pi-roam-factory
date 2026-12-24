@@ -9,7 +9,7 @@ exports[`a review's report > is taken whole or refused with what it lacks 1`] = 
   "a test that passes without the change": "these tests pass without the change, too: say in \`guards\` what each holds (test_old).",
   "a test that passes without the change and says what it holds": null,
   "only tests that pass without the change": "no test in \`proof\` fails without the change: run the change's tests on the code without it and list what you see. If none fails there, a behaviour asked for has no test, and the verdict is \`changes\`; or say in \`no_proof\` why no test is possible.",
-  "a pass with something blocking": "a finding is \`blocking\`: the verdict is \`changes\`.",
+  "a pass with something blocking": "a finding is \`blocking\`, or \`tells\` names something: the verdict is \`changes\`.",
   "changes with nothing blocking": "a verdict of \`changes\` needs a finding that is \`blocking\`: say what must change.",
   "changes, nothing else said": null,
   "a weaker check without a reason": "the change weakens its own checks; say in \`weakened\` why that is right for each: 2.",

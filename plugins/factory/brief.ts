@@ -29,7 +29,16 @@ export type Work = {
 export function briefOf(instruction: string, work: Work, skills: readonly GivenSkill[] = []): string {
 	const { repository, title, branch, head, ticket } = work;
 	// What is the factory's own. The ticket stands above as the task: the same words below would be called data.
-	const kept = new Set(["ticket", "diff", "setup", "is_ours", "only_setup", "person_says"]);
+	const kept = new Set([
+		"ticket",
+		"diff",
+		"setup",
+		"is_ours",
+		"only_setup",
+		"person_says",
+		"sent_by_factory",
+		"check_logs",
+	]);
 	if (ticket !== null && work.task === "code") for (const key of ["title", "text", "body"]) kept.add(key);
 	const facts = Object.fromEntries(Object.entries(factsOf(work)).filter(([key]) => !kept.has(key)));
 	return [
@@ -139,11 +148,34 @@ function rulesFor(work: Work): string[] {
 				"`.factory/setup`. Install none yourself, and leave `core.hooksPath` as it is.",
 		);
 	rules.push(...setupRules(work));
-	if (factsOf(work).running_checks !== undefined)
-		rules.push(judges(task) ? REVIEW_BESIDE_CHECKS : REPAIR_BESIDE_CHECKS);
+	const { running_checks: running, sent_by_factory: isSent, check_logs: logs } = factsOf(work);
+	if (isSent) rules.push(SENT_BY_FACTORY);
+	if (logs !== undefined)
+		rules.push(
+			`What the red checks printed is in \`${logs}\`: you can't ask GitHub for it. Where a log is missing it says why.`,
+		);
+	if (running !== undefined) rules.push(besideChecks(task, isSent === true));
 	if (ticket !== null) rules.push(TICKET_RULES[task]);
 	return rules;
 }
+
+const SENT_BY_FACTORY =
+	"This repository is public, so nothing leaves this machine before it was read here. Commit on your branch and hand in: " +
+	"that takes the place of every push named in the instruction above. Another agent reads your commit, and the factory " +
+	"sends it. Nobody is signed in to GitHub in your folder, so `git push` and `gh` fail there. That is meant so: look for no " +
+	"way round it. Fetching works. The factory makes one commit of yours when it sends, so nobody on GitHub finds one of " +
+	"your own: name none in an answer or a text, say what you changed and where. Names, paths and examples from this " +
+	"machine or from other work have no place in a commit, " +
+	"a title or a text: make them up.";
+
+function besideChecks(task: Task, isSent: boolean): string {
+	if (judges(task)) return REVIEW_BESIDE_CHECKS;
+	return isSent ? SENT_BESIDE_CHECKS : REPAIR_BESIDE_CHECKS;
+}
+
+const SENT_BESIDE_CHECKS =
+	"GitHub's checks still run on the head you were given. `running_checks` in the facts names those GitHub shows so far " +
+	"and may be empty. Don't wait for them: what turns red comes back.";
 
 const REVIEW_BESIDE_CHECKS =
 	"GitHub's checks still run on this commit. `running_checks` in the facts names those GitHub shows so far and may be " +

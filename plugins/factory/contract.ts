@@ -239,6 +239,7 @@ const LANE_OF: Record<WorkState, Lane> = {
 	found: "github",
 	asked: "you",
 	building: "working",
+	built: "github",
 	proposed: "github",
 	reviewing: "working",
 	"second-look": "working",
@@ -339,7 +340,7 @@ export type FactorySummary = Static<typeof FactorySummary.schema>;
 
 /** The factory: its repositories, the loops that work on them, its tickets and its board. A new one has every loop off. */
 export const FactoryKind = factoryPlugin.thing("factory", {
-	version: 14,
+	version: 15,
 	make: { atLeast: editor, for: "people" },
 	input: NewFactory,
 	summary: FactorySummary,

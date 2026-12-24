@@ -2,6 +2,7 @@
 
 import { randomUUID } from "node:crypto";
 import { posix } from "node:path";
+import { stripVTControlCharacters } from "node:util";
 import { Answer } from "./answer.ts";
 import { GITLEAKS } from "./privacy.ts";
 import { NOT_STARTED, type Program, type Ran, type RunProgram, SAID_TOO_MUCH, TOOK_TOO_LONG } from "./run.ts";
@@ -24,8 +25,11 @@ const SIGN_IN_WITH_GH = [
 	`credential.https://github.com.helper=${BARE_SIGN_IN}`,
 ];
 
-/** What a repository brings along runs for its sessions, never for the engine. */
-const NO_HOOKS = ["-c", "core.hooksPath=/dev/null"];
+/**
+ * What a repository brings along runs for its sessions, never for the engine. And a session may have told git to show
+ * another object in the place of one (`git replace`).
+ */
+const NO_HOOKS = ["--no-replace-objects", "-c", "core.hooksPath=/dev/null"];
 
 const WORTH_ANOTHER_TRY = new RegExp(
 	[
@@ -48,6 +52,17 @@ export async function askIfThere(run: RunProgram, path: string): Promise<Answer 
 	} catch (error) {
 		if (says(error, "HTTP 404", "HTTP 410")) return null;
 		throw error;
+	}
+}
+
+/** What isn't JSON, without colours. A newer gh refuses a text that has some, unless it is told; an older one doesn't know that word. */
+export async function askText(run: RunProgram, path: string): Promise<string> {
+	const ask = (...more: readonly string[]) => gh(run, ["api", ...more, path]);
+	try {
+		return stripVTControlCharacters(await ask("--allow-escape-sequences"));
+	} catch (error) {
+		if (!says(error, "unknown flag")) throw error;
+		return stripVTControlCharacters(await ask());
 	}
 }
 
