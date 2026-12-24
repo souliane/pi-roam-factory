@@ -62,7 +62,7 @@ export const FirstItems = factoryPlugin.table("items", {
 		review: SessionId,
 		request: str<RequestId>(),
 		/** What its session waits for: a free place, or a person's answer in it. */
-		waits: str<"" | "place" | "off" | "busy" | "setup" | "skills" | "answer" | "hold">(),
+		waits: str<"" | "place" | "taken" | "off" | "busy" | "setup" | "skills" | "answer" | "hold">(),
 	},
 	key: ["factory", "name", "key"],
 	indexes: { by_since: ["factory", "since", "name", "key"] },
@@ -194,11 +194,53 @@ const NEW_IN_NINE = { redAtRepair: true };
 /** Version 9: whether a check was red already when its last repair began. */
 const NINTH_ITEM = { ...EIGHTH_ITEM, redAtRepair: bool() };
 
-export const Items = evolveTable(ItemsWithRules, (t) =>
+export const ItemsWithRepairs = evolveTable(ItemsWithRules, (t) =>
+	t.json("item", json(obj(NINTH_ITEM), { version: 8 })),
+);
+
+/** What version 10 added to a piece of work, for one from before it. */
+const NEW_IN_TEN = { wishes: [], sentBack: null };
+
+/** Version 10: what people wrote about it on cards, whether one sent its pull request back, and if its card stayed. */
+const TENTH_ITEM = {
+	...NINTH_ITEM,
+	wishes: Texts,
+	sentBack: noneOr(str<NonNullable<Item["sentBack"]>>()),
+	cardStays: opt(bool()),
+};
+
+export const ItemsWithWishes = evolveTable(ItemsWithRepairs, (t) =>
+	t.json("item", json(obj(TENTH_ITEM), { version: 9 })),
+);
+
+/** What version 11 added to a piece of work, for one from before it. */
+const NEW_IN_ELEVEN = {
+	whyAside: null,
+	secondTries: 0,
+	asideAt: null,
+	conflictAt: null,
+	conflictRepairs: 0,
+	broughtUpFrom: null,
+	alsoAsked: null,
+};
+
+/** Version 11: why it stepped aside, how often it was tried again by itself, and the default branch as it was then. */
+const ELEVENTH_ITEM = {
+	...TENTH_ITEM,
+	whyAside: noneOr(str()),
+	secondTries: int({ min: 0 }),
+	asideAt: noneOr(str()),
+	conflictAt: noneOr(str()),
+	conflictRepairs: int({ min: 0 }),
+	broughtUpFrom: noneOr(str()),
+	alsoAsked: noneOr(arr(str())),
+};
+
+export const Items = evolveTable(ItemsWithWishes, (t) =>
 	t.json(
 		"item",
-		json(obj(NINTH_ITEM), {
-			version: 8,
+		json(obj(ELEVENTH_ITEM), {
+			version: 10,
 			migrate: (old) => {
 				// biome-ignore lint/nursery/noUnsafeTypeAssertion: what any version before stored; the first has the least.
 				const known = old as Static<typeof FirstStoredItem> & { readonly isByOutsider?: boolean };
@@ -223,6 +265,8 @@ export const SINCE_THE_FIRST = {
 	...NO_SETUP_FAILURE,
 	...NEW_IN_EIGHT,
 	...NEW_IN_NINE,
+	...NEW_IN_TEN,
+	...NEW_IN_ELEVEN,
 };
 
 /** Whether other people can have written it: a ticket and the default branch's repair are the factory's own. */

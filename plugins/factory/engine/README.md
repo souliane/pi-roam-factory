@@ -40,7 +40,6 @@ stateDiagram-v2
   closed --> found: it is an issue again
   merged --> found: it was reopened after the merge
   building --> found: its author lost write access / tries are left
-  found --> stuck: it is the repair of main and nobody was asked
   found --> proposed: its pull is open
   found --> asked: an outsider wrote it and a card may come
   found --> building: an agent may start
@@ -48,23 +47,30 @@ stateDiagram-v2
   asked --> declined: a person says no
   building --> proposed: its pull is open / a pull request was handed in
   building --> merged: its pull was merged
-  building --> stuck: a person stopped it / an issue needs nothing / the session ended / GitHub or git refused / a text must not go onto GitHub
+  building --> stuck: a person stopped it / an issue needs nothing / a text must not go onto GitHub
   building --> closed: a ticket needs nothing
-  proposed --> stuck: GitHub or git refused / a text must not go onto GitHub / its pull is gone
+  building --> aside: the session ended / GitHub or git refused
+  proposed --> aside: GitHub or git refused / its pull is gone
+  proposed --> stuck: a text must not go onto GitHub
   proposed --> merged: its pull was merged
+  proposed --> declined: its pull was closed
+  declined --> proposed: its pull is open
+  aside --> proposed: its pull is open
+  aside --> found: it is time to try again / a person says yes
+  aside --> stuck: it was tried again often enough and a card may come
   stuck --> proposed: its pull is open
   stuck --> found: a person says yes
   stuck --> declined: a person says no
+  aside --> declined: a person says no
 ```
 
 | From | When | Only if | To | And |
 |:--|:--|:--|:--|:--|
-| found, asked, building, proposed, stuck, declined | closed or taken back | its pull was merged | merged |  |
-| found, asked, building, proposed, stuck, declined | closed or taken back |  | closed |  |
+| found, asked, building, proposed, aside, stuck, declined | closed or taken back | its pull was merged | merged |  |
+| found, asked, building, proposed, aside, stuck, declined | closed or taken back |  | closed |  |
 | closed | seen open | it is an issue again | found | count from zero |
 | merged | seen open | it was reopened after the merge | found | count from zero |
 | building | seen open | its author lost write access | found | count from zero |
-| found | Coding is due | it is the repair of main and nobody was asked | stuck | ask a person |
 | found | Coding is due | its pull is open | proposed |  |
 | found | Coding is due | an outsider wrote it and a card may come | asked | ask a person |
 | found | Coding is due | an agent may start | building | start a session |
@@ -79,14 +85,19 @@ stateDiagram-v2
 | building | the session ended | a ticket needs nothing | closed |  |
 | building | the session ended | an issue needs nothing | stuck | ask a person |
 | building | the session ended | tries are left | found | count a try |
-| building | the session ended |  | stuck | count a try, ask a person |
-| building, proposed | GitHub or git refused |  | stuck | ask a person |
+| building | the session ended |  | aside | count a try |
+| building, proposed | GitHub or git refused |  | aside |  |
 | building, proposed | a text must not go onto GitHub |  | stuck | ask a person |
 | proposed | seen open | its pull was merged | merged |  |
-| proposed | seen open | its pull is gone | stuck | ask a person |
+| proposed | seen open | its pull was closed | declined |  |
+| proposed | seen open | its pull is gone | aside |  |
+| declined | seen open | its pull is open | proposed | count from zero |
+| aside | seen open | its pull is open | proposed | count from zero |
+| aside | seen open | it is time to try again | found | count a second try |
+| aside | seen open | it was tried again often enough and a card may come | stuck | ask a person |
 | stuck | seen open | its pull is open | proposed | count from zero |
-| stuck | a person says yes |  | found | count from zero |
-| stuck | a person says no |  | declined |  |
+| stuck, aside | a person says yes |  | found | count from zero |
+| stuck, aside | a person says no |  | declined |  |
 
 ### A pull request
 
@@ -94,54 +105,69 @@ stateDiagram-v2
 stateDiagram-v2
   [*] --> found
   closed --> found: seen open
-  found --> found: the head moved
-  findings --> found: the head moved / nothing is left to repair
-  ready --> found: the head moved
-  asked_to_merge --> found: the head moved
-  merging --> found: the head moved
-  stuck --> found: the head moved / a person says yes
+  found --> found: git hub brought it up / the head moved
+  findings --> found: git hub brought it up / the head moved / nothing is left to repair
+  ready --> found: git hub brought it up / the head moved
+  asked_to_merge --> found: git hub brought it up / the head moved
+  merging --> found: git hub brought it up / the head moved
+  aside --> found: git hub brought it up / the head moved / it is time to try again / a person says yes / it is not ours and the owner was told
+  stuck --> found: git hub brought it up / the head moved / a person says yes / it is not ours and the owner was told
   declined --> found: someone trusted moved the head
   reviewing --> found: its author lost write access / the head moved / it passed once and is sensitive / tries are left
   second_look --> found: its author lost write access / the head moved / tries are left
-  fixing --> found: its author lost write access / the head moved / everything is repaired or answered
+  fixing --> found: its author lost write access / the wish was met / the head moved / everything is repaired or answered
   found --> asked: an outsider wrote it and its checks are fine / it is an update and its checks are fine
   found --> second_look: it passed once and an agent may look again
   found --> reviewing: its checks allow a review and an agent may start
-  found --> findings: it is ours and broken
+  found --> findings: it is ours and broken / it is ours to change
   asked --> found: nobody has to be asked any more / what was shown changed and a card may come / a person says yes
   asked --> declined: a person says no
   reviewing --> findings: only its own setup fails / the review found something
   second_look --> findings: only its own setup fails / the review found something
-  reviewing --> stuck: a person stopped it / the review found a weakness / the review tells of others work / the session ended / GitHub isn't ready for it yet / GitHub or git refused / a text must not go onto GitHub
-  second_look --> stuck: a person stopped it / the review found a weakness / the review tells of others work / the session ended / GitHub isn't ready for it yet / GitHub or git refused / a text must not go onto GitHub
+  reviewing --> stuck: a person stopped it / the review found a weakness / the review tells of others work / a text must not go onto GitHub
+  second_look --> stuck: a person stopped it / the review found a weakness / the review tells of others work / a text must not go onto GitHub
   reviewing --> ready: the review passed
   second_look --> ready: the review passed
-  findings --> stuck: it is ours and had all its rounds / it is ours and was sent back at the same commit / GitHub or git refused / a text must not go onto GitHub
+  reviewing --> aside: the session ended / GitHub isn't ready for it yet / GitHub or git refused
+  second_look --> aside: the session ended / GitHub isn't ready for it yet / GitHub or git refused
+  findings --> findings: it is ours and may lack only what is new on its target
+  findings --> aside: it is ours and had all its rounds / it is ours and was sent back at the same commit / GitHub or git refused
   findings --> asked: it is an update and few are asked about
   findings --> fixing: it is ours and an agent may start
-  fixing --> stuck: a person stopped it / only its checks turned red meanwhile / the session ended / GitHub or git refused / a text must not go onto GitHub
+  fixing --> stuck: a person stopped it / a text must not go onto GitHub
+  fixing --> aside: only its checks turned red meanwhile / the session ended / GitHub or git refused
   fixing --> findings: tries are left
-  ready --> findings: it is ours and needs work
+  ready --> findings: it is ours and needs work / it is ours to change
   ready --> merging: it may be merged without asking
   ready --> asked_to_merge: it may be merged
   asked_to_merge --> ready: it may not be merged
   asked_to_merge --> merging: a person says yes
   asked_to_merge --> declined: a person says no
+  asked_to_merge --> findings: it is ours to change
   merging --> ready: seen open / tries are left
-  merging --> stuck: GitHub isn't ready for it yet / GitHub or git refused / a text must not go onto GitHub
+  merging --> aside: GitHub isn't ready for it yet / GitHub or git refused
+  aside --> findings: it is time to try again and it needs work / it is ours and needs work / a weakness is known
+  aside --> stuck: it was tried again often enough and a card may come
   stuck --> findings: it is ours and needs work / a weakness is known
   stuck --> ready: it passed and the owner knows
+  aside --> ready: it passed and the owner knows
   stuck --> declined: a person says no
-  found --> stuck: GitHub or git refused / a text must not go onto GitHub
-  ready --> stuck: GitHub or git refused / a text must not go onto GitHub
+  aside --> declined: a person says no
+  found --> aside: GitHub or git refused
+  ready --> aside: GitHub or git refused
+  found --> stuck: a text must not go onto GitHub
+  findings --> stuck: a text must not go onto GitHub
+  ready --> stuck: a text must not go onto GitHub
+  merging --> stuck: a text must not go onto GitHub
 ```
 
 | From | When | Only if | To | And |
 |:--|:--|:--|:--|:--|
-| found, findings, ready, asked-to-merge, merging, stuck, asked, reviewing, second-look, fixing, declined | merged on GitHub |  | merged |  |
-| found, findings, ready, asked-to-merge, merging, stuck, asked, reviewing, second-look, fixing, declined | closed or taken back |  | closed |  |
+| found, findings, ready, asked-to-merge, merging, aside, stuck, asked, reviewing, second-look, fixing, declined | merged on GitHub |  | merged |  |
+| found, findings, ready, asked-to-merge, merging, aside, stuck, asked, reviewing, second-look, fixing, declined | closed or taken back |  | closed |  |
 | closed | seen open |  | found | count from zero |
-| found, findings, ready, asked-to-merge, merging, stuck | seen open | the head moved | found | count from zero |
+| found, findings, ready, asked-to-merge, merging, aside, stuck | seen open | git hub brought it up | found |  |
+| found, findings, ready, asked-to-merge, merging, aside, stuck | seen open | the head moved | found | count from zero |
 | declined | seen open | someone trusted moved the head | found | count from zero |
 | reviewing, second-look, fixing | seen open | its author lost write access | found | count from zero |
 | found | Reviewing is due | an outsider wrote it and its checks are fine | asked | ask a person |
@@ -162,35 +188,42 @@ stateDiagram-v2
 | reviewing, second-look | the session ended | the review passed | ready | post the review |
 | reviewing, second-look | the session ended | the review found something | findings | post the review |
 | reviewing, second-look | the session ended | tries are left | found | count a try |
-| reviewing, second-look | the session ended |  | stuck | count a try, ask a person |
+| reviewing, second-look | the session ended |  | aside | count a try |
 | reviewing, second-look | GitHub isn't ready for it yet | tries are left | found | count a try |
-| reviewing, second-look | GitHub isn't ready for it yet |  | stuck | count a try, ask a person |
+| reviewing, second-look | GitHub isn't ready for it yet |  | aside | count a try |
 | findings | seen open | nothing is left to repair | found |  |
-| findings | Shipping is due | it is ours and had all its rounds | stuck | ask a person |
-| findings | Shipping is due | it is ours and was sent back at the same commit | stuck | ask a person |
+| findings | Shipping is due | it is ours and may lack only what is new on its target | findings | bring it up to date |
+| findings | Shipping is due | it is ours and had all its rounds | aside |  |
+| findings | Shipping is due | it is ours and was sent back at the same commit | aside |  |
 | findings | Shipping is due | it is an update and few are asked about | asked | ask a person |
 | findings | Shipping is due | it is ours and an agent may start | fixing | start a session |
+| fixing | the session ended | the wish was met | found | take the wish as done |
 | fixing | the session ended | the head moved | found | count a round |
 | fixing | the session ended | everything is repaired or answered | found | count a round |
 | fixing | the session ended | a person stopped it | stuck | ask a person |
-| fixing | the session ended | only its checks turned red meanwhile | stuck | ask a person |
+| fixing | the session ended | only its checks turned red meanwhile | aside |  |
 | fixing | the session ended | tries are left | findings | count a try |
-| fixing | the session ended |  | stuck | count a try, ask a person |
+| fixing | the session ended |  | aside | count a try |
 | ready | Shipping is due | it is ours and needs work | findings |  |
 | ready | Shipping is due | it may be merged without asking | merging | merge exactly this commit |
 | ready | Shipping is due | it may be merged | asked-to-merge | ask a person |
 | asked-to-merge | seen open | it may not be merged | ready |  |
 | asked-to-merge | a person says yes |  | merging | merge exactly this commit |
 | asked-to-merge | a person says no |  | declined |  |
+| asked-to-merge, found, ready | sent back with a wish | it is ours to change | findings | count from zero |
 | merging | seen open |  | ready |  |
 | merging | GitHub isn't ready for it yet | tries are left | ready | count a try |
-| merging | GitHub isn't ready for it yet |  | stuck | count a try, ask a person |
-| stuck | a person says yes | it is ours and needs work | findings | count from zero |
-| stuck | a person says yes | it passed and the owner knows | ready |  |
-| stuck | a person says yes | a weakness is known | findings | count from zero |
-| stuck | a person says yes |  | found | count from zero |
-| stuck | a person says no |  | declined |  |
-| found, reviewing, second-look, findings, fixing, ready, merging | GitHub or git refused |  | stuck | ask a person |
+| merging | GitHub isn't ready for it yet |  | aside | count a try |
+| aside | seen open | it is time to try again and it needs work | findings | count a second try |
+| aside | seen open | it is time to try again | found | count a second try |
+| aside | seen open | it was tried again often enough and a card may come | stuck | ask a person |
+| stuck, aside | a person says yes | it is ours and needs work | findings | count from zero |
+| stuck, aside | a person says yes | it passed and the owner knows | ready |  |
+| stuck, aside | a person says yes | a weakness is known | findings | count from zero |
+| stuck, aside | a person says yes |  | found | count from zero |
+| stuck, aside | a person says no |  | declined |  |
+| stuck, aside | sent back with a wish | it is not ours and the owner was told | found | count from zero |
+| found, reviewing, second-look, findings, fixing, ready, merging | GitHub or git refused |  | aside |  |
 | found, reviewing, second-look, findings, fixing, ready, merging | a text must not go onto GitHub |  | stuck | ask a person |
 
 <!-- /flow -->
@@ -206,6 +239,9 @@ stateDiagram-v2
   is ever due: nothing begins, nothing is asked and nothing is merged by itself. What runs or was asked already goes on.
 - **A verdict** counts only from a run the plugin recorded as a review of exactly this head. The hidden mark in a posted
   review only keeps it from being posted twice.
+- **Long queues:** each loop has at most ten sessions for a repository, at work or waiting; one whose agent waits for a
+  person's answer is not counted. How many of them work at once is for the plugin to say, by the machine. A session's
+  folder is made only while the plugin says that the disk has room for it.
 - **A review** starts as soon as an agent is free, also while the checks of a commit still run, one at a time for a pull
   request. A red one is repaired first; an outsider's change and an update by Dependabot are reviewed only once they are
   green or there are none. A pass counts only with everything asked for done, and with a test that fails without the

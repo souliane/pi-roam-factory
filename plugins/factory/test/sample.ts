@@ -27,7 +27,6 @@ export function ago(minutes: number) {
 export const SETTINGS: Settings = {
 	location: { machine: "local", folder: "/home/ada/factory" } as unknown as NonNullable<Settings["location"]>,
 	model: null,
-	agents: 2,
 	tries: 2,
 	merge: "ask",
 	label: "factory",

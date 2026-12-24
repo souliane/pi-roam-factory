@@ -61,18 +61,13 @@ describe("on hold", () => {
 	});
 });
 
-it("what a person wants first gets the free agent, though it is the newest", async (t) => {
+it("what a person wants first gets a free agent, though it is the newest", async (t) => {
 	const shop = new Shop(t);
-	shop.settings = { ...shop.settings, agents: 1 };
-	shop.addIssue();
-	shop.addIssue({ number: 8, title: "Sell books" });
-	shop.addIssue({ number: 9, title: "Sell pens" });
-	shop.first = ["acme/shop#9"];
+	shop.addWishes(11);
+	shop.first = ["acme/shop#30"];
 
 	const { actions } = await shop.tick("code");
 
-	assert.deepEqual(
-		actions.map(({ key }) => key),
-		["acme/shop#9"],
-	);
+	assert.equal(actions[0]?.key, "acme/shop#30");
+	assert.equal(shop.item(29).note, "Waits for a free agent.", "the one before it is the one too many");
 });

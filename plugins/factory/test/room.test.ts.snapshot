@@ -1,28 +1,87 @@
 exports[`a machine is full when its memory, its disk or its processors are, and never when it says nothing 1`] = `
 {
-  "room": null,
-  "exactly at the limit": null,
+  "room": {
+    "kind": "free",
+    "memory": 8000000,
+    "disk": 90000000
+  },
+  "exactly at the limit": {
+    "kind": "free",
+    "memory": 8000000,
+    "disk": 90000000
+  },
   "processors": {
+    "kind": "full",
     "of": "processors",
-    "text": "short of processors 80 % of the time"
+    "text": "short of processors 80 % of the time",
+    "memory": 8000000,
+    "disk": 90000000
   },
   "short of memory": {
+    "kind": "full",
     "of": "memory",
-    "text": "short of memory 30 % of the time"
+    "text": "short of memory 30 % of the time",
+    "memory": 8000000,
+    "disk": 90000000
   },
   "memory": {
+    "kind": "full",
     "of": "memory",
-    "text": "0.9 GB of memory free"
+    "text": "0.9 GB of memory free",
+    "memory": 900000,
+    "disk": 90000000
   },
   "disk": {
+    "kind": "full",
     "of": "disk",
-    "text": "2.0 GB of disk free"
+    "text": "2.0 GB of disk free",
+    "memory": 8000000,
+    "disk": 2100000
   },
   "disk before processors": {
+    "kind": "full",
     "of": "disk",
-    "text": "2.0 GB of disk free"
+    "text": "2.0 GB of disk free",
+    "memory": 8000000,
+    "disk": 2100000
   },
-  "a Mac, which tells its disk only": null,
-  "nothing": null
+  "Linux that keeps no pressure": {
+    "kind": "free",
+    "memory": 8000000,
+    "disk": 90000000
+  },
+  "a Mac, which tells its disk only": {
+    "kind": "untold",
+    "disk": 90000000
+  },
+  "a Mac with a full disk": {
+    "kind": "full",
+    "of": "disk",
+    "text": "2.0 GB of disk free",
+    "disk": 2100000
+  },
+  "nothing": {
+    "kind": "untold"
+  },
+  "its share for an agent: memory by processors": {
+    "kind": "free",
+    "memory": 8000000,
+    "share": 2000000,
+    "disk": 90000000
+  },
+  "no inodes left": {
+    "kind": "full",
+    "of": "disk",
+    "text": "0 inodes free on its disk",
+    "memory": 8000000,
+    "disk": 90000000,
+    "inodes": 812
+  },
+  "inodes enough": {
+    "kind": "free",
+    "memory": 8000000,
+    "disk": 90000000,
+    "inodes": 40000
+  }
 }
 `;

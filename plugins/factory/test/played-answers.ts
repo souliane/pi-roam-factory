@@ -18,7 +18,7 @@ import type { SetSkill, SkillSet } from "../engine/skill-set.ts";
 import type { GivenSkill, SkillWish } from "../engine/skills-for.ts";
 import { Trouble } from "../engine/trouble.ts";
 import type { Engine } from "../engine-call.ts";
-import type { Full } from "../room.ts";
+import type { Room } from "../room.ts";
 
 /** What it says at one tick. */
 export type Say = {
@@ -112,10 +112,11 @@ export class PlayedAnswers implements Engine {
 		return this.github;
 	};
 
-	/** Why the machine is full; `undefined`: it has room. */
-	full: Full | undefined;
+	/** What the machine says of its room, or how it is measured. */
+	machineRoom: Room | (() => Room) = { kind: "free" };
 
-	readonly fullness = async (): Promise<Full | undefined> => this.full;
+	readonly room = async (): Promise<Room> =>
+		typeof this.machineRoom === "function" ? this.machineRoom() : this.machineRoom;
 
 	/** How getting a folder ready ends, for every folder or by its path, and the folders that were. */
 	setup: SetUp | ((folder: string) => Promise<SetUp>) = { kind: "none" };

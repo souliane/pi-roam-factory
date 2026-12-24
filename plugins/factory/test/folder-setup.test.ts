@@ -4,10 +4,11 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { until } from "@earendil-works/pi-roam/v1";
+import { Request, until } from "@earendil-works/pi-roam/v1";
 import { openNodeSqliteDatabase } from "@earendil-works/pi-roam/v1/server";
 import { within } from "@earendil-works/pi-roam/v1/testing";
-import { issue, nothing, SHOP, type Step, start, textOf, World } from "./kit.ts";
+import { comes } from "../../shared/test/comes.ts";
+import { issue, issues, nothing, SHOP, type Step, start, textOf, World } from "./kit.ts";
 
 let world: World;
 beforeEach(async () => {
@@ -28,12 +29,11 @@ const FAILED = {
 	base: "c1",
 } as const;
 
-/** A factory that builds two issues, `agents` at a time. */
-async function building(steps: readonly Step[] = ["Done."], agents = 1) {
+/** A factory that builds two issues. */
+async function building(steps: readonly Step[] = ["Done."]) {
 	const factory = await world.factory(steps);
-	await world.with(factory, (held, ctx) => held.changeSettings!({ agents }, ctx));
 	for (const number of [7, 8]) mkdirSync(`${world.clones}/${number}`);
-	const items = [7, 8].map((number) => issue({ key: `${SHOP}#${number}`, number }));
+	const items = issues(7, 8);
 	const starts = items.map((item) =>
 		start(item, { folder: `${world.clones}/${item.number}`, env: { FACTORY_NAME: "x" } }),
 	);
@@ -41,6 +41,9 @@ async function building(steps: readonly Step[] = ["Done."], agents = 1) {
 	await world.only(factory, "code");
 	return factory;
 }
+
+/** A little longer than nothing starts in a repository whose setup failed. */
+const HALF_AN_HOUR = 31 * 60_000;
 
 type CardRow = Awaited<ReturnType<World["cards"]>>[number];
 
@@ -105,7 +108,7 @@ describe("a setup that fails", () => {
 		await waiting(factory);
 		const [card] = await world.cards(1);
 		assert.equal(firstLine(card!), "acme/shop: PostgreSQL isn't here.");
-		assert.equal(await world.sessions(), 0);
+		assert.equal(await world.made(), 0);
 		assert.deepEqual(
 			world.asked().flatMap(({ input }) => input.runs),
 			[],
@@ -137,7 +140,7 @@ describe("a setup that fails", () => {
 		const factory = await building();
 		await waiting(factory);
 		const [card] = await world.cards(1);
-		const others = [7, 8].map((number) => issue({ key: `${SHOP}#${number}`, number }));
+		const others = issues(7, 8);
 		await world.settle(card!.request, "Let an agent repair it");
 		const [ticket] = await world.with(factory, async (held, ctx) => {
 			const { rows } = await until(held.tickets!, (now) => now.rows.length > 0, within("the ticket", ctx));
@@ -185,16 +188,34 @@ describe("a setup that fails", () => {
 		assert.deepEqual(checked!.warnings, []);
 	});
 
+	it("is repaired by an agent with a person's own words, which go with the line of the repair", async () => {
+		world.engine.setup = FAILED;
+		const factory = await building();
+		await waiting(factory);
+		const [card] = await world.cards(1);
+
+		await world.as(async (ctx) =>
+			(await ctx.get(Request, { request: card!.request })).answer!({ answer: { words: "Use SQLite." } }, ctx),
+		);
+
+		const repairs = () =>
+			world.asked().some(({ input }) => input.items.some(({ wishes }) => wishes?.includes("Use SQLite.")));
+		await comes("a repair", repairs);
+		await world.cards(0);
+	});
+
 	it("holds nobody up when it works on the default branch: a card and a hold go, and its session is told to merge", async () => {
 		const works = { on: "main", isDefault: true, isMissing: true };
-		world.engine.setup = async (folder) => {
-			if (folder.endsWith("/8")) return FAILED;
-			await world.cards(1);
+		world.engine.setup = FAILED;
+		const factory = await building();
+		await waiting(factory);
+		await world.cards(1);
+		world.engine.setup = async () => {
 			world.engine.setup = { kind: "none" };
 			return { ...FAILED, isOwn: true, works };
 		};
-		const factory = await building(["Done."], 2);
-		// #8 starts, too, without waiting for the end of its half hour.
+		world.pass(HALF_AN_HOUR);
+		// #8 starts, too, without another half hour.
 		const text = await given(factory, 7);
 		await world.cards(0);
 		assert.match(text, /fails in your folder, and works on `main`.*Merge `origin\/main` first.*FACTORY_ENV/s);
@@ -225,7 +246,7 @@ describe("a setup that fails", () => {
 			told!.setupFails,
 			/works on main, which it doesn't have as that is now: merge main into it first\.$/,
 		);
-		assert.deepEqual([await world.sessions(), world.engine.prepared], [0, [world.clones]]);
+		assert.deepEqual([await world.made(), world.engine.prepared], [0, [world.clones]]);
 		await world.cards(0);
 	});
 
@@ -241,19 +262,16 @@ describe("a setup that fails", () => {
 		);
 		await world.only(factory, "ship");
 		const told = { key: item.key, task: "ship", head: item.head, ended: "finished", report: null, setupWorks: true };
-		assert.deepEqual([await world.told(1), await world.sessions()], [[told], 0]);
+		assert.deepEqual([await world.told(1), await world.made()], [[told], 0]);
 	});
 
 	it("takes its card back once it works again, whoever repaired it", async () => {
-		const works = { kind: "ready", set: {}, log: "/srv/setup.log" } as const;
-		world.engine.setup = async (folder) => {
-			if (folder.endsWith("/7")) return FAILED;
-			await world.cards(1);
-			return works;
-		};
-		const factory = await building(["Done."], 2);
+		world.engine.setup = FAILED;
+		const factory = await building();
+		await waiting(factory);
 		await world.cards(1);
-		world.engine.setup = works;
+		world.engine.setup = { kind: "ready", set: {}, log: "/srv/setup.log" };
+		world.pass(HALF_AN_HOUR);
 		await world.cards(0);
 		await given(factory);
 	});

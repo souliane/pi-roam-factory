@@ -14,7 +14,8 @@ exports[`a red default branch > is asked about once, and nothing is merged until
         "label": "acme/shop “main is red”",
         "url": "https://github.com/acme/shop/commits/main"
       }
-    ]
+    ],
+    "wordsDecide": true
   }
 ]
 `;

@@ -32,4 +32,4 @@ open pages the factory didn't hand it. The marks around text from GitHub and the
 planted order less likely to work; they don't rule it out. An order that got through them is still worth a report.
 Weaknesses in [Pi Roam](https://github.com/earendil-works/pi) or the GitHub CLI belong to those projects.
 
-Only the newest version gets fixes.
+Only the newest state of `main` gets fixes.

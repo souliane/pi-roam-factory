@@ -370,6 +370,7 @@ export class PlayedGitHub {
 			[/^pulls\/(\d+)\/reviews\?/, (number) => [this.reviews.get(Number(number)) ?? []]],
 			[/^pulls\/(\d+)\/files\?/, (number) => [(this.files.get(Number(number)) ?? FILES).map(withChanges)]],
 			[/^contents\/(.+)$/, (path) => the(new Map(), path)],
+			[/^compare\//, () => ({ behind_by: 0 })],
 			[/^pulls\/(\d+)\/merge$/, (number) => this.#merge(the(this.pulls, number), JSON.parse(stdin))],
 		];
 		if (short in this.rest) return this.rest[short];

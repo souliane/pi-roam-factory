@@ -4,7 +4,7 @@ exports[`the Board > puts every state in its lane, with a sentence of its own, a
     "you": [
       "acme/shop #2 1 minute agoChange 2Someone without write access wrote this: may an agent work on it?You are asked first · step 3 of 5GitHubMore",
       "acme/shop #10 9 minutes agoChange 10Reviewed and ready: may it be merged?Merge? · step 4 of 5GitHubMore",
-      "acme/shop #13 Stuck12 minutes agoChange 133 sessions ended without a verdict.Stuck · step 3 of 5GitHubMore"
+      "acme/shop #14 Stuck13 minutes agoChange 143 sessions ended without a verdict.Stuck · step 3 of 5GitHubMore"
     ],
     "working": [
       "acme/shop #3 2 minutes agoChange 3An agent builds it.GitHubMore",
@@ -17,14 +17,15 @@ exports[`the Board > puts every state in its lane, with a sentence of its own, a
       "acme/shop #4 3 minutes agoChange 4Its pull request is open.GitHubMore",
       "acme/shop #7 6 minutes agoChange 7Something is to be repaired. Waits for Shipping.Findings · step 3 of 5GitHubMore",
       "acme/shop #9 8 minutes agoChange 9The review passed. Waits for Shipping.Ready · step 4 of 5GitHubMore",
-      "acme/shop #11 10 minutes agoChange 11It is being merged.Merging · step 4 of 5GitHubMore"
+      "acme/shop #11 10 minutes agoChange 11It is being merged.Merging · step 4 of 5GitHubMore",
+      "acme/shop #13 12 minutes agoChange 133 sessions ended without a verdict. Tried again by itself once the default branch moves on, or after six hours.Set aside · step 3 of 5GitHubMore"
     ],
     "done": []
   },
   "done": [
     "acme/shop #12 11 minutes agoChange 12Merged.Merged · step 5 of 5GitHubMore",
-    "acme/shop #14 13 minutes agoChange 14A person said no.GitHubMore",
-    "acme/shop #15 14 minutes agoChange 15Closed, or no longer handed to the factory.GitHubMore"
+    "acme/shop #15 14 minutes agoChange 15A person said no.GitHubMore",
+    "acme/shop #16 15 minutes agoChange 16Closed, or no longer handed to the factory.GitHubMore"
   ]
 }
 `;

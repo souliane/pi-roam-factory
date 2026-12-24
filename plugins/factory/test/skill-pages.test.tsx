@@ -40,7 +40,7 @@ const SET: SkillSet = {
 
 async function open(now = state({ skillSets: [SET] }), options: Parameters<typeof shown>[1] = {}): Promise<Shown> {
 	on = await shown(now, { ...options, part: "settings" });
-	await on.page.screen.findByText("Agents at once");
+	await on.page.screen.findByText("Delete sessions after");
 	return on;
 }
 

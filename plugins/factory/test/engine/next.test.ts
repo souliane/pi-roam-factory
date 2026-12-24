@@ -76,9 +76,9 @@ describe("after a tick of the shop", () => {
 
 	it("Coding looks where a start was refused and another issue waits for its place", async (t) => {
 		const shop = new Shop(t);
-		shop.settings = { ...shop.settings, agents: 1 };
+		// Ten work or wait at once in a repository, so the last of these has no place.
 		shop.addIssue();
-		shop.addIssue({ number: 8, title: "Take a voucher" });
+		shop.addWishes(10);
 		shop.engine = (run, given, wait) =>
 			tick(
 				async (program) => {
@@ -90,7 +90,7 @@ describe("after a tick of the shop", () => {
 				wait,
 			);
 		const output = await shop.tick("code");
-		assert.deepEqual([shop.item(7).state, shop.item(8).state], ["stuck", "found"]);
+		assert.deepEqual([shop.item(7).state, shop.item(29).state], ["aside", "found"]);
 
 		assert.ok(goesOn("code", output, 0).loops.has("code"));
 		assert.deepEqual(kinds(await shop.tick("code")), ["start"]);

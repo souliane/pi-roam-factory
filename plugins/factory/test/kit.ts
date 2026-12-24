@@ -2,8 +2,9 @@
 // with an engine a test plays (`played-answers.ts`), and what a person sees and does there.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { setTimeout as pause } from "node:timers/promises";
 import {
+	ArchivedList,
+	ArchivedPlace,
 	type Ctx,
 	BACKGROUND_CONTEXT as context,
 	type PiRoamPrincipal,
@@ -14,11 +15,15 @@ import {
 	until,
 	Workspace,
 	type WorkspaceId,
+	withTicks,
 } from "@earendil-works/pi-roam/v1";
 import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
+import type { MentionPart } from "@earendil-works/pi-roam/v1/mentions";
 import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
-import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import { SessionPresence, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { within } from "@earendil-works/pi-roam/v1/testing";
+import type { EntryRecord } from "@earendil-works/pi-roam/v1/web";
+import { comes } from "../../shared/test/comes.ts";
 import { type Opened, opened, PiWorld, type Step } from "../../shared/test/pi-world.ts";
 import { type FactoryId, FactoryKind } from "../contract.ts";
 import type { Ask, Item, Start } from "../engine/shapes.ts";
@@ -38,6 +43,7 @@ export class World extends PiWorld {
 	readonly clones: string;
 	/** The engine that says what the test wrote down. */
 	readonly engine = new PlayedAnswers();
+	readonly #clock = Date.now;
 
 	private constructor(found: Opened) {
 		super(found);
@@ -54,6 +60,13 @@ export class World extends PiWorld {
 	override async close(): Promise<void> {
 		this.engine.end();
 		await super.close();
+		Date.now = this.#clock;
+	}
+
+	/** Lets `ms` pass at once, as far as the server's clock goes: it runs in the test's process. */
+	pass(ms: number): void {
+		const before = Date.now;
+		Date.now = () => before() + ms;
 	}
 
 	/** Puts `engine` in the place of the shipped one. */
@@ -148,25 +161,82 @@ export class World extends PiWorld {
 	}
 
 	/** What the engine was told about its sessions, once it heard of `count` of them. */
-	async told(count: number): Promise<readonly unknown[]> {
-		while (true) {
+	told(count: number): Promise<readonly unknown[]> {
+		return comes(`${count} ends told to the engine`, () => {
 			const runs = this.asked()
 				.filter(({ at }) => at === "end")
 				.flatMap(({ input }) => input.runs);
-			if (runs.length >= count) return runs;
-			await pause(50);
-		}
+			return runs.length >= count && runs;
+		});
 	}
 
 	/** What the engine was told about its questions, once it heard of `count` answers. */
-	async picked(count: number): Promise<readonly unknown[]> {
-		while (true) {
+	picked(count: number): Promise<readonly unknown[]> {
+		return comes(`${count} answers told to the engine`, () => {
 			const answers = this.asked()
 				.filter(({ at }) => at === "end")
 				.flatMap(({ input }) => input.answers);
-			if (answers.length >= count) return answers;
-			await pause(50);
+			return answers.length >= count && answers;
+		});
+	}
+
+	/** Brings `session` back where it has left the lists, as a press on it in Pi's archive does. */
+	async restore(session: SessionId): Promise<void> {
+		if ((await this.stateOf(session)) !== "archived") return;
+		await this.as(async (ctx) => {
+			const { parent } = await ctx.get(ArchivedPlace, { workspace: session });
+			const place = await ctx.get(Workspace, { workspace: await until(parent, (now) => now !== "", ctx) });
+			await until(place.state, () => withTicks(place, "move") !== undefined, within("Move", ctx));
+			await withTicks(place, "move")!.archiveWorkspace({ workspace: session, archived: false }, ctx);
+		});
+	}
+
+	/** Has the person open `session`, as its page does, until they leave. */
+	async enter(session: SessionId): Promise<() => Promise<unknown>> {
+		const inside = Promise.withResolvers<void>();
+		const left = Promise.withResolvers<void>();
+		const visit = this.as(async (ctx) => {
+			const { count } = await ctx.get(SessionPresence, { session });
+			await until(count, (now) => now === 1, within("being in it", ctx));
+			inside.resolve();
+			await left.promise;
+		});
+		await Promise.race([inside.promise, visit]);
+		return () => {
+			left.resolve();
+			return visit;
+		};
+	}
+
+	// A session whose agent is done has left the lists: to say something there, or to read it, a person brings it back.
+	override say(session: SessionId, text: string, ...mentions: readonly MentionPart[]): Promise<unknown> {
+		return this.#in(session, () => super.say(session, text, ...mentions));
+	}
+
+	override transcript(session: SessionId, what: string, done: (entries: readonly EntryRecord[]) => boolean) {
+		return this.#in(session, () => super.transcript(session, what, done));
+	}
+
+	/** Does `act` in `session`, and once more where it left the lists just then. */
+	async #in<T>(session: SessionId, act: () => Promise<T>): Promise<T> {
+		await this.restore(session);
+		try {
+			return await act();
+		} catch (error) {
+			if ((await this.stateOf(session)) !== "archived") throw error;
+			await this.restore(session);
+			return act();
 		}
+	}
+
+	/** How many sessions were made, in the lists or out of them. */
+	async made(): Promise<number> {
+		const gone = await this.as(async (ctx) => {
+			const { list } = await ctx.get(ArchivedList, { workspace: this.pi, screen: "made" });
+			const { rows } = await until(list, () => true, ctx);
+			return rows.filter(({ kind }) => kind === SessionWorkspace.name).length;
+		});
+		return gone + (await this.sessions());
 	}
 
 	/** An ordinary session of the person's own, on `model`. */
@@ -189,6 +259,11 @@ export type Run = NonNullable<Contract["runs"]>["value"][number];
 
 /** An answer with no work. */
 export const nothing = NOTHING;
+
+/** Issues as the engine lists them, each with a branch of its own. */
+export function issues(...numbers: readonly number[]): Item[] {
+	return numbers.map((number) => issue({ key: `${SHOP}#${number}`, number, branch: `factory/${number}-a-wish` }));
+}
 
 /** An issue as the engine lists it. */
 export function issue(change: Partial<Item> = {}): Item {

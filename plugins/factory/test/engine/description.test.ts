@@ -79,7 +79,7 @@ describe("the text of a pull request that the factory opened", () => {
 			played.setChecks(other, "FAILURE");
 		});
 		assert.deepEqual([edits(), pull.body], [1, "Adds a gift card.\n\nCloses #7"]);
-		assert.equal(shop.item(12).state, "stuck");
+		assert.equal(shop.item(12).state, "aside");
 		assert.match(shop.item(12).note, /isn't posted\. GitHub said: gh: Validation Failed/);
 		assert.equal(shop.item(13).state, "fixing");
 	});

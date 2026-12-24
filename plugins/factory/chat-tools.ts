@@ -52,7 +52,8 @@ function tryAgainTool() {
 	return defineTool({
 		name: "try-again",
 		description:
-			"Answers a card that asks whether to try again with yes, and the card goes. Once the cause is gone, not to see " +
+			"Answers a card that asks whether to try again with yes, and the card goes. What was set aside is tried again at " +
+			"once, before all else; where a card asks about several, only a person answers. Once the cause is gone, not to see " +
 			`whether it helps: each try costs an agent's work. ${WHICH} Without both: the setup of the repository, where that ` +
 			"failed. Refused where nothing asks for it; a merge is a person's to answer.",
 		parameters: PARAMETERS,

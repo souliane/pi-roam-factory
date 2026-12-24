@@ -3,8 +3,8 @@
 Thank you for looking. For a small fix, open a pull request. For anything bigger, open an issue first, so that nobody
 builds something that doesn't fit.
 
-One person reads what comes in, so an answer can take some days. What stands on `main` is what people install, so it
-moves only with a new version. A change of yours that was taken over shows up there with the next one, and its changelog
+One person reads what comes in, so an answer can take some days. What stands on `main` is what people install, so each
+merge has to work for them. A change of yours that was taken over is there from then on, and the next version's changelog
 names you if you like.
 
 ## Where a change belongs
@@ -36,6 +36,7 @@ npm run hooks:install     # once for a clone: the checks run before each commit,
 | `npm run quality` | the same, and files, spelling, workflows and secrets: what runs before a commit, over everything |
 | `npm run gate` | says whether the branch you are on may be merged into `main` |
 | `npm run coverage` | all tests, and whether they reach enough; many minutes |
+| `npm run coverage:some -- <base> <test files>` | these test files, and each line changed since `<base>` that none of them runs |
 | `npm run quick` | the engine's tests and those that name a file changed since `origin/main`; says which it left out |
 | `npm run browser` | the tests that need a real browser, with `CHROMIUM_BIN`; everywhere else they are skipped. Before each publishing |
 | `npm run mutation` | breaks the riskiest code on purpose and counts what no test notices; every Monday by itself |
@@ -48,6 +49,9 @@ in `scripts/site/zensical.toml`.
 
 In the folder of a plugin, `npm test` and `npm run test:page` run its tests. No test talks to GitHub or to a model: both
 are played by stand-ins. More about the plugins is in [`docs/plugins.md`](docs/plugins.md).
+
+A push that changes anything in `.github/` is refused: a workflow runs with the repository's rights as soon as it is there.
+A maintainer reads the change first, and then pushes it with `WORKFLOWS_READ=yes git push …`.
 
 The hooks are quick help, no lock: `git commit --no-verify` goes past them. What holds is the gate of `main` and GitHub's
 own run.
@@ -93,6 +97,8 @@ The version stands in the `package.json` at the top, and `npm run check` holds t
 ## Before you open a pull request
 
 - A change in behaviour comes with a test that fails without it.
+- `npm run coverage:some -- origin/main <your test files>` names the changed lines that none of them runs, in the time
+  these files take. The complete run turns red for a changed line that no test runs.
 - What is sent to GitHub and read from it is compared whole, with a snapshot. Look at a changed snapshot before you
   accept it.
 - A stored shape changes only with a new version and a step from the old one.

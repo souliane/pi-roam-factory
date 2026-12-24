@@ -14,14 +14,13 @@ The factory's model, your repositories, the folder, sets of skills, private word
 | Repositories | none | which ones are worked on; each shows what its last check found |
 | Folder for the clones | none | the machine and the folder; each repository gets one of its own in it |
 | Model | Pi's default for new sessions | which model the agents think with, and how hard; without one no agent can start |
-| Agents at once | 2 | together, over all repositories |
 | How much Factory does by itself | Ask me | "Ask me": a card before each merge. "By itself": it merges when checks are green and the review passed |
 | Steps | as below | which model works on each step, how long, and what it is told |
 | Label | `factory` | which issues are built, and which pull requests of yours are repaired and merged |
 | Pictures on GitHub | on in private repositories | whether what a review saw stands on the pull request, for each repository |
 | Chats here hand their work to Factory | on | chats in the factory's project write tickets instead of changing code |
 | Private words | none | such as the names of clients: Factory keeps them out of what it pushes and posts in a public repository |
-| Delete sessions after | 3 days | when a piece of work is done, its sessions leave the lists; after this time they are deleted |
+| Delete sessions after | 3 days | a session leaves the list of chats once its agent is done, and is deleted this long after its piece of work is done |
 
 ### What always asks
 
@@ -33,6 +32,27 @@ Also with "By itself" a card asks you before the merge when a pull request
 - has an open comment on a line by somebody without write access;
 - has a review that told you something in private.
 
+## How many agents work at once
+
+There is no setting for it. Factory starts as many as the machine they work on can carry, ten at most, over all
+repositories. An agent that waits for your answer takes no place.
+
+It looks at the free memory and disk, and at how long programs wait for memory and processors. It starts one agent after
+the other: the next one two minutes after the one before began, so that it shows in those figures. A repository's long
+setup holds up nobody. Processors that only others keep busy hold the first one up for ten minutes at most. On a machine
+that doesn't say how much memory is free, such as a Mac, two work at once. A line of the Board that waits says why, with
+the figure.
+
+What has to be free grows with the agents at work, since an agent reads for a while before its tests take their memory:
+
+- **Memory:** 1 GB for the machine, and a share for each agent at work and for the new one. The share is the machine's
+  memory divided by its processors, but 2 GB at most: 1 GB with 8 GB and 8 processors, 2 GB with 32 GB and 8.
+- **Disk:** 3 GB for the machine, and 1 GB for each agent that may still be bringing its packages: one whose setup runs,
+  or that began in the last ten minutes. A folder for new work is made only while the disk has that room, and none with
+  fewer than 40,000 inodes free.
+
+Where no agent works, one starts while 1 GB of memory and 3 GB of disk are free.
+
 ## Steps
 
 **Every step** holds for coding, reviewing, the second look and shipping. Each of them can say otherwise, and
@@ -42,7 +62,7 @@ what it leaves open is as in every step.
 |:--|:--|:--|
 | Model | the one above | which model its agents think with, and how hard |
 | Longest time | 4 hours | an agent that takes longer is stopped; waiting for you doesn't count |
-| Tries | 2 | how often a piece of work is tried before a card says that it is stuck; the same for all steps |
+| Tries | 2 | how often a piece of work is tried before it steps aside for some hours; the same for all steps |
 | Instruction | the shipped text | what its agents are told; yours replaces it |
 
 For example, the review can have a stronger model than the building.

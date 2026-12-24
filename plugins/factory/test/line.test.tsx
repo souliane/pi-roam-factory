@@ -30,7 +30,7 @@ it("shows its pictures, and only a line with some offers them", async () => {
 it("tells every step it took, the newest first, and marks the row of the table", async () => {
 	const row = pull.find(({ to, from }) => to === "reviewing" && from.includes("found"))!;
 	const later = pull.find(({ to, from }) => to === "findings" && from.includes("reviewing"))!;
-	const step = { order: 0, note: "", session: null } as const;
+	const step = { order: 0, note: "", words: "", session: null } as const;
 	const taken: TakenStep[] = [
 		{ ...step, at: ago(30), from: "found", to: "reviewing", when: row.when, only: row.only, by: "factory" },
 		{
@@ -57,6 +57,20 @@ it("tells every step it took, the newest first, and marks the row of the table",
 	const marked = [...part("step", "found").querySelectorAll("[data-taken]")];
 	assert.equal(marked.length, 1);
 	assert.match(marked[0]!.textContent, /Reviewing.*It went this way/);
+});
+
+it("shows below a step what a person wrote, as they wrote it", async () => {
+	const step = { order: 0, note: "", session: null, at: ago(5), from: "asked-to-merge", to: "findings" } as const;
+	const taken: TakenStep[] = [
+		{ ...step, when: "sent back with a wish", only: "", by: "person", words: "Round up.\nAlways." },
+	];
+	on = await shown(state({ board: [item(12, "findings")] }), { taken });
+	await press("More about acme/shop #12");
+	await on.page.user.click(await on.page.screen.findByRole("menuitem", { name: "Its steps: acme/shop #12" }));
+	const [line] = (await on.page.screen.findByRole("region", { name: "What happened so far" })).querySelectorAll("li");
+
+	assert.match(line!.textContent, /^5 minutes ago: FindingsSent back with a wish \(a person\)\./);
+	assert.equal(line!.querySelector("blockquote")?.textContent, "Round up.\nAlways.");
 });
 
 it("says since when a line is where it is, if no step of it is known", async () => {

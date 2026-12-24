@@ -3,6 +3,8 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
+import { comes } from "../../shared/test/comes.ts";
+import type { FactoryId } from "../contract.ts";
 import { issue, nothing, type Run, World } from "./kit.ts";
 
 let world: World;
@@ -26,10 +28,19 @@ const looks = () =>
 
 const ran = ({ running, lastRunAt }: Run) => !running && lastRunAt !== null;
 
+/** Whether `count` repositories of the factory say that little is left. */
+const warned = (factory: FactoryId, count: number) =>
+	world.with(factory, async (held, ctx) => {
+		const said = (await held.repositories!.value).flatMap(({ warnings }) => warnings.map(({ text }) => text));
+		if (said.filter((text) => text === LITTLE).length === count) return true;
+		await pause(100, undefined, { signal: ctx.abortSignal });
+		return false;
+	});
+
 /** Waits until `count` more glances were asked for. */
 async function glances(count: number): Promise<void> {
 	const until = world.engine.glanced + count;
-	while (world.engine.glanced < until) await pause(100);
+	await comes("more glances", () => world.engine.glanced >= until);
 }
 
 describe("what only GitHub knows", () => {
@@ -49,21 +60,28 @@ describe("what only GitHub knows", () => {
 		const factory = await world.factory([]);
 		world.engine.isAllowanceLow = true;
 		await world.only(factory, "code");
-		const warned = (count: number) =>
-			world.with(factory, async (held, ctx) => {
-				const said = (await held.repositories!.value).flatMap(({ warnings }) => warnings.map(({ text }) => text));
-				if (said.filter((text) => text === LITTLE).length === count) return true;
-				await pause(100, undefined, { signal: ctx.abortSignal });
-				return false;
-			});
-		while (!(await warned(1)));
+		while (!(await warned(factory, 1)));
 		const asked = world.engine.glanced;
 		await pause(20_000);
 		assert.equal(world.engine.glanced, asked, "no glance while it rests");
 
 		world.engine.isAllowanceLow = false;
 		await world.restart();
-		while (!(await warned(0)));
+		while (!(await warned(factory, 0)));
+	});
+
+	it("starts few looks that nobody asked for while little is left, and one asked for at once", async () => {
+		const factory = await world.factory([]);
+		world.engine.isAllowanceLow = true;
+		await world.only(factory, "code");
+		while (!(await warned(factory, 1)));
+		await world.with(factory, (held, ctx) => held.switchLoop!({ loop: "review", on: true }, ctx));
+		await pause(2000);
+		assert.deepEqual(looks(), ["code"], "reviewing waits for its turn");
+
+		await world.with(factory, (held, ctx) => held.runNow!({ loop: "review" }, ctx));
+		await world.run(factory, "review", "its look", ran);
+		assert.deepEqual(looks(), ["code", "review"]);
 	});
 });
 
@@ -86,17 +104,17 @@ describe("what Factory knows by itself", () => {
 		world.says({ answer: moved }, { answer: { ...nothing, items: [found] } });
 		await world.with(factory, (held, ctx) => held.switchLoop!({ loop: "review", on: true }, ctx));
 		// Itself again, since it can take the work on.
-		while (looks().length < 2) await pause(50);
+		await comes("two looks", () => looks().length >= 2);
 		await world.run(factory, "review", "its end", ran);
 		assert.deepEqual(looks(), ["review", "review"]);
 		assert.equal((await world.run(factory, "code", "the coding loop", () => true)).lastRunAt, null);
 	});
 
-	it("has every loop that is on look at once when there is room for more agents", async () => {
+	it("has every loop that is on look at once when the merge rule changes", async () => {
 		const factory = await world.factory([]);
 		await world.only(factory, "code");
 		const first = await world.run(factory, "code", "its first look", ran);
-		await world.with(factory, (held, ctx) => held.changeSettings!({ agents: 3 }, ctx));
+		await world.with(factory, (held, ctx) => held.changeSettings!({ merge: "by-itself" }, ctx));
 		await world.run(factory, "code", "another look", ({ lastRunAt }) => lastRunAt! > first.lastRunAt!);
 		assert.deepEqual(looks(), ["code", "code"]);
 	});

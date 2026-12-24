@@ -51,7 +51,8 @@ jobs:
   quick:
     if: ${{ github.event_name == 'pull_request' && github.repository != 'souliane/pi-roam-factory' }}
     runs-on: ${{ github.repository == 'souliane/pi-roam-factory' && 'ubuntu-latest' || vars.RUNNER || 'none' }}
-    timeout-minutes: 20
+    # A large change reaches some forty files that start a server each, on a machine that others use too.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -82,6 +83,23 @@ jobs:
       - name: The tests that need a browser
         if: ${{ !cancelled() && github.repository != 'souliane/pi-roam-factory' }}
         run: npm run browser
+
+  # By itself, since a pull request needn't wait for it.
+  browser:
+    if: ${{ github.event_name != 'schedule' && github.repository == 'souliane/pi-roam-factory' }}
+    runs-on: ${{ github.repository == 'souliane/pi-roam-factory' && 'ubuntu-latest' || vars.RUNNER || 'none' }}
+    timeout-minutes: 30
+    env:
+      CHROMIUM_BIN: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - run: npm ci --ignore-scripts
+      - run: npm run browser
 
   mutation:
     if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.repository == 'souliane/pi-roam-factory' }}

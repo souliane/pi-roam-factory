@@ -14,6 +14,14 @@ export function judges(task: Task): task is "review" | "second" {
 	return task === "review" || task === "second";
 }
 
+/** The loop a session belongs to: a second look is a part of Reviewing. */
+export function loopOf(task: Task): Loop {
+	return task === "second" ? "review" : task;
+}
+
+/** No more agents than this work at once, over all repositories, however much room there is. */
+export const MOST_AGENTS = 10;
+
 /** The states a piece of work moves through. */
 export const STATES = [
 	"found",
@@ -28,6 +36,7 @@ export const STATES = [
 	"asked-to-merge",
 	"merging",
 	"merged",
+	"aside",
 	"stuck",
 	"declined",
 	"closed",
@@ -74,6 +83,23 @@ export type Item = {
 	readonly since: string;
 	/** What it waits for, in one sentence. */
 	readonly note: string;
+	/** Why it stepped aside last, for people and for whoever tries it again. `null`: it never did. */
+	readonly whyAside: string | null;
+	/** How often it was tried again by itself since a person last had a say in it. */
+	readonly secondTries: number;
+	/** The newest commit of the default branch when it stepped aside; `null`: it isn't aside, and no card asks about that. */
+	readonly asideAt: string | null;
+	/** The same when its last repair began, if that was for nothing but a conflict with it; else `null`. */
+	readonly conflictAt: string | null;
+	/** How many repairs were for nothing but a conflict since a person last had a say in it. */
+	readonly conflictRepairs: number;
+	/**
+	 * Its commit when GitHub was asked to merge what is new on its target into it, until a repair or a person's answer:
+	 * once in between, or it would never be repaired while others merge. Empty: it lacked nothing, or GitHub won't.
+	 */
+	readonly broughtUpFrom: string | null;
+	/** What else its card asks about, by key; `null`: its card, if any, isn't the one for all that stepped aside. */
+	readonly alsoAsked: readonly string[] | null;
 	/** What the reviewed commit makes weaker about its own checks, a sentence each. */
 	readonly weakened: readonly string[];
 	/** A weakness that has to go first. It is for the owner and the sessions, never for GitHub. */
@@ -103,6 +129,16 @@ export type Item = {
 	readonly setupFails: string | null;
 	/** What a passed review said to the owner only. It holds nothing up and stands on the merge card. */
 	readonly told: string | null;
+	/** What people wrote about it on cards, the oldest first: for its agents, above the text of its issue. Never for GitHub. */
+	readonly wishes: readonly string[];
+	/**
+	 * A person sent its pull request back with words on a card. `waiting`: no repair has them yet; `given`: one is at it;
+	 * `met`: none is owed any more, since one pushed for them or it is somebody else's; `unchanged`: one only answered.
+	 * `null`: never. One sent back isn't merged without a yes.
+	 */
+	readonly sentBack: "waiting" | "given" | "met" | "unchanged" | null;
+	/** Its card to merge was taken back, but may still be open for a person's words. */
+	readonly cardStays?: boolean;
 	/** What a session of it left on the machine or on GitHub, in one sentence; for people once it is finished. `null`: nothing. */
 	readonly leftovers: string | null;
 };
@@ -110,7 +146,6 @@ export type Item = {
 export type Settings = {
 	readonly merge: "ask" | "by-itself";
 	readonly label: string;
-	readonly agents: number;
 	readonly tries: number;
 	/** Whether the pictures of a review go onto its pull request; `null`: nobody chose, so only in a private repository. */
 	readonly picturesOnGitHub: boolean | null;
@@ -128,8 +163,15 @@ export type Ticket = {
 	readonly unquotable?: string;
 };
 
-/** What a person answered on a card: the text of the choice. */
-export type CardAnswer = { readonly key: string; readonly card: Card; readonly answer: string };
+/** What a person answered on a card: the text of the choice (`""`: none), their own words, or both. */
+export type CardAnswer = {
+	readonly key: string;
+	readonly card: Card;
+	readonly answer: string;
+	readonly words?: string;
+	/** Its card was taken back before the engine heard of this: it says no yes or no any more. */
+	readonly isLate?: boolean;
+};
 
 /** How a session ended. */
 export type Run = {
@@ -165,6 +207,13 @@ export type TickInput = {
 	readonly first: readonly string[];
 	/** The keys of the work a person put on hold: nothing begins for it, and it isn't merged without their yes. */
 	readonly onHold: readonly string[];
+	/** The keys of the work whose agent waits for a person's answer: it takes no place meanwhile. */
+	readonly asking?: readonly string[];
+	/**
+	 * How many more folders the machine's disk has room for, and what to say of work that gets none; left out: the machine
+	 * doesn't say what is free.
+	 */
+	readonly folders?: { readonly most: number; readonly why: string };
 };
 
 /** Start a fresh session in `folder`. */
@@ -190,10 +239,15 @@ export type Ask = {
 	readonly text: string;
 	readonly choices: readonly string[];
 	readonly links: readonly { readonly label: string; readonly url: string }[];
+	/** About stuck work: words sent without a button decide, too; left out: a button has to. */
+	readonly wordsDecide?: boolean;
 };
 
-/** Take the open card back. */
-export type Withdraw = { readonly type: "withdraw"; readonly key: string };
+/**
+ * Take the open card back. `staysForWords`: its buttons count for nothing now, but somebody may be writing on it, so it
+ * stays until another card takes its place, the work is done, or the factory may change the pull request no more.
+ */
+export type Withdraw = { readonly type: "withdraw"; readonly key: string; readonly staysForWords?: boolean };
 
 /** End the session at work: nobody wants its result any more. */
 export type Stop = { readonly type: "stop"; readonly key: string };
@@ -213,6 +267,8 @@ export type Step = {
 	readonly by: "person" | "agent" | "GitHub" | "factory";
 	/** What the work waited for then, as the Board said it. */
 	readonly note: string;
+	/** What a person wrote on the card; left out: nothing. */
+	readonly words?: string;
 };
 
 export type TickOutput = {

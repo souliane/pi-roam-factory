@@ -119,6 +119,7 @@ export const pageTexts = {
 	changeOf: (name: string) => `See the change: ${name}`,
 	cost: (amount: string) => `Cost ${amount}.`,
 	waitsPlace: "Waits for a free agent.",
+	waitsTaken: "Another agent is at this work or on its branch: this goes on after that.",
 	waitsOff: "Its loop is off: switch it on, and this goes on.",
 	waitsBusy: (full: string) => `The machine is busy (${full}): this goes on when there is room.`,
 	waitsHold: "On hold, until somebody lets it go on.",
@@ -185,8 +186,8 @@ export const pageTexts = {
 	ticketPublic: (count: number) => `All public ones (${count})`,
 	ticketChosen: "Choose",
 	ticketNoneChosen: "Choose at least one repository.",
-	ticketStarts: (repositories: number, agents: number) =>
-		repositories === 1 ? "Starts in 1 repository." : `Starts in ${repositories} repositories, ${agents} at a time.`,
+	ticketStarts: (repositories: number) =>
+		repositories === 1 ? "Starts in 1 repository." : `Starts in ${repositories} repositories, as there is room.`,
 	ticketCodingOff: "Coding is off, so this waits until you switch it on.",
 	ticketPrivate: "Your text stays here; the pull requests say it in their own words.",
 	ticketMissing: "Write a title and what to do.",
@@ -243,13 +244,11 @@ export const pageTexts = {
 	minutes: "Longest time",
 	minutesLine: "An agent that takes longer is stopped.",
 	triesCount: (count: number) => (count === 1 ? "1 try" : `${count} tries`),
-	agents: "Agents at once",
-	agentsLine: "Together, over all your repositories.",
 	tries: "Tries",
-	triesLine: "How often one piece of work is tried before the factory says that it is stuck.",
+	triesLine: "How often one piece of work is tried before it steps aside for some hours.",
 	keepDays: "Delete sessions after",
 	keepDaysLine:
-		"When a piece of work is done, its sessions leave the lists; after this time they are deleted for good.",
+		"A session leaves the lists once its agent is done. This long after its work is done too, it is deleted for good.",
 	keepDaysNone: "At once",
 	chatsHandOver: "Chats here hand their work to Factory",
 	chatsHandOverLine:
@@ -307,7 +306,21 @@ export const pageTexts = {
 	// A question's card.
 	outdated:
 		"Its author changed this after you were asked. A yes doesn't count for the new text: it brings you a card with that.",
+	outdatedMerge:
+		"Things changed since you were asked, so neither button counts now. What you write still goes to an agent.",
 	seeChange: "See the change",
-	answered: (choice: string) => `Your answer: ${choice}`,
+	answered: (said: string) => `Your answer: ${said}`,
 	answerFailed: "Your answer didn't arrive. Try again.",
+	answerOwn: "Or say it in your own words",
+	answerSend: "Send",
+	ownStarts: "Sent without a button, your words are a yes, and an agent goes by them.",
+	ownChanges: "Sent without a button, your words say what to change first. Words never merge.",
+	ownReviews: "Sent without a button, your words have an agent review it again, by them.",
+	ownLooks: "Sent without a button, your words only make the factory look again: no agent gets them.",
+	ownAlong: "Your words go along with Yes or No.",
+	pressYesOrNo: "Press Yes or No; your words go along.",
+	ownWithButton: "Your words go along with the button you press.",
+	pressAButton: "Press a button; your words go along.",
+	sayMore: "That isn't enough to act on. Press a button, or say what you want.",
+	sayOrMerge: "That isn't enough to act on. To merge, press Merge; to have something changed first, say what.",
 } as const;

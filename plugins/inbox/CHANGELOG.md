@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.0.5]
+
+### Changed
+
+- Each link on a question's card shows the host it leads to.
+
+### Fixed
+
+- A link with something in it that nobody sees, such as a zero-width space or a turn of the writing direction, stays as
+  written and isn't listed. Words that are another host's address give way to the address the link leads to.
+
 ## [0.0.4]
 
 ### Added

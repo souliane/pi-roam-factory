@@ -42,6 +42,9 @@ In a terminal on the machine Pi Roam runs on:
 pi-roam plugin install git:github.com/souliane/pi-roam-factory
 ```
 
+That takes the newest state of `main`: reviewed, with green tests. For a released version put `@` and its tag from the
+[releases](https://github.com/souliane/pi-roam-factory/releases) behind it.
+
 Take it from GitHub only: it isn't on npm, and a package with its name there isn't ours. If it lists "requires
 souliane.loops (missing)" or "requires souliane.inbox (missing)", that is as it should be: both come along with it.
 

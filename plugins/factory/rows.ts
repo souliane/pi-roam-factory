@@ -28,8 +28,8 @@ import { NO_REQUEST, ticketKey } from "./ticks.ts";
 
 /** A factory's settings. */
 export function settingsOf(row: FactoryLine): Settings {
-	const { location, model, agents, tries, merge, label, keepDays, privateWords, chatsHandOver } = row;
-	return { location, model, agents, tries, merge, label, keepDays, privateWords, chatsHandOver };
+	const { location, model, tries, merge, label, keepDays, privateWords, chatsHandOver } = row;
+	return { location, model, tries, merge, label, keepDays, privateWords, chatsHandOver };
 }
 
 /** The repositories to pick from, as last read. */
@@ -123,8 +123,9 @@ function stateNow(state: WorkState): WorkState {
 }
 
 /** A stored step as the page shows it. */
-export function takenStep({ at, order, from, to, when, only, by, note, session }: TakenStepLine): TakenStep {
+export function takenStep({ session, only, from, to, ...step }: TakenStepLine): TakenStep {
 	const reason = REASONS.has(only) ? only : "";
+	const { at, order, when, by, note, words } = step;
 	return {
 		at,
 		order,
@@ -134,6 +135,7 @@ export function takenStep({ at, order, from, to, when, only, by, note, session }
 		only: reason,
 		by,
 		note,
+		words,
 		session: sessionOrNull(session),
 	};
 }
@@ -168,8 +170,9 @@ export function newTicketLine(made: {
 	readonly ticket: TicketId;
 	readonly title: string;
 	readonly now: EpochMs;
+	readonly wishes?: readonly string[];
 }): ItemLine {
-	const { factory, name, repository, ticket, title, now } = made;
+	const { factory, name, repository, ticket, title, now, wishes = [] } = made;
 	const key = ticketKey(repository, ticket);
 	return {
 		factory,
@@ -190,6 +193,7 @@ export function newTicketLine(made: {
 			rounds: 0,
 			shown: null,
 			...SINCE_THE_FIRST,
+			wishes: [...wishes],
 			since: new Date(now).toISOString(),
 			note: "Waits for Coding.",
 		},

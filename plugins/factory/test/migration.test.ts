@@ -18,6 +18,7 @@ import {
 	num,
 	obj,
 	query,
+	type SessionId,
 	str,
 	union,
 	unknown,
@@ -34,10 +35,12 @@ import {
 	FirstQuestions,
 	FirstRepositories,
 	FirstSessions,
+	FirstTakenSteps,
 	Loops,
 	Questions,
 	Repositories,
 	Sessions,
+	TakenSteps,
 } from "../tables.ts";
 import { issue, SHOP } from "./kit.ts";
 import { factoryLine, itemLine, questionLine, repositoryLine, sessionLine, THING } from "./rows.ts";
@@ -69,10 +72,42 @@ const {
 	...item
 } = newest;
 const itemV1 = { ...line, item };
-const { env: _env, person: _p, workspace: _w, machine: _m, over: _o, archived: _a, ...sessionV1 } = sessionLine();
-const { pause: _pause, pausedUntil: _until, chatsHandOver: _chats, ...factoryV1 } = factoryLine();
+const {
+	env: _env,
+	person: _p,
+	workspace: _w,
+	machine: _m,
+	over: _o,
+	archived: _a,
+	madeAt: _made,
+	...sessionV1
+} = sessionLine();
+const { pause: _pause, pausedUntil: _until, chatsHandOver: _chats, ...sinceTheFirst } = factoryLine();
+// Version 1 had the number of agents at once, which a person set.
+const factoryV1 = { ...sinceTheFirst, agents: 7 };
 
-const { session: _session, request: _request, ...questionV1 } = questionLine();
+const {
+	session: _session,
+	request: _request,
+	words: _words,
+	status: _status,
+	wordsDecide: _wordsDecide,
+	...questionV1
+} = questionLine();
+const taken = {
+	factory: THING,
+	name: SHOP,
+	key: `${SHOP}#7`,
+	at: ago(5),
+	order: 0,
+	from: "found",
+	to: "building",
+	when: "Coding is due",
+	only: "",
+	by: "factory",
+	note: "An agent builds it.",
+} as const;
+const stepV1 = { ...taken, session: "" as SessionId };
 const { setupUntil: _setup, withoutSetup: _without, ...repositoryV3 } = repositoryLine();
 const {
 	setupCause: _cause,
@@ -154,6 +189,7 @@ const old = defineFacet((host) => {
 		];
 		const [questions, repositories] = [self.table(FirstQuestions), self.table(FirstRepositories)];
 		const [gone, scores] = [self.table(Gone), self.table(FirstScores)];
+		const steps = self.table(FirstTakenSteps);
 		const loops = self.table(FirstLoops);
 		return {
 			write: (ctx) =>
@@ -164,6 +200,7 @@ const old = defineFacet((host) => {
 					tx.put(sessions, sessionV1);
 					tx.put(questions, questionV1);
 					tx.put(repositories, repositoryV1);
+					tx.put(steps, stepV1);
 					tx.put(scores, { ...scored, count: { ...counted, reviews: 3 } });
 					tx.put(loops, loopV1);
 					return null;
@@ -177,6 +214,7 @@ const now = defineFacet((host) => {
 	host.serve(Store, (_params, self) => {
 		const [factories, items, sessions] = [self.table(Factories), self.table(Items), self.table(Sessions)];
 		const [questions, repositories, scores] = [self.table(Questions), self.table(Repositories), self.table(Scores)];
+		const steps = self.table(TakenSteps);
 		const loops = self.table(Loops);
 		return {
 			write: async () => null,
@@ -189,6 +227,7 @@ const now = defineFacet((host) => {
 						...(await tx.page(questions, query(Questions), 10)).items,
 						...(await tx.page(repositories, query(Repositories), 10)).items,
 						...(await tx.page(scores, query(Scores), 10)).items,
+						...(await tx.page(steps, query(TakenSteps), 10)).items,
 						...(await tx.page(loops, query(Loops), 10)).items,
 					],
 					ctx,
@@ -212,6 +251,7 @@ it("opens what version 1 stored", async () => {
 			questionLine(),
 			repositoryLine(),
 			{ ...scored, count: counted },
+			{ ...stepV1, words: "" },
 			loopV2,
 		]);
 	} finally {

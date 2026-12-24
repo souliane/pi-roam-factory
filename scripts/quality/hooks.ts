@@ -1,4 +1,5 @@
-// git's hooks of this clone, for all its worktrees: the checks before each commit, its message, and the gate of main.
+// git's hooks of this clone, for all its worktrees: the checks before each commit, its message, the gate of main, and no
+// push of a workflow that nobody has read.
 // `npm run hooks:install` writes them, and `npm run check` is red in a clone without them: a check that nobody wired is
 // none. They run what the folder brings in which somebody commits, so they still work once the one that wrote them is gone.
 
@@ -10,7 +11,7 @@ import { dirname, join } from "node:path";
 import { ROOT } from "./repository.ts";
 
 /** Goes up when the hooks change in a way that matters: an older one counts as missing. */
-export const VERSION = 3;
+export const VERSION = 4;
 const MARK = /^# Factory's own hooks, version (\d+)/m;
 
 const GATE = join(process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache"), "factory-gate", "gate");
@@ -27,6 +28,7 @@ export function hooks(node: string): readonly Hook[] {
 		prekHook("pre-merge-commit", "pre-commit", node),
 		prekHook("commit-msg", "commit-msg", node),
 		gateHook(node),
+		pushHook(),
 	];
 }
 
@@ -66,6 +68,24 @@ unset $(git rev-parse --local-env-vars)
 PATH="${node}:$PATH" GATE_CLONE="$clone" exec nice -n 19 node "${GATE}/gate.ts" moves main "$commit"
 `;
 	return { name: "reference-transaction", text };
+}
+
+/**
+ * A workflow runs with the repository's rights as soon as it is on GitHub, before anybody has looked at it. This helps against
+ * a mistake and is no lock: whoever means to can go round it.
+ */
+function pushHook(): Hook {
+	const text = `${head("no workflow gets onto GitHub unread.")}[ "\${WORKFLOWS_READ:-}" != yes ] || exit 0
+while read -r _ commit ref _; do
+	case $ref in refs/heads/*) ;; *) continue ;; esac
+	case $commit in *[!0]*) ;; *) continue ;; esac
+	changed=$(git log --full-history -c --no-renames --name-only --format= "$commit" --not --remotes="$1" -- ':(icase).github') || exit 1
+	[ -n "$changed" ] || continue
+	echo "This push is refused: it changes $(echo "$changed" | sort -u | tr '\\n' ' ')and a maintainer reads that first (CONTRIBUTING.md)." >&2
+	exit 1
+done
+`;
+	return { name: "pre-push", text };
 }
 
 /** What is wrong with a hook: `text`: what stands there, `null` when nothing does or it can't be run. */

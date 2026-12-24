@@ -1,20 +1,21 @@
 // The card of a question the factory asks. Its text's first paragraph is the question, drawn by the things plugin
 // (`QuestionLine`); what follows, such as a stranger's words, stands below it as plain text with its line breaks and
-// scrolls when it is long. Then what the change looks like, the links, and a button per choice.
+// scrolls when it is long. Then what the change looks like, the links, a button per choice and a field for own words.
 
-import { Button, Link, Notice, Stack, Text } from "@earendil-works/elanor-react";
+import { Button, Field, Link, Notice, Stack, Text, TextArea } from "@earendil-works/elanor-react";
 import type { Static } from "@earendil-works/pi-roam/v1";
-import { type RequestFormProps, useHeld, useLinks, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { type RequestFormProps, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useState } from "react";
 import { ITS_CHANGE } from "./app-links.ts";
 import { FactoryKind } from "./contract.ts";
+import { saysSomething, TOLD_THE_AUTHOR } from "./engine/own-words.ts";
 import type { FactoryAt } from "./factory-at.ts";
 import look from "./look.module.css";
 import { messages } from "./messages.ts";
-import { useOpenSession } from "./open-session.ts";
 import styles from "./pages.module.css";
 import { Pictures } from "./pictures.tsx";
-import type { FactoryQuestion } from "./question.ts";
+import { type FactoryQuestion, LOOK, takesWordsAlone, WORDS_MAX } from "./question.ts";
+import { SessionLink } from "./session-way.tsx";
 import { webAddress } from "./web-address.ts";
 
 type Props = RequestFormProps<Static<typeof FactoryQuestion.input>, Static<typeof FactoryQuestion.answer>>;
@@ -30,7 +31,7 @@ function partsOf(text: string): { readonly question: string; readonly rest: stri
 }
 
 export function QuestionCard(props: Props) {
-	const { request, workspace, input, compact, status, mine, failed, canAnswer, ...answering } = props;
+	const { workspace, input, compact, status, mine, failed, canAnswer } = props;
 	const { t } = useMessages(messages);
 	const { rest } = partsOf(input.text);
 	return (
@@ -50,37 +51,42 @@ export function QuestionCard(props: Props) {
 				</section>
 			)}
 			<CardLinks input={input} />
-			{status === "resolved" && mine ? <Text>{t("answered", mine.choice)}</Text> : null}
+			{status === "resolved" && mine ? (
+				<Text className={styles.said}>{t("answered", [mine.choice, mine.words].filter(Boolean).join(" — "))}</Text>
+			) : null}
 			{failed && canAnswer ? (
 				<Notice.Root live={false} semantic="negative">
 					<Notice.Icon />
 					<Notice.Title role="alert">{t("answerFailed")}</Notice.Title>
 				</Notice.Root>
 			) : null}
-			<AnswerButtons canAnswer={canAnswer} choices={input.choices} {...answering} />
+			<Reply {...props} />
 		</Stack>
 	);
 }
 
 const BOARD = ["board"] as const;
 
-/** A card's text stays as it was asked, so what it says of a stranger's may be old. */
+/** A card's text stays as it was asked, so what it says of a stranger's, or of a merge, may be old. */
 function Outdated({ request, workspace, input: { card, factory }, status }: Props) {
-	const canBeOld = card === "outsider" && status === "open";
+	const canBeOld = (card === "outsider" || card === "merge") && status === "open";
 	return canBeOld && factory !== undefined ? (
-		<IfOutdated at={{ workspace, thing: factory }} request={request} />
+		<IfOutdated at={{ workspace, thing: factory }} card={card} request={request} />
 	) : null;
 }
 
-function IfOutdated({ at, request }: Pick<Props, "request"> & { readonly at: FactoryAt }) {
+type MayBeOld = Pick<Props, "request"> & { readonly at: FactoryAt; readonly card: "outsider" | "merge" };
+
+function IfOutdated({ at, card, request }: MayBeOld) {
 	const { t } = useMessages(messages);
 	const hold = useHeld(FactoryKind.contract, at, BOARD);
-	const isOld =
-		hold.kind === "ready" && hold.held.data.board.rows.some((line) => line.request === request && line.outdated);
+	const line = hold.kind === "ready" ? hold.held.data.board.rows.find((each) => each.request === request) : undefined;
+	// A card to merge stays for a person's words while its work goes on elsewhere.
+	const isOld = line !== undefined && (card === "merge" ? line.state !== "asked-to-merge" : line.outdated);
 	return isOld ? (
 		<Notice.Root data-factory-notice="outdated" semantic="warning">
 			<Notice.Icon />
-			<Notice.Title>{t("outdated")}</Notice.Title>
+			<Notice.Title>{t(card === "merge" ? "outdatedMerge" : "outdated")}</Notice.Title>
 		</Notice.Root>
 	) : null;
 }
@@ -88,18 +94,16 @@ function IfOutdated({ at, request }: Pick<Props, "request"> & { readonly at: Fac
 /** What was built, in its session with room for comments, and the question's own links. */
 function CardLinks({ input }: Pick<Props, "input">) {
 	const { t } = useMessages(messages);
-	const links = useLinks();
-	const session = useOpenSession(input.session);
 	const own = input.links.flatMap(({ label, url }) => {
 		const href = webAddress(url);
 		return href === undefined ? [] : [{ label, href }];
 	});
-	if (own.length === 0 && session === undefined) return null;
+	if (own.length === 0 && input.session === undefined) return null;
 	return (
 		<Stack direction="row" gap="medium" wrap="wrap">
-			{session === undefined ? null : (
-				<Link href={links.href({ kind: "workspace", workspace: session }, ITS_CHANGE)}>{t("seeChange")}</Link>
-			)}
+			<SessionLink onlyIfThere session={input.session} to={ITS_CHANGE}>
+				{t("seeChange")}
+			</SessionLink>
 			{own.map(({ label, href }) => (
 				<Link href={href} key={`${label} ${href}`} rel="noopener noreferrer" target="_blank">
 					{label}
@@ -109,32 +113,136 @@ function CardLinks({ input }: Pick<Props, "input">) {
 	);
 }
 
-/** A button per choice, the first one the likely answer; nothing for who may not answer. */
-function AnswerButtons({
+/**
+ * A button per choice and a field for own words. A button decides, and what is in the field goes along; on a stranger's
+ * text nothing is sent without one. Nothing for who may not answer.
+ */
+function Reply(props: Props) {
+	const { input, canAnswer, refreshing, pending, answer, draft, setDraft } = props;
+	const [words, setWords] = useState(() => draft?.words ?? "");
+	// What was sent last: a choice, or the words alone (`""`).
+	const [sent, setSent] = useState<string>();
+	if (!(canAnswer || refreshing)) return null;
+	const own = saysSomething(words, input.choices) ? words.trim() : "";
+	const send = (choice: string) => {
+		setSent(choice);
+		void answer(choice === "" ? { words: own } : { choice, ...(own === "" ? {} : { words: own }) });
+	};
+	const sending = pending ? sent : undefined;
+	const change = (next: string) => {
+		setWords(next);
+		setDraft({ words: next });
+	};
+	return (
+		<Stack align="stretch" gap="medium">
+			<Choices canAnswer={canAnswer} choices={input.choices} onPress={send} sending={sending} />
+			<OwnWords
+				canAnswer={canAnswer}
+				input={input}
+				isEnough={own !== "" && takesWordsAlone(input)}
+				onChange={change}
+				onSend={() => send("")}
+				sending={sending}
+				words={words}
+			/>
+		</Stack>
+	);
+}
+
+type Sending = Pick<Props, "canAnswer"> & {
+	/** What is on its way, as it was sent; `undefined`: nothing. */
+	readonly sending: string | undefined;
+};
+
+/** The first choice is the likely answer. */
+function Choices({
 	choices,
 	canAnswer,
-	refreshing,
-	pending,
-	answer,
-}: Pick<Props, "canAnswer" | "refreshing" | "pending" | "answer"> & { readonly choices: readonly string[] }) {
-	const [pressed, setPressed] = useState<string>();
-	if (!(canAnswer || refreshing)) return null;
+	sending,
+	onPress,
+}: Sending & { readonly choices: readonly string[]; readonly onPress: (choice: string) => void }) {
 	return (
 		<Stack className={styles.choices} direction="row" gap="small" wrap="wrap">
 			{choices.map((choice, index) => (
 				<Button
-					disabled={!canAnswer || (pending && pressed !== choice)}
+					disabled={!canAnswer || (sending !== undefined && sending !== choice)}
 					hierarchy={index === 0 ? "primary" : "secondary"}
 					key={choice}
-					onClick={() => {
-						setPressed(choice);
-						void answer({ choice });
-					}}
-					pending={pending && pressed === choice}
+					onClick={() => onPress(choice)}
+					pending={sending === choice}
 				>
 					{choice}
 				</Button>
 			))}
 		</Stack>
+	);
+}
+
+type OwnProps = Sending & {
+	readonly input: Props["input"];
+	readonly words: string;
+	/** They say more than a nod or a button, and this card takes them without one, so they can be sent alone. */
+	readonly isEnough: boolean;
+	readonly onChange: (words: string) => void;
+	readonly onSend: () => void;
+};
+
+/** What words do on a card without a button (`does`), and why they aren't sent so (`refusal`). */
+function wordsAlone(input: Props["input"]) {
+	const { card, choices } = input;
+	if (card === "outsider") return { does: "ownAlong", refusal: "pressYesOrNo" } as const;
+	if (card === "merge") return { does: "ownChanges", refusal: "sayOrMerge" } as const;
+	if (!takesWordsAlone(input)) return { does: "ownWithButton", refusal: "pressAButton" } as const;
+	const refusal = "sayMore";
+	if (choices.includes(TOLD_THE_AUTHOR)) return { does: "ownReviews", refusal } as const;
+	return { does: choices.includes(LOOK) ? "ownLooks" : "ownStarts", refusal } as const;
+}
+
+/** Below the field stands what words do that are sent without a button. */
+function OwnWords({ input, words, isEnough, canAnswer, sending, onChange, onSend }: OwnProps) {
+	const { t } = useMessages(messages);
+	const [refused, setRefused] = useState(false);
+	const { does, refusal } = wordsAlone(input);
+	return (
+		<form
+			onSubmit={(event) => {
+				event.preventDefault();
+				if (isEnough) onSend();
+				else setRefused(true);
+			}}
+		>
+			<Stack align="stretch" gap="small">
+				<Field.Root>
+					<Field.Label>{t("answerOwn")}</Field.Label>
+					<TextArea
+						disabled={sending !== undefined}
+						maxLength={WORDS_MAX}
+						onValueChange={(next: string) => {
+							setRefused(false);
+							onChange(next);
+						}}
+						rows={2}
+						value={words}
+					/>
+					<Field.Description>{t(does)}</Field.Description>
+				</Field.Root>
+				{refused ? (
+					<Notice.Root live={false} semantic="warning">
+						<Notice.Icon />
+						<Notice.Title role="alert">{t(refusal)}</Notice.Title>
+					</Notice.Root>
+				) : null}
+				<Stack className={styles.choices} direction="row">
+					<Button
+						disabled={!canAnswer || words.trim() === "" || sending !== undefined}
+						hierarchy="secondary"
+						pending={sending === ""}
+						type="submit"
+					>
+						{t("answerSend")}
+					</Button>
+				</Stack>
+			</Stack>
+		</form>
 	);
 }

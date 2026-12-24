@@ -21,6 +21,7 @@ import type { Task } from "./engine/shapes.ts";
 import { machineOf } from "./engine-call.ts";
 import { programsOn } from "./programs.ts";
 import { SETUP } from "./question-keys.ts";
+import type { Said } from "./question-run.ts";
 import { byOutsider, factsOf, withFact } from "./session-facts.ts";
 import { AGAIN, REPAIR, repairTicket, setupCard, WITHOUT } from "./setup-card.ts";
 import { NONE, putQuestion, takeBack, tellSoon, writeTicket } from "./store-acts.ts";
@@ -167,9 +168,12 @@ async function holdUp(
 		key: SETUP,
 		loop: task,
 		card: "stuck",
+		wordsDecide: true,
 		...setupCard(repository.repository, { ...done, at: now }, before),
 		links: [],
 		answer: "",
+		words: "",
+		status: "",
 		session: NONE,
 		request: NO_REQUEST,
 	});
@@ -205,13 +209,14 @@ export async function repairOver(parts: Parts, tx: Tx, at: At): Promise<void> {
 	parts.pulse.beat();
 }
 
-/** A person answered the question about a repository's setup. */
+/** A person answered the question about a repository's setup; words alone ask for its repair. */
 export async function setupAnswered(
 	parts: Parts,
 	tx: Tx,
 	{ factory, name, question }: QuestionLine,
-	answer: string,
+	{ answer: picked, words }: Said,
 ): Promise<void> {
+	const answer = picked || REPAIR;
 	const { rows, pulse } = parts;
 	tx.delete(rows.questions, { question });
 	const at = { factory, name };
@@ -225,7 +230,9 @@ export async function setupAnswered(
 		const why = said.replace(FAILS, "").trim();
 		const ticket = repairTicket(repository.repository, { why });
 		const warnings = withWarning(repository, `${await repairWords(parts, tx, repository)} ${why}`);
-		const setupRepair = await writeTicket(parts, tx, { factory, by: "Factory", chosen: [repository], ...ticket });
+		const wishes = words === "" ? [] : [words];
+		const written = { factory, by: "Factory", chosen: [repository], wishes, ...ticket };
+		const setupRepair = await writeTicket(parts, tx, written);
 		tx.update(rows.repositories, at, { setupRepair, setupUntil: epochPlus(epochNow(), HOLD_MS), warnings });
 	}
 	pulse.beat();

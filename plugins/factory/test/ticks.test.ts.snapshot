@@ -39,6 +39,15 @@ exports[`a tick's answer > becomes the rows to write 1`] = `
         "askedAt": null,
         "outdated": false,
         "redAtRepair": true,
+        "wishes": [],
+        "sentBack": null,
+        "whyAside": null,
+        "secondTries": 0,
+        "asideAt": null,
+        "conflictAt": null,
+        "conflictRepairs": 0,
+        "broughtUpFrom": null,
+        "alsoAsked": null,
         "isByOutsider": false,
         "since": "2026-12-22T10:00:00Z",
         "note": "An agent is building it."
@@ -75,7 +84,8 @@ exports[`a tick's answer > becomes the rows to write 1`] = `
       "workspace": "",
       "machine": "",
       "over": 0,
-      "archived": false
+      "archived": false,
+      "madeAt": 0
     }
   ],
   "halted": [],
@@ -95,11 +105,15 @@ exports[`a tick's answer > becomes the rows to write 1`] = `
         "No"
       ],
       "links": [],
+      "wordsDecide": false,
       "answer": "",
+      "words": "",
+      "status": "",
       "request": "",
       "session": ""
     }
   ],
-  "withdrawn": []
+  "withdrawn": [],
+  "late": []
 }
 `;

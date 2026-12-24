@@ -10,6 +10,7 @@ import { useFactoryAt } from "./factory-at.ts";
 import look from "./look.module.css";
 import { messages } from "./messages.ts";
 import { Pictures } from "./pictures.tsx";
+import { useSessionWay } from "./session-way.tsx";
 import { LineSteps } from "./steps-sheet.tsx";
 import { TextButton } from "./text-button.tsx";
 import { GoOn, MoreMenu, TurnItems, useTurn } from "./turn-parts.tsx";
@@ -34,7 +35,7 @@ export function LineLinks({
 	readonly maySwitch: MaySwitch | undefined;
 }) {
 	const { t } = useMessages(messages);
-	const links = useLineLinks({ item, name });
+	const { links, sessionError } = useLineLinks({ item, name });
 	const sheets = useSheet();
 	const at = useFactoryAt();
 	const { repository, key, turn } = item;
@@ -43,10 +44,8 @@ export function LineLinks({
 	);
 	return (
 		<>
-			{links.slice(0, IN_SIGHT).map(({ label, says, href, isOutside }) => (
-				<Link aria-label={says} href={href} key={label} {...(isOutside ? OUTSIDE : {})}>
-					{label}
-				</Link>
+			{links.slice(0, IN_SIGHT).map((link) => (
+				<InSight key={link.label} {...link} />
 			))}
 			{item.seen.length === 0 ? null : (
 				<TextButton onPress={() => sheets.open(PICTURES)} says={t("picturesOf", name)}>
@@ -57,17 +56,15 @@ export function LineLinks({
 			<MoreMenu name={name}>
 				<TurnItems name={name} say={say} turn={turn} />
 				<Menu.Group>
-					{links.slice(IN_SIGHT).map(({ label, says, href, isOutside }) => (
-						<Menu.LinkItem aria-label={says} closeOnClick href={href} key={label} {...(isOutside ? OUTSIDE : {})}>
-							{label}
-						</Menu.LinkItem>
+					{links.slice(IN_SIGHT).map((link) => (
+						<InMore key={link.label} {...link} />
 					))}
 					<Menu.Item aria-label={t("howLinkOf", name)} onClick={() => sheets.open(STEPS)}>
 						{t("howLink")}
 					</Menu.Item>
 				</Menu.Group>
 			</MoreMenu>
-			<ErrorLine text={error} />
+			<ErrorLine text={error ?? sessionError} />
 			{sheets.isOpen(PICTURES) ? (
 				<SheetFrame onClose={sheets.close} title={name}>
 					<Pictures at={at} seen={item.seen} />
@@ -93,15 +90,45 @@ type LineLink = {
 	readonly says: string;
 	readonly href: string;
 	readonly isOutside?: true;
+	/** Instead of the link, for a session that left the lists. */
+	readonly onPress?: (() => void) | undefined;
 };
 
+function InSight({ label, says, href, isOutside, onPress }: LineLink) {
+	return onPress === undefined ? (
+		<Link aria-label={says} href={href} {...(isOutside ? OUTSIDE : {})}>
+			{label}
+		</Link>
+	) : (
+		<TextButton onPress={onPress} says={says}>
+			{label}
+		</TextButton>
+	);
+}
+
+function InMore({ label, says, href, isOutside, onPress }: LineLink) {
+	return onPress === undefined ? (
+		<Menu.LinkItem aria-label={says} closeOnClick href={href} {...(isOutside ? OUTSIDE : {})}>
+			{label}
+		</Menu.LinkItem>
+	) : (
+		<Menu.Item aria-label={says} onClick={onPress}>
+			{label}
+		</Menu.Item>
+	);
+}
+
 /** Every link a line has, those that matter now first: the session at work, else the change; then its page. */
-function useLineLinks({ item: { url, building, review, state }, name }: Named): readonly LineLink[] {
+function useLineLinks({ item: { url, building, review, state }, name }: Named) {
 	const { t } = useMessages(messages);
 	const links = useLinks();
+	const built = useSessionWay(building);
+	const reviewed = useSessionWay(review);
 	const page = webAddress(url ?? undefined);
-	const into = (session: NonNullable<WorkItem["building"]>, to: typeof IN_CODING) =>
-		links.href({ kind: "workspace", workspace: session }, to);
+	const into = (session: NonNullable<WorkItem["building"]>, { restore }: typeof built, to: typeof IN_CODING) => ({
+		href: links.href({ kind: "workspace", workspace: session }, to),
+		onPress: restore && (() => restore(to)),
+	});
 	const all = {
 		page:
 			page === undefined
@@ -110,15 +137,18 @@ function useLineLinks({ item: { url, building, review, state }, name }: Named): 
 		change:
 			building === null
 				? undefined
-				: { label: t("change"), says: t("changeOf", name), href: into(building, ITS_CHANGE) },
+				: { label: t("change"), says: t("changeOf", name), ...into(building, built, ITS_CHANGE) },
 		built:
 			building === null
 				? undefined
-				: { label: t("built"), says: t("builtOf", name), href: into(building, IN_CODING) },
+				: { label: t("built"), says: t("builtOf", name), ...into(building, built, IN_CODING) },
 		review:
-			review === null ? undefined : { label: t("review"), says: t("reviewOf", name), href: into(review, IN_CODING) },
+			review === null
+				? undefined
+				: { label: t("review"), says: t("reviewOf", name), ...into(review, reviewed, IN_CODING) },
 	};
-	return orderIn(state).flatMap((each) => all[each] ?? []);
+	const ordered: LineLink[] = orderIn(state).flatMap((each) => all[each] ?? []);
+	return { links: ordered, sessionError: built.error ?? reviewed.error };
 }
 
 function orderIn(state: WorkItem["state"]) {

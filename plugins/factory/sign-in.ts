@@ -6,13 +6,13 @@ import { clock } from "./clock.ts";
 import type { FactoryId } from "./contract.ts";
 import { NOBODY_SIGNED_IN } from "./engine/trouble.ts";
 import type { EngineFailure } from "./engine-kept.ts";
+import { LOOK } from "./question.ts";
 import { SIGN_IN } from "./question-keys.ts";
 import { checkAgain, NONE, putQuestion, takeBack, tellSoon } from "./store-acts.ts";
 import type { Parts } from "./store-parts.ts";
 import type { QuestionLine, RepositoryLine } from "./tables.ts";
 import { NO_REQUEST } from "./ticks.ts";
 
-const LOOK = "Look again";
 /** Whoever declines knows it. The question stays, so that nobody is asked twice, until it works again. */
 const KNOWN = "known";
 
@@ -40,9 +40,12 @@ export async function noteSignIn(
 		// Of no loop: the engine never hears of it.
 		loop: SIGN_IN,
 		card: "stuck",
+		wordsDecide: true,
 		...signInCard(open === undefined ? undefined : epochNow()),
 		links: [],
 		answer: "",
+		words: "",
+		status: "",
 		session: NONE,
 		request: NO_REQUEST,
 	});

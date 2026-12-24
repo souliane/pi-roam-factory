@@ -17,7 +17,7 @@ const bot = (login: string) => ({ __typename: "Bot", login });
 
 function open(test: TestContext, settings: Partial<TickInput["settings"]> = {}): Shop {
 	const shop = new Shop(test);
-	shop.settings = { ...shop.settings, merge: "by-itself", agents: 9, ...settings };
+	shop.settings = { ...shop.settings, merge: "by-itself", ...settings };
 	return shop;
 }
 
@@ -120,13 +120,14 @@ describe("a yes to a stranger's issue", () => {
 		});
 
 		it(`doesn't hold when ${what} changed while there was no free agent`, async (t) => {
-			const shop = open(t, { agents: 1, tries: 1 });
-			shop.addIssue({ number: 5 });
+			const shop = open(t, { tries: 1 });
+			// Ten agents are at work, as many as a repository gets.
+			shop.addWishes(10);
 			const issue = shop.addIssue(by(OUTSIDER, "A card."));
 			await shop.tick("code");
 			const outputs = [await shop.answer("code", 7, "outsider", YES)];
 			change(issue);
-			outputs.push(await shop.finish("code", 5, null, { ended: "failed" }), await shop.tick("code"));
+			outputs.push(await shop.finish("code", 20, null, { ended: "failed" }), await shop.tick("code"));
 			assert.deepEqual(startsIn(outputs), []);
 			assert.equal(shop.item(7).state, "asked");
 		});

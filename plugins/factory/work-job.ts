@@ -13,7 +13,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { type Ended, letGo } from "../shared/session-watch.ts";
 import { placeOf } from "./endings.ts";
-import { judges } from "./engine/shapes.ts";
+import { judges, loopOf } from "./engine/shapes.ts";
 import { wordsOf } from "./engine-call.ts";
 import { folderReady } from "./folder-setup.ts";
 import { isGoneLook } from "./gone-look.ts";
@@ -22,7 +22,6 @@ import { Work } from "./jobs.ts";
 import { modelNow, modelThere } from "./model-wait.ts";
 import { whyNoSession } from "./no-session.ts";
 import { crashed, settingsOf } from "./rows.ts";
-import { loopOf } from "./schedule.ts";
 import { noteModel } from "./score-note.ts";
 import { type Asked, type Desk, runSession } from "./session-run.ts";
 import { skillsReady } from "./skills-ready.ts";
@@ -234,7 +233,7 @@ async function made(parts: Parts, tx: Tx, row: SessionLine, session: SessionId):
 	const { run, factory, name, key, task } = row;
 	const at = placeOf(row, await tx.get(rows.factories, { factory }));
 	goOn(parts, tx, factory);
-	tx.update(rows.sessions, { run }, { session, ...at, retries: 0 });
+	tx.update(rows.sessions, { run }, { session, ...at, madeAt: epochNow(), retries: 0 });
 	tx.update(rows.items, { factory, name, key }, judges(task) ? { review: session } : { building: session });
 }
 

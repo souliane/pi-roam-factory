@@ -15,7 +15,9 @@ import { refused } from "./refused.ts";
 import { boardLine, takenStep } from "./rows.ts";
 import { AS_ON_THE_BOARD } from "./status-text.ts";
 import type { At, Parts } from "./store-parts.ts";
+import { isAnswered } from "./tables.ts";
 import { NO_REQUEST } from "./ticks.ts";
+import { sameWork, turned, waitsForACard } from "./turn-server.ts";
 import { workText } from "./work-text.ts";
 
 type Members = Pick<Implementation<typeof FactoryStore>, "work" | "tryAgain" | "stop" | "handingOver">;
@@ -56,18 +58,28 @@ async function workOf(parts: Parts, asked: Asked, ctx: Context): Promise<string>
 	return workText(line, about, said.kind === "failed" ? `GitHub could not be read: ${said.text}` : said.answer);
 }
 
-/** As a person's "Try again" on the card, which goes. */
+/** As a person's "Try again" on the card, which goes. What stepped aside has none yet: it comes first then, so at once. */
 async function tryAgain(parts: Parts, tx: Tx, asked: Asked): Promise<null> {
 	const at = await placeOf(parts, tx, asked);
 	const isSetup = asked.number === undefined && asked.key === undefined;
-	const key = isSetup ? SETUP : (await itemOf(parts, tx, at, asked))?.key;
-	const open = (await parts.rows.questionsAt(tx, at)).find((each) => each.key === key && each.answer === "");
+	const line = isSetup ? undefined : await itemOf(parts, tx, at, asked);
+	if (line?.item.state !== "aside") return sayYes(parts, tx, at, isSetup ? SETUP : line);
+	if (waitsForACard(line)) throw refused("cardAsks");
+	await turned(parts, tx, sameWork(await parts.rows.itemsAt(tx, at), line), "first");
+	return null;
+}
+
+async function sayYes(parts: Parts, tx: Tx, at: At, about: typeof SETUP | ItemLine | undefined): Promise<null> {
+	const key = about === SETUP ? SETUP : about?.key;
+	const open = (await parts.rows.questionsAt(tx, at)).find((each) => each.key === key && !isAnswered(each));
 	// Another question than whether to try again is a person's to answer.
 	if (open === undefined || !open.choices.includes(YES.stuck)) throw refused("notStuck");
-	const person = (await tx.get(parts.rows.factories, { factory: asked.factory }))?.person;
+	// Its yes is a yes to each that the card names.
+	if (about !== SETUP && (about?.item.alsoAsked ?? []).length > 0) throw refused("cardForMore");
+	const person = (await tx.get(parts.rows.factories, { factory: at.factory }))?.person;
 	if (open.request !== NO_REQUEST && person !== undefined)
 		tx.start(parts.jobs.withdraw, { request: open.request, person }, { key: open.request });
-	await answered(parts, tx, open, YES.stuck);
+	await answered(parts, tx, open, { answer: YES.stuck, words: "" });
 	parts.pulse.beat();
 	return null;
 }

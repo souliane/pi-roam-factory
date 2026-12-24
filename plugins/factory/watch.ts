@@ -1,12 +1,11 @@
 // What only GitHub knows, such as a new issue or checks that are done: every repository is glanced at several times a
 // minute, and a loop is due at once where GitHub shows it something else than just before it last looked. While little is
-// left of GitHub's allowance, it is asked rarely, and the repositories say so.
+// left of GitHub's allowance, it is asked rarely, few loops look by themselves, and the repositories say so.
 
 import {
 	type Ctx,
 	type EpochMs,
 	epochNow,
-	epochPlus,
 	NO_TIME,
 	type PiRoamPrincipal,
 	sleep,
@@ -17,7 +16,7 @@ import type { Glanced } from "./engine/glance.ts";
 import type { RunProgram } from "./engine/run.ts";
 import type { TickInput } from "./engine/shapes.ts";
 import { askEngine, type Engine } from "./engine-call.ts";
-import { GLANCE_MS, loopKey, RARE_GLANCE_MS, withNews } from "./schedule.ts";
+import { GLANCE_MS, loopKey, withNews } from "./schedule.ts";
 import { sayOn } from "./store-acts.ts";
 import type { Parts } from "./store-parts.ts";
 import type { FactoryLine, LoopRunLine, RepositoryLine } from "./tables.ts";
@@ -58,7 +57,7 @@ async function glanceAtAll(parts: Parts, resting: Map<FactoryId, EpochMs>, ctx: 
 		if ((resting.get(factory.factory) ?? NO_TIME) > epochNow()) continue;
 		const glanced = await glanceFor(parts, factory, watched(factory, found), ctx);
 		if (glanced === undefined) continue;
-		if (glanced.isLow) resting.set(factory.factory, epochPlus(epochNow(), RARE_GLANCE_MS));
+		if (glanced.isLow) resting.set(factory.factory, parts.looks.holdBack(epochNow()));
 		await tx((own) => noted(parts, own, factory.factory, glanced), ctx);
 	}
 }

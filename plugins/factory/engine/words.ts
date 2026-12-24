@@ -6,20 +6,24 @@ import {
 	anUpdateIsToBeAllowed,
 	type Case,
 	faultOfReport,
+	hadAllItsConflicts,
 	hindrancesOf,
-	itIsTheRepairOfMainAndNobodyWasAsked,
+	isBeingBroughtUp,
 	itsChecksAllowAReview,
+	MOST_CONFLICT_REPAIRS,
 	MOST_ROUNDS,
+	MOST_SECOND_TRIES,
 	nothingToDo,
 	onlyItsChecksTurnedRedMeanwhile,
 	pullOf,
+	roundsSoFar,
 	theReviewFoundAWeakness,
 	theReviewTellsOfOthersWork,
 	verdictOf,
 	whatItsChecksHold,
 } from "./case.ts";
 import { isAnswer, isReview } from "./marks.ts";
-import type { Loop, State } from "./shapes.ts";
+import type { Item, Loop, State } from "./shapes.ts";
 import { isPull, type Pull, strangersThreads, type Thread, trustedComments } from "./things.ts";
 
 const PLAIN_NOTES: Partial<Record<State, string>> = {
@@ -54,6 +58,7 @@ export function noteOf(about: Case): string {
 		case "asked-to-merge":
 			return `Reviewed and ready: may it be merged?${strangersComments(pullOf(about))}`;
 		case "findings":
+			if (isBeingBroughtUp(about)) return `GitHub merges what is new on ${pullOf(about).base} into it.`;
 			return whatFindingsWaitFor(about);
 		case "closed": {
 			const reason = nothingToDo(about);
@@ -81,8 +86,6 @@ export function strangersComments(pull: Pull): string {
 /** `about` is how things stood when it happened; `refusal`: what GitHub or git said. */
 export function whyStuck(about: Case, refusal: string): string {
 	if (refusal !== "") return refusal;
-	if (itIsTheRepairOfMainAndNobodyWasAsked(about))
-		return "Nothing is merged into it until its checks are green again.";
 	const nothing = nothingToDo(about);
 	if (nothing !== null) return `The agent found nothing to do: ${nothing}`;
 	if (about.run?.ended === "stopped") return "A person stopped its session.";
@@ -96,6 +99,16 @@ export function whyStuck(about: Case, refusal: string): string {
 			? "Its pull request was closed without a merge."
 			: "Its pull request is no longer there.";
 	return whatTheSessionsBrought(about);
+}
+
+/** With when it is tried again: nobody has to do anything about it. */
+export function whatAsideWaitsFor({ whyAside, secondTries }: Item): string {
+	if (secondTries >= MOST_SECOND_TRIES) return `${whyAside ?? ""} It was tried again twice, so a card asks about it.`;
+	const when =
+		secondTries === 0
+			? "Tried again by itself once the default branch moves on, or after six hours."
+			: "Tried once more by itself after six hours.";
+	return `${whyAside ?? ""} ${when}`;
 }
 
 const CHECKS_TURNED_RED =
@@ -112,9 +125,11 @@ function whatRepairsDidNotSolve(about: Case): string {
 	const hindrances = hindrancesOf(about);
 	const why = hindrances.length === 0 ? "" : `: ${hindrances.join(", ")}`;
 	const again = aReviewFoundMore(pullOf(about)) ? ", and the review wants the same again" : "";
-	if (about.item.rounds < MOST_ROUNDS && about.item.setupFails !== null)
+	if (roundsSoFar(about) < MOST_ROUNDS && about.item.setupFails !== null)
 		return "Its setup failed once more before its review, and its repair changed nothing. It works on the branch it goes to.";
-	if (about.item.rounds < MOST_ROUNDS) return `Its repair left the commit as it was${again}${why}.`;
+	if (hadAllItsConflicts(about))
+		return `It conflicted with ${pullOf(about).base} again after ${MOST_CONFLICT_REPAIRS} repairs of nothing else.`;
+	if (roundsSoFar(about) < MOST_ROUNDS) return `Its repair left the commit as it was${again}${why}.`;
 	return `After ${MOST_ROUNDS} rounds of repairs it still isn't ready${why}.`;
 }
 
@@ -151,7 +166,7 @@ function whatFoundWaitsFor(about: Case): string {
 		return "Someone without write access wrote this. Other such questions are to be answered first.";
 	if (anUpdateIsToBeAllowed(about)) return UPDATE_WAITS;
 	if (freeAgents <= 0) return "Waits for a free agent.";
-	return item.kind === "pull" ? waitsFor("review", about) : waitsFor("code", about);
+	return waitsToStart(item.kind === "pull" ? "review" : "code", about);
 }
 
 function whatThePullWaitsFor(about: Case): string | null {
@@ -172,14 +187,25 @@ function waitsFor(loop: Loop, { loopsOn }: Case): string {
 		: `Waits, since ${LOOP_NAMES[loop]} is switched off.`;
 }
 
+/** As `waitsFor`, for what begins with a folder of its own: the disk may have no room for that. */
+function waitsToStart(loop: Loop, about: Case): string {
+	const { noFolder, loopsOn } = about;
+	return noFolder !== "" && loopsOn.includes(loop)
+		? `Waits for room on the disk: ${noFolder}.`
+		: waitsFor(loop, about);
+}
+
 function whatFindingsWaitFor(about: Case): string {
 	if (!pullOf(about).ours) return "The review found something. It isn't the factory's own, so its author repairs it.";
 	if (anUpdateIsToBeAllowed(about) && about.freeCards <= 0) return UPDATE_WAITS;
-	const what =
-		about.item.setupFails === null
-			? "Something is to be repaired."
-			: "Its setup fails, though not on the branch it goes to: that is repaired before its review.";
-	return `${what} ${waitsFor("ship", about)}`;
+	return `${whatIsToBeRepaired(about)} ${waitsToStart("ship", about)}`;
+}
+
+function whatIsToBeRepaired({ item: { sentBack, setupFails } }: Case): string {
+	if (sentBack === "waiting") return "Sent back with a wish.";
+	return setupFails === null
+		? "Something is to be repaired."
+		: "Its setup fails, though not on the branch it goes to: that is repaired before its review.";
 }
 
 function whatReadyWaitsFor(about: Case): string {

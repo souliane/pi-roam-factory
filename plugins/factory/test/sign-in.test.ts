@@ -1,7 +1,7 @@
 // Nobody is signed in to GitHub: one card for the whole factory, which goes by itself once it works again.
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, it } from "node:test";
-import { until } from "@earendil-works/pi-roam/v1";
+import { Request, until } from "@earendil-works/pi-roam/v1";
 import type { FactoryId } from "../contract.ts";
 import { NOBODY_SIGNED_IN, Trouble } from "../engine/trouble.ts";
 import { nothing, SHOP, World } from "./kit.ts";
@@ -65,6 +65,17 @@ it("looks again when somebody says so, and says first that it did when nothing i
 	const [next] = await world.cards(1);
 	assert.notEqual(next!.request, card.request);
 	assert.match(textOf(next!), /^Looked again at \d\d:\d\d .+, and still: nobody is signed in to GitHub/);
+});
+
+it("looks again for own words, which have nothing else to do there", async () => {
+	const { factory, card } = await signedOut();
+	await world.with(factory, (held, ctx) => held.switchLoop!({ loop: "code", on: true }, ctx));
+	await world.as(async (ctx) =>
+		(await ctx.get(Request, { request: card.request })).answer!({ answer: { words: "I signed in." } }, ctx),
+	);
+	const [next] = await world.cards(1);
+	assert.notEqual(next!.request, card.request);
+	assert.match(textOf(next!), /^Looked again at /);
 });
 
 it("asks nobody twice who declined, until it worked in between", async () => {

@@ -3,7 +3,6 @@
 
 import assert from "node:assert/strict";
 import { after, before, it } from "node:test";
-import { setTimeout as pause } from "node:timers/promises";
 import {
 	BACKGROUND_CONTEXT as context,
 	type ThingId,
@@ -15,6 +14,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { Things } from "@earendil-works/pi-roam/v1/server";
 import { within } from "@earendil-works/pi-roam/v1/testing";
+import { comes } from "../../shared/test/comes.ts";
 import { FactoryKind } from "../contract.ts";
 import { FactoryPlace } from "../place.ts";
 import { issue, nothing, World } from "./kit.ts";
@@ -32,14 +32,13 @@ const NOTHING = { waiting: 0, working: 0, failing: 0 };
 
 /** What Pi's lists say of `row`, once they say `attention`. */
 async function said(row: ThingId | WorkspaceId, attention: string): Promise<unknown> {
-	while (true) {
+	return comes(`a row that says ${attention}`, async () => {
 		const [facts] = await world.server.host.root(
 			async (ctx) => (await ctx.get(Things, {})).factsOf({ rows: [row] }, ctx),
 			context,
 		);
-		if (facts?.summary !== null && facts?.attention === attention) return facts.summary;
-		await pause(50);
-	}
+		return facts?.summary !== null && facts?.attention === attention && facts.summary;
+	});
 }
 
 it("says how much waits, and says it again after a restart", { timeout: 120_000 }, async () => {

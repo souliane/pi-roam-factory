@@ -26,6 +26,8 @@ export type World = {
 	readonly look: (
 		row: Row,
 	) => Promise<{ readonly before: unknown; readonly goes: GoesOn; readonly endsUnseen?: boolean | undefined }>;
+	/** GitHub says that little is left of its allowance. */
+	readonly isLittle?: boolean;
 };
 
 export class PlayedStore {
@@ -38,6 +40,7 @@ export class PlayedStore {
 	#later: { readonly at: EpochMs; readonly act: () => unknown }[] = [];
 	#isWoken = true;
 	#glancedAt: EpochMs = NO_TIME;
+	#restingUntil: EpochMs = NO_TIME;
 
 	/** A factory with every loop on in each of `repositories`. */
 	constructor(repositories: readonly string[], world: World) {
@@ -93,7 +96,9 @@ export class PlayedStore {
 
 	async #watch(): Promise<void> {
 		this.#glancedAt = this.now;
+		if (this.#restingUntil > this.now) return;
 		const seen = await this.#world.glance();
+		if (this.#world.isLittle) this.#restingUntil = this.#looks.holdBack(this.now);
 		for (const { name, loop } of withNews(this.rows, seen, this.#shown, this.now)) {
 			this.rows.find((row) => row.name === name && row.loop === loop)!.nextRunAt = this.now;
 			this.#isWoken = true;

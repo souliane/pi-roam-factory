@@ -1,5 +1,6 @@
 // The sessions the loops start, on a real server with the scripted model: what each task's agent may report and how it
-// reaches the engine, a ticket's way to one session per repository, a restart in the middle, and the limit of agents.
+// reaches the engine, a ticket's way to one session per repository, and a restart in the middle. How many work at once is
+// `room.test.ts`'s and `filling.test.ts`'s.
 
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -11,7 +12,7 @@ import { openNodeSqliteDatabase } from "@earendil-works/pi-roam/v1/server";
 import { within } from "@earendil-works/pi-roam/v1/testing";
 import { failureIn } from "../../shared/session-watch.ts";
 import type { FactoryId, Pause } from "../contract.ts";
-import { issue, nothing, resultsOf, SHOP, type Step, start, World } from "./kit.ts";
+import { issue, issues, nothing, resultsOf, SHOP, type Step, start, World } from "./kit.ts";
 
 let world: World;
 beforeEach(async () => {
@@ -132,8 +133,7 @@ describe("work that is no longer wanted", () => {
 
 	it("stops the session that does it and starts none that waited for it", async () => {
 		const factory = await world.factory([{ tool: "bash", input: { command: "sleep 60" } }, "Done."]);
-		await world.with(factory, (held, ctx) => held.changeSettings!({ agents: 1 }, ctx));
-		const items = [7, 8].map((number) => issue({ key: `${SHOP}#${number}`, number }));
+		const items = issues(7, 8);
 		const closed = items.map((item) => ({ ...item, state: "closed" }) as const);
 		world.says(
 			{ answer: { ...nothing, items, actions: items.map((item) => start(item, { folder: world.clones })) } },
@@ -143,14 +143,14 @@ describe("work that is no longer wanted", () => {
 		const lines = await world.board(
 			factory,
 			"one at work, one waiting",
-			(rows) => rows.some((row) => row.building !== null) && rows.some((row) => row.waits === "place"),
+			(rows) => rows.some((row) => row.building !== null) && rows.some((row) => row.waits === "busy"),
 		);
 		const session = lines.find((row) => row.building !== null)!.building!;
 		await world.ran(factory, "code");
 		await world.board(factory, "nothing waiting", (rows) => rows.every((row) => row.waits === null));
 		await world.becomes(session, "archived");
 		await world.ran(factory, "code");
-		assert.equal(await world.sessions(), 0, "the other one never began");
+		assert.equal(await world.made(), 1, "the other one never began");
 		assert.deepEqual(
 			world.asked().flatMap(({ input }) => input.runs),
 			[],
@@ -254,6 +254,22 @@ describe("what goes onto GitHub", () => {
 		assert.match(said[0]!, /other words/);
 	});
 
+	it("is told at once when it quotes what a person wrote on a card", async () => {
+		const words = "Keep the total at zero when the voucher is worth more than the cart.";
+		const answers = (text: string) => ({ answers: [{ thread: null, text }], description: null });
+		const tool = "souliane__factory__ship__answers";
+		const factory = await world.factory([
+			{ tool, input: answers(`As asked: ${words}`) },
+			{ tool, input: answers("The total stops at zero now.") },
+			"Done.",
+		]);
+		const item = { ...pull, state: "fixing" as const, wishes: [words] };
+		const begin = start(item, { task: "ship", title: "Repair #12", head: HEAD, folder: world.clones });
+		const { report, said } = await handedIn(factory, item, begin);
+		assert.deepEqual(report, answers("The total stops at zero now."));
+		assert.match(said[0]!, /a passage of what a person wrote on a card: “keep the total at zero when/);
+	});
+
 	it("is told of a repair's answers, too, and a weakness that the pull request tells itself is none there", async () => {
 		const description = "Repairs the XSS in the search.";
 		const answers = (text: string) => ({ answers: [{ thread: null, text }], description });
@@ -287,7 +303,7 @@ describe("a restart in the middle of a session", () => {
 		assert.equal(told.length, 1);
 		const [after] = await world.board(factory, "the end", ([row]) => row?.state === "proposed");
 		assert.equal(after!.building, before!.building);
-		assert.equal(await world.sessions(), 1);
+		assert.equal(await world.made(), 1);
 	});
 });
 
@@ -353,26 +369,5 @@ describe("a session whose run fails", () => {
 			world.asked().flatMap(({ input }) => input.runs),
 			[],
 		);
-	});
-});
-
-describe("the limit of agents", () => {
-	it("holds over all repositories: the rest waits for a free place", async () => {
-		const factory = await world.factory(["Done."], [SHOP, "acme/site"]);
-		await world.with(factory, (held, ctx) => held.changeSettings!({ agents: 1 }, ctx));
-		const items = [7, 8, 9].map((number) => issue({ key: `${SHOP}#${number}`, number }));
-		world.says(
-			{ answer: { ...nothing, items, actions: items.map((item) => start(item, { folder: world.clones })) } },
-			{ answer: { ...nothing, items } },
-		);
-		await world.with(factory, (held, ctx) => held.runNow!({ loop: "code", repository: SHOP }, ctx));
-		await world.board(factory, "the first session", (rows) => rows.some((row) => row.building !== null));
-		assert.equal(await world.sessions(), 1);
-		await world.board(
-			factory,
-			"all three",
-			(rows) => rows.length === 3 && rows.every((row) => row.building !== null),
-		);
-		assert.equal(await world.sessions(), 3);
 	});
 });

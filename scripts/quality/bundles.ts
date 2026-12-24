@@ -7,11 +7,23 @@ import { join } from "node:path";
 import { decode, encode } from "@jridgewell/sourcemap-codec";
 import { ROOT } from "./repository.ts";
 
-const PLUGINS = join(ROOT, "plugins");
-export const BUNDLES = join(ROOT, "coverage", "bundles");
+/** A run that is counted: the repository it is about, and the folder it counts into. */
+export type Run = { readonly root: string; readonly folder: string };
 
-/** Pi Roam calls a plugin by its folder's name. */
-const OURS = readdirSync(PLUGINS);
+/** The run of everything (`coverage.ts`). */
+export const WHOLE: Run = { root: ROOT, folder: join(ROOT, "coverage") };
+
+/** Where a run keeps the built scripts, in the folder it counts into. */
+export function bundlesIn(folder: string): string {
+	return join(folder, "bundles");
+}
+
+/** The plugins of a repository, each by its folder's name: Pi Roam calls it so. */
+export function pluginsOf(root: string): readonly string[] {
+	return readdirSync(join(root, "plugins"));
+}
+
+const OURS = pluginsOf(ROOT);
 
 const MAP = /\/\/# sourceMappingURL=data:application\/json;base64,(\S+)/;
 
@@ -21,23 +33,23 @@ type SourceMap = { readonly sources: readonly string[]; readonly mappings: strin
  * The file to keep a script under: `/chord-plugins/inbox/server.ts?<digest>`, or `/chord-plugins/<copy>/plugins/inbox/…` where
  * the whole repository was installed. `null`: it isn't ours.
  */
-export function bundleFile(name: string): string | null {
+export function bundleFile(name: string, ours: readonly string[] = OURS): string | null {
 	const [, plugin = "", facet, digest] =
 		/\/chord-plugins\/(?:[^/]+\/plugins\/)?([^/]+)\/([^/?]+)\?(\w+)$/.exec(name) ?? [];
-	return OURS.includes(plugin) ? `${plugin}~${facet}~${digest}.js` : null;
+	return ours.includes(plugin) ? `${plugin}~${facet}~${digest}.js` : null;
 }
 
 /** Pi Roam's maps name the sources from the plugin's folder and leave their text out; the report needs both. */
-export async function completeTheMaps(): Promise<void> {
-	for (const name of await readdir(BUNDLES)) {
-		const file = join(BUNDLES, name);
+export async function completeTheMaps(bundles: string, plugins: string): Promise<void> {
+	for (const name of await readdir(bundles)) {
+		const file = join(bundles, name);
 		const script = await readFile(file, "utf8");
 		const found = MAP.exec(script)?.[1];
 		if (found === undefined) throw new Error(`${name} doesn't say what it was built from.`);
 		const map: SourceMap = JSON.parse(Buffer.from(found, "base64").toString("utf8"));
 		await writeFile(
 			file,
-			script.replace(MAP, () => comment(completed(map, join(PLUGINS, name.split("~")[0] ?? "")))),
+			script.replace(MAP, () => comment(completed(map, join(plugins, name.split("~")[0] ?? "")))),
 		);
 	}
 }

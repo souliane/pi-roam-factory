@@ -42,7 +42,9 @@ export function workText(
 function stepText(taken: TakenStep): string {
 	const { step, why } = takenWords(taken, STEPS_IN_ENGLISH);
 	const said = taken.note === "" ? "" : ` ${withoutIds(taken.note)}`;
-	return `- ${new Date(taken.at).toISOString().slice(0, 16)} ${step}: ${why}${said}`;
+	// One line a step, so their own lines are joined.
+	const words = taken.words === "" ? "" : ` A person wrote: “${taken.words.replace(/\s+/g, " ")}”`;
+	return `- ${new Date(taken.at).toISOString().slice(0, 16)} ${step}: ${why}${said}${words}`;
 }
 
 function givenText({ task, at, skills }: GivenTo): string {

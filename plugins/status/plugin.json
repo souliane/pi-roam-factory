@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "souliane.status",
-	"version": "0.0.4",
+	"version": "0.0.5",
 	"title": "Status line",
 	"description": "One line on every page: how much room Pi's machine has, what is left of your AI allowance, and what other plugins find worth telling. Only what needs you takes a colour.",
 	"requires": ["pi.environments"]

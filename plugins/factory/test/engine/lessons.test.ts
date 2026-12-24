@@ -24,7 +24,7 @@ function startIn({ actions }: TickOutput): Start {
 /** #12, whose review found a mistake, and the first review of #13, with what it was told. */
 async function twoPulls(test: TestContext, first: object = wants(MISTAKE), author = {}) {
 	const shop = new Shop(test);
-	shop.settings = { ...shop.settings, agents: 9, tries: 1 };
+	shop.settings = { ...shop.settings, tries: 1 };
 	shop.addPull(author);
 	await shop.tick("review");
 	if (Object.keys(author).length > 0) await shop.answer("review", 12, "outsider", "Yes, go ahead");

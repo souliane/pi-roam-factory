@@ -5,7 +5,8 @@
 // table is asked again with the same event until no row fits.
 //
 // Two things hold for every row and are not repeated in it. Leaving a state in CARDS without an answer takes the card
-// back. Leaving a state in TASKS because of what GitHub shows stops its session.
+// back; the one that asks to merge stays for a person's words while the factory works on (`takingBack`). Leaving a state in
+// TASKS because of what GitHub shows stops its session.
 
 import * as is from "./case.ts";
 import { pull, work } from "./flow.generated.ts";
@@ -19,6 +20,7 @@ export type Event =
 	| "the session ended"
 	| "a person says yes"
 	| "a person says no"
+	| "sent back with a wish"
 	| "Coding is due"
 	| "Reviewing is due"
 	| "Shipping is due"
@@ -34,7 +36,10 @@ export type Deed =
 	| "merge exactly this commit"
 	| "count a try"
 	| "count a round"
-	| "count from zero";
+	| "count from zero"
+	| "count a second try"
+	| "bring it up to date"
+	| "take the wish as done";
 
 export type Row = {
 	readonly from: readonly State[];
@@ -59,8 +64,16 @@ export const CARDS: Partial<Record<State, Card>> = {
 	stuck: "stuck",
 };
 
-const ANY_WORK: readonly State[] = ["found", "asked", "building", "proposed", "stuck", "declined"];
-const ABOUT_ONE_COMMIT: readonly State[] = ["found", "findings", "ready", "asked-to-merge", "merging", "stuck"];
+const ANY_WORK: readonly State[] = ["found", "asked", "building", "proposed", "aside", "stuck", "declined"];
+const ABOUT_ONE_COMMIT: readonly State[] = [
+	"found",
+	"findings",
+	"ready",
+	"asked-to-merge",
+	"merging",
+	"aside",
+	"stuck",
+];
 const REVIEWS: readonly State[] = ["reviewing", "second-look"];
 const ANY_PULL: readonly State[] = [...ABOUT_ONE_COMMIT, "asked", ...REVIEWS, "fixing", "declined"];
 
@@ -81,13 +94,6 @@ export const WORK: readonly Row[] = [
 	},
 
 	// May an agent start?
-	{
-		from: ["found"],
-		when: "Coding is due",
-		only: is.itIsTheRepairOfMainAndNobodyWasAsked,
-		to: "stuck",
-		and: ["ask a person"],
-	},
 	{ from: ["found"], when: "Coding is due", only: is.itsPullIsOpen, to: "proposed" },
 	{
 		from: ["found"],
@@ -128,16 +134,10 @@ export const WORK: readonly Row[] = [
 		from: ["building"],
 		when: "the session ended",
 		only: is.always,
-		to: "stuck",
-		and: ["count a try", "ask a person"],
+		to: "aside",
+		and: ["count a try"],
 	},
-	{
-		from: ["building", "proposed"],
-		when: "GitHub or git refused",
-		only: is.always,
-		to: "stuck",
-		and: ["ask a person"],
-	},
+	{ from: ["building", "proposed"], when: "GitHub or git refused", only: is.always, to: "aside" },
 	{
 		from: ["building", "proposed"],
 		when: "a text must not go onto GitHub",
@@ -148,12 +148,31 @@ export const WORK: readonly Row[] = [
 
 	// Its pull request
 	{ from: ["proposed"], when: "seen open", only: is.itsPullWasMerged, to: "merged" },
-	{ from: ["proposed"], when: "seen open", only: is.itsPullIsGone, to: "stuck", and: ["ask a person"] },
+	{ from: ["proposed"], when: "seen open", only: is.itsPullWasClosed, to: "declined" },
+	{ from: ["proposed"], when: "seen open", only: is.itsPullIsGone, to: "aside" },
+	{ from: ["declined"], when: "seen open", only: is.itsPullIsOpen, to: "proposed", and: ["count from zero"] },
 
-	// How it goes on when it is stuck
+	// What stepped aside is tried again by itself, and only then a person is asked
+	{ from: ["aside"], when: "seen open", only: is.itsPullIsOpen, to: "proposed", and: ["count from zero"] },
+	{
+		from: ["aside"],
+		when: "seen open",
+		only: is.itIsTimeToTryAgain,
+		to: "found",
+		and: ["count a second try"],
+	},
+	{
+		from: ["aside"],
+		when: "seen open",
+		only: is.itWasTriedAgainOftenEnoughAndACardMayCome,
+		to: "stuck",
+		and: ["ask a person"],
+	},
+
+	// How it goes on when it is stuck. The card of what stepped aside is one for all, so its answer is, too.
 	{ from: ["stuck"], when: "seen open", only: is.itsPullIsOpen, to: "proposed", and: ["count from zero"] },
-	{ from: ["stuck"], when: "a person says yes", only: is.always, to: "found", and: ["count from zero"] },
-	{ from: ["stuck"], when: "a person says no", only: is.always, to: "declined" },
+	{ from: ["stuck", "aside"], when: "a person says yes", only: is.always, to: "found", and: ["count from zero"] },
+	{ from: ["stuck", "aside"], when: "a person says no", only: is.always, to: "declined" },
 ];
 
 /** An open pull request. */
@@ -162,7 +181,8 @@ export const PULL: readonly Row[] = [
 	{ from: ANY_PULL, when: "closed or taken back", only: is.always, to: "closed" },
 	{ from: ["closed"], when: "seen open", only: is.always, to: "found", and: ["count from zero"] },
 
-	// What was known about an old commit is worth nothing
+	// What was known about an old commit is worth nothing. Only what GitHub itself merged into it is no fresh start.
+	{ from: ABOUT_ONE_COMMIT, when: "seen open", only: is.gitHubBroughtItUp, to: "found" },
 	{ from: ABOUT_ONE_COMMIT, when: "seen open", only: is.theHeadMoved, to: "found", and: ["count from zero"] },
 	{
 		from: ["declined"],
@@ -252,13 +272,7 @@ export const PULL: readonly Row[] = [
 		and: ["post the review"],
 	},
 	{ from: REVIEWS, when: "the session ended", only: is.triesAreLeft, to: "found", and: ["count a try"] },
-	{
-		from: REVIEWS,
-		when: "the session ended",
-		only: is.always,
-		to: "stuck",
-		and: ["count a try", "ask a person"],
-	},
+	{ from: REVIEWS, when: "the session ended", only: is.always, to: "aside", and: ["count a try"] },
 	{
 		from: REVIEWS,
 		when: "GitHub isn't ready for it yet",
@@ -266,30 +280,19 @@ export const PULL: readonly Row[] = [
 		to: "found",
 		and: ["count a try"],
 	},
-	{
-		from: REVIEWS,
-		when: "GitHub isn't ready for it yet",
-		only: is.always,
-		to: "stuck",
-		and: ["count a try", "ask a person"],
-	},
+	{ from: REVIEWS, when: "GitHub isn't ready for it yet", only: is.always, to: "aside", and: ["count a try"] },
 
 	// Something to repair
 	{ from: ["findings"], when: "seen open", only: is.nothingIsLeftToRepair, to: "found" },
 	{
 		from: ["findings"],
 		when: "Shipping is due",
-		only: is.itIsOursAndHadAllItsRounds,
-		to: "stuck",
-		and: ["ask a person"],
+		only: is.itIsOursAndMayLackOnlyWhatIsNewOnItsTarget,
+		to: "findings",
+		and: ["bring it up to date"],
 	},
-	{
-		from: ["findings"],
-		when: "Shipping is due",
-		only: is.itIsOursAndWasSentBackAtTheSameCommit,
-		to: "stuck",
-		and: ["ask a person"],
-	},
+	{ from: ["findings"], when: "Shipping is due", only: is.itIsOursAndHadAllItsRounds, to: "aside" },
+	{ from: ["findings"], when: "Shipping is due", only: is.itIsOursAndWasSentBackAtTheSameCommit, to: "aside" },
 	{
 		from: ["findings"],
 		when: "Shipping is due",
@@ -305,7 +308,14 @@ export const PULL: readonly Row[] = [
 		and: ["start a session"],
 	},
 
-	// A session repaired it, or not
+	// A session repaired it, or not. What a person sent it back for counts as no round.
+	{
+		from: ["fixing"],
+		when: "the session ended",
+		only: is.theWishWasMet,
+		to: "found",
+		and: ["take the wish as done"],
+	},
 	{ from: ["fixing"], when: "the session ended", only: is.theHeadMoved, to: "found", and: ["count a round"] },
 	{
 		from: ["fixing"],
@@ -315,15 +325,9 @@ export const PULL: readonly Row[] = [
 		and: ["count a round"],
 	},
 	{ from: ["fixing"], when: "the session ended", only: is.aPersonStoppedIt, to: "stuck", and: ["ask a person"] },
-	{
-		from: ["fixing"],
-		when: "the session ended",
-		only: is.onlyItsChecksTurnedRedMeanwhile,
-		to: "stuck",
-		and: ["ask a person"],
-	},
+	{ from: ["fixing"], when: "the session ended", only: is.onlyItsChecksTurnedRedMeanwhile, to: "aside" },
 	{ from: ["fixing"], when: "the session ended", only: is.triesAreLeft, to: "findings", and: ["count a try"] },
-	{ from: ["fixing"], when: "the session ended", only: is.always, to: "stuck", and: ["count a try", "ask a person"] },
+	{ from: ["fixing"], when: "the session ended", only: is.always, to: "aside", and: ["count a try"] },
 
 	// May it be merged?
 	{ from: ["ready"], when: "Shipping is due", only: is.itIsOursAndNeedsWork, to: "findings" },
@@ -352,6 +356,14 @@ export const PULL: readonly Row[] = [
 		and: ["merge exactly this commit"],
 	},
 	{ from: ["asked-to-merge"], when: "a person says no", only: is.always, to: "declined" },
+	// Also when a new commit or a conflict took the card back while the person wrote
+	{
+		from: ["asked-to-merge", "found", "ready"],
+		when: "sent back with a wish",
+		only: is.itIsOursToChange,
+		to: "findings",
+		and: ["count from zero"],
+	},
 	{ from: ["merging"], when: "seen open", only: is.always, to: "ready" },
 	{
 		from: ["merging"],
@@ -360,38 +372,62 @@ export const PULL: readonly Row[] = [
 		to: "ready",
 		and: ["count a try"],
 	},
+	{ from: ["merging"], when: "GitHub isn't ready for it yet", only: is.always, to: "aside", and: ["count a try"] },
+
+	// What stepped aside is tried again by itself, and only then a person is asked
 	{
-		from: ["merging"],
-		when: "GitHub isn't ready for it yet",
-		only: is.always,
+		from: ["aside"],
+		when: "seen open",
+		only: is.itIsTimeToTryAgainAndItNeedsWork,
+		to: "findings",
+		and: ["count a second try"],
+	},
+	{
+		from: ["aside"],
+		when: "seen open",
+		only: is.itIsTimeToTryAgain,
+		to: "found",
+		and: ["count a second try"],
+	},
+	{
+		from: ["aside"],
+		when: "seen open",
+		only: is.itWasTriedAgainOftenEnoughAndACardMayCome,
 		to: "stuck",
-		and: ["count a try", "ask a person"],
+		and: ["ask a person"],
 	},
 
-	// How it goes on when it is stuck
+	// How it goes on when it is stuck. The card of what stepped aside is one for all, so its answer is, too.
 	{
-		from: ["stuck"],
+		from: ["stuck", "aside"],
 		when: "a person says yes",
 		only: is.itIsOursAndNeedsWork,
 		to: "findings",
 		and: ["count from zero"],
 	},
-	{ from: ["stuck"], when: "a person says yes", only: is.itPassedAndTheOwnerKnows, to: "ready" },
+	{ from: ["stuck", "aside"], when: "a person says yes", only: is.itPassedAndTheOwnerKnows, to: "ready" },
 	{
-		from: ["stuck"],
+		from: ["stuck", "aside"],
 		when: "a person says yes",
 		only: is.aWeaknessIsKnown,
 		to: "findings",
 		and: ["count from zero"],
 	},
-	{ from: ["stuck"], when: "a person says yes", only: is.always, to: "found", and: ["count from zero"] },
-	{ from: ["stuck"], when: "a person says no", only: is.always, to: "declined" },
+	{ from: ["stuck", "aside"], when: "a person says yes", only: is.always, to: "found", and: ["count from zero"] },
+	{ from: ["stuck", "aside"], when: "a person says no", only: is.always, to: "declined" },
+	// Words alone on the card about somebody else's pull request are no “I told its author”: it is reviewed with them
+	{
+		from: ["stuck", "aside"],
+		when: "sent back with a wish",
+		only: is.itIsNotOursAndTheOwnerWasTold,
+		to: "found",
+		and: ["count from zero"],
+	},
 	{
 		from: ["found", ...REVIEWS, "findings", "fixing", "ready", "merging"],
 		when: "GitHub or git refused",
 		only: is.always,
-		to: "stuck",
-		and: ["ask a person"],
+		to: "aside",
 	},
 	{
 		from: ["found", ...REVIEWS, "findings", "fixing", "ready", "merging"],
@@ -407,6 +443,7 @@ const BY: Partial<Record<Event, Step["by"]>> = {
 	"the session ended": "agent",
 	"a person says yes": "person",
 	"a person says no": "person",
+	"sent back with a wish": "person",
 	"Coding is due": "factory",
 	"Reviewing is due": "factory",
 	"Shipping is due": "factory",

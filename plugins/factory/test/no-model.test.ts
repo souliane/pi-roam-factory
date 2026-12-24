@@ -17,6 +17,7 @@ import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { AgentKind, SessionDefaultsKind, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { within } from "@earendil-works/pi-roam/v1/testing";
 import { followed, type WatchDesk } from "../../shared/session-watch.ts";
+import { comes } from "../../shared/test/comes.ts";
 import { type FactoryId, FactoryKind } from "../contract.ts";
 import { factoryPlugin } from "../plugin.ts";
 import { issue, nothing, SHOP, start, World } from "./kit.ts";
@@ -76,7 +77,7 @@ async function firstEnd(): Promise<readonly string[]> {
 			.asked()
 			.filter(({ at }) => at === "start")
 			.flatMap(({ input: { runs } }) => runs.map((run) => run.ended));
-	while (ended().length === 0) await pause(100);
+	await comes("its first end", () => ended().length > 0);
 	return ended();
 }
 

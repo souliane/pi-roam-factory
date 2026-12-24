@@ -232,7 +232,9 @@ export class Clone {
 
 	async #checkOutHead(folder: string, number: number | null, head: string): Promise<void> {
 		await this.#throwReviewAway(number);
-		await this.#git("fetch", "origin", `+refs/pull/${number}/head:${reviewedOf(number)}`);
+		// The branches, too: the review compares the head with the one it goes to, as that is now.
+		const branches = "+refs/heads/*:refs/remotes/origin/*";
+		await this.#git("fetch", "--prune", "origin", branches, `+refs/pull/${number}/head:${reviewedOf(number)}`);
 		await this.#addWorktree(folder, "--detach", folder, head);
 	}
 

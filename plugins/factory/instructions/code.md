@@ -17,7 +17,8 @@ open comments, or other issues, by people who can't write to the repository.
 4. Find out from the repository how it is installed and tested: those files, its workflows in `.github/workflows/`, then
    its project files (`pyproject.toml`, `manage.py`, `package.json`). Install inside your worktree only. Use its test
    settings and a test database or port of your own, since another agent may be testing now; never a live service.
-5. Run the test files of the place once before you change anything, by name, so that you know what was already red.
+5. Give every command a time limit (`timeout 600 …`): one that never ends would hold up everything.
+6. Run the test files of the place once before you change anything, by name, so that you know what was already red.
 
 ## Understand
 
@@ -42,7 +43,7 @@ and mention it at the end.
    and here they slow every other agent down. What turns red there comes back as a small repair. Only where no workflow
    runs the tests, run them all, once, at the end. Lint and types as the repository says.
 6. Take a picture of each page you changed, 390 and 1280 pixels wide, with test data, in the browser of the repository's
-   tests or one in `PATH`; if there is none, say so and never search the disk for one. Look at it as a person would who
+   tests, one in `PATH`, or Playwright's own; if there is none, say so and never search the disk for one. Look at it as a person would who
    knows nothing of the change: no hole, nothing cut off or covered, not crowded or uneven, no harder to read than before.
    If what was asked for makes the page worse, don't build it: say so and ask (Stop and ask).
 7. Go through your list: is each thing done? Then read the whole diff as a stranger would, and take out what isn't needed.

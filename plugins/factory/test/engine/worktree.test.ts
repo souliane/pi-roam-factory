@@ -234,6 +234,21 @@ describe("the folder of a review", () => {
 		assert.equal(existsSync(join(folder, "leftover.txt")), false);
 	});
 
+	it("knows the branches as they are on GitHub now, which the head is compared with", async () => {
+		const head = pushPull("one");
+		await start("review", head);
+		const main = pushBranch(work, "main", "News");
+		const release = pushBranch(work, "release", "Older");
+
+		const { folder } = await start("review", head);
+
+		assert.equal(git(folder, "rev-parse", "HEAD"), head);
+		assert.deepEqual(
+			[git(folder, "rev-parse", "origin/main"), git(folder, "rev-parse", "origin/release")],
+			[main, release],
+		);
+	});
+
 	it("says in known words when GitHub doesn't hand the head out yet", async () => {
 		await assert.rejects(start("review", HEAD_1), { message: /find remote ref refs\/pull\//, retry: false });
 

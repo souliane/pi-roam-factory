@@ -15,7 +15,7 @@ import { Trouble } from "../engine/trouble.ts";
 import type { SkillSet } from "../skill-sync.ts";
 import { StepHistory } from "../step-history.ts";
 import type { SkillName } from "../steps.ts";
-import { issue, nothing, SHOP, start, World } from "./kit.ts";
+import { issues, nothing, SHOP, start, World } from "./kit.ts";
 
 let world: World;
 beforeEach(async () => {
@@ -202,16 +202,15 @@ describe("the sets of a factory", () => {
 	});
 });
 
-/** A factory with a set that builds two issues, one at a time. */
+/** A factory with a set that builds two issues. */
 async function building(): Promise<FactoryId> {
 	const factory = await world.factory(["Done."]);
 	world.engine.skillSet = { commit: FIRST, skills: [skill("style"), skill("django")] };
 	await add(factory, "acme/skills");
 	await setsOf(factory, "the set", ([one]) => one?.commit === FIRST);
 	await world.with(factory, (held, ctx) => held.changeStep!({ step: "default", skills: ["style" as SkillName] }, ctx));
-	await world.with(factory, (held, ctx) => held.changeSettings!({ agents: 1 }, ctx));
 	for (const number of [7, 8]) mkdirSync(`${world.clones}/${number}`);
-	const items = [7, 8].map((number) => issue({ key: `${SHOP}#${number}`, number }));
+	const items = issues(7, 8);
 	const starts = items.map((item) => start(item, { folder: `${world.clones}/${item.number}` }));
 	world.says({ answer: { ...nothing, items, actions: starts } }, { answer: { ...nothing, items } });
 	await world.only(factory, "code");
@@ -284,7 +283,7 @@ describe("a session", () => {
 			(rows) => rows.length === 2 && rows.every(({ waits }) => waits === "skills"),
 		);
 		assert.deepEqual(new Set(lines.map(({ busy }) => busy)), new Set([why]));
-		assert.equal(await world.sessions(), 0);
+		assert.equal(await world.made(), 0);
 		assert.deepEqual(
 			world.asked().flatMap(({ input }) => input.runs),
 			[],

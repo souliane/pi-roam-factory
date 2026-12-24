@@ -155,7 +155,9 @@ export type Shown = {
 	readonly page: PageStandIns;
 	/** The page's calls on the factory: each method with its argument. */
 	readonly sent: () => readonly (readonly [method: string, args: unknown])[];
-	readonly set: (over: Partial<Pick<State, "loops" | "preset" | "repositories" | "runs" | "catalog">>) => void;
+	readonly set: (
+		over: Partial<Pick<State, "loops" | "preset" | "repositories" | "runs" | "catalog" | "board">>,
+	) => void;
 };
 
 /** What other plugins show: the coding app as an address that is taken, with its list of rows, and the status line. */
@@ -314,7 +316,8 @@ export async function shown(now: State, options: Options = {}): Promise<Shown> {
 			page.log.calls
 				.filter(({ contract }) => contract === FactoryKind.name || contract === LoopsKind.name)
 				.map(({ method, args }) => [method, args] as const),
-		set: (over) => {
+		set: ({ board, ...over }) => {
+			if (board !== undefined) boards.get(factories[0]!.thing)!.set(board);
 			for (const [name, value] of Object.entries(over)) values[name as keyof typeof values].set(value as never);
 		},
 	};

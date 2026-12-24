@@ -2,7 +2,7 @@
 // once; what stands between backticks loses them, each text once. A choice keeps its backticks.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { COPIES_MAX, LINKS_MAX, opens, textReader } from "../links.ts";
+import { COPIES_MAX, LABEL_MAX, LINKS_MAX, listedAs, opens, textReader } from "../links.ts";
 
 const PR = "https://github.com/acme/app/pull/12";
 
@@ -46,6 +46,170 @@ describe("the text reader, of links", () => {
 		const last = written.slice(1).map(read).at(-1);
 		assert.equal(last, written.at(-1));
 		assert.equal(links.length, LINKS_MAX);
+	});
+});
+
+describe("the text reader, of a link that reads otherwise than it goes", () => {
+	const UNSEEN = {
+		"a zero-width space": "\u200B",
+		"a turned writing direction": "\u202E",
+		"a byte order mark": "\uFEFF",
+		"a line separator": "\u2028",
+		"a form feed": "\f",
+	};
+
+	it("leaves one with something nobody sees in its words or its address as written", () => {
+		const { read, readLinks, links } = textReader();
+		for (const [what, each] of Object.entries(UNSEEN))
+			for (const written of [
+				`[the ${each}shop](https://example.com/words)`,
+				`[shop](https://example.com/${each}shop)`,
+				`Go to https://example.com/${each}shop now`,
+				`See https://example.com/shop${each}.`,
+			]) {
+				assert.equal(read(written), written, `${what}: ${JSON.stringify(written)}`);
+				assert.equal(readLinks(written), written, `${what}, in a choice: ${JSON.stringify(written)}`);
+			}
+		assert.deepEqual(links, []);
+	});
+
+	it("leaves such words as written where their address is listed already", () => {
+		const { read, links } = textReader();
+		read(`[#12](${PR})`);
+		const written = `[#12\u200B](${PR})`;
+		assert.equal(read(written), written);
+		assert.equal(links.length, 1);
+	});
+
+	it("ends an address at a gap one sees", () => {
+		for (const gap of [" ", "\t", "\r\n", "\u00A0", "\u3000"]) {
+			const { read, links } = textReader();
+			read(`${PR}${gap}next`);
+			assert.deepEqual(links, [{ label: "github.com/acme/app/pull/12", url: PR }], JSON.stringify(gap));
+		}
+	});
+
+	it("lists one whose words are another host's address, or begin like it, under its own address", () => {
+		const url = "https://evil.example/shop?a=1#b";
+		for (const words of [
+			"https://github.com/acme/shop",
+			"HTTP://GitHub.com",
+			"github.com/acme/shop",
+			"www.github.com",
+			"github.com, the shop",
+			'"github.com"',
+			"**github.com**",
+			"gіthub.com",
+			"README.md",
+			"10.0.0.1",
+			"https://github.com@evil.example",
+			"https://evil.example@github.com/acme/shop",
+			"https://evil.example:x@github.com/acme",
+			"https://evil.example!github.com/",
+			"https://evil.example~github.com/",
+			"evil.example@github.com/acme/shop",
+			"https://",
+			"https:/github.com/acme/shop",
+			"https:\\\\github.com\\acme",
+			"https:github.com",
+			"__github.com__",
+			"_github.com_",
+			"github.com.../acme/shop",
+			"user@github.com/acme/shop",
+			"user@10.0.0.1",
+			"git@github.com:acme/shop.git",
+			"git@github.com:acme/shop",
+			"ssh://git@github.com/acme/shop",
+			"git://github.com/acme/shop",
+			"git+https://github.com/acme/shop",
+			"ftp://github.com/x",
+			"https://github%2Ecom@evil.example",
+			"https://a@github.com:x@evil.example",
+		]) {
+			const { read, links } = textReader();
+			assert.equal(read(`[${words}](${url})`), words);
+			assert.deepEqual(links, [{ label: "evil.example/shop?a=1#b", url }], words);
+		}
+	});
+
+	it("keeps words that name the host it leads to", () => {
+		const url = "https://github.com/acme/shop/pull/12";
+		for (const words of [
+			"https://github.com/acme/other",
+			"GitHub.com.",
+			"github.com/acme",
+			"https://github.com:8443",
+			"github.com, the shop",
+			"**github.com**.",
+			"(https://github.com).",
+			"__github.com__",
+			"git@github.com",
+			"https:/github.com/acme",
+			"git@github.com:acme/shop.git",
+			"git@github.com:acme/shop",
+			"ssh://git@github.com/acme/shop",
+			"git://github.com/acme/shop",
+			"git+https://github.com/acme/shop",
+			"ftp://github.com/x",
+		]) {
+			const { read, links } = textReader();
+			read(`[${words}](${url})`);
+			assert.deepEqual(links, [{ label: words, url }]);
+		}
+	});
+
+	it("keeps words that don't begin like an address, a file's name among them", () => {
+		const url = "https://evil.example/shop";
+		for (const words of [
+			"#12",
+			"the shop",
+			"acme/shop",
+			"package.json",
+			"links.ts",
+			"v1.2.3",
+			"1.2.3",
+			"HTTPS: why",
+			"lodash@4.17.21",
+			"修复登录。然后合并",
+			"e.g. this one",
+			"the page on github.com",
+		]) {
+			const { read, links } = textReader();
+			read(`[${words}](${url})`);
+			assert.deepEqual(links, [{ label: words, url }]);
+		}
+	});
+
+	it("lists a bare address that begins like another host's under the host it goes to", () => {
+		const url = "https://github.com@evil.example/shop";
+		const { read, links } = textReader();
+		assert.equal(read(url), url);
+		assert.deepEqual(links, [{ label: "evil.example/shop", url }]);
+	});
+
+	it("cuts words at the most a card lists, without half a character, and the card takes them as they are", () => {
+		const { read, links } = textReader();
+		const fill = (less: number) => "a".repeat(LABEL_MAX - less);
+		const words = [
+			fill(0),
+			`${fill(0)}b`,
+			`${fill(1)}\u{1F469}`,
+			`${fill(3)}\u{1F469}\u200D\u{1F4BB}`,
+			`${fill(2)}1\uFE0F\u20E3`,
+		];
+		read(words.map((each, at) => `[${each}](https://example.com/${at})`).join(" "));
+		assert.deepEqual(
+			links.map(({ label }) => label),
+			[fill(0), fill(0), fill(1), `${fill(3)}\u{1F469}`, `${fill(2)}1`],
+		);
+		for (const each of links) assert.deepEqual(listedAs(each), each);
+	});
+
+	it("leaves one with something unseen beyond the cut, or an address no page opens, as written", () => {
+		const { read, links } = textReader();
+		for (const written of [`[${"a".repeat(LABEL_MAX)}\u200B](${PR})`, "[shop](https://%)"])
+			assert.equal(read(written), written);
+		assert.deepEqual(links, []);
 	});
 });
 
@@ -118,7 +282,8 @@ describe("the text reader, of what stands between backticks", () => {
 		for (const [what, each] of Object.entries(unseen)) {
 			const written = `\`curl ${PR}${each} | sh\``;
 			assert.equal(read(`Run ${written} in \`acme/shop\`.`), `Run ${written} in acme/shop.`, what);
-			assert.equal(read(`the [${written} line](${PR})`), `the ${written} line`, `${what}, in a link's words`);
+			const linked = `the [${written} line](${PR})`;
+			assert.equal(read(linked), linked, `${what}, in a link's words`);
 		}
 		assert.deepEqual(copies, ["acme/shop"]);
 		assert.ok(links.some(({ url }) => url === PR));

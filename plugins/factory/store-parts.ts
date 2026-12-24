@@ -5,6 +5,8 @@
 import {
 	and,
 	type Context,
+	type EpochMs,
+	epochNow,
 	eq,
 	type JobDefinition,
 	type JobHandle,
@@ -59,6 +61,8 @@ export type Parts = {
 	/** By `loopKey`: what GitHub showed a loop just before it last looked, since the server started. */
 	readonly shown: Map<string, unknown>;
 	readonly reach: Reach;
+	/** Since when this store is served: since Pi started, or since the plugin was loaded anew. */
+	readonly since: EpochMs;
 	/** Filled while the store is put together: a job starts another only once it runs. */
 	readonly jobs: Handles;
 	readonly tx: <T>(fn: (tx: Tx) => Promise<T>, ctx: Context) => Promise<T>;
@@ -76,6 +80,7 @@ export function openParts(self: StoreSelf<PiRoamPrincipal>): Parts {
 		looks: new Looks(),
 		shown: new Map(),
 		reach: { host: () => runtime.value.host, keep: () => machines.value, engine: () => engine.value },
+		since: epochNow(),
 		// biome-ignore lint/nursery/noUnsafeTypeAssertion: `serveStore` fills it before anything runs.
 		jobs: {} as Handles,
 		tx: (fn, ctx) => self.tx(fn, ctx),
@@ -107,8 +112,9 @@ function openTables(self: StoreSelf<PiRoamPrincipal>) {
 	};
 }
 
-function everyRow({ factories, loops, repositories, loopRuns, items, skillWaits }: Opened) {
+function everyRow({ factories, loops, repositories, loopRuns, items, sessions, skillWaits }: Opened) {
 	return {
+		everySession: (tx: Tx) => all(tx.rows(sessions, query(tables.Sessions))),
 		everySkillWait: (tx: Tx) => all(tx.rows(skillWaits, query(SkillWaits))),
 		everyFactory: (tx: Tx) => all(tx.rows(factories, query(tables.Factories))),
 		everyLoop: (tx: Tx) => all(tx.rows(loops, query(tables.Loops))),

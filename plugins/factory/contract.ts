@@ -69,7 +69,6 @@ export const PresetId = str({ min: 1, max: 100 });
 /** How a pull request that is ready gets merged: a card asks first, or the factory merges it. */
 export const MergeRule = oneOf("ask", "by-itself");
 
-export const AgentCount = int({ min: 1, max: 10 });
 export const Tries = int({ min: 1, max: 5 });
 export const Label = str({ min: 1, max: 50 });
 export const KeepDays = int({ min: 0, max: 365 });
@@ -83,9 +82,7 @@ export const Settings = obj({
 	location: LocationOrNull,
 	/** The model of the sessions the factory starts; `null`: what a new session here starts with. */
 	model: ModelChoiceOrNull,
-	/** How many of the factory's sessions may work at once, over all repositories. */
-	agents: AgentCount,
-	/** How often one piece of work is tried before the factory says it is stuck. */
+	/** How often one piece of work is tried before it steps aside for some hours. */
 	tries: Tries,
 	merge: MergeRule,
 	/** The label of the issues the factory builds. */
@@ -105,7 +102,6 @@ export type Settings = Static<typeof Settings>;
 export const SettingsChange = obj({
 	location: opt(LocationInput),
 	model: opt(ModelChoiceOrNull),
-	agents: opt(AgentCount),
 	tries: opt(Tries),
 	merge: opt(MergeRule),
 	label: opt(Label),
@@ -252,6 +248,7 @@ const LANE_OF: Record<WorkState, Lane> = {
 	"asked-to-merge": "you",
 	merging: "github",
 	merged: "done",
+	aside: "github",
 	stuck: "you",
 	declined: "done",
 	closed: "done",
@@ -342,7 +339,7 @@ export type FactorySummary = Static<typeof FactorySummary.schema>;
 
 /** The factory: its repositories, the loops that work on them, its tickets and its board. A new one has every loop off. */
 export const FactoryKind = factoryPlugin.thing("factory", {
-	version: 12,
+	version: 14,
 	make: { atLeast: editor, for: "people" },
 	input: NewFactory,
 	summary: FactorySummary,

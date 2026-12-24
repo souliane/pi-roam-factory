@@ -63,7 +63,8 @@ export default defineFacet((_host, self) => {
 	self.contribute(CodingRailRows, [FACTORY_ROWS]);
 	factoryCommands(self);
 	self.contribute(StatusParts, FACTORY_PART);
-	requestForm(self, FactoryQuestion, QuestionCard, { icon: HowToVoteIcon, description: QuestionLine });
+	const form = { icon: HowToVoteIcon, description: QuestionLine, keepDraft: true };
+	requestForm(self, FactoryQuestion, QuestionCard, form);
 	// With no form at all, Pi Roam says that this page can't show the card.
 	requestForm(self, OldQuestion, () => null, { icon: HowToVoteIcon });
 	mentionFactory(self);

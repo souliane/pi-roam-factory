@@ -31,6 +31,8 @@ export const TakenStep = obj({
 	by: oneOf("person", "agent", "GitHub", "factory"),
 	/** What the work waited for then, as the Board said it. */
 	note: str(),
+	/** What a person wrote on the card; empty: nothing. */
+	words: str(),
 	/** The agent's session, when it was one's; gone after some days. */
 	session: union([SessionId, nul()]),
 });

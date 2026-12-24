@@ -1,7 +1,7 @@
 {
 	"tempDirectory": "coverage/raw",
 	"reportsDirectory": "coverage",
-	"reporter": ["text", "lcovonly"],
+	"reporter": ["text", "lcovonly", "json"],
 	"all": true,
 	"include": ["plugins/**/*.ts", "plugins/**/*.tsx", "scripts/**/*.ts"],
 	"exclude": [

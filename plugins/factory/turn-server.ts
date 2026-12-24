@@ -4,6 +4,7 @@
 import type { Implementation, Tx } from "@earendil-works/pi-roam/v1";
 import type { FactoryId } from "./contract.ts";
 import { isDone } from "./endings.ts";
+import { MOST_SECOND_TRIES } from "./engine/case.ts";
 import type { ItemLine } from "./item-tables.ts";
 import type { FactoryStore } from "./own.server.ts";
 import { refused } from "./refused.ts";
@@ -21,6 +22,7 @@ export function turnMembers(parts: Parts): Members {
 				const all = await rows.itemsAt(own, { factory, name: repository.toLowerCase() });
 				const line = all.find((each) => each.key === key);
 				if (line === undefined || isDone(line)) throw refused("notOpen");
+				if (turn === "first" && waitsForACard(line)) throw refused("cardAsks");
 				await turned(parts, own, sameWork(all, line), turn);
 				return null;
 			}, ctx),
@@ -40,13 +42,18 @@ async function openWork({ rows }: Parts, tx: Tx, factory: FactoryId): Promise<re
 	return lines.flat().filter((line) => !isDone(line));
 }
 
+/** To put it first would do nothing: it was tried again as often as it is without a person. */
+export function waitsForACard({ item }: ItemLine): boolean {
+	return item.state === "aside" && item.secondTries >= MOST_SECOND_TRIES;
+}
+
 /** `line` with all open work on its branch: an issue and its pull request are one thing to a person. */
-function sameWork(all: readonly ItemLine[], line: ItemLine): readonly ItemLine[] {
+export function sameWork(all: readonly ItemLine[], line: ItemLine): readonly ItemLine[] {
 	const { branch } = line.item;
 	return all.filter((each) => each === line || (branch !== null && each.item.branch === branch && !isDone(each)));
 }
 
-async function turned(parts: Parts, tx: Tx, lines: readonly ItemLine[], turn: Turn): Promise<void> {
+export async function turned(parts: Parts, tx: Tx, lines: readonly ItemLine[], turn: Turn): Promise<void> {
 	const { rows, pulse } = parts;
 	for (const { factory, name, key, item } of lines) {
 		tx.update(rows.items, { factory, name, key }, { turn: turn ?? "" });

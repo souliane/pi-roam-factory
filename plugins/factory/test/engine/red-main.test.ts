@@ -1,4 +1,4 @@
-// The default branch after a merge: when its checks fail, one card asks, and nothing new is merged.
+// The default branch after a merge: when its checks fail, an agent repairs it without a question, and nothing new is merged.
 import assert from "node:assert/strict";
 import { describe, it, type TestContext } from "node:test";
 import { kinds, PASS, Shop } from "./shop.ts";
@@ -22,11 +22,14 @@ async function afterAMerge(test: TestContext): Promise<Shop> {
 }
 
 describe("a red default branch", () => {
-	it("is asked about once, and nothing is merged until it is green", async (t) => {
+	it("is repaired without a question, and nothing is merged until it is green", async (t) => {
 		const shop = await afterAMerge(t);
 		shop.setMain("FAILURE");
 
-		t.assert.snapshot((await shop.tick("code")).actions);
+		const [start] = (await shop.tick("code")).actions;
+		assert.ok(start?.type === "start");
+		assert.deepEqual([start.task, start.branch], ["code", "factory/red-bbbbbbb"]);
+		assert.match(String(start.facts.body), /- test https:\/\/ci\.example\/1$/);
 		assert.deepEqual(kinds(await shop.tick("code")), []);
 		assert.deepEqual(kinds(await shop.tick("ship")), []);
 		assert.equal(shop.item(13).note, "The review passed. Not merged yet: the checks of main fail.");
@@ -37,21 +40,16 @@ describe("a red default branch", () => {
 		assert.equal(shop.item(13).state, "ready");
 
 		shop.setMain("SUCCESS", "c".repeat(40));
-		assert.deepEqual(kinds(await shop.tick("code")), ["withdraw"]);
+		assert.deepEqual(kinds(await shop.tick("code")), ["stop"]);
 		assert.equal(shop.item(RED).note, "It is green again.");
 		await shop.tick("ship");
 		assert.equal(shop.item(13).state, "merged");
 	});
 
-	it("is repaired only after a yes, and the repair may be merged", async (t) => {
+	it("has its repair merged, also while it is red", async (t) => {
 		const shop = await afterAMerge(t);
 		shop.setMain("FAILURE");
 		await shop.tick("code");
-
-		const [start] = (await shop.answer("code", RED, "stuck", "Let an agent repair it")).actions;
-		assert.ok(start?.type === "start");
-		assert.deepEqual([start.task, start.branch], ["code", "factory/red-bbbbbbb"]);
-		assert.match(String(start.facts.body), /- test https:\/\/ci\.example\/1$/);
 
 		shop.branches.add("factory/red-bbbbbbb");
 		await shop.finish("code", RED, { kind: "pull request", title: "Round the total", text: "It was cut." });
@@ -67,6 +65,7 @@ describe("a red default branch", () => {
 		const shop = await afterAMerge(t);
 		shop.setMain("FAILURE");
 		await shop.tick("code");
+		await shop.finish("code", RED, null, { ended: "stopped" });
 		await shop.answer("code", RED, "stuck", "Leave it");
 		shop.setMain("FAILURE", "c".repeat(40));
 
@@ -75,7 +74,7 @@ describe("a red default branch", () => {
 		assert.equal(shop.item(13).state, "ready");
 	});
 
-	it("is asked about again when it was green in between", async (t) => {
+	it("is repaired again when it was green in between", async (t) => {
 		const shop = await afterAMerge(t);
 		shop.setMain("FAILURE");
 		await shop.tick("code");
@@ -83,7 +82,7 @@ describe("a red default branch", () => {
 		await shop.tick("code");
 		shop.setMain("FAILURE", "c".repeat(40));
 
-		assert.deepEqual(kinds(await shop.tick("code")), ["ask"]);
+		assert.deepEqual(kinds(await shop.tick("code")), ["start"]);
 	});
 
 	it("takes the merge card of another pull request back", async (t) => {

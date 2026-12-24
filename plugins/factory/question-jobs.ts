@@ -3,9 +3,10 @@
 import { type Ctx, type PiRoamPrincipal, reportError, sleep, type Tx, uuidv7 } from "@earendil-works/pi-roam/v1";
 import { Question, Withdraw } from "./jobs.ts";
 import { answered } from "./question-answer.ts";
-import { answerOf, raise, type ToAsk, withdraw } from "./question-run.ts";
+import { answerOf, raise, type Said, type ToAsk, withdraw } from "./question-run.ts";
 import { putQuestion } from "./store-acts.ts";
 import type { Parts } from "./store-parts.ts";
+import { isAnswered } from "./tables.ts";
 import { NO_REQUEST } from "./ticks.ts";
 
 /** The pause after a card that could not be raised; it grows by itself up to the longest. */
@@ -31,7 +32,7 @@ export function questionJob(parts: Parts) {
 			const { question } = outcome.args;
 			const row = await tx.get(rows.questions, { question });
 			// Taken back, answered in a chat, or its repository is gone.
-			if (row === undefined || row.answer !== "") return;
+			if (row === undefined || isAnswered(row)) return;
 			if (outcome.kind === "failed") return putQuestion(parts, tx, row);
 			const { answer } = outcome.result;
 			if (answer === null) {
@@ -39,12 +40,15 @@ export function questionJob(parts: Parts) {
 				tx.delete(rows.questions, { question });
 				return putQuestion(parts, tx, { ...row, question: uuidv7(), request: NO_REQUEST });
 			}
-			await answered(parts, tx, row, answer);
+			await answered(parts, tx, row, { answer, words: row.words });
 		},
 	});
 }
 
-/** Raises question `id`'s card and waits for its answer; `""`: it is no longer asked, `null`: nobody answered. */
+/**
+ * Raises question `id`'s card and waits for its answer; `""`: it is no longer asked, or words alone were written; `null`:
+ * nobody answered.
+ */
 async function askedOnce(parts: Parts, id: string, ctx: Ctx<PiRoamPrincipal>): Promise<string | null> {
 	const { rows, reach, tx } = parts;
 	const now = await tx((own) => toAsk(parts, own, id), ctx);
@@ -57,10 +61,28 @@ async function askedOnce(parts: Parts, id: string, ctx: Ctx<PiRoamPrincipal>): P
 		own.update(rows.items, { factory, name, key }, { request });
 		return true;
 	}, ctx);
-	if (still) return answerOf(request, ctx);
+	if (still) return choiceOf(parts, id, await answerOf(request, now.row.choices, ctx), ctx);
 	// Taken back before its card was known: the card goes too.
 	await withdraw(reach.host(), now.factory.person, request, ctx);
 	return "";
+}
+
+/**
+ * The choice that `said` picked. A job's result can't grow (Pi Roam would hold back one under way), so the job writes the
+ * words into the question's row itself, where they count once it has ended.
+ */
+async function choiceOf(
+	{ rows, tx }: Parts,
+	question: string,
+	said: Said | null,
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<string | null> {
+	if (said === null) return null;
+	await tx(async (own) => {
+		if (said.words !== "" && (await own.get(rows.questions, { question })) !== undefined)
+			own.update(rows.questions, { question }, { words: said.words });
+	}, ctx);
+	return said.answer;
 }
 
 /** Question `id` with its factory; `undefined`: one of them is gone. */

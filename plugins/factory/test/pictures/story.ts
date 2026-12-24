@@ -120,7 +120,18 @@ function went(table: typeof pull, { from, to, only }: Way, by: TakenStep["by"], 
 		(each) => each.from.includes(from) && each.to === to && (only === undefined || each.only === only),
 	);
 	if (row === undefined) throw new Error(`the engine has no such way from ${from} to ${to}`);
-	return { at: ago(minutes), order: 0, from, to, when: row.when, only: row.only, by, note: "", session: null };
+	return {
+		at: ago(minutes),
+		order: 0,
+		from,
+		to,
+		when: row.when,
+		only: row.only,
+		by,
+		note: "",
+		words: "",
+		session: null,
+	};
 }
 
 /** More time for building. */
@@ -140,7 +151,6 @@ export function told(scene: Scene, request: Parameters<typeof shop>[0], place: P
 			...rest,
 			settings: {
 				...rest.settings,
-				agents: 3,
 				model: place.model,
 				location: { ...rest.settings.location, machine: place.machine },
 			},

@@ -1,0 +1,13 @@
+// What a person writes on a card in their own words. Data only, and it imports nothing: the card's page asks it, too.
+
+/** The choice of a stuck card about somebody else's pull request, of which the owner alone was told something. */
+export const TOLD_THE_AUTHOR = "I told its author";
+
+/** A nod says nothing that could be acted on. */
+const NODS = ["yes", "ok", "okay", "no"];
+
+/** Whether `words` say more than a nod, or than one of the card's `choices`, which are buttons. */
+export function saysSomething(words: string, choices: readonly string[]): boolean {
+	const plain = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+	return !["", ...NODS, ...choices.map(plain)].includes(plain(words));
+}

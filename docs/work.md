@@ -24,13 +24,28 @@ worked on side by side, so a change that has to wait for another repository isn'
 A good wish says what should be different, and how one sees that it is done. An example helps more than a long
 explanation.
 
+## Your own words on a card
+
+Every card has a field below its buttons. What you send there alone is a yes, with what you want said in it: an agent
+begins, or tries again, and goes by it above the text of the issue. On the card that asks to merge it is what to change
+first; the pull request is repaired and reviewed, and the card comes back. Words never merge. While the factory is at
+that pull request again, the card stays, so that you can finish what you are writing; its buttons count for nothing
+then. It goes once the pull request is no longer the factory's.
+
+About work by somebody without write access only a button decides, also when it is stuck: words alone start no agent on
+their text. About somebody else's pull request, by somebody with write access, of which only you were told something,
+words alone have it reviewed again. A button pressed with words in the field decides, and the words go along.
+
+The agents get your words whole. A passage of them isn't posted on GitHub, also not in a private repository: a pull
+request says in its own words what was changed.
+
 ## Whose turn it is
 
 On each line of the Board, and for a whole ticket, you can say two things under "More". **Do this first** gives it the
-next free agent, before everything else that waits, also in your other repositories. **On hold** lets nothing new begin
-for it: no agent, no new question, no merge by itself. An agent that is at work finishes, and a question that is open
-already still counts when you answer it. **Go on**, on the line itself, ends the hold. What is first stands on top of
-its column. An issue and its pull request always have the same.
+next free agent, before everything else that waits, also in your other repositories, and has work that was set aside
+tried again at once. **On hold** lets nothing new begin for it: no agent, no new question, no merge by itself. An agent
+that is at work finishes, and a question that is open already still counts when you answer it. **Go on**, on the line
+itself, ends the hold. What is first stands on top of its column. An issue and its pull request always have the same.
 
 ## What a change looks like
 

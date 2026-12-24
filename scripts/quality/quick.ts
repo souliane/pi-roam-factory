@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process";
 import { appendFile, glob, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { git } from "./git.ts";
+import { testArgs } from "./node-test.ts";
 import { sharedPast } from "./past.ts";
 import { chosen, inWords, type TestFile } from "./quick-choice.ts";
 import { pluginFolders, ROOT } from "./repository.ts";
@@ -49,13 +50,10 @@ function changedSince(base: string): readonly string[] {
 /** The files of one plugin and one kind, as its own `npm test` runs them. */
 function succeeds(folder: string, files: readonly string[], kind: "register" | "page"): boolean {
 	if (files.length === 0) return true;
-	const args = [
-		"--disable-warning=ExperimentalWarning",
-		`--import=@earendil-works/pi-roam/v1/testing/${kind}`,
-		"--test",
-		"--test-timeout=120000",
-		...(kind === "page" ? ["--test-force-exit"] : []),
-		...files.map((file) => file.slice(folder.length + 1)),
-	];
+	const args = testArgs(
+		kind,
+		kind === "page" ? ["--test-force-exit"] : [],
+		files.map((file) => file.slice(folder.length + 1)),
+	);
 	return spawnSync("node", args, { cwd: join(ROOT, folder), stdio: "inherit" }).status === 0;
 }

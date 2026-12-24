@@ -44,6 +44,7 @@ export function sessionLine(change: Partial<SessionLine> = {}): SessionLine {
 		machine: "" as MachineId,
 		over: NO_TIME,
 		archived: false,
+		madeAt: NO_TIME,
 		...change,
 	};
 }
@@ -75,7 +76,6 @@ export function factoryLine(change: Partial<FactoryLine> = {}): FactoryLine {
 		person: ids.person("ada"),
 		location: null,
 		model: null,
-		agents: 2,
 		tries: 2,
 		merge: "ask",
 		label: "factory",
@@ -128,7 +128,10 @@ export function questionLine(change: Partial<QuestionLine> = {}): QuestionLine {
 		text: "Merge #12?",
 		choices: ["Merge", "Not now"],
 		links: [],
+		wordsDecide: false,
 		answer: "",
+		words: "",
+		status: "",
 		session: "" as SessionId,
 		request: NO_REQUEST,
 		...change,

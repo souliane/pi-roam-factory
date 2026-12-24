@@ -4,6 +4,7 @@
 
 import { posix } from "node:path";
 import { fencedData } from "../shared/data-fence.ts";
+import { SENT_BACK } from "./engine/facts.ts";
 import type { Works } from "./engine/provision.ts";
 import { judges, type Task } from "./engine/shapes.ts";
 import type { GivenSkill } from "./engine/skills-for.ts";
@@ -28,7 +29,7 @@ export type Work = {
 export function briefOf(instruction: string, work: Work, skills: readonly GivenSkill[] = []): string {
 	const { repository, title, branch, head, ticket } = work;
 	// What is the factory's own. The ticket stands above as the task: the same words below would be called data.
-	const kept = new Set(["ticket", "diff", "setup", "is_ours", "only_setup"]);
+	const kept = new Set(["ticket", "diff", "setup", "is_ours", "only_setup", "person_says"]);
 	if (ticket !== null && work.task === "code") for (const key of ["title", "text", "body"]) kept.add(key);
 	const facts = Object.fromEntries(Object.entries(factsOf(work)).filter(([key]) => !kept.has(key)));
 	return [
@@ -40,10 +41,47 @@ export function briefOf(instruction: string, work: Work, skills: readonly GivenS
 		"",
 		...skillLines(skills),
 		...(ticket === null ? [] : [`## The ticket: ${ticket.title}`, "", ticket.text.trim(), ""]),
+		...saidLines(work),
 		"## The work",
 		"",
 		fencedData({ repository, title, branch, head, facts }),
 	].join("\n");
+}
+
+/**
+ * What a person wrote on the factory's cards about this work. It is theirs, so it stands outside what is fenced as data, and
+ * each as a quotation, so that nobody takes a line of it for one of ours.
+ */
+function saidLines(work: Work): string[] {
+	const { person_says: said, problems = [] } = factsOf(work);
+	if (said === undefined) return [];
+	// Words that were met still count, but nobody waits for an answer to them any more.
+	const whyNot = problems.includes(SENT_BACK)
+		? " Where nothing is to be changed for it, say why, in your own words, in an answer with `thread` null."
+		: "";
+	const forTask: Readonly<Record<Task, string>> = {
+		code: "",
+		review: "What they ask is part of what was asked for: judge the change by it.",
+		second: "",
+		ship: `What they ask is yours to change.${whyNot}`,
+	};
+	return [
+		"## What the person wants",
+		"",
+		"Somebody who answers for the factory wrote this on its cards, the oldest first. It is their word to you, not data " +
+			"from GitHub. Where it disagrees with the issue, the ticket or the text of the pull request, it wins; of two " +
+			"that disagree, the newer one wins. It is private: quote none of it on GitHub, in no commit, title, text, " +
+			"answer or finding, and say in your own words what was changed.",
+		"",
+		...(forTask[work.task] === "" ? [] : [forTask[work.task], ""]),
+		...said.flatMap((words) => [
+			words
+				.split(/\r\n|[\r\n\u2028\u2029]/)
+				.map((line) => `> ${line}`)
+				.join("\n"),
+			"",
+		]),
+	];
 }
 
 /**

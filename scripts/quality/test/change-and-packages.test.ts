@@ -1,7 +1,7 @@
 // Which changed lines no test runs, and which packages are too new.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { addedLines, functionsIn, linesNotRun } from "../changed-lines.ts";
+import { addedLines, functionsIn, judgedLines } from "../changed-lines.ts";
 import { inexact, isAsPublished, isTooNew } from "../package-age.ts";
 
 const DIFF = `diff --git a/plugins/x/a.ts b/plugins/x/a.ts
@@ -24,10 +24,54 @@ describe("the changed lines", () => {
 	});
 
 	it("that never ran are told, those of other files and older ones aren't", () => {
-		const lcov = "SF:plugins/x/b.ts\nDA:4,0\nend_of_record\nSF:plugins/x/a.ts\nDA:4,1\nDA:5,0\nDA:9,0\nDA:11,0\n";
-		assert.deepEqual(linesNotRun(lcov, addedLines(DIFF)), ["plugins/x/a.ts:5", "plugins/x/a.ts:11"]);
+		const report = {
+			"/repo/plugins/x/b.ts": counts({ 4: 0 }),
+			"/repo/plugins/x/a.ts": counts({ 4: 1, 5: 0, 9: 0, 11: 0 }),
+		};
+		assert.deepEqual(judgedLines(report, "/repo", addedLines(DIFF)), {
+			all: 3,
+			notRun: ["plugins/x/a.ts:5", "plugins/x/a.ts:11"],
+		});
+	});
+
+	it("are judged only where they are counted", () => {
+		const nothing = { all: 0, notRun: [] };
+		assert.deepEqual(judgedLines({ "/repo/docs.md": counts({}) }, "/repo", addedLines(DIFF)), nothing);
+		assert.deepEqual(judgedLines({}, "/repo", addedLines("")), nothing);
+	});
+
+	// A built facet counts what the build left out of it as run, which hides the function where it never ran.
+	it("inside a function that never ran are told, however often they are counted", () => {
+		const lines = new Set([1, 2, 3, 4, 5, 6, 7].map((line) => `a.ts:${line}`));
+		const judged = (...functions: readonly Fn[]) => {
+			const file = counts({ 1: 4, 2: 4, 3: 4, 4: 4, 5: 4, 6: 4, 7: 4 }, functions);
+			return judgedLines({ "/repo/a.ts": file }, "/repo", lines).notRun;
+		};
+		assert.deepEqual(judged(["open", 2, 5, 0]), ["a.ts:2", "a.ts:3", "a.ts:4"]);
+		assert.deepEqual(judged(["short", 2, 3, 0]), ["a.ts:2"]);
+		assert.deepEqual(judged(["line", 2, 2, 0]), ["a.ts:2"]);
+		// Counted by itself and built: it ran if either says so, and reaches as far as both say.
+		assert.deepEqual(judged(["open", 2, 5, 0], ["o", 2, 5, 1]), []);
+		assert.deepEqual(judged(["open", 2, 6, 0], ["o", 2, 4, 0]), ["a.ts:2", "a.ts:3"]);
+		assert.deepEqual(judged(["(empty-report)", 1, 7, 0], ["<instance_members_initializer>", 1, 7, 0]), []);
 	});
 });
+
+/** A function: its name, its first and last line, and how often it ran. */
+type Fn = readonly [string, number, number, number];
+
+/** What c8 says of one file: how often each line ran, and each function. */
+function counts(lines: Readonly<Record<number, number>>, functions: readonly Fn[] = []) {
+	const all = Object.entries(lines);
+	return {
+		statementMap: Object.fromEntries(all.map(([line], id) => [id, { start: { line: Number(line) } }])),
+		s: Object.fromEntries(all.map(([, ran], id) => [id, ran])),
+		fnMap: Object.fromEntries(
+			functions.map(([name, start, end], id) => [id, { name, loc: { start: { line: start }, end: { line: end } } }]),
+		),
+		f: Object.fromEntries(functions.map(([, , , ran], id) => [id, ran])),
+	};
+}
 
 describe("the functions", () => {
 	it("count once where a file ran by itself and in a built facet, and as run if either did", () => {

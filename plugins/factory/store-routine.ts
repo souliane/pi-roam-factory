@@ -3,13 +3,13 @@
 // run there at once.
 
 import { type Ctx, epochNow, epochPlus, NO_TIME, type PiRoamPrincipal, type Tx } from "@earendil-works/pi-roam/v1";
-import { cleanUp, recheck } from "./end-jobs.ts";
+import { cleanUp, putAwayDone, recheck } from "./end-jobs.ts";
 import { machineOf } from "./engine-call.ts";
 import { repairKeys } from "./folder-setup.ts";
 import { clearTheLook } from "./gone-look.ts";
 import type { ItemLine } from "./item-tables.ts";
-import { type Full, Patience } from "./room.ts";
-import { dueLoops, placeKey, startable } from "./schedule.ts";
+import { holdUps, Patience, type Room } from "./room.ts";
+import { dueLoops, placeKey, startable, waitingAt } from "./schedule.ts";
 import { checkAgain } from "./store-acts.ts";
 import type { Parts } from "./store-parts.ts";
 import type { SessionLine } from "./tables.ts";
@@ -28,8 +28,9 @@ export function keepGoing(parts: Parts): void {
 		const patience = new Patience();
 		for (let cleaned = NO_TIME; ; await parts.pulse.next(LOOK_MS, ctx)) {
 			await parts.tx((tx) => startTicks(parts, tx), ctx);
-			const full = patience.held(await fullOnes(parts, ctx), epochNow());
-			await parts.tx((tx) => startSessions(parts, tx, full), ctx);
+			const rooms = await roomsOf(parts, ctx);
+			await parts.tx((tx) => startSessions(parts, tx, rooms, patience), ctx);
+			await putAwayDone(parts, ctx);
 			if (epochNow() < cleaned + CLEAN_MS) continue;
 			await parts.tx((tx) => cleanUp(parts, tx), ctx);
 			await parts.tx((tx) => recheck(parts, tx), ctx);
@@ -58,21 +59,29 @@ async function startTicks({ rows, jobs, looks }: Parts, tx: Tx): Promise<void> {
 }
 
 /** Starts the waiting sessions that find a place, and says of every other what it waits for. */
-async function startSessions(parts: Parts, tx: Tx, full: ReadonlyMap<string, string>): Promise<void> {
+async function startSessions(
+	parts: Parts,
+	tx: Tx,
+	rooms: ReadonlyMap<string, Room>,
+	patience: Patience,
+): Promise<void> {
 	const { rows, jobs } = parts;
-	const waiting = await withoutUnskilled(parts, tx, await rows.sessionsThat(tx, "waiting"));
-	if (waiting.length === 0) return;
+	const unskilled = await withoutUnskilled(parts, tx, await rows.sessionsThat(tx, "waiting"));
+	// A factory whose machine wasn't asked yet, since its work came a moment ago, waits for the next pass.
+	const waiting = unskilled.filter(({ factory }) => rooms.has(factory));
 	const busy = [...(await rows.sessionsThat(tx, "working")), ...(await rows.sessionsThat(tx, "halting"))];
-	const working = busy.filter(({ asking }) => !asking).length;
 	const factories = await rows.everyFactory(tx);
 	const now = epochNow();
+	// Also when nothing waits: whom processors hold up is counted from one pass to the next.
+	const full = holdUps(waitingAt(rooms, factories, busy, now), patience, now);
+	if (waiting.length === 0) return;
 	const failing = (await rows.everyRepository(tx)).filter(({ setupUntil }) => setupUntil > now);
 	const held = new Map<string, ReadonlySet<string>>();
 	for (const each of failing) held.set(placeKey(each), await repairKeys(parts, tx, each));
 	const turns = await turnsOf(parts, tx, waiting);
-	const starts = startable(waiting, working, factories, await rows.everyLoop(tx), { full, held, turns, now });
+	const starts = startable(waiting, busy, factories, await rows.everyLoop(tx), { full, held, turns, now });
 	for (const { run, factory, name, key } of starts.now) {
-		tx.update(rows.sessions, { run }, { status: "working" });
+		tx.update(rows.sessions, { run }, { status: "working", madeAt: now });
 		tx.update(rows.items, { factory, name, key }, { waits: "" });
 		tx.start(jobs.work, { run }, { key: run });
 	}
@@ -109,19 +118,19 @@ async function withoutUnskilled(
 	return waiting.filter(({ run }) => !held.has(run));
 }
 
-/** Why their machine is too full for another session, of the factories with one that waits. */
-async function fullOnes({ rows, reach, tx }: Parts, ctx: Own): Promise<ReadonlyMap<string, Full>> {
+/** What their machine says of its room, of the factories with a session that waits. */
+async function roomsOf({ rows, reach, tx }: Parts, ctx: Own): Promise<ReadonlyMap<string, Room>> {
 	const waiting = await tx(async (own) => {
 		const ids = new Set((await rows.sessionsThat(own, "waiting")).map(({ factory }) => factory));
 		return ids.size === 0 ? [] : (await rows.everyFactory(own)).filter(({ factory }) => ids.has(factory));
 	}, ctx);
-	const full = new Map<string, Full>();
+	const rooms = new Map<string, Room>();
 	for (const row of waiting) {
-		// biome-ignore lint/plugin: a machine that can't be asked holds nothing up here; the session's own start says why.
+		// biome-ignore lint/plugin: a machine that can't be asked holds no first one up; that one's start says why.
 		const machine = await machineOf(reach, row, ctx).catch(() => undefined);
-		if (machine === undefined || row.location === null) continue;
-		const why = await reach.engine().fullness(machine, row.location.folder, ctx);
-		if (why !== undefined) full.set(row.factory, why);
+		const folder = row.location?.folder;
+		const said = machine && folder ? await reach.engine().room(machine, folder, ctx) : undefined;
+		rooms.set(row.factory, said ?? { kind: "untold" });
 	}
-	return full;
+	return rooms;
 }

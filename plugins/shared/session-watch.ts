@@ -214,6 +214,12 @@ type State =
 	/** Nobody chose a model for it, or the one it had isn't offered any more. */
 	| { readonly kind: "modelless"; readonly conversation: ConversationKey };
 
+/** Whether nothing in `session` works and nobody is asked anything in it. */
+export async function isAtRest(host: ServerRuntime["host"], session: SessionId, ctx: Own): Promise<boolean> {
+	const { kind } = await stateOf(host, session, ctx);
+	return kind !== "working" && kind !== "asking";
+}
+
 async function stateOf(host: ServerRuntime["host"], session: SessionId, ctx: Own): Promise<State> {
 	const summary = await summaryOf(session, ctx);
 	// Archived or removed: a person ended it.

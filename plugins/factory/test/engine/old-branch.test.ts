@@ -44,17 +44,17 @@ it("a setup that had only failed by chance goes back to its review, without a re
 	assert.deepEqual(kinds(await shop.tick("review")), ["start"]);
 });
 
-it("a setup that fails by chance again and again ends at a card, not in a circle", async (t) => {
+it("a setup that fails by chance again and again steps aside, and goes in no circle", async (t) => {
 	const shop = new Shop(t);
 	shop.addPull();
 	let reviews = 0;
-	for (; reviews < 9 && !(reviews > 0 && shop.item(12).state === "stuck"); reviews += 1) {
+	for (; reviews < 9 && !(reviews > 0 && shop.item(12).state === "aside"); reviews += 1) {
 		await shop.tick("review");
 		await shop.finish("review", 12, null, { ended: "failed", setupFails: BROKE_IT });
 		await shop.tick("ship");
 		if (shop.item(12).state === "fixing") await shop.finish("ship", 12, null, { setupWorks: true });
 	}
-	assert.deepEqual([shop.item(12).state, reviews], ["stuck", 2]);
+	assert.deepEqual([shop.item(12).state, reviews], ["aside", 2]);
 	assert.match(shop.item(12).note, /^Its setup failed once more before its review, and its repair changed nothing/);
 });
 
@@ -92,6 +92,6 @@ it("a setup that fails after each of all its repairs ends with the sentence abou
 		shop.push(pull, String(round + 3).repeat(40));
 		await shop.finish("ship", 12, { answers: [] });
 	}
-	assert.equal(shop.item(12).state, "stuck");
+	assert.equal(shop.item(12).state, "aside");
 	assert.match(shop.item(12).note, /^After 3 rounds of repairs it still isn't ready/);
 });

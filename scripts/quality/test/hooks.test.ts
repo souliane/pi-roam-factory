@@ -107,6 +107,41 @@ describe("the hooks of a clone", () => {
 		assert.ok(git("branch", "main").isDone);
 	});
 
+	it("refuse to push a workflow nobody has read, in whichever commit it stands, and nothing else", () => {
+		const there = join(home, "github.git");
+		const push = (branch: string) => git("push", "--quiet", "there", `HEAD:refs/heads/${branch}`);
+		const change = (file: string, message: string) => {
+			mkdirSync(join(clone, file, ".."), { recursive: true });
+			writeFileSync(join(clone, file), `${message}\n`);
+			assert.ok(git("add", "--all", "--", file).isDone && commit(message).isDone, message);
+		};
+		assert.ok(git("init", "--quiet", "--bare", there).isDone && git("remote", "add", "there", there).isDone);
+		assert.ok(git("checkout", "--quiet", "-b", "flows").isDone);
+		assert.ok(push("base").isDone);
+		change("a.txt", "fix: a");
+		assert.ok(push("plain").isDone);
+
+		change(".GitHub/workflows/x.yml", "ci: x");
+		change("b.txt", "fix: b");
+		const { isDone, said } = push("flows");
+		assert.equal(isDone, false);
+		assert.match(said, /refused: it changes \.GitHub\/workflows\/x\.yml and a maintainer reads that first/);
+		assert.ok(git("push", "--quiet", "there", "HEAD:refs/backup/flows").isDone, "a copy is no branch");
+		assert.ok(git("rm", "--quiet", ".GitHub/workflows/x.yml").isDone && commit("ci: without x").isDone);
+		assert.equal(push("flows").isDone, false, "a later commit takes it out, and it would be there all the same");
+		assert.ok(git("update-ref", "refs/remotes/elsewhere/flows", "HEAD").isDone);
+		assert.equal(push("flows").isDone, false, "another remote has it, and that says nothing about this one");
+
+		process.env.WORKFLOWS_READ = "yes";
+		const read = push("flows");
+		delete process.env.WORKFLOWS_READ;
+		assert.ok(read.isDone, read.said);
+		change("c.txt", "fix: c");
+		assert.ok(push("flows").isDone, "what is on GitHub already is no news");
+		assert.ok(git("push", "--quiet", "there", ":refs/heads/flows").isDone);
+		assert.ok(git("checkout", "--quiet", "work").isDone);
+	});
+
 	it("aren't written over somebody else's", async () => {
 		const others = join(home, "others");
 		mkdirSync(others);
@@ -121,7 +156,7 @@ describe("the hooks of a clone", () => {
 			"git has no hook commit-msg here, or an old one: npm run hooks:install",
 		]);
 		chmodSync(join(clone, ".git/hooks/commit-msg"), 0o755);
-		assert.equal(faultsIn(home).length, 4);
+		assert.equal(faultsIn(home).length, 5);
 	});
 
 	it("count for nothing where the clone looks for them elsewhere, which is told", () => {
@@ -191,5 +226,5 @@ it("a change of the hooks or of the gate raises their version, or no clone would
 	const gate = GATE_FILES.map((file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8"));
 	const texts = [...hooks("/node").map(({ text }) => text.replaceAll(home, "")), ...gate];
 	const sum = createHash("sha256").update(texts.join("\n")).digest("hex").slice(0, 12);
-	assert.deepEqual([VERSION, sum], [3, "ebbd581b2b83"], "raise VERSION in hooks.ts, and write both here");
+	assert.deepEqual([VERSION, sum], [4, "b702a096820a"], "raise VERSION in hooks.ts, and write both here");
 });

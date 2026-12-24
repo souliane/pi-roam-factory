@@ -1,5 +1,6 @@
 // One tick: what the engine is told, and what its answer does to the store, all in the transaction that ends the tick.
 
+import { posix } from "node:path";
 import {
 	type EpochMs,
 	epochNow,
@@ -10,23 +11,34 @@ import {
 	type Tx,
 	uuidv7,
 } from "@earendil-works/pi-roam/v1";
+import type { MachineHost } from "@earendil-works/pi-roam/v1/server/environments";
 import { isInReview } from "./contract.ts";
 import { type GoesOn, goesOn } from "./engine/next.ts";
 import type { RunProgram } from "./engine/run.ts";
-import type { Loop, TickInput, TickOutput } from "./engine/shapes.ts";
+import { type CardAnswer, type Loop, loopOf, type TickInput, type TickOutput } from "./engine/shapes.ts";
 import { askEngine, cloneOf, type Engine, engineSettings } from "./engine-call.ts";
 import { type EngineFailure, shownWarning, tickAnswer } from "./engine-kept.ts";
 import { engineRun } from "./engine-run.ts";
 import { repairOver } from "./folder-setup.ts";
 import type { ItemLine } from "./item-tables.ts";
 import { Tick } from "./jobs.ts";
+import { foldersFor, type UnderWay } from "./room.ts";
 import { crashed } from "./rows.ts";
-import { isShippedLoop, loopOf, nextRun } from "./schedule.ts";
+import { isShippedLoop, nextRun, underWayFor } from "./schedule.ts";
 import { noteScore } from "./score-note.ts";
 import { noteSignIn } from "./sign-in.ts";
 import { forgetItem, halt, haltedRow, NONE, putQuestion, retire, takeBack } from "./store-acts.ts";
 import type { At, Parts } from "./store-parts.ts";
-import type { FactoryLine, LoopLine, LoopRunLine, RepositoryLine, TakenStepLine } from "./tables.ts";
+import {
+	type FactoryLine,
+	isAnswered,
+	type LoopLine,
+	type LoopRunLine,
+	type QuestionLine,
+	type RepositoryLine,
+	type SessionLine,
+	type TakenStepLine,
+} from "./tables.ts";
 import { type After, applied, type Before, type Told } from "./ticks.ts";
 import { ticketsFor } from "./to-post.ts";
 import { beforeLook } from "./watch.ts";
@@ -55,13 +67,14 @@ export function tickJob(parts: Parts) {
 	const run: Run["run"] = async ({ byHand, ...at }, ctx) => {
 		const told = await tx((own) => toTell(parts, own, at, byHand), ctx);
 		if (told === undefined) return { kind: "failed", text: "This repository is gone.", retry: false };
-		const { factory, input, ...rest } = told;
-		const look = async (engine: Engine, run: RunProgram) => {
+		const { factory, input, underWay } = told;
+		const look = async (engine: Engine, run: RunProgram, machine: MachineHost) => {
 			await beforeLook(parts, { engine, run }, at, input);
-			return JSON.stringify(await engine.tick(run, input));
+			const folders = foldersFor(await engine.room(machine, posix.dirname(input.folder), ctx), underWay);
+			return JSON.stringify(await engine.tick(run, { ...input, ...(folders && { folders }) }));
 		};
 		const said = await askEngine(reach, factory, look, ctx);
-		return said.kind === "failed" ? said : { ...said, told: rest.told };
+		return said.kind === "failed" ? said : { ...said, told: told.told };
 	};
 	const finish: Run["finish"] = async (outcome, own) => {
 		const { loop: name, byHand, ...at } = outcome.args;
@@ -79,13 +92,21 @@ export function tickJob(parts: Parts) {
 	return self.job(Tick, { run, finish });
 }
 
+type ToTell = {
+	readonly factory: FactoryLine;
+	readonly input: TickInput;
+	/** What a new folder has to leave room for on the machine. */
+	readonly underWay: UnderWay;
+	readonly told: { sessions: string[]; questions: string[] };
+};
+
 /** What the engine is told for one tick, and which rows that uses up; `undefined`: the repository is gone. */
 async function toTell(
 	{ rows }: Parts,
 	tx: Tx,
 	{ loop, ...at }: At & { readonly loop: Loop },
 	byHand: boolean,
-): Promise<{ factory: FactoryLine; input: TickInput; told: { sessions: string[]; questions: string[] } } | undefined> {
+): Promise<ToTell | undefined> {
 	const factory = await tx.get(rows.factories, { factory: at.factory });
 	const repository = await tx.get(rows.repositories, at);
 	if (factory === undefined || repository === undefined) return undefined;
@@ -93,14 +114,16 @@ async function toTell(
 		.filter((each) => each.on)
 		.map((each) => each.loop)
 		.filter(isShippedLoop);
-	const answers = (await rows.questionsAt(tx, at)).filter((each) => each.loop === loop && each.answer !== "");
-	const ended = (await rows.sessionsAt(tx, at)).filter(
-		(each) => loopOf(each.task) === loop && each.status === "ended",
-	);
+	const answers = (await rows.questionsAt(tx, at)).filter((each) => each.loop === loop && isAnswered(each));
+	const sessions = await rows.sessionsAt(tx, at);
+	const ended = sessions.filter((each) => loopOf(each.task) === loop && each.status === "ended");
 	const lines = await rows.itemsAt(tx, at);
 	const keysWith = (turn: ItemLine["turn"]) => lines.filter((line) => line.turn === turn).map(({ key }) => key);
+	const busy = [...(await rows.sessionsThat(tx, "working")), ...(await rows.sessionsThat(tx, "halting"))];
+	const work = { waiting: await startingSoon(rows, tx), busy };
 	return {
 		factory,
+		underWay: underWayFor({ factory: at.factory, loop }, await rows.everyFactory(tx), work, epochNow()),
 		told: { sessions: ended.map(({ run }) => run), questions: answers.map(({ question }) => question) },
 		input: {
 			repository: repository.repository,
@@ -114,11 +137,30 @@ async function toTell(
 			items: lines.map(({ item }) => item),
 			first: keysWith("first"),
 			onHold: keysWith("hold"),
+			asking: sessions.filter((each) => each.status === "working" && each.asking).map(({ key }) => key),
 			tickets: await ticketsFor(rows, tx, at, repository.setupRepair),
-			answers: answers.flatMap(({ key, card, answer }) => (card === "check" ? [] : [{ key, card, answer }])),
+			answers: answers.flatMap(cardAnswer),
 			runs: ended.map(engineRun),
 		},
 	};
+}
+
+/** What the engine is told of an answered question. */
+function cardAnswer({ key, card, answer, words, status }: QuestionLine): readonly CardAnswer[] {
+	if (card === "check") return [];
+	const isLate = status === "late";
+	return [{ key, card, answer, ...(words === "" ? {} : { words }), ...(isLate ? { isLate } : {}) }];
+}
+
+/** The sessions that start once there is room: not those that are off, on hold or held up by their setup. */
+async function startingSoon(rows: Parts["rows"], tx: Tx): Promise<readonly SessionLine[]> {
+	const soon: SessionLine[] = [];
+	for (const row of await rows.sessionsThat(tx, "waiting")) {
+		const { factory, name, key } = row;
+		const waits = (await tx.get(rows.items, { factory, name, key }))?.waits;
+		if (waits !== "off" && waits !== "hold" && waits !== "setup") soon.push(row);
+	}
+	return soon;
 }
 
 /** A tick that came to no answer: nothing of the work changes, and the loop says why. */
@@ -148,6 +190,7 @@ async function answered(parts: Parts, tx: Tx, ending: Ending, answer: TickOutput
 	await noteScore(tx, rows.scores, at, { before, after, told, now });
 	// Before the items: they name the cards.
 	for (const row of after.withdrawn) await takeBack(parts, tx, row);
+	for (const { question } of after.late) tx.update(rows.questions, { question }, { status: "late" });
 	const heard = new Set(told.sessions);
 	const halted = new Set(after.halted.map(({ run }) => run));
 	const later = sessions.map((row) => {
@@ -197,12 +240,12 @@ function stepLines(
 	now: EpochMs,
 ): readonly TakenStepLine[] {
 	const known = new Map(items.map((item) => [item.key, item]));
-	return steps.flatMap(({ key, from, to, when, only, by, note }, order) => {
+	return steps.flatMap(({ key, from, to, when, only, by, note, words = "" }, order) => {
 		const item = known.get(key);
 		if (item === undefined) return [];
 		const worked = isInReview(from) ? item.review : item.building;
 		const session = by === "agent" ? worked : NONE;
-		return [{ ...at, key, at: now, order, from, to, when, only, by, note, session }];
+		return [{ ...at, key, at: now, order, from, to, when, only, by, note, words, session }];
 	});
 }
 

@@ -36,7 +36,7 @@ function skillSet(repository: string, commit: string): SkillSet {
 
 async function open(now: State, options: Parameters<typeof shown>[1] = {}): Promise<Shown> {
 	on = await shown(now, { ...options, part: "settings" });
-	await on.page.screen.findByText("Agents at once");
+	await on.page.screen.findByText("Delete sessions after");
 	if (options.ticks === undefined) await on.page.screen.findByText("As files");
 	return on;
 }
@@ -62,9 +62,9 @@ describe("what differs from what is shipped", () => {
 	});
 
 	it("is one line that names it, with the lines of the files and one way back behind it", async () => {
-		const { page, sent } = await open(shipped({ settings: { ...SETTINGS, ...SHIPPED, agents: 4 }, loops: texts() }));
+		const { page, sent } = await open(shipped({ settings: { ...SETTINGS, ...SHIPPED, tries: 4 }, loops: texts() }));
 		await press(/^Not as shipped.*Settings and Shipping/);
-		assert.match(planned().textContent, /factory\.json.*Goes: settings › "agents": 4.*Comes: settings › "agents": 2/);
+		assert.match(planned().textContent, /factory\.json.*Goes: settings › "tries": 4.*Comes: settings › "tries": 2/);
 		assert.match(planned().textContent, /loops\/shipping\.md.*Goes: Be quick\./);
 		await page.screen.findByText("This changes: Settings and Shipping. All else stays as it is.");
 		await press("Back to shipped");
@@ -75,7 +75,7 @@ describe("what differs from what is shipped", () => {
 		await page.user.click(page.screen.getAllByRole("button", { name: "Back to shipped" }).at(-1)!);
 		await waitFor(() =>
 			assert.deepEqual(sent(), [
-				["changeSettings", { agents: 2 }],
+				["changeSettings", { tries: 2 }],
 				["changeLoop", { loop: "ship", instruction: null }],
 			]),
 		);
@@ -207,7 +207,7 @@ describe("a factory as files", () => {
 	it("goes on after a change that is refused, and says why", async () => {
 		const refuse = ({ method }: { method: string }) => method === "changeSettings";
 		const { page, sent } = await open(shipped(), { refuse });
-		const settings = { ...SETTINGS, ...SHIPPED, agents: 5 };
+		const settings = { ...SETTINGS, ...SHIPPED, tries: 5 };
 		const from = shipped({ settings, repositories: [repository("acme/search")] });
 		await chosen(new File([zipped(filesOf(codeOf({ ...from, ownLoops: [] })))], "factory.zip"));
 		await press("Take them");
@@ -220,20 +220,29 @@ describe("a factory as files", () => {
 
 	it("names what is wrong in it, by file and line", async () => {
 		const { page } = await open(shipped());
-		const factory = '{\n"format": "souliane.factory",\n"version": 1,\n"settings": { "agents": 50, "tries": 3 }\n}';
+		const factory = '{\n"format": "souliane.factory",\n"version": 1,\n"settings": { "tries": 50, "keepDays": 7 }\n}';
 		await chosen(new File([factory], "factory.json"));
-		await page.screen.findByText("factory.json, line 4, settings.agents: write a whole number from 1 to 10.");
-		assert.match(planned().textContent, /"tries": 3/);
+		await page.screen.findByText("factory.json, line 4, settings.tries: write a whole number from 1 to 5.");
+		assert.match(planned().textContent, /"keepDays": 7/);
+	});
+
+	it("from 0.0.3 with the number of agents at once is read without it, and says so", async () => {
+		const { page } = await open(shipped());
+		const settings = { agents: 3, tries: 4 };
+		await chosen(new File([JSON.stringify({ format: "souliane.factory", version: 1, settings })], "factory.json"));
+		await page.screen.findByText("factory.json, line 1, settings.agents: this version doesn't know it.");
+		assert.match(planned().textContent, /"tries": 4/);
+		assert.doesNotMatch(planned().textContent, /"agents"/);
 	});
 
 	it("from 0.0.2 with the private words is read, and says that they are left out", async () => {
 		const { page } = await open(shipped());
-		const settings = { agents: 3, privateWords: ["Initech"] };
+		const settings = { tries: 4, privateWords: ["Initech"] };
 		await chosen(new File([JSON.stringify({ format: "souliane.factory", version: 1, settings })], "factory.json"));
 		await page.screen.findByText(
 			"factory.json, line 1, settings.privateWords: left out: private words are kept on the page alone, in no file.",
 		);
-		assert.match(planned().textContent, /"agents": 3/);
+		assert.match(planned().textContent, /"tries": 4/);
 	});
 
 	it("that isn't one changes nothing and says so", async () => {
@@ -252,12 +261,12 @@ describe("a file that is read in", () => {
 		const file = {
 			format: "souliane.factory",
 			version: 1,
-			settings: { agents: 50, merge: "never", chatsHandOver: "yes" },
+			settings: { tries: 50, merge: "never", chatsHandOver: "yes" },
 			loops: { deploy: {} },
 		};
 		await chosen(new File([JSON.stringify(file)], "factory.json"));
 		for (const text of [
-			/settings\.agents.*from 1 to 10/,
+			/settings\.tries.*from 1 to 5/,
 			/settings\.merge.*ask, by-itself/,
 			/settings\.chatsHandOver/,
 			/loops\.deploy/,

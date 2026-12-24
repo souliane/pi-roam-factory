@@ -82,7 +82,10 @@ export const FactoriesWithChats = evolveTable(FactoriesWithPause, (t) =>
 export const FactoriesWithCheck = evolveTable(FactoriesWithChats, (t) => t.add("check", bool({ default: false })));
 
 /** Version 5: no wish is checked any more. */
-export const Factories = evolveTable(FactoriesWithCheck, (t) => t.drop("check"));
+export const FactoriesWithoutCheck = evolveTable(FactoriesWithCheck, (t) => t.drop("check"));
+
+/** Version 6: nobody sets how many agents work at once any more: the machine's room says. */
+export const Factories = evolveTable(FactoriesWithoutCheck, (t) => t.drop("agents"));
 
 /** A factory's row. */
 export type FactoryLine = RowOf<ColumnsOf<typeof Factories>>;
@@ -258,7 +261,7 @@ export const FirstSessions = factoryPlugin.table("sessions", {
  * (`person`, `workspace`, `machine`, as the session was made); `over`, since when its work is done (0: it isn't);
  * `archived`, whether it left the lists.
  */
-export const Sessions = evolveTable(FirstSessions, (t) =>
+export const SessionsWithPlace = evolveTable(FirstSessions, (t) =>
 	t
 		.add("env", str({ default: "{}" }))
 		.add("person", str<PersonId>({ default: none() }))
@@ -268,11 +271,17 @@ export const Sessions = evolveTable(FirstSessions, (t) =>
 		.add("archived", bool({ default: false })),
 );
 
+/**
+ * Version 3: since when it has its place, which the next one on its machine waits for: since it was taken on, and again
+ * since its session was made (0: before this).
+ */
+export const Sessions = evolveTable(SessionsWithPlace, (t) => t.add("madeAt", int<EpochMs>({ default: NO_TIME })));
+
 /** A session's row. */
 export type SessionLine = RowOf<ColumnsOf<typeof Sessions>>;
 
 /** Every step a piece of work took, until its line goes from the Board. */
-export const TakenSteps = factoryPlugin.table("steps", {
+export const FirstTakenSteps = factoryPlugin.table("steps", {
 	version: 1,
 	columns: {
 		factory: FactoryId,
@@ -292,6 +301,9 @@ export const TakenSteps = factoryPlugin.table("steps", {
 	},
 	key: ["factory", "name", "key", "at", "order"],
 });
+
+/** Version 2: what a person wrote on the card (`""`: nothing). */
+export const TakenSteps = evolveTable(FirstTakenSteps, (t) => t.add("words", str({ default: "" })));
 
 /** A step a piece of work took. */
 export type TakenStepLine = RowOf<ColumnsOf<typeof TakenSteps>>;
@@ -324,9 +336,26 @@ export const QuestionsWithPictures = evolveTable(FirstQuestions, (t) =>
 );
 
 /** Version 3: its card (`""`: not raised yet), so that one about no piece of work can be taken back, too. */
-export const Questions = evolveTable(QuestionsWithPictures, (t) =>
+export const QuestionsWithRequest = evolveTable(QuestionsWithPictures, (t) =>
 	t.add("request", str<RequestId>({ default: none() })),
+);
+
+/**
+ * Version 4: what a person wrote on the card (`""`: nothing), and how far the answer is: `""`, there is none, or only its
+ * words are written yet; `answered`; `late`, its card was taken back before the engine heard of it. And whether words
+ * sent without a button decide.
+ */
+export const Questions = evolveTable(QuestionsWithRequest, (t) =>
+	t
+		.add("words", str({ default: "" }))
+		.add("status", str<"" | "answered" | "late">({ default: "" }))
+		.add("wordsDecide", bool({ default: false })),
 );
 
 /** A question's row. */
 export type QuestionLine = RowOf<ColumnsOf<typeof Questions>>;
+
+/** Whether a person answered: with a choice (`answer`), their own words, or both. */
+export function isAnswered({ answer, status }: Pick<QuestionLine, "answer" | "status">): boolean {
+	return answer !== "" || status !== "";
+}

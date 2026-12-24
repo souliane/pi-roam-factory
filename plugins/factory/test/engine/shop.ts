@@ -1,11 +1,12 @@
 // acme/shop with the plugin's part played: it stores what a tick returns, and a failed tick stores nothing.
 
+import assert from "node:assert/strict";
 import { join } from "node:path";
 import type { TestContext } from "node:test";
 import type { Program, Ran } from "../../engine/run.ts";
 import type { Action, CardAnswer, Item, Loop, Run, Start, Ticket, TickInput, TickOutput } from "../../engine/shapes.ts";
 import { tick } from "../../engine/tick.ts";
-import { PlayedGitHub } from "./played-github.ts";
+import { PlayedGitHub, type PlayedIssue } from "./played-github.ts";
 import { SETTINGS } from "./samples.ts";
 
 export const PASS = {
@@ -49,6 +50,8 @@ export class Shop extends PlayedGitHub {
 	/** What a person said about whose turn it is. */
 	first: readonly string[] = [];
 	onHold: readonly string[] = [];
+	/** What the plugin says of agents that wait for a person, and of the room on the disk. */
+	room: Pick<TickInput, "asking" | "folders"> = {};
 	loopsOn: readonly Loop[] = ["code", "review", "ship"];
 
 	/** `realGit`: folders are made for real, from `openOrigin`. */
@@ -56,6 +59,13 @@ export class Shop extends PlayedGitHub {
 		super();
 		this.#hasRealGit = realGit;
 		test.after(() => this.remove());
+	}
+
+	/** Issues #20 and on, `count` of them, each with a title of its own. */
+	addWishes(count: number): readonly PlayedIssue[] {
+		return Array.from({ length: count }, (_, index) =>
+			this.addIssue({ number: 20 + index, title: `Wish ${20 + index}` }),
+		);
 	}
 
 	async tick(loop: Loop, given: Partial<Pick<TickInput, "runs" | "answers">> = {}): Promise<TickOutput> {
@@ -74,6 +84,7 @@ export class Shop extends PlayedGitHub {
 			tickets,
 			first,
 			onHold,
+			...this.room,
 		};
 		const output = await this.engine(this.start, { ...input, runs: [], answers: [], ...given }, async () => {
 			this.waits += 1;
@@ -125,6 +136,13 @@ export class Shop extends PlayedGitHub {
 
 export function kinds({ actions }: TickOutput): readonly Action["type"][] {
 	return actions.map(({ type }) => type);
+}
+
+/** The session the tick starts. */
+export function startOf({ actions }: TickOutput): Start {
+	const start = actions.find((action) => action.type === "start");
+	assert.ok(start?.type === "start", JSON.stringify(actions));
+	return start;
 }
 
 /** A clone that is there and does whatever git is asked for. */

@@ -7,7 +7,6 @@ import { ModelChoiceOrNull } from "@earendil-works/pi-roam/v1/sessions";
 import { type Loop as OwnLoop, LoopName as OwnLoopName, WEEKDAYS, When } from "../loops/contract.ts";
 import { type SetCode, SetsCode, setsCode } from "./code-skills.ts";
 import {
-	AgentCount,
 	KeepDays,
 	Label,
 	LOOPS,
@@ -52,7 +51,6 @@ const StepsCode = obj({
 
 const SettingsCode = obj({
 	model: opt(ModelChoiceOrNull),
-	agents: opt(AgentCount),
 	tries: opt(Tries),
 	merge: opt(MergeRule),
 	label: opt(Label),

@@ -85,7 +85,7 @@ export const Withdraw = factoryPlugin.job("withdraw", {
 	persist: { resume: "rerun" },
 });
 
-/** Takes a session whose work is done out of the lists; `done` false: its work began again. */
+/** Takes a session whose agent is done out of the lists; `done` false: it was put to work again. */
 export const Archive = factoryPlugin.job("archive", {
 	version: 1,
 	args: obj({ session: SessionId }),
@@ -93,7 +93,7 @@ export const Archive = factoryPlugin.job("archive", {
 	persist: { resume: "rerun" },
 });
 
-/** Deletes a session whose work is done for good; `done` as for `Archive`. */
+/** Deletes a session whose work is done for good; `done` false: its work began again. */
 export const Remove = factoryPlugin.job("remove", {
 	version: 1,
 	args: obj({ session: SessionId, person: PersonId, workspace: WorkspaceId, machine: str<MachineId>() }),

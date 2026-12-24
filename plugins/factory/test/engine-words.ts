@@ -6,7 +6,7 @@ import { cardFor } from "../engine/cards.ts";
 import type { Case } from "../engine/case.ts";
 import type { Ask, Item } from "../engine/shapes.ts";
 import type { Pull, Repository } from "../engine/things.ts";
-import { noteOf, whyStuck } from "../engine/words.ts";
+import { noteOf, whatAsideWaitsFor, whyStuck } from "../engine/words.ts";
 import { ITEM, SETTINGS } from "./engine/samples.ts";
 
 type About = Pick<WorkItem, "kind" | "number" | "title" | "url" | "repository">;
@@ -71,7 +71,12 @@ function caseOf(about: About, state: WorkState, pull: Partial<Pull>, freeAgents:
 		itsAuthorLeft: false,
 		isPublic: true,
 		isHeldByMain: false,
+		mainNow: "",
+		alsoAside: [],
+		isFirst: false,
+		mayAskAboutAside: true,
 		freeAgents,
+		noFolder: "",
 		freeCards: 1,
 		run: null,
 		ownPull: "none",
@@ -83,6 +88,10 @@ function caseOf(about: About, state: WorkState, pull: Partial<Pull>, freeAgents:
 export function noteFor(about: About, state: WorkState, pull: Partial<Pull> = {}, freeAgents = 0): string {
 	// What is stuck got there from another state, which is what the sentence tells of.
 	if (state === "stuck") return whyStuck(caseOf(about, about.kind === "pull" ? "reviewing" : "building", pull, 0), "");
+	if (state === "aside") {
+		const { item } = caseOf(about, state, pull, 0);
+		return whatAsideWaitsFor({ ...item, whyAside: noteFor(about, "stuck") });
+	}
 	return noteOf(caseOf(about, state, pull, freeAgents));
 }
 

@@ -12,10 +12,10 @@ exports[`the page > shows at a press what can happen at a step, in the table's w
   "The session ended, and the review passed → Ready (post the review)",
   "The session ended, and the review found something → Findings (post the review)",
   "The session ended, and tries are left → Found (count a try)",
-  "The session ended → Stuck (count a try, ask a person)",
+  "The session ended → Set aside (count a try)",
   "GitHub isn't ready for it yet, and tries are left → Found (count a try)",
-  "GitHub isn't ready for it yet → Stuck (count a try, ask a person)",
-  "GitHub or git refused → Stuck (ask a person)",
+  "GitHub isn't ready for it yet → Set aside (count a try)",
+  "GitHub or git refused → Set aside",
   "A text must not go onto GitHub → Stuck (ask a person)"
 ]
 `;

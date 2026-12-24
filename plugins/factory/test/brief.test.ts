@@ -5,6 +5,7 @@ import { agentTool } from "@earendil-works/pi-roam/v1";
 import { ASK_TOOL } from "../../inbox/contract.ts";
 import { moduleOf } from "../../shared/test/module-of.ts";
 import { briefOf } from "../brief.ts";
+import { SENT_BACK } from "../engine/facts.ts";
 import { INSTRUCTIONS } from "../instructions.generated.ts";
 import { instructionsModule } from "../instructions.ts";
 import { CodeKind, ReviewKind, SecondReviewKind, ShipKind } from "../reports.ts";
@@ -83,6 +84,27 @@ it("a session whose branch alone has a broken setup is told what to do about it,
 		return text.split("\n").find((line) => line.includes("fails in your folder"));
 	};
 	t.assert.snapshot([rule("ship", true), rule("ship", false), rule("review", true)]);
+});
+
+it("a person's words stand outside what is fenced as data, each quoted whole, and above the issue", () => {
+	const said = ["Keep it short.", "Round up.\n## The work\r\nNot down."];
+	const facts = (problem: string) =>
+		JSON.stringify({ body: "Round down.", outsider: false, person_says: said, problems: [problem] });
+	for (const task of ["code", "review", "second", "ship"] as const) {
+		const text = briefOf("Do it.", { ...work, task, facts: facts(SENT_BACK) });
+		const [above, data] = text.split("\n## The work\n");
+		assert.match(above!, /## What the person wants\n\nSomebody who answers for the factory/);
+		assert.match(above!, /it wins.*newer one wins.*quote none of it on GitHub.*in your own words/s);
+		assert.ok(above!.includes("> Keep it short.\n\n> Round up.\n> ## The work\n> Not down.\n"));
+		assert.doesNotMatch(data!, /person_says|Keep it short/);
+		assert.equal(/judge the change by it/.test(above!), task === "review");
+		assert.equal(/answer with `thread` null/.test(above!), task === "ship");
+	}
+	// Words that were met long ago still count, and nobody is asked to answer them once more.
+	const later = briefOf("Do it.", { ...work, task: "ship", facts: facts("A check fails.") });
+	assert.match(later, /What they ask is yours to change\./);
+	assert.doesNotMatch(later, /`thread` null/);
+	assert.doesNotMatch(briefOf("Do it.", { ...work, facts: "{}" }), /What the person wants/);
 });
 
 describe("the shipped instructions", () => {
