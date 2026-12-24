@@ -157,6 +157,8 @@ export type Circumstances = {
 	readonly held: ReadonlyMap<string, ReadonlySet<string>>;
 	/** By session: what a person said about the turn of its work, where they did. */
 	readonly turns: ReadonlyMap<string, ItemLine["turn"]>;
+	/** The session that repairs a red default branch and comes before all others (`leaderOf`), if one waits. */
+	readonly leader?: string | undefined;
 	readonly now: EpochMs;
 };
 
@@ -230,8 +232,8 @@ function agentsOn(
 export type AtWork = Pick<SessionLine, "name" | "key" | "branch" | "asking">;
 
 /**
- * The waiting sessions that start now: what a person wants first, then repairs, then reviews, then new work, the oldest
- * first in each. At most `MOST_AGENTS` work at once over every factory here, those that wait for a person's answer not
+ * The waiting sessions that start now: the repair of a red default branch that leads, what a person wants first, then
+ * repairs, then reviews, then new work, the oldest first in each. At most `MOST_AGENTS` work at once over every factory here, those that wait for a person's answer not
  * counted, and a machine gets one of them now, since the next waits until that one shows in its figures. No two are at
  * one piece of work or branch. One waits while its factory pauses or its machine is full (`full`), one on hold until that
  * is taken back, and one of a loop that is off until it is on, unless a person ran it by hand.
@@ -241,7 +243,7 @@ export function startable(
 	atWork: readonly AtWork[],
 	factories: readonly Pick<FactoryLine, "factory" | "location" | "pausedUntil">[],
 	loops: readonly Pick<LoopLine, "factory" | "loop" | "on">[],
-	{ full, held, turns, now }: Circumstances,
+	{ full, held, turns, leader, now }: Circumstances,
 ): Starts {
 	const known = new Map(factories.map((each) => [each.factory, each]));
 	const on = new Set(loops.filter((loop) => loop.on).map(({ factory, loop }) => `${factory} ${loop}`));
@@ -259,7 +261,7 @@ export function startable(
 		if (!isRunning(row) || working + chosen.length >= MOST_AGENTS) return "place";
 		return full.has(row.factory) || started.has(machineOf(row)) ? "busy" : undefined;
 	};
-	for (const row of inOrder(waiting, turns)) {
+	for (const row of inOrder(waiting, turns, leader)) {
 		const waits = waitsFor(row);
 		if (waits === undefined) {
 			chosen.push(row);
@@ -287,9 +289,39 @@ function whyNotYet(
 	return held.get(placeKey(row))?.has(row.key) === false ? "setup" : undefined;
 }
 
-function inOrder(waiting: readonly SessionLine[], turns: Circumstances["turns"]): readonly SessionLine[] {
-	const rank = ({ run, task }: SessionLine) => (turns.get(run) === "first" ? -1 : ORDER.indexOf(task));
-	return [...waiting].sort((a, b) => rank(a) - rank(b) || compareText(a.run, b.run));
+function inOrder(
+	waiting: readonly SessionLine[],
+	turns: Circumstances["turns"],
+	leader: Circumstances["leader"],
+): readonly SessionLine[] {
+	const isFirst = ({ run }: SessionLine) => turns.get(run) === "first";
+	const rank = (row: SessionLine) => (isFirst(row) ? -1 : ORDER.indexOf(row.task));
+	const sorted = [...waiting].sort((a, b) => rank(a) - rank(b) || compareText(a.run, b.run));
+	const leads = sorted.find(({ run }) => run === leader);
+	if (leads === undefined) return sorted;
+	const others = sorted.filter((row) => row !== leads);
+	// What a person wants first in the same repository can't be merged without it; elsewhere their word comes first.
+	const inItsPlace = others.findIndex((row) => isFirst(row) && placeKey(row) === placeKey(leads));
+	return others.toSpliced(inItsPlace < 0 ? others.filter(isFirst).length : inItsPlace, 0, leads);
+}
+
+/** A session at the repair of a red default branch, or at its pull request. `isFirstTry`: no second try of either. */
+export type Mending = Pick<SessionLine, "run"> & {
+	/** The repair: the same for its pull request. */
+	readonly repair: string;
+	readonly isAtWork: boolean;
+	readonly isFirstTry: boolean;
+};
+
+/**
+ * The run of the session that comes before all others. Only one repair has that lead over all repositories, the one at work
+ * or else the oldest: a check that is red now and then makes a new one each time, and must not keep the others from their
+ * places.
+ */
+export function leaderOf(all: readonly Mending[]): string | undefined {
+	const oldest = all.toSorted((a, b) => Number(b.isAtWork) - Number(a.isAtWork) || compareText(a.run, b.run));
+	const leading = oldest[0]?.repair;
+	return oldest.find((each) => each.repair === leading && !each.isAtWork && each.isFirstTry)?.run;
 }
 
 /** How long after its last check a repository with something to put right is checked again. */

@@ -40,6 +40,8 @@ export const ITEM: Item = {
 	isByOutsider: false,
 	repairedHead: null,
 	redAtRepair: false,
+	unsent: null,
+	sent: null,
 	leftovers: null,
 };
 

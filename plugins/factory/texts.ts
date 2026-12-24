@@ -221,7 +221,6 @@ export const pageTexts = {
 	onGitHubCount: (on: number, all: number) =>
 		`What a review saw, as a comment on its pull request: on in ${on} of ${all}`,
 	picturesPrivateLine: "Only who may see the repository sees them.",
-	picturesPublicLine: "The repository is public, so everybody sees them.",
 	remove: "Remove",
 	removeQuestion: (repository: string) => `Remove ${repository}?`,
 	removeWarning: "Its lines leave the Board. Its clone and its pull requests stay.",

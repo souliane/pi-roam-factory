@@ -56,7 +56,7 @@ export async function runLoop(host: ServerRuntime["host"], desk: Desk, ctx: Ctx<
 	}
 	await giveName(host, named, session, ctx);
 	if (await desk.halted(ctx)) return "stopped";
-	await fenced({ workspace: run.workspace, session, person: run.person, machine }, ctx);
+	await fenced({ workspace: run.workspace, session, person: run.person, machine, isAlone: false }, ctx);
 	await giveResultThing(run, session, ctx);
 	const at = { workspace: run.workspace, session, machine };
 	const folder = await makeFolder(desk.machines(), at, ctx);

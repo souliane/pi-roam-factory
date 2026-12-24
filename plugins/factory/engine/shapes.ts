@@ -1,7 +1,7 @@
 // What the plugin gives the engine for one tick, and what it gets back. Times are ISO texts.
 
 import type { PiUser } from "./agents-user.ts";
-import type { HandedIn } from "./reports.ts";
+import type { HandedIn, Reply } from "./reports.ts";
 import type { Ending, Issue, Pull, Repository } from "./things.ts";
 
 export type Loop = "code" | "review" | "ship";
@@ -27,6 +27,7 @@ export const STATES = [
 	"found",
 	"asked",
 	"building",
+	"built",
 	"proposed",
 	"reviewing",
 	"second-look",
@@ -139,8 +140,45 @@ export type Item = {
 	readonly sentBack: "waiting" | "given" | "met" | "unchanged" | null;
 	/** Its card to merge was taken back, but may still be open for a person's words. */
 	readonly cardStays?: boolean;
+	/** What was handed in and isn't on GitHub yet, in a public repository: it is read here first. `null`: nothing. */
+	readonly unsent: Unsent | null;
+	/** Its newest commit that was read here and then sent. `null`: none was. */
+	readonly sent: string | null;
 	/** What a session of it left on the machine or on GitHub, in one sentence; for people once it is finished. `null`: nothing. */
 	readonly leftovers: string | null;
+};
+
+/** Something found before it went out. `answer`: what its repair said instead of a change. */
+export type FoundHere = {
+	readonly id: string;
+	readonly text: string;
+	readonly file: string | null;
+	readonly line: number | null;
+	readonly answer: string | null;
+};
+
+/** All of a piece of work that would go to GitHub, and what its review here found. */
+export type Unsent = {
+	/** The one commit made of it; `null`: nothing was committed. */
+	readonly commit: string | null;
+	/** Where its branch stands on GitHub; `null`: it isn't there. */
+	readonly before: string | null;
+	/** The branch it goes to. */
+	readonly base: string;
+	/** Of its pull request. */
+	readonly title: string;
+	readonly text: string;
+	/** To what stands on GitHub already. */
+	readonly answers: readonly Reply[];
+	readonly found: readonly FoundHere[];
+	/** When it was first handed in. The commit carries it, so the same files always make the same commit. */
+	readonly at: string;
+	/** Why only a person may send it, such as a workflow it changes; `null`: the factory may. */
+	readonly asks: string | null;
+	/** The commit a person let go though it asks. No other one. */
+	readonly allowed: string | null;
+	/** The sum over all its reviewer was given (`sumOf`); `null`: nobody was yet. */
+	readonly read: string | null;
 };
 
 export type Settings = {
@@ -209,6 +247,8 @@ export type TickInput = {
 	readonly onHold: readonly string[];
 	/** The keys of the work whose agent waits for a person's answer: it takes no place meanwhile. */
 	readonly asking?: readonly string[];
+	/** What the person called things in Pi, for a public repository: none of it gets there (`known-here.ts`). */
+	readonly names?: readonly string[];
 	/**
 	 * How many more folders the machine's disk has room for, and what to say of work that gets none; left out: the machine
 	 * doesn't say what is free.
@@ -269,6 +309,8 @@ export type Step = {
 	readonly note: string;
 	/** What a person wrote on the card; left out: nothing. */
 	readonly words?: string;
+	/** What a review found that GitHub doesn't get, each with its place; left out: nothing. */
+	readonly found?: readonly string[];
 };
 
 export type TickOutput = {

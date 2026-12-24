@@ -9,6 +9,10 @@ A pull request from a branch of the repository gets repaired and merged like the
 label. Updates by Dependabot are reviewed and merged without one. In a public repository a card asks you before an agent
 tries one, since that runs the new packages. Every other pull request is only reviewed.
 
+In a public repository the pull request comes later than you may expect: the work is [reviewed on your machine
+first](safety.md#what-gets-into-a-public-repository), and repaired there. Until then the Board says "Built, not on
+GitHub". The text of your issue is public from the start, so write nothing private into it.
+
 ## A ticket for many repositories
 
 You want a newer Python in all your public repositories. You write it down once:
@@ -28,8 +32,9 @@ explanation.
 
 Every card has a field below its buttons. What you send there alone is a yes, with what you want said in it: an agent
 begins, or tries again, and goes by it above the text of the issue. On the card that asks to merge it is what to change
-first; the pull request is repaired and reviewed, and the card comes back. Words never merge. While the factory is at
-that pull request again, the card stays, so that you can finish what you are writing; its buttons count for nothing
+first; the pull request is repaired and reviewed, and the card comes back. The same holds for the card that asks whether
+a change of `.github/` may be sent to a public repository. Words never merge, and they never send. While the factory is
+at that pull request again, the card stays, so that you can finish what you are writing; its buttons count for nothing
 then. It goes once the pull request is no longer the factory's.
 
 About work by somebody without write access only a button decides, also when it is stuck: words alone start no agent on
@@ -43,17 +48,19 @@ request says in its own words what was changed.
 
 On each line of the Board, and for a whole ticket, you can say two things under "More". **Do this first** gives it the
 next free agent, before everything else that waits, also in your other repositories, and has work that was set aside
-tried again at once. **On hold** lets nothing new begin for it: no agent, no new question, no merge by itself. An agent
-that is at work finishes, and a question that is open already still counts when you answer it. **Go on**, on the line
-itself, ends the hold. What is first stands on top of its column. An issue and its pull request always have the same.
+tried again at once. Only the repair of a red default branch comes before it in the same repository, since nothing can
+be merged there without that. **On hold** lets nothing new begin for it: no agent, no new question, no merge by itself.
+An agent that is at work finishes, and a question that is open already still counts when you answer it. **Go on**, on
+the line itself, ends the hold. What is first stands on top of its column. An issue and its pull request always have the
+same.
 
 ## What a change looks like
 
 When a change touches what people see, its reviewer opens the pages, takes a picture of each before and after, on a
 phone and on a desktop, and looks for new errors in the browser. The pictures stand on its line of the Board and on the
 card that asks you for the merge. In a private repository they also stand in a comment beside the review on the pull
-request; in a public one only once you switch that on for this repository in the settings, since a picture can't be
-taken off GitHub again. Of a stranger's change there are none, since nothing of it is run.
+request, unless you switch that off in the settings; in a public one never, since a picture can't be taken off GitHub
+again. Of a stranger's change there are none, since nothing of it is run.
 
 In the same pages Factory looks by itself, before and after, for what a machine can see: text or buttons that are cut off,
 text too pale to read, and what the keyboard or a screen reader can't reach. Only what is new with the change counts. The

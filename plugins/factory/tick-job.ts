@@ -13,6 +13,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import type { MachineHost } from "@earendil-works/pi-roam/v1/server/environments";
 import { isInReview } from "./contract.ts";
+import { withSigns } from "./engine/marks.ts";
 import { type GoesOn, goesOn } from "./engine/next.ts";
 import type { RunProgram } from "./engine/run.ts";
 import { type CardAnswer, type Loop, loopOf, type TickInput, type TickOutput } from "./engine/shapes.ts";
@@ -22,6 +23,7 @@ import { engineRun } from "./engine-run.ts";
 import { repairOver } from "./folder-setup.ts";
 import type { ItemLine } from "./item-tables.ts";
 import { Tick } from "./jobs.ts";
+import { namesHere } from "./names-here.ts";
 import { foldersFor, type UnderWay } from "./room.ts";
 import { crashed } from "./rows.ts";
 import { isShippedLoop, nextRun, underWayFor } from "./schedule.ts";
@@ -67,11 +69,12 @@ export function tickJob(parts: Parts) {
 	const run: Run["run"] = async ({ byHand, ...at }, ctx) => {
 		const told = await tx((own) => toTell(parts, own, at, byHand), ctx);
 		if (told === undefined) return { kind: "failed", text: "This repository is gone.", retry: false };
-		const { factory, input, underWay } = told;
+		const { factory, input, underWay, isPublic } = told;
+		const names = isPublic ? { names: await namesHere(parts, factory, ctx) } : {};
 		const look = async (engine: Engine, run: RunProgram, machine: MachineHost) => {
 			await beforeLook(parts, { engine, run }, at, input);
 			const folders = foldersFor(await engine.room(machine, posix.dirname(input.folder), ctx), underWay);
-			return JSON.stringify(await engine.tick(run, { ...input, ...(folders && { folders }) }));
+			return JSON.stringify(await engine.tick(run, { ...input, ...names, ...(folders && { folders }) }));
 		};
 		const said = await askEngine(reach, factory, look, ctx);
 		return said.kind === "failed" ? said : { ...said, told: told.told };
@@ -95,6 +98,8 @@ export function tickJob(parts: Parts) {
 type ToTell = {
 	readonly factory: FactoryLine;
 	readonly input: TickInput;
+	/** Its repository, also while nobody knows yet. */
+	readonly isPublic: boolean;
 	/** What a new folder has to leave room for on the machine. */
 	readonly underWay: UnderWay;
 	readonly told: { sessions: string[]; questions: string[] };
@@ -123,6 +128,7 @@ async function toTell(
 	const work = { waiting: await startingSoon(rows, tx), busy };
 	return {
 		factory,
+		isPublic: repository.public !== false,
 		underWay: underWayFor({ factory: at.factory, loop }, await rows.everyFactory(tx), work, epochNow()),
 		told: { sessions: ended.map(({ run }) => run), questions: answers.map(({ question }) => question) },
 		input: {
@@ -240,12 +246,28 @@ function stepLines(
 	now: EpochMs,
 ): readonly TakenStepLine[] {
 	const known = new Map(items.map((item) => [item.key, item]));
-	return steps.flatMap(({ key, from, to, when, only, by, note, words = "" }, order) => {
+	return steps.flatMap(({ key, from, to, when, only, by, note, words = "", found }, order) => {
 		const item = known.get(key);
 		if (item === undefined) return [];
 		const worked = isInReview(from) ? item.review : item.building;
 		const session = by === "agent" ? worked : NONE;
-		return [{ ...at, key, at: now, order, from, to, when, only, by, note, words, session }];
+		return [
+			{
+				...at,
+				key,
+				at: now,
+				order,
+				from,
+				to,
+				when,
+				only,
+				by,
+				note,
+				words,
+				session,
+				...(found && { found: found.map(withSigns) }),
+			},
+		];
 	});
 }
 

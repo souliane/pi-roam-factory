@@ -7,6 +7,10 @@ One person reads what comes in, so an answer can take some days. What stands on 
 merge has to work for them. A change of yours that was taken over is there from then on, and the next version's changelog
 names you if you like.
 
+Factory reviews pull requests here, too, and writes one sentence under yours: nothing to change, or something to change.
+What it found doesn't stand there. That is no silent no: the person who reads your pull request tells you, with their
+answer.
+
 ## Where a change belongs
 
 All of it is TypeScript.

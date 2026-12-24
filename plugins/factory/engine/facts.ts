@@ -32,17 +32,14 @@ export type Wish = {
 export const SENT_BACK = "A person sent it back with what is to be changed.";
 
 export function factsFor(task: Task, about: Case, base: string, wish: Wish): Start["facts"] {
-	const { whyAside } = about.item;
-	const said = {
-		...(wish.said.length === 0 ? {} : { person_says: wish.said }),
-		// Whoever judges the work does so without what others thought of it.
-		...(whyAside === null || judges(task) ? {} : { earlier_try_ended: whyAside }),
-	};
+	const said = whatWasSaid(task, about, wish);
 	if (task === "code") return { ...ofThing(issueOf(about)), base, branch: about.item.branch, ...said };
 
 	const pull = pullOf(about);
+	// Its reviewer reads the title and the text, too: nothing of it is on GitHub yet.
 	const facts = {
 		...ofThing(pull),
+		...ofWhatIsHere(task, about),
 		base: pull.base,
 		head: pull.head,
 		// A red check says nothing of the others, which may still run.
@@ -56,6 +53,23 @@ export function factsFor(task: Task, about: Case, base: string, wish: Wish): Sta
 	};
 	const told = about.item.secret === null ? {} : { private_findings: about.item.secret };
 	return { ...facts, ...said, ...told, ...(task === "ship" ? ofRepair(about, wish) : ofReview(task, about, wish)) };
+}
+
+function whatWasSaid(task: Task, { item: { whyAside } }: Case, { said }: Wish): Start["facts"] {
+	return {
+		...(said.length === 0 ? {} : { person_says: said }),
+		// Whoever judges the work does so without what others thought of it.
+		...(whyAside === null || judges(task) ? {} : { earlier_try_ended: whyAside }),
+	};
+}
+
+/** Of a pull request that is there already only the newest commit isn't on GitHub. */
+function ofWhatIsHere(task: Task, { item: { unsent, kind } }: Case): Start["facts"] {
+	if (unsent === null) return {};
+	return {
+		...(task === "review" ? { read_first: true } : {}),
+		...(kind === "pull" ? {} : { number: null, url: null }),
+	};
 }
 
 function ofReview(task: Task, about: Case, { earlier, lessons }: Wish): Start["facts"] {

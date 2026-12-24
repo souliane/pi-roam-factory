@@ -81,6 +81,7 @@ function caseOf(about: About, state: WorkState, pull: Partial<Pull>, freeAgents:
 		run: null,
 		ownPull: "none",
 		isPushed: false,
+		readHere: null,
 	};
 }
 

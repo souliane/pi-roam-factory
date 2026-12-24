@@ -10,6 +10,7 @@ import {
 	hindrancesOf,
 	isBeingBroughtUp,
 	itsChecksAllowAReview,
+	itWaitsForItsTarget,
 	MOST_CONFLICT_REPAIRS,
 	MOST_ROUNDS,
 	MOST_SECOND_TRIES,
@@ -28,7 +29,6 @@ import { isPull, type Pull, strangersThreads, type Thread, trustedComments } fro
 
 const PLAIN_NOTES: Partial<Record<State, string>> = {
 	building: "An agent builds it.",
-	proposed: "Its pull request is open.",
 	reviewing: "An agent reviews it.",
 	"second-look": "It passed. A second agent looks for mistakes with security and money alone.",
 	fixing: "An agent repairs it.",
@@ -42,7 +42,7 @@ export function nameOf({ number, title }: Case["item"]): string {
 	return number === null ? `“${title}”` : `#${number}`;
 }
 
-const WAITS_FOR_A_LOOP: readonly State[] = ["found", "findings", "ready"];
+const WAITS_FOR_A_LOOP: readonly State[] = ["found", "built", "findings", "ready"];
 
 /** One sentence for the board. */
 export function noteOf(about: Case): string {
@@ -53,12 +53,17 @@ export function noteOf(about: Case): string {
 			return whatIsAsked(about);
 		case "found":
 			return whatFoundWaitsFor(about);
+		case "built":
+			return `Handed in. It is read here before anything of it goes to GitHub. ${whatItWaitsFor("review", about)}`;
+		case "proposed":
+			return about.item.unsent === null
+				? "Its pull request is open."
+				: "It passed its review here, and is sent to GitHub now.";
 		case "ready":
 			return `${whatReadyWaitsFor(about)}${strangersComments(pullOf(about))}`;
 		case "asked-to-merge":
 			return `Reviewed and ready: may it be merged?${strangersComments(pullOf(about))}`;
 		case "findings":
-			if (isBeingBroughtUp(about)) return `GitHub merges what is new on ${pullOf(about).base} into it.`;
 			return whatFindingsWaitFor(about);
 		case "closed": {
 			const reason = nothingToDo(about);
@@ -135,6 +140,7 @@ function whatRepairsDidNotSolve(about: Case): string {
 
 const BROUGHT_NOTHING: Partial<Record<State, string>> = {
 	building: "ended without a pull request",
+	built: "ended without a commit",
 	reviewing: "ended without a verdict",
 	"second-look": "ended without a verdict",
 };
@@ -158,15 +164,18 @@ function whatIsAsked(about: Case): string {
 const UPDATE_WAITS = "An update by Dependabot. Other such questions are to be answered first.";
 
 function whatFoundWaitsFor(about: Case): string {
-	const { item, thing, freeAgents } = about;
+	const { item, thing } = about;
 	const itself = thing !== null && isPull(thing) ? whatThePullWaitsFor(about) : null;
 	if (itself !== null) return itself;
 	if (anotherCardWaits(about)) return "You were asked about it already. The next card comes a day after the last one.";
 	if (anOutsiderWroteItAndNobodySaidYes(about))
 		return "Someone without write access wrote this. Other such questions are to be answered first.";
 	if (anUpdateIsToBeAllowed(about)) return UPDATE_WAITS;
-	if (freeAgents <= 0) return "Waits for a free agent.";
-	return waitsToStart(item.kind === "pull" ? "review" : "code", about);
+	return whatItWaitsFor(item.kind === "pull" ? "review" : "code", about);
+}
+
+function whatItWaitsFor(loop: Loop, about: Case): string {
+	return about.freeAgents <= 0 ? "Waits for a free agent." : waitsToStart(loop, about);
 }
 
 function whatThePullWaitsFor(about: Case): string | null {
@@ -196,6 +205,8 @@ function waitsToStart(loop: Loop, about: Case): string {
 }
 
 function whatFindingsWaitFor(about: Case): string {
+	if (isBeingBroughtUp(about)) return `GitHub merges what is new on ${pullOf(about).base} into it.`;
+	if (itWaitsForItsTarget(about)) return `Waits until ${pullOf(about).base} is green again.`;
 	if (!pullOf(about).ours) return "The review found something. It isn't the factory's own, so its author repairs it.";
 	if (anUpdateIsToBeAllowed(about) && about.freeCards <= 0) return UPDATE_WAITS;
 	return `${whatIsToBeRepaired(about)} ${waitsToStart("ship", about)}`;

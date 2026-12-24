@@ -6,7 +6,8 @@
 // those of the home folder, and an agent network with nobody else in it.
 //
 // The factory's own place is made that way (`factory/place-server.ts`), and its sessions with it. For a factory that lives anywhere
-// else each session is closed by itself, where a person's rules and skills made for that very place still count.
+// else each session is closed by itself, where a person's rules and skills made for that very place still count. Not for a
+// public repository (`isAlone`): what its sessions make is for everybody.
 //
 // What still gets through is stopped at the call: `tools.ts`.
 
@@ -70,26 +71,29 @@ export type Fenced = {
 	readonly session: SessionId;
 	readonly person: PersonId;
 	readonly machine: MachineId;
+	/** What it makes gets public: then nothing a person wrote for that very place reaches it either. */
+	readonly isAlone: boolean;
 };
 
 type Own = Ctx<PiRoamPrincipal>;
 
 /** Closes the fence around a session of ours in `workspace`, before it is told anything. */
-export async function fenced({ workspace, session, person, machine }: Fenced, ctx: Own): Promise<void> {
+export async function fenced({ workspace, session, person, machine, isAlone }: Fenced, ctx: Own): Promise<void> {
 	const things = await ctx.get(Things, {});
 	const pi = await things.pi({}, ctx);
 	// Pi's own things of these kinds are fixed there, too.
-	if (workspace !== pi && (await isClosed(workspace, ctx))) return letDown(workspace, [machine], ctx);
+	const counts = (from: WorkspaceId) => !isAlone && from !== pi;
+	if (counts(workspace) && (await isClosed(workspace, ctx))) return letDown(workspace, [machine], ctx);
 
 	await letDown(session, [machine], ctx);
-	if (workspace !== pi) await show(session, InstructionsKind.name, ({ from }) => from === workspace, ctx);
+	if (counts(workspace)) await show(session, InstructionsKind.name, ({ from }) => from === workspace, ctx);
 	const by = { kind: "person", person } as const;
 	for (const { kind, name, input, choice } of FENCE) {
 		// The nearest is the last, and the one that counts; `null`: it is in the session already.
 		const nearest = (await thingsAt(session, kind.name, ctx)).at(-1);
 		if (nearest?.from === null) continue;
-		if (choice && nearest !== undefined && nearest.from !== pi)
-			await show(session, kind.name, ({ thing }) => thing === nearest.thing, ctx);
+		const isTheirs = choice && nearest !== undefined && counts(nearest.from);
+		if (isTheirs) await show(session, kind.name, ({ thing }) => thing === nearest.thing, ctx);
 		else await things.make({ kind: kind.name, workspace: session, name, input, by }, ctx);
 	}
 }

@@ -108,10 +108,13 @@ describe("a tick with real git", () => {
 		const shop = new Shop(t, { realGit: true });
 		mkdirSync(shop.clone);
 		git(shop.clone, "init", "--quiet");
-		git(shop.clone, "remote", "add", "origin", "https://github.com/acme/blog.git");
+		git(shop.clone, "remote", "add", "origin", "https://github.com/acme/garden.git");
 		shop.addIssue();
 
-		await assert.rejects(shop.tick("code"), { name: "Trouble", message: /clone of .*acme\/blog.*not of acme\/shop/ });
+		await assert.rejects(shop.tick("code"), {
+			name: "Trouble",
+			message: /clone of .*acme\/garden.*not of acme\/shop/,
+		});
 		assert.deepEqual(shop.items, []);
 	});
 });

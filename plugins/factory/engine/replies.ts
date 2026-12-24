@@ -2,6 +2,7 @@
 // The sessions have no way of their own to write on GitHub.
 
 import { hasItsAuthorLeft } from "./case.ts";
+import { isPublishedHere } from "./case-here.ts";
 import { privateFor } from "./decide.ts";
 import { foundSomethingPrivate, newDescriptionIn } from "./description.ts";
 import { TASKS } from "./flow.ts";
@@ -107,6 +108,19 @@ async function postReplies(run: RunProgram, given: TickInput, seen: Seen): Promi
 	return { count, refused };
 }
 
+/** What was said to a pull request's comments here, once it was read: each once, also when this is called again. */
+export async function postAnswers(
+	run: RunProgram,
+	repository: string,
+	pull: Pull,
+	said: readonly Reply[],
+): Promise<void> {
+	for (const { thread, text } of said) {
+		const body = `${withoutMarks(text)}\n\n${ANSWER}`;
+		if (isMissing({ thread, text }, body, pull)) await post(run, repository, pull, thread, body);
+	}
+}
+
 type ToPost = { readonly item: Item; readonly pull: Pull; readonly reply: Reply };
 
 function handedInBy(ended: Run, given: TickInput, seen: Seen): readonly ToPost[] {
@@ -119,7 +133,9 @@ function workOf(ended: Run, given: TickInput, seen: Seen): Omit<ToPost, "reply">
 	const item = given.items.find(({ key, state }) => key === ended.key && TASKS[state] === ended.task);
 	const pull = seen.pulls.find(({ number }) => number === item?.number);
 	const isStill = item !== undefined && pull !== undefined && ended.head === item.head;
-	return isStill && !hasItsAuthorLeft(item, pull) ? { item, pull } : null;
+	// In a public repository it is read here first, and goes out with the commit it belongs to.
+	const isReadFirst = pull !== undefined && isPublishedHere({ isPublic: seen.repository.isPublic, thing: pull });
+	return isStill && !isReadFirst && !hasItsAuthorLeft(item, pull) ? { item, pull } : null;
 }
 
 /** Also `false` for a thread that isn't there or is closed. */

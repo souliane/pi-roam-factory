@@ -17,7 +17,7 @@ The factory's model, your repositories, the folder, sets of skills, private word
 | How much Factory does by itself | Ask me | "Ask me": a card before each merge. "By itself": it merges when checks are green and the review passed |
 | Steps | as below | which model works on each step, how long, and what it is told |
 | Label | `factory` | which issues are built, and which pull requests of yours are repaired and merged |
-| Pictures on GitHub | on in private repositories | whether what a review saw stands on the pull request, for each repository |
+| Pictures on GitHub | on | whether what a review saw stands on the pull request, for each private repository; in a public one it never does |
 | Chats here hand their work to Factory | on | chats in the factory's project write tickets instead of changing code |
 | Private words | none | such as the names of clients: Factory keeps them out of what it pushes and posts in a public repository |
 | Delete sessions after | 3 days | a session leaves the list of chats once its agent is done, and is deleted this long after its piece of work is done |
@@ -82,6 +82,9 @@ Each skill of a set reaches an agent in one of three ways:
 - **Where it fits:** the skill names files itself, as `paths` in the head of its `SKILL.md`, such as `"**/manage.py"`.
   Every agent in a repository with one of them gets it, too. Claude Code reads the same list.
 - **Offered:** the agent is told its name, what it is for and where it stands, and reads it when it needs it.
+
+Agents that work on a public repository get skills from public sets alone. If a step always reads one that only a
+private set has, the work waits there, and the page says why.
 
 When two sets have a skill of the same name, the page says so, and agents get the one of the upper set.
 

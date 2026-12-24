@@ -1,4 +1,4 @@
-// "How it works": the two ways of a piece of work as steps to press, each showing what can happen there. As a page, and
+// "How it works": the ways of a piece of work as steps to press, each showing what can happen there. As a page, and
 // for one line of the Board in its sheet (`steps-sheet.tsx`), at the step it is at and with the rows it took marked.
 
 import { Button, Chip, Heading, Stack, Text } from "@earendil-works/elanor-react";
@@ -15,7 +15,7 @@ import { becauseOf } from "./taken-words.ts";
 import { STATE_TONES } from "./tones.ts";
 import { rowsAt, stepsOf, WAYS, type Way } from "./way.ts";
 
-const TITLES = { work: "howWork", pull: "howPull" } as const satisfies Record<Way, string>;
+const TITLES = { work: "howWork", here: "howUnsent", pull: "howPull" } as const satisfies Record<Way, string>;
 
 /** The page, with the way back. */
 export function HowPage({ onBack }: { readonly onBack: () => void }) {

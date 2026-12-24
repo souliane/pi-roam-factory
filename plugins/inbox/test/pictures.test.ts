@@ -82,15 +82,16 @@ it("copies a text of a question's card, on a phone and a desktop, light and dark
 		await browser.wait(`document.querySelectorAll('${ROW}').length === 3`);
 		await allow(browser, "granted");
 		await tap(browser, COMMAND);
-		await browser.wait(`${buttonOf(COMMAND)}.innerText.trim() === "Copied"`);
+		await saidCopied(browser);
 		assert.equal(await browser.evaluate(CLIPBOARD), COMMAND);
 		if (PICTURES !== undefined) await browser.screenshot(join(PICTURES, "question-copied.png"));
 		await browser.wait(`${buttonOf(COMMAND)}.innerText.trim() === "Copy"`);
 
 		// By keyboard: the focused button, and Enter.
+		await noteWhatItSays(browser, "acme/shop");
 		await browser.evaluate(`${buttonOf("acme/shop")}.focus()`);
 		await browser.enter();
-		await browser.wait(`${buttonOf("acme/shop")}.innerText.trim() === "Copied"`);
+		await saidCopied(browser);
 		assert.equal(await browser.evaluate(CLIPBOARD), "acme/shop");
 
 		// The transcript has a "Copy" of its own beside these; a name's spaces are read as one.
@@ -135,10 +136,24 @@ async function allow(browser: Browser, setting: "granted" | "denied"): Promise<v
 		await browser.call("Browser.setPermission", { permission, setting, browserContextId: browser.context });
 }
 
+/** The button says "Copied" for two seconds only, which a slow machine can miss: the page itself notes it. */
+async function noteWhatItSays(browser: Browser, text: string): Promise<void> {
+	await browser.evaluate(
+		`(() => { const button = ${buttonOf(text)}; window.saidByCopy = []; ` +
+			"new MutationObserver(() => window.saidByCopy.push(button.innerText.trim()))" +
+			".observe(button, { attributes: true, childList: true, characterData: true, subtree: true }); })()",
+	);
+}
+
+function saidCopied(browser: Browser): Promise<void> {
+	return browser.wait('window.saidByCopy.includes("Copied")');
+}
+
 /** A tap on the button of `text`'s row. */
 async function tap(browser: Browser, text: string): Promise<void> {
 	await browser.evaluate(`${buttonOf(text)}.scrollIntoView({ block: "center" })`);
 	await browser.evaluate(`${buttonOf(text)}.setAttribute("data-tapped", "")`);
+	await noteWhatItSays(browser, text);
 	await browser.click("[data-tapped]");
 	await browser.evaluate(`document.querySelector("[data-tapped]").removeAttribute("data-tapped")`);
 }

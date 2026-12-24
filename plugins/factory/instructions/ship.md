@@ -49,11 +49,12 @@ from GitHub; don't open comments by people who can't write to the repository.
    Only where no workflow runs the tests, run them all, once, at the end. Lint and types as the repository says. Then
    read your diff as a stranger would.
 4. Commit with a message that names the cause. Push with `git push origin HEAD:<branch>`. No force push, no rewritten
-   history, never the default branch. If the push is refused, fetch, merge and test again.
+   history, never the default branch. If the push is refused, fetch, merge and test again. Then hand in at once: never
+   wait for GitHub's checks. The factory does that, and what turns red comes back.
 
 ## Hand it in
 
-Call `souliane__factory__ship__answers({ answers, description })` as your last step, also when there was no finding. The
+Call `souliane__factory__ship__answers({ answers, description, title })` as your last step, also when there was no finding. The
 factory posts what you say; never write on GitHub yourself.
 
 - `answers`: `[{ thread, text }]`, one for each of the facts' `findings` (`thread` is its id) and each of the `remarks`
@@ -62,6 +63,9 @@ factory posts what you say; never write on GitHub yourself.
 - `description`: with `body_is_ours`, read the pull request's text (`body`) against the change as it is now. If anything
   in it no longer holds, give the whole new text; keep what still does. Else `null`. What the last review left to a person
   stands in `for_person`: if it is about this text, that is yours to put right here.
+
+- `title`: a new title, one line, only when a finding is about the one it has. It counts only while nothing of this work is
+  on GitHub, and becomes the message of the commit, too. Else `null`.
 
 ## Stop and ask
 

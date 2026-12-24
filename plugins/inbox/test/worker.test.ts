@@ -110,7 +110,7 @@ describe("a person's words", () => {
 
 	it("are not another agent's, a subagent's or a plugin's input, nor the agent's own entries", () => {
 		for (const author of [
-			{ kind: "agent", session: "s1", name: "coach" },
+			{ kind: "agent", session: "s1", name: "baker" },
 			{ kind: "subagent", conversation: "9", name: "probe", outcome: "answered" },
 			{ kind: "conversation", conversation: "1", name: "main", main: true },
 			{ kind: "plugin", plugin: "acme.ci", name: "CI" },

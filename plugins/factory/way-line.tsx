@@ -12,6 +12,7 @@ const PLACES = [1, 2, 3, 4, 5] as const;
 
 /** Where a pull request is in each state. What ended otherwise has no place. */
 const PULL_AT: Readonly<Partial<Record<WorkState, number>>> = {
+	built: 3,
 	found: 3,
 	asked: 3,
 	reviewing: 3,
@@ -33,6 +34,12 @@ const WORK_AT: Readonly<Partial<Record<WorkState, number>>> = {
 	building: 2,
 	aside: 2,
 	stuck: 2,
+	// In a public repository it is reviewed and repaired before its pull request is there.
+	built: 3,
+	reviewing: 3,
+	"second-look": 3,
+	findings: 3,
+	fixing: 3,
 	proposed: 3,
 	merged: 5,
 };

@@ -1,0 +1,231 @@
+// What a session built, as the one commit that is reviewed and then sent: its messages, and what it added and took out again,
+// stay on this machine. Everything here can be done twice. A stop in between is found and only the rest is done.
+
+import { type Ask, asking, GITHUB, type Outbox, openOutbox, type Place } from "./outbox.ts";
+import { FOUND, lookScript } from "./push-guard.ts";
+import type { RunProgram } from "./run.ts";
+import { Trouble } from "./trouble.ts";
+
+const LOOK_MS = 120_000;
+
+export type Built = {
+	/** The branch the session worked on, and the one it goes to. */
+	readonly branch: string;
+	readonly base: string;
+	/** Where `branch` stands on GitHub, as last seen; `null`: it isn't there. */
+	readonly before: string | null;
+};
+
+export type Words = {
+	/** Its whole message. */
+	readonly title: string;
+	readonly author: { readonly name: string; readonly email: string };
+	/** When it was handed in. The same time makes the same commit. */
+	readonly at: string;
+};
+
+export type Made =
+	| { readonly kind: "made"; readonly commit: string }
+	/** GitHub has all of it. */
+	| { readonly kind: "nothing" }
+	/** The session's branch lacks what GitHub has on it: its files would undo that. */
+	| { readonly kind: "behind" };
+
+export async function makeCommit(
+	run: RunProgram,
+	place: Place,
+	{ branch, base, before }: Built,
+	{ title, author, at }: Words,
+): Promise<Made> {
+	const tip = await asking(run, place.clone)("rev-parse", "--verify", `refs/heads/${branch}^{commit}`);
+	const { ask, base: newest } = await openOutbox(run, place, base);
+	if (before !== null && !(await holds(ask, tip, before))) return { kind: "behind" };
+
+	// The newest of the base that the session has: one that solved a conflict merged it.
+	const common = await ask("merge-base", tip, newest);
+	const hasNewBase = before === null || !(await holds(ask, before, common));
+	const parents = [...(before === null ? [] : [before]), ...(hasNewBase ? [common] : [])];
+	const files = await ask("rev-parse", `${tip}^{tree}`);
+	if (parents.length === 1 && files === (await ask("rev-parse", `${parents[0]}^{tree}`))) return { kind: "nothing" };
+
+	// Written by hand: “git commit-tree” would take the zone, the name and a signature from the machine's settings.
+	const by = `${author.name.replace(/[<>\p{Cc}]/gu, "")} <${author.email}> ${Math.floor(Date.parse(at) / 1000)} +0000`;
+	const text = [
+		`tree ${files}`,
+		...parents.map((parent) => `parent ${parent}`),
+		`author ${by}`,
+		`committer ${by}`,
+		"",
+		`${title.replace(/\p{Cc}+/gu, " ").trim()}\n`,
+	].join("\n");
+	// Into the clone, where its review checks it out.
+	const args = ["-C", place.clone, "hash-object", "-t", "commit", "-w", "--stdin"];
+	const { code, stdout, stderr } = await run({ program: "git", args, stdin: text, timeoutMs: LOOK_MS });
+	if (code !== 0) throw new Trouble(`git could not write the commit: ${lastWords(stderr)}`);
+	return { kind: "made", commit: stdout.trim() };
+}
+
+export type Sending = Built & { readonly commit: string };
+
+export type Rules = {
+	/** Words that may not get out: the private list, and what the machine knows by itself. */
+	readonly words: readonly string[];
+	/** Passages that may not get out, in plain words. */
+	readonly passages: readonly string[];
+};
+
+export type No =
+	/** Something private is in it, which an agent can take out. */
+	| { readonly kind: "refused"; readonly why: string }
+	/** Only a person can allow it. */
+	| { readonly kind: "asks"; readonly why: string }
+	/** Nobody can send it this way. */
+	| { readonly kind: "never"; readonly why: string };
+
+/** Looks through all that the commit would bring to GitHub, the branch's name too. `null`: nothing holds it. */
+export async function whyNotToSend(run: RunProgram, place: Place, what: Sending, rules: Rules): Promise<No | null> {
+	return whatHolds(run, await openOutbox(run, place, what.base), what, rules);
+}
+
+async function whatHolds(
+	run: RunProgram,
+	{ ask, base }: Outbox,
+	{ branch, before, commit }: Sending,
+	{ words, passages }: Rules,
+): Promise<No | null> {
+	const by = await ask("show", "--no-patch", "--format=%ae%n%ce", commit);
+	if (!by.split("\n").every((email) => email.endsWith("@users.noreply.github.com")))
+		throw new Trouble("The commit names an address that isn't GitHub's own for its author.", { isOurs: true });
+
+	const args = ["-s", await ask("rev-parse", "--absolute-git-dir"), commit, branch, base, before ?? ""];
+	const script = lookScript(words, passages);
+	const { code, stdout, stderr } = await run({ program: "sh", args, stdin: script, timeoutMs: LOOK_MS });
+	if (code === FOUND) return { kind: "refused", why: stdout };
+	if (code !== 0) throw new Trouble(`The commit could not be looked through: ${lastWords(stderr)}`, { retry: true });
+
+	const kept = await changedIn(ask, commit, ["--text", "--no-textconv", LFS_POINTER]);
+	if (kept[0] !== undefined)
+		return {
+			kind: "never",
+			why: `${kept[0]} is kept with Git LFS. The factory can't send such a file: push it by hand.`,
+		};
+	const [workflow] = await changedIn(ask, commit, ["--", ":(icase).github"]);
+	return workflow === undefined
+		? null
+		: { kind: "asks", why: `it changes ${workflow}, which GitHub acts on by itself` };
+}
+
+/** The line that a changed file of Git LFS always changes. Its content is uploaded by a hook, and none runs here. */
+const LFS_POINTER = "-G^oid sha256:[0-9a-f]{64}$";
+
+/** What `commit` itself changed: what a merge brought along is as one of its parents has it. */
+async function changedIn(ask: Ask, commit: string, which: readonly string[]): Promise<readonly string[]> {
+	const [, ...parents] = (await ask("rev-list", "--parents", "--max-count=1", commit)).split(" ");
+	const plain = ["diff-tree", "-r", "-z", "--name-only", "--no-renames"];
+	const lists = await Promise.all(
+		parents.map(async (parent) => (await ask(...plain, ...ordered(which, parent, commit))).split("\0")),
+	);
+	const [first = [], ...others] = lists;
+	return first.filter((name) => name !== "" && others.every((list) => list.includes(name)));
+}
+
+/** Options stand before the commits, and paths behind them. */
+function ordered(which: readonly string[], ...commits: readonly string[]): readonly string[] {
+	return which[0] === "--" ? [...commits, ...which] : [...which, ...commits];
+}
+
+export type Sent =
+	/** Also when an earlier try had sent it. */
+	| { readonly kind: "sent" }
+	/** GitHub's branch isn't where this commit goes on from: somebody pushed to it or deleted it. */
+	| { readonly kind: "moved" }
+	| No;
+
+/**
+ * Brings exactly the commit to its branch on GitHub, never by force, and sets the session's branch to it. `isAllowed`: a
+ * person said yes to this very commit, so nothing asks again; what is private in it holds it all the same.
+ */
+export async function sendCommit(
+	run: RunProgram,
+	place: Place,
+	what: Sending,
+	rules: Rules & { readonly isAllowed: boolean },
+): Promise<Sent> {
+	const outbox = await openOutbox(run, place, what.base);
+	const isThere = (await headOnGitHub(outbox.ask, what.branch)) === what.commit;
+	const held = isThere ? null : await bring(run, outbox, what, rules);
+	if (held !== null) return held;
+	await settle(run, place, what);
+	return { kind: "sent" };
+}
+
+/** `null`: GitHub has it. */
+async function bring(
+	run: RunProgram,
+	outbox: Outbox,
+	what: Sending,
+	{ isAllowed, ...rules }: Rules & { readonly isAllowed: boolean },
+): Promise<Exclude<Sent, { readonly kind: "sent" }> | null> {
+	const { branch, before, commit } = what;
+	const { ask } = outbox;
+	if ((await headOnGitHub(ask, branch)) !== before) return { kind: "moved" };
+	if (before !== null && !(await holds(ask, commit, before))) return { kind: "moved" };
+	await mustBringOnlyItself(outbox, what);
+	const no = await whatHolds(run, outbox, what, rules);
+	if (no !== null && !(isAllowed && no.kind === "asks")) return no;
+	const trouble = await push(ask, what);
+	// Whatever git said, such as nothing in time: what GitHub has now counts.
+	const now = await headOnGitHub(ask, branch);
+	if (now === commit) return null;
+	if (now !== before) return { kind: "moved" };
+	throw trouble ?? new Trouble(`GitHub doesn't show the new commit of ${branch} yet.`, { retry: true });
+}
+
+/** GitHub gets every commit it lacks below the one that is sent, and nobody read those. */
+async function mustBringOnlyItself({ ask, base }: Outbox, { before, commit }: Sending): Promise<void> {
+	const news = await ask("rev-list", "--max-count=2", commit, "--not", base, ...(before === null ? [] : [before]));
+	if (news !== commit)
+		throw new Trouble(`${commit.slice(0, 7)} would bring other commits along that nobody reviewed.`, {
+			isOurs: true,
+		});
+}
+
+/** Without any force: GitHub itself refuses what doesn't go on from its branch. */
+async function push(ask: Ask, { branch, commit }: Sending): Promise<Trouble | null> {
+	try {
+		await ask("push", "--quiet", GITHUB, `${commit}:refs/heads/${branch}`);
+		return null;
+	} catch (error) {
+		if (error instanceof Trouble) return error;
+		throw error;
+	}
+}
+
+/**
+ * The session's own commits never get to GitHub. While its branch stands at them, its folder would count as work that is
+ * nowhere else, and the next session on it as behind. Its files are the same, so only the branch moves; else it stays.
+ */
+async function settle(run: RunProgram, { clone }: Place, { branch, commit }: Sending): Promise<void> {
+	const ask = asking(run, clone);
+	const own = `refs/heads/${branch}`;
+	await ask("update-ref", `refs/remotes/origin/${branch}`, commit);
+	const tip = await ask("for-each-ref", "--format=%(objectname)", own);
+	if (tip === "" || tip === commit) return;
+	const [mine, sent] = await Promise.all([ask("rev-parse", `${tip}^{tree}`), ask("rev-parse", `${commit}^{tree}`)]);
+	if (mine === sent) await ask("update-ref", own, commit, tip);
+}
+
+/** What git itself says; GitHub's other answers are a moment late after a push. */
+async function headOnGitHub(ask: Ask, branch: string): Promise<string | null> {
+	return (await ask("ls-remote", GITHUB, `refs/heads/${branch}`)).split("\t")[0] || null;
+}
+
+/** Whether `other` is in the history of `commit`. One that was never fetched isn't. */
+async function holds(ask: Ask, commit: string, other: string): Promise<boolean> {
+	if ((await ask("rev-list", "--ignore-missing", "--max-count=1", other)) === "") return false;
+	return (await ask("rev-list", "--max-count=1", other, "--not", commit)) === "";
+}
+
+function lastWords(stderr: string): string {
+	return stderr.trim().replace(/\s+/g, " ").slice(-300);
+}

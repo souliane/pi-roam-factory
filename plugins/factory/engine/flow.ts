@@ -1,4 +1,4 @@
-// The one table of steps. Every step a piece of work can take is a row here; what has no row can't happen.
+// The table of steps, with that of work that isn't on GitHub yet beside it (`flow-here.ts`). Every step a piece of work can take is a row here; what has no row can't happen.
 //
 // Read a row as: work that is in one of the states `from` goes to the state `to` when this happens (`when`) and the
 // question `only` is answered with yes; then the factory does what `and` says. The first row that fits is taken, and the
@@ -9,45 +9,14 @@
 // TASKS because of what GitHub shows stops its session.
 
 import * as is from "./case.ts";
-import { pull, work } from "./flow.generated.ts";
+import * as here from "./case-here.ts";
+import { pull, here as unsent, work } from "./flow.generated.ts";
+import { HERE } from "./flow-here.ts";
+import { BY, type Event, type Row } from "./row.ts";
 import type { Card, Item, State, Step, Task } from "./shapes.ts";
 import type { Trouble } from "./trouble.ts";
 
-export type Event =
-	| "seen open"
-	| "merged on GitHub"
-	| "closed or taken back"
-	| "the session ended"
-	| "a person says yes"
-	| "a person says no"
-	| "sent back with a wish"
-	| "Coding is due"
-	| "Reviewing is due"
-	| "Shipping is due"
-	| "GitHub or git refused"
-	| "a text must not go onto GitHub"
-	| "GitHub isn't ready for it yet";
-
-export type Deed =
-	| "start a session"
-	| "ask a person"
-	| "open the pull request"
-	| "post the review"
-	| "merge exactly this commit"
-	| "count a try"
-	| "count a round"
-	| "count from zero"
-	| "count a second try"
-	| "bring it up to date"
-	| "take the wish as done";
-
-export type Row = {
-	readonly from: readonly State[];
-	readonly when: Event;
-	readonly only: is.Question;
-	readonly to: State;
-	readonly and?: readonly Deed[];
-};
+export type { Deed, Event, Row } from "./row.ts";
 
 /** In these states a session works. */
 export const TASKS: Partial<Record<State, Task>> = {
@@ -120,6 +89,14 @@ export const WORK: readonly Row[] = [
 	{ from: ["building"], when: "the session ended", only: is.itsPullIsOpen, to: "proposed", and: ["count from zero"] },
 	{ from: ["building"], when: "the session ended", only: is.itsPullWasMerged, to: "merged" },
 	{ from: ["building"], when: "the session ended", only: is.aPersonStoppedIt, to: "stuck", and: ["ask a person"] },
+	// In a public repository it goes on in the table of what isn't on GitHub yet
+	{
+		from: ["building"],
+		when: "the session ended",
+		only: here.itsWorkIsReadHereFirst,
+		to: "built",
+		and: ["make the one commit"],
+	},
 	{
 		from: ["building"],
 		when: "the session ended",
@@ -200,6 +177,10 @@ export const PULL: readonly Row[] = [
 		to: "found",
 		and: ["count from zero"],
 	},
+
+	// It was read before it was sent, so nobody reads it again
+	{ from: ["found"], when: "Reviewing is due", only: here.itWasReadHere, to: "ready", and: ["say that it was read"] },
+	{ from: ["found"], when: "Shipping is due", only: here.itWasReadHere, to: "ready", and: ["say that it was read"] },
 
 	// A review, also while its checks run, or first the repair of what is red
 	{
@@ -309,6 +290,13 @@ export const PULL: readonly Row[] = [
 	},
 
 	// A session repaired it, or not. What a person sent it back for counts as no round.
+	{
+		from: ["fixing"],
+		when: "the session ended",
+		only: here.itsRepairIsReadHereFirst,
+		to: "built",
+		and: ["make the one commit", "count a round"],
+	},
 	{
 		from: ["fixing"],
 		when: "the session ended",
@@ -438,18 +426,6 @@ export const PULL: readonly Row[] = [
 	},
 ];
 
-/** Who makes an event happen. */
-const BY: Partial<Record<Event, Step["by"]>> = {
-	"the session ended": "agent",
-	"a person says yes": "person",
-	"a person says no": "person",
-	"sent back with a wish": "person",
-	"Coding is due": "factory",
-	"Reviewing is due": "factory",
-	"Shipping is due": "factory",
-	"a text must not go onto GitHub": "factory",
-};
-
 /** What a refusal is: our own look at a text, or GitHub's and git's word. */
 export function refusalOf({ isOurs }: Pick<Trouble, "isOurs">): Event {
 	return isOurs ? "a text must not go onto GitHub" : "GitHub or git refused";
@@ -459,30 +435,28 @@ export function isARefusal(event: Event): boolean {
 	return event === refusalOf({ isOurs: true }) || event === refusalOf({ isOurs: false });
 }
 
-/** Whether a person makes it happen, by an answer to a card. */
-export function isAnAnswer(event: Event): boolean {
-	return BY[event] === "person";
-}
-
 /** `row` as a step of the history. */
 export function stepOf(row: Row, { key, state }: Pick<Item, "key" | "state">, note: string): Step {
 	const { when, to } = row;
 	return { key, from: state, to, when, only: reasonOf(row), by: BY[when] ?? "GitHub", note };
 }
 
-/** Whether GitHub shows it, while a session may be at work. */
-export function isShownByGitHub(event: Event): boolean {
-	return ["seen open", "merged on GitHub", "closed or taken back"].includes(event);
-}
-
 /** The question of `row` in words: from the generated table, since a build shortens the names of functions. */
 function reasonOf(row: Row): string {
-	const rows = WORK.includes(row) ? { mine: WORK, words: work } : { mine: PULL, words: pull };
-	return rows.words[rows.mine.indexOf(row)]?.only ?? "";
+	const tables = [
+		{ mine: WORK, words: work },
+		{ mine: PULL, words: pull },
+		{ mine: HERE, words: unsent },
+	];
+	const its = tables.find(({ mine }) => mine.includes(row));
+	return its?.words[its.mine.indexOf(row)]?.only ?? "";
 }
 
 /** The step this work takes now, if any. */
 export function nextRow(event: Event, about: is.Case): Row | undefined {
-	const table = about.item.kind === "pull" ? PULL : WORK;
-	return table.find((row) => row.when === event && row.from.includes(about.item.state) && row.only(about));
+	const { kind, unsent: isHere } = about.item;
+	const onGitHub = kind === "pull" ? PULL : WORK;
+	return (isHere === null ? onGitHub : HERE).find(
+		(row) => row.when === event && row.from.includes(about.item.state) && row.only(about),
+	);
 }

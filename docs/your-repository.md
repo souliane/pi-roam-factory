@@ -13,6 +13,20 @@ branch](https://docs.github.com/en/repositories/configuring-branches-and-merges-
 and require its checks. The factory warns you of every one that isn't protected, except where GitHub offers no
 protection: in private repositories of its free plan.
 
+## When it is public
+
+There the factory's own work is [reviewed on your machine first](safety.md#what-gets-into-a-public-repository), and the
+factory sends it, not the agent. So some things are different for the repository:
+
+- **One commit comes at a time,** for the work and for each repair. Its message is the title of the pull request alone.
+  Say in `AGENTS.md` how such a title has to look.
+- **It isn't signed,** and no hook of yours runs when it is sent. A rule on GitHub that demands signed commits refuses
+  it, and what your `pre-push` hook looks for belongs into a workflow.
+- **`.factory/setup` isn't signed in to GitHub** either. What it fetches has to be public.
+- **A file kept with Git LFS can't be sent.** A card says so; push such a change by hand.
+- **GitHub's checks begin only after the review.** A piece of work takes longer by that. When a check is red, the agent
+  gets what it printed, if it is a job of GitHub Actions.
+
 ## Words for the agents
 
 An agent reads in the repository how to install, start and test it. Write that down in `AGENTS.md` or the README, with

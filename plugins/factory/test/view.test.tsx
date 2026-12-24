@@ -173,7 +173,7 @@ describe("what stands in the way", () => {
 		};
 		const warnings = [{ text: "No model is chosen for the agents." }];
 		await open(
-			state({ repositories: ["acme/shop", "acme/blog"].map((name) => repository(name, { warnings, machine })) }),
+			state({ repositories: ["acme/shop", "acme/garden"].map((name) => repository(name, { warnings, machine })) }),
 		);
 		// What opens ends in a character that nobody sees.
 		const notices = () =>

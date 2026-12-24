@@ -48,6 +48,7 @@ stateDiagram-v2
   building --> proposed: its pull is open / a pull request was handed in
   building --> merged: its pull was merged
   building --> stuck: a person stopped it / an issue needs nothing / a text must not go onto GitHub
+  building --> built: its work is read here first
   building --> closed: a ticket needs nothing
   building --> aside: the session ended / GitHub or git refused
   proposed --> aside: GitHub or git refused / its pull is gone
@@ -81,6 +82,7 @@ stateDiagram-v2
 | building | the session ended | its pull is open | proposed | count from zero |
 | building | the session ended | its pull was merged | merged |  |
 | building | the session ended | a person stopped it | stuck | ask a person |
+| building | the session ended | its work is read here first | built | make the one commit |
 | building | the session ended | a pull request was handed in | proposed | open the pull request, count from zero |
 | building | the session ended | a ticket needs nothing | closed |  |
 | building | the session ended | an issue needs nothing | stuck | ask a person |
@@ -116,6 +118,7 @@ stateDiagram-v2
   reviewing --> found: its author lost write access / the head moved / it passed once and is sensitive / tries are left
   second_look --> found: its author lost write access / the head moved / tries are left
   fixing --> found: its author lost write access / the wish was met / the head moved / everything is repaired or answered
+  found --> ready: it was read here
   found --> asked: an outsider wrote it and its checks are fine / it is an update and its checks are fine
   found --> second_look: it passed once and an agent may look again
   found --> reviewing: its checks allow a review and an agent may start
@@ -134,6 +137,7 @@ stateDiagram-v2
   findings --> aside: it is ours and had all its rounds / it is ours and was sent back at the same commit / GitHub or git refused
   findings --> asked: it is an update and few are asked about
   findings --> fixing: it is ours and an agent may start
+  fixing --> built: its repair is read here first
   fixing --> stuck: a person stopped it / a text must not go onto GitHub
   fixing --> aside: only its checks turned red meanwhile / the session ended / GitHub or git refused
   fixing --> findings: tries are left
@@ -170,6 +174,8 @@ stateDiagram-v2
 | found, findings, ready, asked-to-merge, merging, aside, stuck | seen open | the head moved | found | count from zero |
 | declined | seen open | someone trusted moved the head | found | count from zero |
 | reviewing, second-look, fixing | seen open | its author lost write access | found | count from zero |
+| found | Reviewing is due | it was read here | ready | say that it was read |
+| found | Shipping is due | it was read here | ready | say that it was read |
 | found | Reviewing is due | an outsider wrote it and its checks are fine | asked | ask a person |
 | found | Reviewing is due | it is an update and its checks are fine | asked | ask a person |
 | found | Reviewing is due | it passed once and an agent may look again | second-look | start a session |
@@ -197,6 +203,7 @@ stateDiagram-v2
 | findings | Shipping is due | it is ours and was sent back at the same commit | aside |  |
 | findings | Shipping is due | it is an update and few are asked about | asked | ask a person |
 | findings | Shipping is due | it is ours and an agent may start | fixing | start a session |
+| fixing | the session ended | its repair is read here first | built | make the one commit, count a round |
 | fixing | the session ended | the wish was met | found | take the wish as done |
 | fixing | the session ended | the head moved | found | count a round |
 | fixing | the session ended | everything is repaired or answered | found | count a round |
@@ -225,6 +232,102 @@ stateDiagram-v2
 | stuck, aside | sent back with a wish | it is not ours and the owner was told | found | count from zero |
 | found, reviewing, second-look, findings, fixing, ready, merging | GitHub or git refused |  | aside |  |
 | found, reviewing, second-look, findings, fixing, ready, merging | a text must not go onto GitHub |  | stuck | ask a person |
+
+### What isn't on GitHub yet, in a public repository
+
+```mermaid
+stateDiagram-v2
+  [*] --> built
+  built --> found: its author lost write access / somebody pushed meanwhile / nothing was committed and tries are left / an update is to be allowed
+  reviewing --> found: its author lost write access / somebody pushed meanwhile / the review passed
+  second_look --> found: its author lost write access / somebody pushed meanwhile / the review passed
+  findings --> found: its author lost write access / somebody pushed meanwhile
+  fixing --> found: its author lost write access / somebody pushed meanwhile
+  proposed --> found: its author lost write access / somebody pushed meanwhile
+  found --> found: its author lost write access / somebody pushed meanwhile
+  aside --> found: its author lost write access / somebody pushed meanwhile
+  stuck --> found: its author lost write access / somebody pushed meanwhile / a person lets it go
+  built --> findings: its repair brought nothing and tries are left / a text must not go onto GitHub
+  built --> aside: it brought nothing / GitHub or git refused
+  built --> second_look: it passed once and an agent may look again
+  built --> reviewing: its checks allow a review and an agent may start
+  reviewing --> stuck: a person stopped it
+  second_look --> stuck: a person stopped it
+  reviewing --> built: it passed once and is sensitive / tries are left
+  reviewing --> proposed: it is new and the review passed
+  second_look --> proposed: it is new and the review passed
+  reviewing --> findings: the review found something
+  second_look --> findings: the review found something
+  second_look --> built: tries are left
+  reviewing --> aside: the session ended / GitHub or git refused
+  second_look --> aside: the session ended / GitHub or git refused
+  findings --> aside: it is ours and had all its rounds / it is ours and was sent back at the same commit / GitHub or git refused
+  findings --> fixing: it is ours and an agent may start
+  fixing --> stuck: a person stopped it
+  fixing --> built: its repair is read here first
+  fixing --> findings: tries are left
+  fixing --> aside: the session ended / GitHub or git refused
+  proposed --> findings: a text must not go onto GitHub
+  found --> findings: a text must not go onto GitHub
+  built --> stuck: it can never be sent
+  proposed --> stuck: it can never be sent / only a person may send it
+  found --> stuck: it can never be sent / only a person may send it
+  proposed --> built: it isn't what was read
+  found --> built: it isn't what was read
+  proposed --> aside: GitHub or git refused
+  found --> aside: GitHub or git refused
+  aside --> built: its commit is still to be made and it is time / it is time to try again / its commit is still to be made / a person says yes
+  aside --> findings: it is time to try again and it needs work / it is ours and needs work
+  aside --> stuck: it was tried again often enough and a card may come
+  stuck --> proposed: it is new
+  stuck --> findings: sent back with a wish / it is ours and needs work
+  stuck --> built: its commit is still to be made / a person says yes
+  stuck --> declined: a person says no
+  aside --> declined: a person says no
+```
+
+| From | When | Only if | To | And |
+|:--|:--|:--|:--|:--|
+| built, reviewing, second-look, findings, fixing, proposed, found, aside, stuck | merged on GitHub |  | merged |  |
+| built, reviewing, second-look, findings, fixing, proposed, found, aside, stuck | closed or taken back |  | closed |  |
+| built, reviewing, second-look, findings, fixing, proposed, found, aside, stuck | seen open | its author lost write access | found | forget what isn't on GitHub, count from zero |
+| built, reviewing, second-look, findings, fixing, proposed, found, aside, stuck | somebody pushed meanwhile |  | found | forget what isn't on GitHub, count from zero |
+| built | its commit is made | nothing was committed and tries are left | found | forget what isn't on GitHub, count a try |
+| built | its commit is made | its repair brought nothing and tries are left | findings | count a try |
+| built | its commit is made | it brought nothing | aside | count a try |
+| built | Reviewing is due | an update is to be allowed | found | forget what isn't on GitHub, count from zero |
+| built | Reviewing is due | it passed once and an agent may look again | second-look | start a session |
+| built | Reviewing is due | its checks allow a review and an agent may start | reviewing | start a session |
+| reviewing, second-look | the session ended | a person stopped it | stuck | ask a person |
+| reviewing | the session ended | it passed once and is sensitive | built | keep the review here |
+| reviewing, second-look | the session ended | it is new and the review passed | proposed | keep the review here, send exactly this commit, open the pull request |
+| reviewing, second-look | the session ended | the review passed | found | keep the review here, send exactly this commit |
+| reviewing, second-look | the session ended | the review found something | findings | keep the review here |
+| reviewing, second-look | the session ended | tries are left | built | count a try |
+| reviewing, second-look | the session ended |  | aside | count a try |
+| findings | Shipping is due | it is ours and had all its rounds | aside |  |
+| findings | Shipping is due | it is ours and was sent back at the same commit | aside |  |
+| findings | Shipping is due | it is ours and an agent may start | fixing | start a session |
+| fixing | the session ended | a person stopped it | stuck | ask a person |
+| fixing | the session ended | its repair is read here first | built | make the one commit, count a round |
+| fixing | the session ended | tries are left | findings | count a try |
+| fixing | the session ended |  | aside | count a try |
+| built, proposed, found | a text must not go onto GitHub |  | findings |  |
+| built, proposed, found | it can never be sent |  | stuck | ask a person |
+| proposed, found | it isn't what was read |  | built |  |
+| proposed, found | only a person may send it |  | stuck | ask a person |
+| built, reviewing, second-look, findings, fixing, proposed, found | GitHub or git refused |  | aside |  |
+| aside | seen open | its commit is still to be made and it is time | built | make the one commit, count a second try |
+| aside | seen open | it is time to try again and it needs work | findings | count a second try |
+| aside | seen open | it is time to try again | built | count a second try |
+| aside | seen open | it was tried again often enough and a card may come | stuck | ask a person |
+| stuck | a person lets it go | it is new | proposed | let this commit go, send exactly this commit, open the pull request |
+| stuck | a person lets it go |  | found | let this commit go, send exactly this commit |
+| stuck | sent back with a wish |  | findings | count from zero |
+| stuck, aside | a person says yes | its commit is still to be made | built | make the one commit, count from zero |
+| stuck, aside | a person says yes | it is ours and needs work | findings | count from zero |
+| stuck, aside | a person says yes |  | built | count from zero |
+| stuck, aside | a person says no |  | declined |  |
 
 <!-- /flow -->
 
@@ -273,7 +376,8 @@ stateDiagram-v2
   get round it, with `--no-verify` or `gh api`, can.
 - **Weaker checks** are found by code (`weakened.ts`): tests that go, checks that are silenced, settings, workflows and
   rules that change. Each needs a reason in the review, and the merge is always asked for.
-- **A red default branch** is asked about once, and nothing is merged into it until it is green.
+- **A red default branch** is repaired without a question, before all other work, and nothing is merged into it until it
+  is green.
 - **Somebody who loses write access** while an agent works for them is an outsider from the next look on: the session is
   stopped, nothing it handed in is posted, and a person is asked before anything goes on. What it pushed before stays.
 - **Dependabot** is no outsider. Its text is left out all the same, since other projects wrote it. In a public repository

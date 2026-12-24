@@ -42,6 +42,7 @@ beforeEach(async () => {
 	setsUp = false;
 	world = await World.open();
 	github = new PlayedGitHub();
+	github.repository.isPrivate = true;
 	work = openOrigin(github);
 	world.play(shipped);
 });
@@ -51,6 +52,14 @@ afterEach(async (t) => {
 	await world?.close();
 	github?.remove();
 });
+
+/** From here on everybody can read acme/shop, and what the factory sends to its address arrives in the played one. */
+function goesPublic(): void {
+	github.repository.isPrivate = false;
+	github.rest["user/repos?affiliation=owner,collaborator,organization_member&per_page=100"] = [[]];
+	const way = `[url "${github.folder}/acme/"]\n\tinsteadOf = https://github.com/acme/\n`;
+	writeFileSync(join(github.folder, "gitconfig"), way);
+}
 
 /** A wait that timed out says little: what the loops and the agents said last says why. */
 async function sayWhatHappened(factory: FactoryId): Promise<void> {
@@ -121,57 +130,72 @@ it("takes a labelled issue to a merged pull request whose checks take longer tha
 	assert.ok(readFileSync(join(github.clone, "README.md"), "utf8").length > 0, "the clone stays");
 });
 
-it("takes a labelled issue to its merge with every loop on, and nobody presses anything but the yes", async () => {
-	const arrived = new Set<number>();
-	// As GitHub does with a pull request that was just opened: its checks run, and are done a moment later.
-	const arrive = () => {
-		for (const [number, pull] of github.pulls) {
-			if (arrived.has(number)) continue;
-			arrived.add(number);
-			pull.headRefOid = git(github.origin, "rev-parse", BRANCH);
-			git(github.origin, "update-ref", `refs/pull/${number}/head`, pull.headRefOid);
-			github.setChecks(pull, "PENDING");
-			setTimeout(() => github.setChecks(pull, "SUCCESS"), 8000);
-		}
-	};
-	world.play({
-		...shipped,
-		tick: async (run, given) => {
-			const output = await shipped.tick(run, given);
-			arrive();
-			return output;
-		},
-	});
-	github.addIssue();
-	const build =
-		"printf 'gift card\\n' > gift.txt && git add . && " +
-		"git -c user.name=Dana -c user.email=dana@acme.example commit -qm 'Add a gift card' && git push -q origin HEAD";
-	const words = { title: "Add a gift card", text: "A gift card, as asked for in #7." };
-	const report = {
-		verdict: "pass",
-		summary: "Adds the gift card.",
-		findings: [],
-		asked: [{ what: "A gift card", done: true, how: "gift.txt is there" }],
-		no_proof: "Only a text was added.",
-	};
-	const made = await world.factory([
-		{ tool: "bash", input: { command: build } },
-		{ tool: "souliane__factory__code__pull_request", input: words },
-		"Pushed.",
-	]);
-	factory = made;
-	const { provider, model } = await world.model([
-		{ tool: "souliane__factory__review__report", input: report },
-		"Reviewed.",
-	]);
-	await world.with(made, (held, ctx) => held.changeStep!({ step: "review", model: { provider, model } }, ctx));
-	await world.with(made, (held, ctx) => held.choosePreset!({ preset: "working" }, ctx));
+for (const isPublic of [false, true])
+	it(`takes a labelled issue of a ${isPublic ? "public" : "private"} repository to its merge with every loop on, and nobody presses anything but the yes`, async () => {
+		if (isPublic) goesPublic();
+		/** What is on GitHub before a reviewer has passed anything. */
+		const early: unknown[] = [];
+		/** Of all commits that a pull request brought. */
+		const messages: string[] = [];
+		const arrived = new Set<number>();
+		// As GitHub does with a pull request that was just opened: its checks run, and are done a moment later.
+		const arrive = () => {
+			for (const [number, pull] of github.pulls) {
+				if (arrived.has(number)) continue;
+				arrived.add(number);
+				pull.headRefOid = git(github.origin, "rev-parse", BRANCH);
+				messages.push(git(github.origin, "log", "--format=%s", `main..${BRANCH}`));
+				git(github.origin, "update-ref", `refs/pull/${number}/head`, pull.headRefOid);
+				github.setChecks(pull, "PENDING");
+				setTimeout(() => github.setChecks(pull, "SUCCESS"), 8000);
+			}
+		};
+		world.play({
+			...shipped,
+			tick: async (run, given) => {
+				const output = await shipped.tick(run, given);
+				if (output.items.some(({ state }) => state === "built" || state === "reviewing"))
+					early.push(...github.writes, ...github.pulls.keys());
+				arrive();
+				return output;
+			},
+		});
+		github.addIssue();
+		const build =
+			"printf 'gift card\\n' > gift.txt && git add . && " +
+			"git -c user.name=Dana -c user.email=dana@acme.example commit -qm 'Peter wants it by Monday'" +
+			(isPublic ? "" : " && git push -q origin HEAD");
+		const words = { title: "Add a gift card", text: "A gift card, as asked for in #7." };
+		const report = {
+			verdict: "pass",
+			summary: "Adds the gift card.",
+			findings: [],
+			asked: [{ what: "A gift card", done: true, how: "gift.txt is there" }],
+			no_proof: "Only a text was added.",
+			...(isPublic ? { tells: { owner: [], examples: [], weakness: [], unread: [] } } : {}),
+		};
+		const made = await world.factory([
+			{ tool: "bash", input: { command: build } },
+			{ tool: "souliane__factory__code__pull_request", input: words },
+			"Pushed.",
+		]);
+		factory = made;
+		const { provider, model } = await world.model([
+			{ tool: "souliane__factory__review__report", input: report },
+			"Reviewed.",
+		]);
+		await world.with(made, (held, ctx) => held.changeStep!({ step: "review", model: { provider, model } }, ctx));
+		await world.with(made, (held, ctx) => held.choosePreset!({ preset: "working" }, ctx));
 
-	const [card] = await world.cards(1);
-	await world.settle(card!.request, (card!.input as { choices: string[] }).choices[0]);
-	await world.board(made, "the merge", (rows) => rows.some((row) => row.number === 12 && row.state === "merged"));
-	assert.equal(pullOf(12).ended, "merged");
-});
+		const [card] = await world.cards(1);
+		await world.settle(card!.request, (card!.input as { choices: string[] }).choices[0]);
+		await world.board(made, "the merge", (rows) => rows.some((row) => row.number === 12 && row.state === "merged"));
+		assert.equal(pullOf(12).ended, "merged");
+		if (!isPublic) return;
+		assert.deepEqual(early, [], "GitHub hears nothing before the review has passed");
+		assert.deepEqual(messages, [words.title]);
+		assert.doesNotMatch(JSON.stringify([...github.writes, ...github.reviews.values()]), /Peter|Adds the gift card/);
+	});
 
 const LOOK = { tool: "souliane__factory__stranger_review__look", input: {} } as const;
 const verdict = (report: JsonObject): Step => ({ tool: "souliane__factory__stranger_review__report", input: report });

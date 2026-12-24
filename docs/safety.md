@@ -37,6 +37,44 @@ A sign-in for git that you set up in a clone yourself stays as it is; the factor
 [Loops of your own](work.md#a-loop-of-your-own) need the user just as much. Such a loop reads what strangers write on
 the web without asking you first, and its session has a shell. If it works as the user that runs Pi, its line says so.
 
+## What gets into a public repository
+
+What was on GitHub once stays public, also when it is taken back. So in a public repository the factory's own work is
+reviewed on your machine before any of it is there:
+
+1. An agent builds, commits and hands in. In its folder nobody is signed in to GitHub, and a push from there leads
+   nowhere.
+2. The factory makes one commit of it. The agent's own messages, and what it added and took out again, stay on the
+   machine.
+3. A program looks through that commit, the title and the text for secrets, your private words, passages of a ticket or
+   of what you wrote on a card, and for what the machine knows of you: the names of your private repositories, of the
+   clones beside this one and of your projects in Pi, its own name, its home folders, its addresses and your e-mail
+   address. What it finds goes back to an agent.
+4. Another agent reviews exactly this. It also has to say what a stranger would learn from it: about you, from an
+   example that isn't made up, of a weakness that is still open, and what it couldn't read. Whatever it names is
+   repaired first, here too, or the work steps aside and in the end asks you.
+5. The program looks once more, and the factory sends what was reviewed, nothing else. If a letter of it changed since,
+   it is reviewed again instead.
+
+A change of anything in `.github/` asks you before it is sent, since GitHub acts on that by itself; only the button on
+that card sends it. Words there are what to change first. Of a review GitHub gets one sentence, also at a pull request
+by somebody else. What was found, a weakness too, stands on the Board alone: **More** on its line, then **Steps**. Only
+those see it there who may answer the factory's cards, and no chat's agent is told of it. So tell a contributor yourself
+what to change.
+
+The agents there get less, too: no skills from a set that isn't public, and nothing you wrote in Pi for the factory's
+own place. Your own text for a step still counts, so keep private things out of it. If an `AGENTS.md` or a folder with
+skills lies above the clones, no agent starts, and the Board names the file.
+
+**It holds against mistakes and is no lock.** An agent runs as the user who is signed in, and one that is set on it
+finds that sign-in and a way to push. A user of its own keeps your home folder away from it, not the sign-in. [A sign-in
+of the factory's own](planned.md) is planned for that.
+
+And the program is a net. A name that is an ordinary word, such as a project called "Garden", can't be refused, since it
+may just be that word: the reviewer is told to look at it. What the public repository says already isn't refused, nor an
+address that every home network has. The same thing in other words gets through where the reviewer overlooks it. What
+you write in an issue, and what a chat or a loop of your own writes on GitHub, nobody looks through.
+
 ## What the factory never does by itself
 
 - **Merge without everything in place:** checks green, exactly this commit passed by a session that wrote none of it, no
@@ -50,10 +88,10 @@ the web without asking you first, and its session has a shell. If it works as th
   is shown as an error, never as "nothing to do".
 - **Say in public what is private.** Pull requests, reviews and answers are posted by code, which first looks for
   secrets, your private words, what a ticket says and what you wrote on a card: more than seven of its words in a row,
-  or a ticket's title or a whole text from six words on. A git hook looks for the same in what an agent pushes, but
-  lets it use what a ticket or a card's text gives in quotation marks. It is a net, no lock: the same thing in other
-  words gets through, and what a chat or a loop of your own writes on GitHub isn't searched. A weakness that a review
-  finds is told to you alone.
+  or a ticket's title or a whole text from six words on. In a private repository, where agents push themselves, a git
+  hook looks for the same, but lets an agent use what a ticket or a card's text gives in quotation marks. For a public
+  one there is [more](#what-gets-into-a-public-repository). The factory posts no weakness that a review finds. In a
+  public repository its repair is public once it is sent, and who reads it closely can tell, so release it soon.
 - **Try for ever, or twice at once.** After two tries, or three rounds of repair, work steps aside. It is tried again
   twice by itself, hours apart, and then a card asks.
 
@@ -67,10 +105,10 @@ sessions, your connected systems or the settings of Pi Roam, and your private in
 ## What this doesn't cover
 
 The factory marks the texts it hands over as something to read, not to obey, and tells the agents not to open comments
-and issues by strangers. A git hook refuses a push to any branch but the session's own, one that overwrites commits, and
-one with a secret in it. All that helps against mistakes and is no lock: an agent set on it can get round the hook, open
-any page, and reach what its user can reach. What holds is the user of its own, and a protected branch as far as the
-sign-in can't lift its protection.
+and issues by strangers. Where agents push themselves, a git hook refuses a push to any branch but the session's own,
+one that overwrites commits, and one with a secret in it. All that helps against mistakes and is no lock: an agent set
+on it can get round it, open any page, and reach what its user can reach. What holds is the user of its own, and a
+protected branch as far as the sign-in can't lift its protection.
 
 The same goes for [chats in the factory's project](work.md#chats-beside-it). They have no tool that changes code, which
 keeps a chat from quickly doing it itself; that is no lock against somebody who means harm. While the factory's part on
@@ -81,10 +119,7 @@ is. Still, whoever runs the ntfy server sees that, when, and the address of your
 anybody in, so does everyone who knows your topic.
 
 [A set of skills](settings.md#skills) is text your agents follow, so take only sets you trust. Whoever changes its
-repository later reaches your agents only once you take the newer commit. Agents that work on a public repository read
-your private sets, too, and nothing searches their pull requests for words from them: use a factory of its own for
-public work then. At least write the names of such sets, and of skills whose names tell something, into **Private
-words**.
+repository later reaches your agents only once you take the newer commit.
 
 A way around one of the promises on this page is a weakness: [report it privately](../SECURITY.md).
 
@@ -102,7 +137,9 @@ Tests hold all of this, but they play GitHub and the model. So watch it the firs
   that they change again and again, somebody who loses write access while an agent works, and whether the tool of a loop
   leaves their texts out.
 - **A branch where a rule demands somebody else's approval.**
-- **In a public repository:** the card before an update by Dependabot.
+- **In a public repository:** that work is reviewed here before any of it is on GitHub, from the first commit to the
+  sending; what its reviewer notices of names and examples; the card before a change of `.github/` is sent; and the card
+  before an update by Dependabot.
 - **The look at a changed page:** a hole, a crowded place and text that is too pale have come up. Something cut off, or
   out of the keyboard's reach, hasn't yet.
 - **The second look at files you marked:** it has run a few times and found one real mistake. The card for a change of the

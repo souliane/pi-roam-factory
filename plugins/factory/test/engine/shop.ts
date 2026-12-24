@@ -33,9 +33,13 @@ export class Shop extends PlayedGitHub {
 	settings: TickInput["settings"] = {
 		...SETTINGS,
 	};
+	/** How a commit is made and sent, where a test plays that. */
+	hands: Parameters<typeof tick>[3];
 	/** The engine: that of the source, or a built one. */
 	engine: typeof tick = tick;
 	items: readonly Item[] = [];
+	/** Every note of a step, and the log: everybody who sees the Board reads them. */
+	readonly logged: string[] = [];
 	tickets: readonly Ticket[] = [];
 	/** The newest session of each piece of work. */
 	readonly started = new Map<string, Start>();
@@ -58,6 +62,8 @@ export class Shop extends PlayedGitHub {
 	constructor(test: TestContext, { realGit = false } = {}) {
 		super();
 		this.#hasRealGit = realGit;
+		this.repository.isPrivate = true;
+		this.rest["user/repos?affiliation=owner,collaborator,organization_member&per_page=100"] = [[]];
 		test.after(() => this.remove());
 	}
 
@@ -86,12 +92,14 @@ export class Shop extends PlayedGitHub {
 			onHold,
 			...this.room,
 		};
-		const output = await this.engine(this.start, { ...input, runs: [], answers: [], ...given }, async () => {
+		const wait = async () => {
 			this.waits += 1;
 			this.onWait();
-		});
+		};
+		const output = await this.engine(this.start, { ...input, runs: [], answers: [], ...given }, wait, this.hands);
 
 		this.items = output.items;
+		this.logged.push(...output.log, ...output.steps.map(({ note }) => note));
 		for (const action of output.actions) if (action.type === "start") this.started.set(action.key, action);
 		return output;
 	}
@@ -128,10 +136,14 @@ export class Shop extends PlayedGitHub {
 		return JSON.parse(text);
 	}
 
-	readonly start = async (program: Program): Promise<Ran> =>
-		program.program === "gh" || this.#hasRealGit || program.args[0] === "--version"
-			? this.run(program)
-			: played(program);
+	/** The commit git itself finds on a branch at GitHub, where a test plays that. */
+	onRemote: string | null = null;
+
+	readonly start = async (program: Program): Promise<Ran> => {
+		if (program.program === "gh" || this.#hasRealGit || program.args[0] === "--version") return this.run(program);
+		const asksGitHub = this.onRemote !== null && program.args.includes("ls-remote");
+		return asksGitHub ? { code: 0, stdout: `${this.onRemote}\trefs/heads/it\n`, stderr: "" } : played(program);
+	};
 }
 
 export function kinds({ actions }: TickOutput): readonly Action["type"][] {
@@ -148,6 +160,8 @@ export function startOf({ actions }: TickOutput): Start {
 /** A clone that is there and does whatever git is asked for. */
 function played({ program, args }: Program): Ran {
 	const line = [program, ...args].join(" ");
+	// What this machine knows of its owner: nothing.
+	if (line.includes('echo "end here" sh')) return { code: 0, stdout: "end here\n", stderr: "" };
 	if (line.includes("get-url")) return { code: 0, stdout: "https://github.com/acme/shop.git\n", stderr: "" };
 	return { code: 0, stdout: line.includes("--get") ? "known\n" : "", stderr: "" };
 }

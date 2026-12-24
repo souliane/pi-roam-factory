@@ -4,12 +4,13 @@
 
 import { type Ctx, epochNow, epochPlus, NO_TIME, type PiRoamPrincipal, type Tx } from "@earendil-works/pi-roam/v1";
 import { cleanUp, putAwayDone, recheck } from "./end-jobs.ts";
+import { REPAIR_BRANCH_PREFIX } from "./engine/things.ts";
 import { machineOf } from "./engine-call.ts";
 import { repairKeys } from "./folder-setup.ts";
 import { clearTheLook } from "./gone-look.ts";
 import type { ItemLine } from "./item-tables.ts";
 import { holdUps, Patience, type Room } from "./room.ts";
-import { dueLoops, placeKey, startable, waitingAt } from "./schedule.ts";
+import { dueLoops, leaderOf, type Mending, placeKey, startable, waitingAt } from "./schedule.ts";
 import { checkAgain } from "./store-acts.ts";
 import type { Parts } from "./store-parts.ts";
 import type { SessionLine } from "./tables.ts";
@@ -79,7 +80,8 @@ async function startSessions(
 	const held = new Map<string, ReadonlySet<string>>();
 	for (const each of failing) held.set(placeKey(each), await repairKeys(parts, tx, each));
 	const turns = await turnsOf(parts, tx, waiting);
-	const starts = startable(waiting, busy, factories, await rows.everyLoop(tx), { full, held, turns, now });
+	const leader = await mendsMain(parts, tx, waiting, busy);
+	const starts = startable(waiting, busy, factories, await rows.everyLoop(tx), { full, held, turns, leader, now });
 	for (const { run, factory, name, key } of starts.now) {
 		tx.update(rows.sessions, { run }, { status: "working", madeAt: now });
 		tx.update(rows.items, { factory, name, key }, { waits: "" });
@@ -90,6 +92,25 @@ async function startSessions(
 		const item = await tx.get(rows.items, { factory, name, key });
 		if (item?.waits !== waits || item.busy !== busy) tx.update(rows.items, { factory, name, key }, { waits, busy });
 	}
+}
+
+/** The session that comes first since it repairs a red default branch: nothing is merged there until that is done. */
+async function mendsMain(
+	{ rows }: Parts,
+	tx: Tx,
+	waiting: readonly SessionLine[],
+	busy: readonly SessionLine[],
+): Promise<string | undefined> {
+	const all: Mending[] = [];
+	for (const row of [...waiting, ...busy]) {
+		const { run, factory, name, key } = row;
+		const item = (await tx.get(rows.items, { factory, name, key }))?.item;
+		if (item?.branch?.startsWith(REPAIR_BRANCH_PREFIX) !== true) continue;
+		const isFirstTry = item.secondTries === 0 && (item.kind === "pull" || item.tries === 0);
+		const repair = `${placeKey(row)} ${item.branch}`;
+		all.push({ run, repair, isFirstTry, isAtWork: busy.includes(row) });
+	}
+	return leaderOf(all);
 }
 
 /** By session: what a person said about the turn of its work. */

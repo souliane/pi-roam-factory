@@ -8,6 +8,8 @@ import { by, OUTSIDER, type PlayedPull } from "./played-github.ts";
 import { nameForASecondLook } from "./samples.ts";
 import { CHANGES, kinds, PASS, Shop } from "./shop.ts";
 
+/** Put together here, so that nobody takes this file for a leak. */
+const TOKEN = `ghp_${"a1B2".repeat(9)}`;
 const WELL = { verdict: "pass", summary: "Nobody can pay less than the price.", findings: [] };
 const TWICE = { text: "Two clicks pay the voucher out twice.", blocking: true, file: "src/pay/voucher.py" };
 const BAD = { verdict: "changes", summary: "A voucher counts twice.", findings: [TWICE] };
@@ -139,13 +141,13 @@ describe("a second look", () => {
 
 		const other = new Shop(t);
 		nameForASecondLook(other, "src/pay\n");
-		other.settings = { ...other.settings, privateWords: ["Globex"], merge: "by-itself" };
+		other.settings = { ...other.settings, merge: "by-itself" };
 		other.addPull();
 		other.files.set(12, [changed("src/pay/voucher.py")]);
 		await other.tick("review");
-		const [ask] = (await other.finish("review", 12, { ...PASS, summary: "As Globex wished." })).actions;
+		const [ask] = (await other.finish("review", 12, { ...PASS, summary: `It takes ${TOKEN}.` })).actions;
 		assert.ok(ask?.type === "ask");
-		assert.match(ask.text, /isn't posted: it holds the word “Globex”/);
+		assert.match(ask.text, /isn't posted: it holds something that looks like a secret/);
 		assert.deepEqual([other.item(12).state, other.item(12).passedHead], ["stuck", null]);
 
 		assert.equal(startIn(await other.answer("review", 12, "stuck", "Try again")).task, "review");

@@ -76,7 +76,8 @@ export function serveReports(host: FacetHost<PiRoamPrincipal>): void {
 				handIn: async (report, ctx) => {
 					const session = sessionOf(workspace);
 					const answers = report.answers.map(({ text }) => text);
-					await mustBePublic(store, { session, text: report.description ?? "", answers }, ctx);
+					const text = [report.title, report.description].filter(Boolean).join("\n");
+					await mustBePublic(store, { session, text, answers }, ctx);
 					return handedIn<"ship">(store, session, report, ctx);
 				},
 			};

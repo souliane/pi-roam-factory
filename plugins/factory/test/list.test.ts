@@ -160,7 +160,10 @@ it("that a person brought back stays while they are in it, and goes a little aft
 	await world.becomes(session, "archived");
 });
 
-it("that a person archived themselves gets the same time when they bring it back", async () => {
+/** It waits for one look after another, so a busy machine needs longer than other tests get. */
+const LONG = { timeout: 300_000 };
+
+it("that a person archived themselves gets the same time when they bring it back", LONG, async () => {
 	const { session } = await building([{ tool: "bash", input: { command: "sleep 4" } }, "Done."]);
 	await world.as(async (ctx) => {
 		const pi = await ctx.get(Workspace, { workspace: world.pi });

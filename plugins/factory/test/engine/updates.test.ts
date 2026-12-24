@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it, type TestContext } from "node:test";
 import { HEAD_1, nodes, type PlayedPull } from "./played-github.ts";
+import { FOUND, PASSED, PublicShop } from "./public-shop.ts";
 import { CHANGES, kinds, PASS, Shop } from "./shop.ts";
 
 const THIRD = "3".repeat(40);
@@ -16,8 +17,8 @@ const UPDATE = {
 const LOCK = { filename: "package-lock.json", status: "modified", patch: "@@ -1 +1 @@\n-1\n+2" };
 
 /** #12, an update in a public repository. */
-function update(test: TestContext, checks = "SUCCESS"): { readonly shop: Shop; readonly pull: PlayedPull } {
-	const shop = new Shop(test);
+function update(test: TestContext, checks = "SUCCESS"): { readonly shop: PublicShop; readonly pull: PlayedPull } {
+	const shop = new PublicShop(test);
 	const pull = shop.addPull(UPDATE);
 	shop.files.set(12, [LOCK]);
 	shop.setChecks(pull, checks);
@@ -91,24 +92,22 @@ describe("an update by Dependabot", () => {
 	});
 
 	it("asks before its repair, too, and one yes holds until it is ready to be merged", async (t) => {
-		const { shop, pull } = update(t, "FAILURE");
+		const { shop } = update(t, "FAILURE");
 		assert.deepEqual(kinds(await shop.tick("review")), []);
 		assert.deepEqual(kinds(await shop.tick("ship")), ["ask"]);
 		assert.deepEqual(kinds(await shop.answer("ship", 12, "outsider", YES)), ["start"]);
 
-		shop.push(pull);
-		shop.setChecks(pull, "SUCCESS");
-		assert.deepEqual(kinds(await shop.finish("ship", 12)), []);
+		await shop.finish("ship", 12, { answers: [] });
 		assert.deepEqual(kinds(await shop.tick("review")), ["start"]);
-
-		await shop.finish("review", 12, CHANGES);
+		await shop.finish("review", 12, FOUND);
 		assert.deepEqual(kinds(await shop.tick("ship")), ["start"]);
-		shop.push(pull, THIRD);
-		await shop.finish("ship", 12);
+		shop.written = "two";
+		await shop.finish("ship", 12, { answers: [] });
 		assert.deepEqual(kinds(await shop.tick("review")), ["start"]);
-		await shop.finish("review", 12, PASS);
+		await shop.finish("review", 12, PASSED);
 		const [ask] = (await shop.tick("ship")).actions;
 		assert.ok(ask?.type === "ask" && ask.card === "merge");
+		assert.equal(shop.sent.length, 1);
 	});
 
 	it("asks anew for another commit, and for a repair during which its versions changed", async (t) => {
@@ -117,10 +116,9 @@ describe("an update by Dependabot", () => {
 		await shop.answer("review", 12, "outsider", YES);
 		await shop.finish("review", 12, CHANGES);
 		await shop.tick("ship");
-		shop.push(pull);
 		pull.title = "Bump left-pad from 1 to 3";
-		await shop.finish("ship", 12);
-		assert.deepEqual(kinds(await shop.tick("review")), ["ask"]);
+		await shop.finish("ship", 12, { answers: [] });
+		assert.deepEqual([kinds(await shop.tick("review")), shop.sent], [["ask"], []]);
 
 		shop.push(pull, THIRD);
 		assert.deepEqual(kinds(await shop.tick("review")), ["withdraw", "ask"]);

@@ -133,14 +133,14 @@ it("the repositories are those the person may write to", async () => {
 	});
 	github.rest["user/repos?affiliation=owner,collaborator,organization_member&per_page=100"] = [
 		[entry("acme/shop")],
-		[entry("acme/books", { private: true }), entry("other/tool", { push: false })],
+		[entry("acme/bakery", { private: true }), entry("other/tool", { push: false })],
 	];
 	const rest = { archived: false, fork: false };
 
 	assert.deepEqual(await repositories(github.run), {
 		repositories: [
 			{ repository: "acme/shop", url: "https://github.com/acme/shop", public: true, ...rest },
-			{ repository: "acme/books", url: "https://github.com/acme/books", public: false, ...rest },
+			{ repository: "acme/bakery", url: "https://github.com/acme/bakery", public: false, ...rest },
 		],
 	});
 });

@@ -112,6 +112,13 @@ export class World extends PiWorld {
 		return this.as(async (ctx) => fn(await this.hold(factory, ctx), ctx));
 	}
 
+	/** Waits until the check has said whether the factory's first repository is public: until then it counts as that. */
+	knows(factory: FactoryId, isPublic: boolean): Promise<unknown> {
+		return this.with(factory, (held, ctx) =>
+			until(held.repositories!, ([row]) => row?.public === isPublic, within("what the check says", ctx)),
+		);
+	}
+
 	/** The Board's lines once `done` passes. */
 	board(
 		factory: FactoryId,

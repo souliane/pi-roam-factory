@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import { waitFor, within } from "@testing-library/dom";
-import { pull, work } from "../engine/flow.generated.ts";
+import { here, pull, work } from "../engine/flow.generated.ts";
 import { FactoryView } from "../view-route.ts";
 import { WAYS } from "../way.ts";
 import { part, type Shown, shown, state, THING, VIEWER } from "./page-kit.tsx";
@@ -21,10 +21,10 @@ const HOW = `/w/pi/t/${THING}/-/how?view=${FactoryView}`;
 const steps = (within: ParentNode) => [...within.querySelectorAll<HTMLElement>("[data-factory-step]")];
 
 describe("the page", () => {
-	it("has every step of both tables once, and a way back", async () => {
+	it("has every step of each table once, and a way back", async () => {
 		on = await shown(state(), { address: HOW, ticks: VIEWER });
 		await on.page.screen.findByRole("heading", { name: "How it works" });
-		const tables = { work, pull };
+		const tables = { work, here, pull };
 		for (const way of WAYS) {
 			const known = new Set(tables[way].flatMap(({ from, to }) => [...from, to]));
 			const drawn = steps(part("way", way)).map((step) => step.dataset.factoryStep);

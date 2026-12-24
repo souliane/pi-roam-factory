@@ -1,0 +1,77 @@
+// acme/shop as a public repository: what is built there is read here before it is on GitHub. How the one commit is made and
+// sent is played, everything else is the engine.
+
+import type { TestContext } from "node:test";
+import type { Hands } from "../../engine/send-here.ts";
+import { HEAD_1 } from "./played-github.ts";
+import { CHANGES, PASS, Shop } from "./shop.ts";
+
+const NOTHING_TOLD = { owner: [], examples: [], weakness: [], unread: [] };
+export const PASSED = { ...PASS, tells: NOTHING_TOLD };
+export const FOUND = { ...CHANGES, tells: NOTHING_TOLD };
+export const BUILT = { kind: "pull request", title: "Add a gift card", text: "Customers can give one." };
+
+type No = Awaited<ReturnType<Hands["whyNotToSend"]>>;
+
+export class PublicShop extends Shop {
+	/** What stands in the session's folder: another text is another commit. `null`: it committed nothing. */
+	written: string | null = "one";
+	/** What the factory's own look says of a commit. */
+	no: No = null;
+	/** Somebody pushed to the branch. */
+	isBehind = false;
+	/** The commits that went out, in order. */
+	readonly sent: string[] = [];
+	/** What a commit was last looked through for. */
+	words: readonly string[] = [];
+
+	constructor(test: TestContext) {
+		super(test);
+		this.repository.isPrivate = false;
+		this.hands = {
+			makeCommit: async (_run, _clone, { before }, { title, at }) => {
+				if (this.isBehind) return { kind: "behind" };
+				if (this.written === null || this.written === before) return { kind: "nothing" };
+				return { kind: "made", commit: hashOf(`${this.written} ${title} ${at}`) };
+			},
+			whyNotToSend: async (_run, _clone, _what, { words }) => {
+				this.words = words;
+				return this.no;
+			},
+			sendCommit: async (_run, _clone, { branch, commit }, { isAllowed }) => {
+				if (this.no !== null && !(this.no.kind === "asks" && isAllowed)) return this.no;
+				this.sent.push(commit);
+				const pull = [...this.pulls.values()].find(({ headRefName }) => headRefName === branch);
+				if (pull !== undefined) this.push(pull, commit);
+				return { kind: "sent" };
+			},
+		};
+	}
+
+	/** GitHub's pull request is at the commit that was sent before it was opened. */
+	override async tick(...args: Parameters<Shop["tick"]>): ReturnType<Shop["tick"]> {
+		const output = await super.tick(...args);
+		for (const pull of this.pulls.values())
+			if (pull.headRefOid === HEAD_1 && this.sent[0] !== undefined) this.push(pull, this.sent.at(-1));
+		return output;
+	}
+
+	/** An agent built #7 and handed it in. */
+	async build(written = "one"): Promise<void> {
+		this.written = written;
+		this.addIssue();
+		await this.tick("code");
+		await this.finish("code", 7, BUILT);
+	}
+
+	/** What everybody can read: titles, texts, comments, reviews. */
+	get public(): string {
+		// An answer in a thread is a mutation, which `writes` doesn't know.
+		const mutations = this.calls.map(({ args }) => args.join(" ")).filter((line) => line.includes("mutation"));
+		return JSON.stringify([...this.writes, ...mutations]);
+	}
+}
+
+function hashOf(text: string): string {
+	return Buffer.from(text.padEnd(20, "-")).toString("hex").slice(0, 40);
+}

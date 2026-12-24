@@ -13,11 +13,11 @@ import { PLACE, part, type Shown, shown, state, THING } from "./page-kit.tsx";
 import { item, SESSION } from "./sample.ts";
 
 const SHOP = ids.thing("shop", FactoryKind);
-const BLOG = ids.thing("blog", FactoryKind);
+const GARDEN = ids.thing("garden", FactoryKind);
 const HOME = `/?app=${FactoryApp}`;
 const OWNER = { person: ids.person("ada"), name: "Ada", owner: true };
 const TWO = [
-	{ thing: BLOG, name: "Blog", board: [] },
+	{ thing: GARDEN, name: "Garden", board: [] },
 	{ thing: SHOP, name: "Shop", board: [item(1, "stuck"), item(2, "asked"), item(3, "building")] },
 ];
 
@@ -64,24 +64,24 @@ describe("the app at home", () => {
 	it("lists several, those with something waiting first", async () => {
 		const { page } = await open({ factories: TWO });
 		await page.screen.findByText("2 waiting for you. 1 being worked on.");
-		await waitFor(() => assert.deepEqual(listed(), [SHOP, BLOG]));
+		await waitFor(() => assert.deepEqual(listed(), [SHOP, GARDEN]));
 	});
 
 	it("lists them to an owner too, who reads them in one list", async () => {
 		await open({ factories: TWO, start: { as: OWNER } });
-		await waitFor(() => assert.deepEqual(listed(), [SHOP, BLOG]));
+		await waitFor(() => assert.deepEqual(listed(), [SHOP, GARDEN]));
 	});
 
 	it("opens on the one opened last, with a way back to all", async () => {
 		const { page } = await open({ factories: TWO });
-		await page.user.click(await page.screen.findByText("Blog"));
-		await waitFor(() => assert.ok(part("app", BLOG) !== null));
+		await page.user.click(await page.screen.findByText("Garden"));
+		await waitFor(() => assert.ok(part("app", GARDEN) !== null));
 		const all = await link("All factories");
 		await page.user.click(all);
 		await waitFor(() => assert.equal(listed().length, 2));
 		page.back();
 		page.back();
-		await waitFor(() => assert.ok(part("app", BLOG) !== null, "home opens on the last one now"));
+		await waitFor(() => assert.ok(part("app", GARDEN) !== null, "home opens on the last one now"));
 		assert.equal(new URL(page.history.url, "https://pi").pathname, "/");
 	});
 
@@ -122,7 +122,7 @@ describe("the app in a place of the factory's own", () => {
 
 	it("opens on the factory in it, whichever was opened last", async () => {
 		await open({ ...inPlace, factories: TWO.slice(0, 1), address: `/w/pi/${PLACE}` });
-		await waitFor(() => assert.ok(part("app", BLOG) !== null));
+		await waitFor(() => assert.ok(part("app", GARDEN) !== null));
 	});
 
 	it("sends a session on to the coding app, in place of the step", async () => {

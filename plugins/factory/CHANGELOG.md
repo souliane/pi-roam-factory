@@ -1,5 +1,38 @@
 # Changelog
 
+## [0.0.6]
+
+### Changed
+
+- **In a public repository nothing of the factory's own gets onto GitHub before it was reviewed on your machine.** An
+  agent builds and hands in, another one reviews that very commit, and repairs happen here, too. What passed goes out as
+  one commit, sent by the factory, never by an agent: the messages and detours on the way stay here. Private repositories
+  go as before.
+- Of a review in a public repository GitHub gets one sentence, also on a pull request by somebody else. What it found
+  stands on the Board, under "More", "Steps", for those who may answer the factory's cards. The switch "Pictures on
+  GitHub" is there for private repositories alone.
+- Before that review, and once more before it is sent, a program looks through commit, title and texts for what must not
+  be public: secrets, your private words, and what this machine knows by itself, such as the names of your private
+  repositories and projects, its own names, folders and addresses. A name that is an ordinary word is shown to the
+  reviewer instead. The reviewer says in the report what a stranger would learn from the change.
+- The agents of a public repository aren't signed in to GitHub, and their git can't push. They get no skills from a private
+  set and nothing you wrote for the factory's own place; your own text for a step still counts. A change of `.github/`
+  asks you before it is sent.
+- What else is different for a public repository stands in `docs/your-repository.md`: the commit isn't signed, a hook of
+  its own for pushes no longer runs, `.factory/setup` has no sign-in to GitHub, an `AGENTS.md` in a folder above the
+  clones keeps agents from starting, and files kept with Git LFS can't be sent, which a card says.
+
+### Fixed
+
+- While the default branch is red, no agent repairs a pull request for a red check, a conflict or new commits alone, and
+  GitHub merges that branch into none. Before, they got its fault as well, and agents worked on that in each of them.
+- The repair of a red default branch gets the next free place, and so do the review and the repairs of its pull request:
+  nothing is merged until it is done. Before, it came last. One such repair at a time, and not its second tries. Only
+  what you put first in another repository comes before it.
+- An agent that repaired a pull request hands in as soon as it has pushed. Some waited for GitHub's checks, up to an hour,
+  and kept their place meanwhile. Who has an instruction of their own for that step adds: "Hand in at once after your
+  push; never wait for GitHub's checks."
+
 ## [0.0.5]
 
 ### Added

@@ -16,6 +16,7 @@ import {
 	writeText,
 } from "./gh.ts";
 import { guardReview, guardWork, writeGuard } from "./guard.ts";
+import { mustBeAlone, setKeptHere } from "./kept-here.ts";
 import { PAGE_SCRIPT } from "./page-script.generated.ts";
 import { removeBeside, tearDown } from "./provision.ts";
 import type { RunProgram } from "./run.ts";
@@ -26,7 +27,7 @@ import { says, Trouble } from "./trouble.ts";
 /** Where a session works, and what it has to know about it first. */
 export type Place = { readonly folder: string; readonly note: string | null };
 
-type Work = Pick<Item, "key" | "kind" | "number" | "branch" | "state" | "head">;
+type Work = Pick<Item, "key" | "kind" | "number" | "branch" | "state" | "head" | "unsent">;
 
 type RemoveWork = {
 	/** The pull request it became, if any. */
@@ -63,7 +64,7 @@ export class Clone {
 	/** A branch has one folder, whether it is built or repaired. No branch can get the folder of a review. */
 	folderOf({ key, number, branch }: Pick<Work, "key" | "number" | "branch">, task: Task): string {
 		const all = `${posix.dirname(this.folder)}/.factory-worktrees/${this.#github.name}`;
-		if (judges(task)) return `${all}/review-${number}`;
+		if (judges(task)) return `${all}/review-${reviewName({ key, number })}`;
 		const name = branch ?? key;
 		// Two branches may differ only in what a folder's name can't hold.
 		const own = createHash("sha256").update(name).digest("hex").slice(0, 8);
@@ -94,13 +95,22 @@ export class Clone {
 	): Promise<Place> {
 		const folder = this.folderOf(work, task);
 		if (judges(task)) {
-			await this.#checkOutHead(folder, work.number, head ?? "");
+			await this.#checkOutHead(folder, work, head ?? "");
 			await guardReview(this.#run, folder);
+			await this.#keepHere(folder);
 			return { folder, note: null };
 		}
 		const note = await this.#checkOutBranch(folder, work.branch ?? "");
 		await guardWork(this.#run, folder, { branch: work.branch ?? "", passages });
+		await this.#keepHere(folder);
 		return { folder, note };
+	}
+
+	/** What a public repository's agents get and what they can do: `kept-here.ts`. */
+	async #keepHere(folder: string): Promise<void> {
+		const { isPublic } = this.#github;
+		if (isPublic) await mustBeAlone(this.#run, folder);
+		await setKeptHere(this.#run, folder, isPublic);
 	}
 
 	/** The names of those of `files` that are links at the commit in `folder`. */
@@ -132,6 +142,15 @@ export class Clone {
 		return file;
 	}
 
+	/** What the red checks printed, in the folder's own git folder: it goes with it, and gets into no commit. */
+	async writeCheckLogs(folder: string, text: string): Promise<string> {
+		const file = (
+			await git(this.#run, folder, "rev-parse", "--path-format=absolute", "--git-path", "factory-checks.log")
+		).trim();
+		await writeText(this.#run, file, text);
+		return file;
+	}
+
 	async mustBeTheRepository(): Promise<void> {
 		const origin = (await this.#git("remote", "get-url", "origin")).trim();
 		const plain = origin
@@ -146,8 +165,9 @@ export class Clone {
 	}
 
 	/** `false`: somebody committed something in it, and that is kept. */
-	async removeReview({ number }: Work, { evenIfUnsaved }: Pick<RemoveWork, "evenIfUnsaved">): Promise<boolean> {
-		await this.#throwReviewAway(number);
+	async removeReview(work: Work, { evenIfUnsaved }: Pick<RemoveWork, "evenIfUnsaved">): Promise<boolean> {
+		const number = reviewName(work);
+		await this.#throwReviewAway(work);
 		const kept = await this.#git("for-each-ref", "--format=%(refname)", keptOf(number), reviewedOf(number));
 		const refs = kept.split("\n").filter((ref) => ref !== "" && (evenIfUnsaved || ref === reviewedOf(number)));
 		for (const ref of refs) await this.#git("update-ref", "-d", ref);
@@ -230,11 +250,15 @@ export class Clone {
 		await this.#git("symbolic-ref", "refs/remotes/origin/HEAD", `refs/remotes/origin/${defaultBranch}`);
 	}
 
-	async #checkOutHead(folder: string, number: number | null, head: string): Promise<void> {
-		await this.#throwReviewAway(number);
+	async #checkOutHead(folder: string, work: Work, head: string): Promise<void> {
+		const { number, unsent } = work;
+		await this.#throwReviewAway(work);
 		// The branches, too: the review compares the head with the one it goes to, as that is now.
 		const branches = "+refs/heads/*:refs/remotes/origin/*";
-		await this.#git("fetch", "--prune", "origin", branches, `+refs/pull/${number}/head:${reviewedOf(number)}`);
+		const itself = unsent === null ? [`+refs/pull/${number}/head:${reviewedOf(reviewName(work))}`] : [];
+		await this.#git("fetch", "--prune", "origin", branches, ...itself);
+		// One that isn't on GitHub yet is here alone, and stays as long as its review may need it.
+		if (unsent !== null) await this.#git("update-ref", reviewedOf(reviewName(work)), head);
 		await this.#addWorktree(folder, "--detach", folder, head);
 	}
 
@@ -281,8 +305,9 @@ export class Clone {
 	}
 
 	/** A review changes nothing, but a person may have committed a repair there: that stays, on a ref of its own. */
-	async #throwReviewAway(number: number | null): Promise<void> {
-		const folder = this.folderOf({ key: "", number, branch: null }, "review");
+	async #throwReviewAway(work: Pick<Work, "key" | "number" | "branch">): Promise<void> {
+		const number = reviewName(work);
+		const folder = this.folderOf(work, "review");
 		await removeFolder(this.#run, changeBeside(folder));
 		await removeFolder(this.#run, pageScriptBeside(folder));
 		if (!(await this.#isOurs(folder))) return;
@@ -368,13 +393,18 @@ function pageScriptBeside(folder: string): string {
 }
 
 /** The commit a review was started for. */
-function reviewedOf(number: number | null): string {
+function reviewedOf(number: string): string {
 	return `refs/factory/reviewed/${number}`;
 }
 
 /** Commits somebody made in the folder of a review. */
-function keptOf(number: number | null): string {
+function keptOf(number: string): string {
 	return `refs/factory/kept/${number}`;
+}
+
+/** An issue and a pull request never share a number. A ticket has none. */
+function reviewName({ key, number }: Pick<Item, "key" | "number">): string {
+	return number === null ? key.replace(/^.*#/, "").replace(/[^A-Za-z0-9]+/g, "-") : String(number);
 }
 
 /** Whether `folder` is a full path to a named folder, written without detours. */

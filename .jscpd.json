@@ -4,7 +4,7 @@
 	"minTokens": 40,
 	"format": ["typescript", "tsx"],
 	"gitignore": true,
-	"ignore": ["**/node_modules/**", "**/*.snapshot"],
+	"ignore": ["**/node_modules/**", "**/*.snapshot", "**/*.generated.ts"],
 	"reporters": ["console"],
 	"maxLines": 100000,
 	"maxSize": "10mb"

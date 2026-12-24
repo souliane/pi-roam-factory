@@ -65,6 +65,7 @@ afterEach(() => github.remove());
 
 /** Reads pull request #12 and posts what a session said about it. */
 async function post(verdict: Verdict, begun = BEGUN): Promise<void> {
+	github.repository.isPrivate = true;
 	const repository = await readRepository(github.run, "acme/shop");
 	const people = new People(github.run, "acme/shop");
 	const [pull] = await readOpenPulls(github.run, repository, "factory", people);

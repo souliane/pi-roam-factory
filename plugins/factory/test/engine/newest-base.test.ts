@@ -156,6 +156,35 @@ describe("what lacks them but is left as it is", () => {
 		assert.deepEqual([kinds(await shop.tick("ship")), asked().length], [[], 0]);
 	});
 
+	for (const [what, change] of [
+		["its check is red", {}],
+		["it conflicts", { mergeable: "CONFLICTING", mergeStateStatus: "DIRTY" }],
+	] as const)
+		it(`starts no agent while its target is red, where ${what}, and goes on once that is mended`, async (t) => {
+			const { shop, asked } = red(t, 2, change);
+			shop.setMain("FAILURE");
+			await shop.tick("code");
+			for (const _ of [1, 2, 3]) assert.deepEqual(kinds(await shop.tick("ship")), []);
+			assert.deepEqual([shop.item(12).state, shop.item(12).note], ["findings", "Waits until main is green again."]);
+			assert.equal(asked().length, 0);
+
+			shop.setMain("SUCCESS", "c".repeat(40));
+			await shop.tick("code");
+			const isBrought = what === "its check is red";
+			assert.deepEqual([kinds(await shop.tick("ship")), asked().length], isBrought ? [[], 1] : [["start"], 0]);
+		});
+
+	it("is repaired for a finding of its own, also while its target is red", async (t) => {
+		const { shop, pull } = red(t, 2);
+		shop.setChecks(pull, "SUCCESS");
+		await shop.tick("review");
+		await shop.finish("review", 12, CHANGES);
+		shop.setMain("FAILURE");
+		await shop.tick("code");
+
+		assert.deepEqual(kinds(await shop.tick("ship")), ["start"]);
+	});
+
 	it("is on hold", async (t) => {
 		const { shop, asked } = red(t, 2);
 		shop.onHold = ["acme/shop#12"];
