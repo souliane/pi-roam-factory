@@ -43,7 +43,7 @@ async function removeAll(
 	{ keptUntil, isBuiltOn }: Circumstances,
 ): Promise<string | null> {
 	const evenIfUnsaved = keptUntil === null;
-	if (item.kind === "pull" && !(await clone.removeReview(item, { evenIfUnsaved })))
+	if (mayHaveAReview(item, repository) && !(await clone.removeReview(item, { evenIfUnsaved })))
 		return `Somebody committed something in the folder of its review. It is kept in the clone until ${keptUntil}.`;
 
 	const { branch } = item;
@@ -56,6 +56,11 @@ async function removeAll(
 		return `The folder ${clone.folderOf(item, "code")} holds work that is not on GitHub. It is kept until ${keptUntil}.`;
 	if (item.state !== "merged" || pull === null || pull.author !== repository.viewer) return null;
 	return removeMergedBranch(clone, { item, branch, pull, isBuiltOn });
+}
+
+/** In a public repository an issue is reviewed before it has a pull request. */
+function mayHaveAReview({ kind }: Item, { isPublic }: Repository): boolean {
+	return kind === "pull" || isPublic;
 }
 
 function isNamedByUs(branch: string): boolean {

@@ -33,6 +33,8 @@ export const TakenStep = obj({
 	note: str(),
 	/** What a person wrote on the card; empty: nothing. */
 	words: str(),
+	/** What a review found that GitHub didn't get, each with its place. */
+	found: arr(str()),
 	/** The agent's session, when it was one's; gone after some days. */
 	session: union([SessionId, nul()]),
 });
@@ -54,7 +56,7 @@ export type GivenTo = Static<typeof GivenTo>;
 
 /** The steps of the piece of work `key`, the oldest first, for whoever may see the factory `thing` from `workspace`. */
 export const StepHistory = factoryPlugin.remote("step-history", {
-	version: 1,
+	version: 2,
 	params: { workspace: WorkspaceId, thing: FactoryId, repository: RepositoryName, key: str({ min: 1, max: 300 }) },
 	hostAddress: () => Server(),
 	admission: obj({}),

@@ -209,6 +209,7 @@ async function asked({ rows }: Parts, tx: Tx, run: string): Promise<Omit<Asked, 
 		row,
 		factory,
 		repository: repository.repository,
+		isPublic: repository.public !== false,
 		instruction: own === "" ? shippedFor(task) : own,
 		ticket: written === undefined ? null : { title: written.title, text: written.text },
 	};

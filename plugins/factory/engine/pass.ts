@@ -9,6 +9,7 @@ export type Lack = {
 		| "a finding that blocks"
 		| "the verdict changes"
 		| "a finding only a person can settle"
+		| "what it tells the world"
 		| "what was asked for"
 		| "something asked for"
 		| "a reason for a weaker check"
@@ -34,19 +35,27 @@ export type Judged = {
 	readonly hasPageScript: boolean;
 	/** `null`: the reviewer read it by itself, or it isn't known here. */
 	readonly shown: Shown | null;
+	/** Nothing of it is public yet: what it would tell the world has to be said first. */
+	readonly isReadFirst: boolean;
 };
 
 /** `null`: nothing. */
 export function lackOf(report: HandedIn["review"], change: Judged): Lack | null {
 	const lacks = lackOfVerdict(report);
 	if (lacks !== null || report.verdict === "changes") return lacks;
+	if (change.isReadFirst && report.tells === undefined) return lack("what it tells the world");
 	const more = lackOfSight(change) ?? lackOfWishes(report) ?? lackOfReasons(report, change);
 	return more ?? (change.nothingWasRun ? null : (lackOfProof(report) ?? lackOfLooks(report, change)));
 }
 
 /** Whether its verdict fits what it found; the whole of what a second look has to say. */
-export function lackOfVerdict({ verdict, findings }: HandedIn["second"]): Lack | null {
-	const blocks = findings.some(({ blocking }) => blocking);
+export function lackOfVerdict({
+	verdict,
+	findings,
+	tells,
+}: HandedIn["second"] & Pick<HandedIn["review"], "tells">): Lack | null {
+	const blocks =
+		findings.some(({ blocking }) => blocking) || Object.values(tells ?? {}).some(({ length }) => length > 0);
 	// The description, a label, a setting: no commit repairs it, so it would hold the work up for ever.
 	const unsettled = findings.filter((each) => each.for_person === true && each.blocking);
 	if (unsettled.length > 0)

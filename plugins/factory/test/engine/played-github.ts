@@ -9,6 +9,7 @@ import { NOT_STARTED, type Program, QUIET, type Ran, TOOK_TOO_LONG } from "../..
 import { commitWith, type PlayedCommit } from "./played-checks.ts";
 import { git } from "./played-git.ts";
 import { glanceAnswer } from "./played-glance.ts";
+import { asGhGivesIt } from "./played-log.ts";
 
 export const HEAD_1 = "1".repeat(40);
 export const HEAD_2 = "2".repeat(40);
@@ -266,7 +267,7 @@ export class PlayedGitHub {
 		if (args[0] === "repo") return this.#start("git", ["clone", "--quiet", this.origin, args[3] ?? ""], timeoutMs);
 		try {
 			const answer = args[1] === "graphql" ? this.#graphql(args) : this.#rest(args, stdin);
-			return { code: 0, stdout: JSON.stringify(answer), stderr: "" };
+			return asGhGivesIt(answer, args);
 		} catch (error) {
 			if (!(error instanceof Error && error.name === REFUSED)) throw error;
 			return { code: 1, stdout: "", stderr: error.message };
@@ -276,8 +277,7 @@ export class PlayedGitHub {
 	/** On a fresh machine: git knows nobody unless a test writes `gitconfig`. */
 	#start(program: string, args: readonly string[], timeout: number, input = ""): Ran {
 		const env = {
-			...process.env,
-			...QUIET,
+			...{ ...process.env, ...QUIET },
 			GIT_CONFIG_GLOBAL: join(this.folder, "gitconfig"),
 			GIT_CONFIG_NOSYSTEM: "1",
 		};

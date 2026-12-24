@@ -62,7 +62,7 @@ function History({ taken }: { readonly taken: readonly TakenStep[] }) {
 				{t("historyTitle")}
 			</Heading>
 			<ol className={styles.lines}>
-				{words.toReversed().map(({ at, order, session, step, why, words: own }) => (
+				{words.toReversed().map(({ at, order, session, step, why, words: own, found }) => (
 					<li className={styles.line} key={`${at} ${order}`}>
 						<Text className={styles.title}>{t("historyStep", inWords(at, now, locale), step)}</Text>
 						<Text className={styles.quiet}>
@@ -74,6 +74,11 @@ function History({ taken }: { readonly taken: readonly TakenStep[] }) {
 							)}
 						</Text>
 						{own === "" ? null : <blockquote className={styles.own}>{own}</blockquote>}
+						{found.map((each) => (
+							<blockquote className={styles.own} key={each}>
+								{each}
+							</blockquote>
+						))}
 					</li>
 				))}
 			</ol>

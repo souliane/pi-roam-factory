@@ -18,6 +18,7 @@ import { pull } from "../engine/flow.generated.ts";
 import { type Shown, shown, state, VIEWER } from "./page-kit.tsx";
 import { ago, item, REVIEW, SESSION } from "./sample.ts";
 
+const NOTHING_FOUND: string[] = [];
 let on: Shown | undefined;
 afterEach(async () => {
 	await on?.page.close(context);
@@ -79,6 +80,7 @@ it("brings it back from a line's history", async () => {
 			order: 0,
 			note: "",
 			words: "",
+			found: NOTHING_FOUND,
 			from: "reviewing",
 			to: "findings",
 			when: step.when,

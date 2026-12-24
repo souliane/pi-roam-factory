@@ -112,7 +112,7 @@ describe("merged work that came back", () => {
 		const bad = merged(noon(12, 10), { title: "Round prices" });
 		const revert = { title: 'Revert "Round prices"' };
 		assert.equal(share(bad, merged(noon(12, 11), revert)), 1);
-		assert.equal(share(bad, merged(noon(12, 11), { ...revert, repository: "acme/blog" })), 0);
+		assert.equal(share(bad, merged(noon(12, 11), { ...revert, repository: "acme/garden" })), 0);
 	});
 
 	it("was the newest merge when the default branch turned red", () => {

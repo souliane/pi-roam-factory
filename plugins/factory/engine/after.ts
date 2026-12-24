@@ -9,9 +9,13 @@ import {
 	onlyItsConflictIsToRepair,
 	pullOf,
 	roundsSoFar,
+	verdictOf,
 } from "./case.ts";
-import { type Deed, type Event, isAnAnswer, isARefusal, type Row, TASKS } from "./flow.ts";
-import { DONE, type Item, type State } from "./shapes.ts";
+import { type Deed, type Event, isARefusal, type Row, TASKS } from "./flow.ts";
+import { foundIn, sumOf } from "./here.ts";
+import { withoutTheWord } from "./privacy.ts";
+import { isAnAnswer } from "./row.ts";
+import { DONE, type Item, judges, type State } from "./shapes.ts";
 import { fingerprintOf, type Issue, isPull, type Pull } from "./things.ts";
 import { noteOf, whatAsideWaitsFor, whyStuck } from "./words.ts";
 
@@ -56,7 +60,7 @@ export function asideAfter({ to, and, event, said }: Taken, about: Case): Left {
 	const isAskedAbout = to === "stuck" && item.state === "aside";
 	const again = item.secondTries + (and.includes("count a second try") ? 1 : 0);
 	return {
-		whyAside: to === "aside" ? whyStuck(about, said) : item.whyAside,
+		whyAside: to === "aside" ? withoutTheWord(whyStuck(about, said)) : item.whyAside,
 		// Over its whole life, or since a person had a say: else it would be tried for ever.
 		secondTries: isAnAnswer(event) ? 0 : again,
 		asideAt: to === "aside" ? mainNow : null,
@@ -94,8 +98,12 @@ function conflictRepairsAfter(to: State, and: readonly Deed[], event: Event, abo
 /** A second try is one agent more, and one round: not all of them once again. */
 export function triesAfter(and: readonly Deed[], { item, settings }: Case): number {
 	if (and.includes("count a second try")) return Math.max(0, settings.tries - 1);
+	// Whether that brought anything shows once its commit is made.
+	if (and.includes("make the one commit")) return item.tries;
 	// A review that is posted passed or has a repair ahead: what failed before says nothing about that.
-	const isNew = (["count from zero", "count a round", "post the review"] as const).some((deed) => and.includes(deed));
+	const isNew = (["count from zero", "count a round", "post the review", "keep the review here"] as const).some(
+		(deed) => and.includes(deed),
+	);
 	if (isNew) return 0;
 	return item.tries + (and.includes("count a try") ? 1 : 0);
 }
@@ -105,12 +113,16 @@ export function roundsAfter(to: State, and: readonly Deed[], about: Case): numbe
 	if (and.includes("count from zero")) return 0;
 	if (and.includes("count a second try")) return Math.min(rounds, MOST_ROUNDS - 1);
 	if (to === "fixing") return roundsSoFar(about);
-	// Whether a repair for nothing but a conflict was one shows when the next begins.
-	return rounds + (and.includes("count a round") && conflictAt === null ? 1 : 0);
+	// What a person sent it back for is none. Whether a repair for nothing but a conflict was one shows when the next begins.
+	return rounds + (and.includes("count a round") && conflictAt === null && about.item.sentBack !== "given" ? 1 : 0);
 }
 
 /** Why it can't go on stays its note, also while a card asks about it. */
-export function noteAfter({ to }: Row, before: Case, moved: Case, said: string): string {
+export function noteAfter(row: Row, before: Case, moved: Case, said: string): string {
+	return withoutTheWord(whatItWaitsFor(row, before, moved, said));
+}
+
+function whatItWaitsFor({ to }: Row, before: Case, moved: Case, said: string): string {
 	if (to === "aside") return whatAsideWaitsFor(moved.item);
 	if (to === "declined" && before.item.state === "proposed") return whyStuck(before, said);
 	if (to !== "stuck") return noteOf(moved);
@@ -155,4 +167,22 @@ export function shownAfter(to: State, event: Event, item: Item, thing: Issue | P
 	if (to === "asked" && thing !== null) return fingerprintOf(thing);
 	if (event === "the session ended" && wasRepairedAsAllowed(item, thing)) return fingerprintOf(thing);
 	return item.state === "asked" && event !== "a person says yes" ? null : item.shown;
+}
+
+/** What of it isn't on GitHub yet: nothing is kept of what is over, of a no, or of what somebody else pushed over. */
+export function unsentAfter(to: State, and: readonly Deed[], about: Case): Item["unsent"] {
+	const { unsent } = about.item;
+	if (unsent === null || DONE.includes(to) || to === "declined" || and.includes("forget what isn't on GitHub"))
+		return null;
+	const task = TASKS[to];
+	const verdict = and.includes("keep the review here") ? verdictOf(about) : null;
+	return {
+		...unsent,
+		// Only while its card asks: what is repaired or read anew may ask no more.
+		asks: to === "stuck" ? unsent.asks : null,
+		...(and.includes("let this commit go") ? { allowed: unsent.commit } : {}),
+		// Whatever changes from here on, nobody has read.
+		...(task !== undefined && judges(task) ? { read: sumOf(about.item, unsent) } : {}),
+		...(verdict === null ? {} : { found: foundIn(verdict) }),
+	};
 }

@@ -52,7 +52,8 @@ export function learntAfter(
 function foundAfter(about: Case, items: readonly Item[]): Item["found"] {
 	const { item } = about;
 	const verdict = verdictOf(about);
-	if (verdict === null || !pullOf(about).trusted) return item.found;
+	// What was found before it went out may be the very thing that isn't for the public.
+	if (verdict === null || item.unsent !== null || !pullOf(about).trusted) return item.found;
 	const known = new Set(earlierThan(item, items).map(({ id }) => id));
 	const mine = new Set(item.found.map(({ kind }) => kind));
 	return [...item.found, ...mistakesIn(verdict, item, known).filter(({ kind }) => !mine.has(kind))].slice(-MOST);

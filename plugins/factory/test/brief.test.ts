@@ -68,6 +68,19 @@ it("a session is told that checks still run, and what that means for its task", 
 		assert.match(rules(task, { running_checks: [] }).join(), /`running_checks`.*may be empty/);
 });
 
+it("a session for a public repository is told that it publishes nothing, and none of it stands among the data", () => {
+	const facts = { sent_by_factory: true, check_logs: "/srv/checks.log", running_checks: ["test"], outsider: false };
+	const work = { repository: "acme/shop", title: "Gift card", branch: "factory/7", head: "h", folder: "/srv/7" };
+	const text = briefOf("Push it.", { ...work, ticket: null, task: "ship", facts: JSON.stringify(facts) });
+	const [rules, data] = text.split("## The work");
+	assert.match(rules!, /Commit on your branch and hand in: that takes the place of every push/);
+	assert.match(rules!, /nobody on GitHub finds one of your own: name none in an answer or a text/);
+	assert.match(rules!, /What the red checks printed is in `\/srv\/checks\.log`/);
+	assert.match(rules!, /Don't wait for them: what turns red comes back/);
+	assert.doesNotMatch(rules!, /gh pr checks/);
+	assert.doesNotMatch(data!, /sent_by_factory|check_logs/);
+});
+
 it("a session whose branch alone has a broken setup is told what to do about it, by its task", (t) => {
 	const work = {
 		repository: "acme/shop",

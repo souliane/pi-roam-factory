@@ -125,7 +125,7 @@ function stateNow(state: WorkState): WorkState {
 /** A stored step as the page shows it. */
 export function takenStep({ session, only, from, to, ...step }: TakenStepLine): TakenStep {
 	const reason = REASONS.has(only) ? only : "";
-	const { at, order, when, by, note, words } = step;
+	const { at, order, when, by, note, words, found = [] } = step;
 	return {
 		at,
 		order,
@@ -136,6 +136,7 @@ export function takenStep({ session, only, from, to, ...step }: TakenStepLine): 
 		by,
 		note,
 		words,
+		found,
 		session: sessionOrNull(session),
 	};
 }

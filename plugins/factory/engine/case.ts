@@ -67,6 +67,8 @@ export type Case = {
 	readonly ownPull: "open" | "merged" | "closed" | "none";
 	/** Its branch is on GitHub. Only looked at when a coding session ended. */
 	readonly isPushed: boolean;
+	/** The work whose newest commit was read here before it was sent, if this commit is that one. */
+	readonly readHere: Item | null;
 };
 
 export type Question = (about: Case) => boolean;
@@ -85,7 +87,7 @@ export function issueOf({ item, thing }: Case): Issue {
 export function verdictOf(about: Case): Verdict | null {
 	const { run, item, thing } = about;
 	if (run === null || !judges(run.task) || thing === null) return null;
-	const read = verdictIn(run, item, !thing.trusted);
+	const read = verdictIn(run, item, !thing.trusted, item.unsent !== null);
 	return read.fault === undefined ? read.value : null;
 }
 
@@ -105,7 +107,7 @@ export function faultOfReport(about: Case): string {
 	const { run, item, thing } = about;
 	if (run === null || thing === null) return "";
 	if (pullTextOf(about) !== null && !about.isPushed) return "It pushed no branch.";
-	if (judges(run.task)) return verdictIn(run, item, !thing.trusted).fault ?? "";
+	if (judges(run.task)) return verdictIn(run, item, !thing.trusted, item.unsent !== null).fault ?? "";
 	return run.unreadable ?? "";
 }
 
@@ -388,7 +390,7 @@ export function nothingIsLeftToRepair(about: Case): boolean {
 /** What a person sends it back for is repaired all the same. */
 export function itIsOursAndHadAllItsRounds(about: Case): boolean {
 	const hadAll = roundsSoFar(about) >= MOST_ROUNDS || hadAllItsConflicts(about);
-	return pullOf(about).ours && hadAll && about.item.sentBack !== "waiting" && !isBeingBroughtUp(about);
+	return pullOf(about).ours && hadAll && about.item.sentBack !== "waiting" && !isWaitedFor(about);
 }
 
 export function hadAllItsConflicts(about: Case): boolean {
@@ -400,30 +402,44 @@ export function itIsOursAndWasSentBackAtTheSameCommit(about: Case): boolean {
 	const { head, repairedHead, sentBack } = about.item;
 	const isAtTheSame = repairedHead !== null && repairedHead === head && sentBack !== "waiting";
 	// A conflict that came since is something new, whatever the last repair left as it was.
-	return pullOf(about).ours && isAtTheSame && !onlyItsConflictIsToRepair(about) && !isBeingBroughtUp(about);
+	return pullOf(about).ours && isAtTheSame && !onlyItsConflictIsToRepair(about) && !isWaitedFor(about);
 }
 
 /**
  * Nothing speaks against it but red checks, or that it is behind: what is new on its target may be all it lacks. Not an
- * update: a person's yes to that holds for its commit.
+ * update: a person's yes to that holds for its commit. And not while its target is red: it would get that fault, too.
  */
 export function itIsOursAndMayLackOnlyWhatIsNewOnItsTarget(about: Case): boolean {
-	const { broughtUpFrom, secret, sentBack, setupFails } = about.item;
+	const { broughtUpFrom } = about.item;
 	const pull = pullOf(about);
-	const hasElse = secret !== null || sentBack === "waiting" || setupFails !== null;
 	const wasAsked = broughtUpFrom === "" || broughtUpFrom === pull.head;
-	if (!pull.ours || pull.isUpdate || hasElse || wasAsked) return false;
-	if (needsWork({ ...pull, checks: "none", mergeState: "clean" })) return false;
+	if (!pull.ours || pull.isUpdate || about.isHeldByMain || wasAsked || hasElseToRepair(about)) return false;
 	// Red again after it got them, it is its own fault, however often its target moved on.
 	return pull.checks === "red"
 		? broughtUpFrom === null && pull.mergeState !== "conflict"
 		: pull.mergeState === "behind";
 }
 
+/** Something beside its checks and how it stands to its target. */
+function hasElseToRepair(about: Case): boolean {
+	const { secret, sentBack, setupFails } = about.item;
+	const isKnown = secret !== null || sentBack === "waiting" || setupFails !== null;
+	return isKnown || needsWork({ ...pullOf(about), checks: "none", mergeState: "clean" });
+}
+
+/** While its target is red, that may be all that is wrong with it, and it can't be merged before: no agent for that. */
+export function itWaitsForItsTarget(about: Case): boolean {
+	return about.isHeldByMain && itIsOursAndNeedsWork(about) && !hasElseToRepair(about);
+}
+
 /** GitHub says yes at once and does it a moment later. If nothing came of it, an agent goes on. */
 export function isBeingBroughtUp({ item, thing, now }: Case): boolean {
 	const isAsked = thing !== null && isPull(thing) && item.broughtUpFrom === thing.head;
 	return isAsked && Date.parse(now) - Date.parse(item.since) < BROUGHT_UP_WITHIN;
+}
+
+function isWaitedFor(about: Case): boolean {
+	return isBeingBroughtUp(about) || itWaitsForItsTarget(about);
 }
 
 export function gitHubBroughtItUp(about: Case): boolean {
@@ -470,7 +486,7 @@ export function onlyItsConflictIsToRepair(about: Case): boolean {
 }
 
 export function itIsOursAndAnAgentMayStart(about: Case): boolean {
-	return pullOf(about).ours && anAgentMayStart(about);
+	return pullOf(about).ours && anAgentMayStart(about) && !itWaitsForItsTarget(about);
 }
 
 export function itMayBeMerged(about: Case): boolean {

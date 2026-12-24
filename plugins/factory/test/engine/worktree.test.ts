@@ -19,14 +19,30 @@ const ACME: Repository = {
 	viewerName: "Dana",
 	viewerEmail: "42+dana@users.noreply.github.com",
 	mayWrite: true,
-	isPublic: true,
+	isPublic: false,
 	mergeMethod: "squash",
 	newest: { head: "a".repeat(40), checks: "green", redChecks: [] },
 };
 const BRANCH = "factory/7-add-a-gift-card";
 const FOLDER = workFolder("factory/7-add-a-gift-card");
-const ISSUE = { key: "acme/shop#7", kind: "issue", number: 7, branch: BRANCH, state: "building", head: null } as const;
-const PULL = { key: "acme/shop#12", kind: "pull", number: 12, branch: BRANCH, state: "fixing", head: null } as const;
+const ISSUE = {
+	key: "acme/shop#7",
+	kind: "issue",
+	number: 7,
+	branch: BRANCH,
+	state: "building",
+	head: null,
+	unsent: null,
+} as const;
+const PULL = {
+	key: "acme/shop#12",
+	kind: "pull",
+	number: 12,
+	branch: BRANCH,
+	state: "fixing",
+	head: null,
+	unsent: null,
+} as const;
 
 let github: PlayedGitHub;
 let clone: Clone;
@@ -422,9 +438,9 @@ describe("a folder that is there already", () => {
 		});
 
 	it("of another repository is an error that names it, without the sign-in", async () => {
-		madeWith("https://dana:secret@github.com/acme/blog.git");
+		madeWith("https://dana:secret@github.com/acme/garden.git");
 		await assert.rejects(clone.makeReady(), {
-			message: `The folder ${github.clone} is a clone of https://github.com/acme/blog.git, not of acme/shop.`,
+			message: `The folder ${github.clone} is a clone of https://github.com/acme/garden.git, not of acme/shop.`,
 			retry: false,
 		});
 	});

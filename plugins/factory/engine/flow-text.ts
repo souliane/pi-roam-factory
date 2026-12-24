@@ -2,14 +2,18 @@
 
 import { always, type Question } from "./case.ts";
 import { PULL, type Row, WORK } from "./flow.ts";
+import { HERE } from "./flow-here.ts";
 
 /** `theHeadMoved` as "the head moved". Only for what is made from the source: a build shortens the names. */
 export function wordsOf(question: Question): string {
 	return question === always ? "" : question.name.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`);
 }
 
+const HERE_TITLE = "What isn't on GitHub yet, in a public repository";
+
 export function flowAsMarkdown(): string {
-	return `${chapter("An issue or a ticket", WORK)}\n${chapter("A pull request", PULL)}`;
+	const here = chapter(HERE_TITLE, HERE).replace("[*] --> found", "[*] --> built");
+	return `${chapter("An issue or a ticket", WORK)}\n${chapter("A pull request", PULL)}\n${here}`;
 }
 
 function chapter(title: string, table: readonly Row[]): string {
@@ -70,7 +74,7 @@ function nodeOf(state: string): string {
 
 /** The table as data for the page "How it works", which can't load the engine itself. */
 export function flowAsData(): string {
-	const tables = { work: WORK, pull: PULL };
+	const tables = { work: WORK, pull: PULL, here: HERE };
 	const lines = Object.entries(tables).map(([name, table]) => {
 		const rows = table.map(({ only, and = [], ...row }) => ({ ...row, only: wordsOf(only), and }));
 		return `export const ${name}: readonly FlowRow[] = ${JSON.stringify(rows, null, "\t")};\n`;

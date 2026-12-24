@@ -34,6 +34,8 @@ export type HandedIn = {
 		readonly page_faults?: readonly NewFault[];
 		readonly not_checked?: string;
 		readonly browser_tests?: Verdict["browserTests"];
+		/** What the change would tell the world: from a review that comes before it is public. */
+		readonly tells?: Tells;
 		/** The new text of the pull request, with a pass; `null` or left out: the old one still holds. */
 		readonly description?: string | null;
 	};
@@ -41,9 +43,19 @@ export type HandedIn = {
 	readonly code:
 		| { readonly kind: "nothing to do"; readonly reason: string }
 		| ({ readonly kind: "pull request" } & PullWords);
-	/** `description`: the new text of the pull request; `null` or left out: the old one still holds. */
-	readonly ship: { readonly answers: readonly Reply[]; readonly description?: string | null };
+	/** `description`, `title`: the new ones of the pull request; `null` or left out: the old one still holds. */
+	readonly ship: {
+		readonly answers: readonly Reply[];
+		readonly description?: string | null;
+		/** Counts only while nothing of the work is on GitHub. */
+		readonly title?: string | null;
+	};
 };
+
+type Told = readonly { readonly what: string; readonly file: string; readonly line?: number | null }[];
+
+/** Each empty: the reviewer looked for it, and there is nothing. */
+export type Tells = Readonly<Record<"owner" | "examples" | "weakness" | "unread", Told>>;
 
 /** The title and the text of its pull request. */
 export type PullWords = { readonly title: string; readonly text: string };
@@ -55,8 +67,11 @@ export type Reported<T> = { readonly value: T; readonly fault?: undefined } | { 
 
 type Reviewed = Pick<Item, "head" | "weakened" | "visible">;
 
-/** The verdict of a review of exactly `head`. `nothingWasRun`: the change is an outsider's, so nobody ran it. */
-export function verdictIn(run: Run, about: Reviewed, nothingWasRun: boolean): Reported<Verdict> {
+/**
+ * The verdict of a review of exactly `head`. `nothingWasRun`: the change is an outsider's, so nobody ran it. `isReadFirst`:
+ * nothing of it is public yet, so it has to say what it would tell the world.
+ */
+export function verdictIn(run: Run, about: Reviewed, nothingWasRun: boolean, isReadFirst = false): Reported<Verdict> {
 	if (!judged(run) || run.ended !== "finished" || run.report === null) return { fault: run.unreadable ?? "" };
 	if (run.head === null || run.head !== about.head) return { fault: "The review was about another commit." };
 	const { weakened, visible } = about;
@@ -74,6 +89,7 @@ export function verdictIn(run: Run, about: Reviewed, nothingWasRun: boolean): Re
 		weakened: ids,
 		shown: null,
 		hasPageScript: false,
+		isReadFirst,
 	});
 	return lack === null ? { value: verdictOf(run.head, run.report, weakened) } : { fault: faultOf(lack, weakened) };
 }
@@ -93,7 +109,11 @@ function verdictOf(head: string, report: HandedIn["review"], weakened: readonly 
 		head,
 		verdict: report.verdict,
 		summary: report.summary,
-		findings: [...report.findings.map(findingOf), ...(report.page_faults ?? []).map(findingOfPage)],
+		findings: [
+			...report.findings.map(findingOf),
+			...toldBy(report.tells),
+			...(report.page_faults ?? []).map(findingOfPage),
+		],
 		asked: report.asked,
 		proof: (report.proof ?? []).map(({ test, fails_without, guards }) => ({
 			test,
@@ -138,11 +158,29 @@ export function repliesIn(run: Run): readonly Reply[] {
 	return run.task === "ship" && run.ended === "finished" && run.report !== null ? run.report.answers : [];
 }
 
+const TELLS: Readonly<Record<keyof Tells, string>> = {
+	owner: "It would tell strangers something private",
+	examples: "An example that isn't made up, or carries a real name",
+	weakness: "It would tell of a weakness that is still open",
+	unread: "Nobody could read this, so it can't be made public",
+};
+
+/** Each a finding, so that a repair gets it like all others. None of it is on GitHub before it is gone. */
+function toldBy(tells: Tells | undefined): Finding[] {
+	if (tells === undefined) return [];
+	return (["owner", "examples", "weakness", "unread"] as const).flatMap((kind) =>
+		tells[kind].map(({ what, file, line }) =>
+			findingOf({ file, line: line ?? null, text: `${TELLS[kind]}: ${what}`, blocking: true }),
+		),
+	);
+}
+
 const LACKING: Readonly<Record<Lack["what"], (about: Lack["about"]) => string>> = {
 	"the end of the change": () => "The review passed it without reading the whole change.",
 	"what can't be shown": (about) => `The review passed it though nobody could read these files: ${about.join("; ")}.`,
 	"a finding that blocks": () => "The review wants changes and doesn't say which.",
 	"the verdict changes": () => "The review passed it though something it found holds it up.",
+	"what it tells the world": () => "The review doesn't say what the change would tell the world.",
 	"what was asked for": () => "The review passed it without saying what was asked for.",
 	"something asked for": (about) => `The review passed it though this isn't done: ${about.join("; ")}.`,
 	"a reason for a weaker check": (about) => `The review passed it without a reason for this: ${about.join(" ")}`,

@@ -1,0 +1,62 @@
+// The files of a change that isn't on GitHub yet, in the form in which GitHub lists those of a pull request.
+
+import { git } from "./gh.ts";
+import type { RunProgram } from "./run.ts";
+import { type ChangedFile, linesOf } from "./weakened.ts";
+
+const STATUS: Readonly<Record<string, string>> = { A: "added", D: "removed", R: "renamed" };
+/** GitHub leaves out the lines of a file that is larger than this. */
+const LONGEST = 200_000;
+
+/** `folder`: a worktree at `head`. */
+export async function changedHere(
+	run: RunProgram,
+	folder: string,
+	{ base, head }: { readonly base: string; readonly head: string },
+): Promise<readonly ChangedFile[]> {
+	const since = (await git(run, folder, "merge-base", `refs/remotes/origin/${base}`, head)).trim();
+	const plain = ["--no-color", "--no-ext-diff", "--no-textconv", "--find-renames", since, head, "--"];
+	const names = namesIn(await git(run, folder, "diff", "--name-status", "-z", ...plain));
+	const patches = (await git(run, folder, "diff", "--patch", ...plain)).split(/^(?=diff --git )/m).filter(Boolean);
+	return names.map(({ status, name, previousName }, at) => {
+		const lines = linesIn(patches[at] ?? "");
+		return { name, status, previousName, changes: changesIn(lines), patch: lines };
+	});
+}
+
+type Named = Pick<ChangedFile, "name" | "status" | "previousName">;
+
+/** `M∅name∅`, and of a renamed file `R090∅old∅new∅`. */
+function namesIn(listed: string): readonly Named[] {
+	return [...listed.matchAll(/(?:R\d*\0([^\0]+)|([A-Z])\d*)\0([^\0]+)\0/g)].map(
+		([, old, letter = "R", name = ""]) => ({
+			name,
+			status: STATUS[letter] ?? "modified",
+			previousName: old ?? null,
+		}),
+	);
+}
+
+/** `null`: it is no text, or too much of it. Empty: only its name or its mode changed. */
+function linesIn(patch: string): string | null {
+	const from = patch.search(/^@@ /m);
+	if (from < 0) return /^Binary files /m.test(patch) ? null : "";
+	return patch.length > LONGEST ? null : patch.slice(from).trimEnd();
+}
+
+/** Every line and every name that the change brings, each with its place. */
+export function broughtBy(files: readonly ChangedFile[]): readonly { readonly place: string; readonly text: string }[] {
+	return files.flatMap(({ name, status, patch }) => [
+		...(status === "removed" ? [] : [{ place: `the name of ${name}`, text: name }]),
+		...linesOf(patch, "+").map(({ number, text }) => ({ place: `${name}:${number}`, text })),
+	]);
+}
+
+/** What no search and no diff shows: whoever reads the change has to open it, or say that they can't. */
+export function unreadableIn(files: readonly ChangedFile[]): readonly string[] {
+	return files.filter(({ patch, status }) => patch === null && status !== "removed").map(({ name }) => name);
+}
+
+function changesIn(lines: string | null): number {
+	return lines === null ? 0 : lines.split("\n").filter((line) => /^[+-]/.test(line)).length;
+}

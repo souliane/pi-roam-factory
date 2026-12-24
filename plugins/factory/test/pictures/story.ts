@@ -130,6 +130,7 @@ function went(table: typeof pull, { from, to, only }: Way, by: TakenStep["by"], 
 		by,
 		note: "",
 		words: "",
+		found: [],
 		session: null,
 	};
 }

@@ -70,10 +70,38 @@ export function whatIsPrivateIn(text: string, { words, tickets, said }: Private)
 	return own === null ? null : `a passage of what a person wrote on a card: “${own}”`;
 }
 
-/** For `grep -Ei`: any of `words`, each as a whole word. `null`: there are none. */
-export function wordsForGrep(words: readonly string[]): string | null {
-	return wordsIn(words).length === 0 ? null : asWholeWords(wordsIn(words), "[:alnum:]");
+/**
+ * A refusal for everybody who sees the Board, and for the chats there, which may be signed in to GitHub: only whoever takes
+ * the word or the passage out has to know it.
+ */
+export function withoutTheWord(why: string): string {
+	return why
+		.replace(/the word “[^”]*” from the private list/g, "a private word")
+		.replace(/a word of the private list: “[^”]*”/g, "a private word")
+		.replace(/(a passage of [^:“]*): “[^”]*”/g, "$1");
 }
+
+/** Where each of `words` stands in `texts`, as a whole word: “moonlight: src/cart.py:12”. Those that stand nowhere are left out. */
+export function placesOf(
+	words: readonly string[],
+	texts: readonly { readonly place: string; readonly text: string }[],
+): readonly string[] {
+	return words.flatMap((word) => {
+		const itself = new RegExp(asWholeWords([word], "\\p{L}\\p{N}"), "iu");
+		return texts.filter(({ text }) => itself.test(text)).map(({ place }) => `${word}: ${place}`);
+	});
+}
+
+/** For `grep -Ei`, one after the other: any of `words`, each as a whole word. With all in one, grep gives up on a long list. */
+export function wordsForGrep(words: readonly string[]): readonly string[] {
+	const all = wordsIn(words);
+	const portions = Array.from({ length: Math.ceil(all.length / PORTION) }, (_, at) =>
+		all.slice(at * PORTION, (at + 1) * PORTION),
+	);
+	return portions.map((portion) => asWholeWords(portion, "[:alnum:]"));
+}
+
+const PORTION = 250;
 
 function wordsIn(list: readonly string[]): readonly string[] {
 	return list.map((word) => word.trim()).filter((word) => /[\p{L}\p{N}]/u.test(word));

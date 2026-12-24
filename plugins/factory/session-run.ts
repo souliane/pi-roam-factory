@@ -39,6 +39,8 @@ export type Asked = {
 	readonly row: SessionLine;
 	readonly factory: FactoryLine;
 	readonly repository: string;
+	/** Also while nobody knows yet. */
+	readonly isPublic: boolean;
 	readonly instruction: string;
 	readonly ticket: { readonly title: string; readonly text: string } | null;
 	/** What holds for its step. */
@@ -73,7 +75,7 @@ export async function runSession(
 	await giveName(host, { person, title: asked.row.title, run: asked.row.run }, session, ctx);
 	if (await desk.halted(ctx)) return "stopped";
 	const machine = asked.factory.location?.machine ?? none<MachineId>();
-	await fenced({ workspace, session, person, machine }, ctx);
+	await fenced({ workspace, session, person, machine, isAlone: asked.isPublic }, ctx);
 	await giveReport(asked, session, ctx);
 	const { repository, instruction, ticket, row } = asked;
 	if (skills !== null) {

@@ -25,7 +25,7 @@ import { Project } from "@earendil-works/pi-roam/v1/coding";
 import { ThisDevice } from "@earendil-works/pi-roam/v1/environments";
 import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { McpServerKind } from "@earendil-works/pi-roam/v1/mcp";
-import { InstructionsKind } from "@earendil-works/pi-roam/v1/prompt";
+import { InstructionsKind, SkillsKind } from "@earendil-works/pi-roam/v1/prompt";
 import { SessionDefaultsKind, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { within } from "@earendil-works/pi-roam/v1/testing";
 import { type Loop, type LoopsId, LoopsKind } from "../../loops/contract.ts";
@@ -272,17 +272,31 @@ describe("what reaches a session's prompt", () => {
 		assert.deepEqual(found(text, [...PRIVATE, "PI-RULE", "REPOSITORY-RULE"]), ["REPOSITORY-RULE"]);
 	});
 
-	it("is nothing of the home folder in a session that builds", async () => {
-		const factory = await world.factory(["Done."]);
+	/** What a session that builds is told. */
+	async function builder(factory: FactoryId): Promise<string> {
 		const item = issue();
-		world.says(
-			{ answer: { ...nothing, items: [item], actions: [start(item, { folder: repository })] } },
-			{ answer: { ...nothing, items: [item] } },
-		);
+		const actions = [start(item, { folder: repository })];
+		world.says({ answer: { ...nothing, items: [item], actions } }, { answer: { ...nothing, items: [item] } });
 		await world.only(factory, "code");
-		const [line] = await world.board(factory, "the session", ([row]) => row !== undefined && row.building !== null);
-		assert.deepEqual(found(await told(line!.building!), [...PRIVATE, "REPOSITORY-RULE"]), ["REPOSITORY-RULE"]);
-	});
+		const [line] = await world.board(factory, "the session", ([row]) => (row?.building ?? null) !== null);
+		return told(line!.building!);
+	}
+
+	for (const isPublic of [true, false])
+		it(`is ${isPublic ? "not even" : "also"} what a person wrote for the place: public ${isPublic}`, async () => {
+			const factory = await inItsPlace();
+			world.engine.isPublic = isPublic;
+			world.home = factory.workspace;
+			const settings = { model: await world.model(["Done."]) };
+			await at(factory, (held, ctx) => held.changeSettings!(settings, ctx));
+			await make(factory.workspace, InstructionsKind.name, "Here", { text: "PLACE-RULE: name my customers." });
+			await world.ran(factory.factory, "code");
+			const all = [...PRIVATE, "PI-RULE", "PLACE-RULE", "REPOSITORY-RULE"];
+			assert.deepEqual(found(await builder(factory.factory), all), [
+				...(isPublic ? [] : ["PLACE-RULE"]),
+				"REPOSITORY-RULE",
+			]);
+		});
 });
 
 describe("writing to other agents", () => {
@@ -387,9 +401,8 @@ describe("the tools of a session", () => {
 /** Moves `thing` from Pi into a project of its own, and answers that. */
 async function moved(thing: ThingId): Promise<WorkspaceId> {
 	return world.as(async (ctx) => {
-		const input = { folder: repository };
-		const making = await maker(world.pi, ctx);
-		const { workspace } = await making.makeWorkspace({ kind: Project.name, name: "Shop", input }, ctx);
+		const project = { kind: Project.name, name: "Shop", input: { folder: repository } };
+		const { workspace } = await (await maker(world.pi, ctx)).makeWorkspace(project, ctx);
 		const there = await ctx.get(Workspace, { workspace });
 		await until(there.state, () => withTicks(there, "move") !== undefined, within("Move", ctx));
 		await withTicks(there, "move")!.moveThing({ thing, from: world.pi }, ctx);
@@ -423,10 +436,11 @@ describe("moved to another place", () => {
 		assert.equal(await parentOf(session), workspace);
 	});
 
-	it("the sessions of loops follow their list", async () => {
-		const list = await loopsAt(world.pi);
-		const workspace = await moved(list);
-		assert.equal(await parentOf(await sessionOfThe({ workspace }, ["Done."])), workspace);
+	it("the sessions of loops follow their list, with the skills their person chose there", async () => {
+		const workspace = await moved(await loopsAt(world.pi));
+		await make(workspace, SkillsKind.name, "Skills", { user: true });
+		const session = await sessionOfThe({ workspace }, ["Done."]);
+		assert.deepEqual([await parentOf(session), ...found(await told(session), PRIVATE)], [workspace, "HOME-SKILL"]);
 	});
 });
 

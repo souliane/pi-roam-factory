@@ -96,3 +96,29 @@ describe("after a tick of the shop", () => {
 		assert.deepEqual(kinds(await shop.tick("code")), ["start"]);
 	});
 });
+
+describe("what isn't on GitHub yet", () => {
+	const unsent = {
+		commit: "c",
+		before: null,
+		base: "main",
+		title: "",
+		text: "",
+		answers: [],
+		found: [],
+		at: "",
+		asks: null,
+		allowed: null,
+		read: null,
+	};
+
+	for (const [state, loops] of [
+		["built", ["review"]],
+		["findings", ["ship"]],
+		["reviewing", []],
+	] as const)
+		it(`is taken on at once by whoever comes next: ${state}`, () => {
+			const items = [{ ...ITEM, state, unsent }];
+			assert.deepEqual([...goesOn("code", { items, steps: [] }, 1).loops], loops);
+		});
+});

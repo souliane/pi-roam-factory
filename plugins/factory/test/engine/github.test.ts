@@ -83,7 +83,7 @@ describe("an open pull request", () => {
 		const pull = github.addPull({
 			closingIssuesReferences: nodes(
 				{ number: 7, repository: { nameWithOwner: "acme/shop" } },
-				{ number: 8, repository: { nameWithOwner: "acme/books" } },
+				{ number: 8, repository: { nameWithOwner: "acme/bakery" } },
 			),
 		});
 		github.setChecks(pull, "FAILURE");

@@ -16,6 +16,7 @@ const TOKEN = `ghp_${"a1B2".repeat(9)}`;
 async function building(test: TestContext, change: (shop: Shop) => void = () => {}) {
 	const shop = new Shop(test, { realGit: true });
 	const work = openOrigin(shop);
+	shop.repository.isPrivate = false;
 	shop.settings = { ...shop.settings, privateWords: ["Globex", "J. Doe", "O'Neill"] };
 	change(shop);
 	shop.addIssue();
@@ -121,6 +122,17 @@ describe("a session", () => {
 		const { folder } = await building(t);
 		writeFileSync(join(folder, ".gitattributes"), "* binary\n");
 		commit(folder, `\0${TOKEN}`);
+
+		assert.throws(() => push(folder), refused(/looks like a secret/));
+	});
+
+	it("can't push a commit for which git shows another one", async (t) => {
+		const { folder } = await building(t);
+		commit(folder, "harmless");
+		const shown = git(folder, "rev-parse", "HEAD");
+		git(folder, "reset", "--quiet", "--hard", "HEAD~1");
+		commit(folder, `token = "${TOKEN}"`);
+		git(folder, "replace", "HEAD", shown);
 
 		assert.throws(() => push(folder), refused(/looks like a secret/));
 	});

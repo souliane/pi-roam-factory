@@ -13,38 +13,30 @@ import {
 	setupFailsAfter,
 	shownAfter,
 	triesAfter,
+	unsentAfter,
 } from "./after.ts";
+import { isBehind, privateFor, pullToOpen, ticketOf, wishBehind } from "./behind.ts";
 import { cardFor, takingBack } from "./cards.ts";
 import {
 	type Case,
 	hasItsAuthorLeft,
-	issueOf,
 	MOST_OUTSIDER_CARDS,
 	pullOf,
 	pullTextOf,
 	verdictOf,
 	whatWasShownChanged,
 } from "./case.ts";
-import { closing } from "./description.ts";
-import { factsFor, isAllowed, type Wish } from "./facts.ts";
-import {
-	CARDS,
-	type Event,
-	isAnAnswer,
-	isARefusal,
-	isShownByGitHub,
-	nextRow,
-	type Row,
-	refusalOf,
-	stepOf,
-	TASKS,
-} from "./flow.ts";
+import { whatItsReviewLeft } from "./case-here.ts";
+import { factsFor } from "./facts.ts";
+import { CARDS, type Deed, type Event, isARefusal, nextRow, type Row, refusalOf, stepOf, TASKS } from "./flow.ts";
 import { heardStep, readingOf, sentBackAfter, wished } from "./heard.ts";
-import { asIssue, branchFor, keyOf } from "./identity.ts";
+import { asItWouldBe } from "./here.ts";
+import { keyOf } from "./identity.ts";
 import { asSeen, newItem } from "./item.ts";
-import { earlierThan, learntAfter, lessonsOf } from "./lessons.ts";
-import { type Private, tellsAWeakness, whatIsPrivateIn } from "./privacy.ts";
+import { learntAfter } from "./lessons.ts";
+import { whatIsPrivateIn } from "./privacy.ts";
 import { isHeldByMain } from "./red-main.ts";
+import { isAnAnswer, isShownByGitHub } from "./row.ts";
 import {
 	type Action,
 	type CardAnswer,
@@ -56,6 +48,7 @@ import {
 	MOST_AGENTS,
 	type PullToOpen,
 	type ReviewToPost,
+	type Run,
 	type Seen,
 	type Start,
 	type Step,
@@ -64,9 +57,9 @@ import {
 	type TickInput,
 	type Warn,
 } from "./shapes.ts";
-import { type Issue, isPull, type Pull, type Repository } from "./things.ts";
+import { type Issue, isPull, type Pull } from "./things.ts";
 import { DAY } from "./time.ts";
-import { toldAfter } from "./told.ts";
+import { foundUnderSteps, toldAfter } from "./told.ts";
 import { Trouble } from "./trouble.ts";
 import { nameOf, noteOf } from "./words.ts";
 
@@ -98,7 +91,16 @@ export type Unposted = {
 	readonly forPerson: ReadonlyMap<string, string>;
 };
 
+export { privateFor } from "./behind.ts";
+
 export type MergeToDo = { readonly item: Item; readonly head: string };
+
+/** What a session just handed in, whose one commit is still to be made. */
+export type HandedIn = {
+	readonly item: Item;
+	/** `null`: it was handed in before, and its commit could not be made then. */
+	readonly run: Run | null;
+};
 
 /** Where all work of a repository stands, and what is to be done. The steps change it, one after the other. */
 export class Decision {
@@ -112,6 +114,11 @@ export class Decision {
 	readonly reviews: ReviewToPost[] = [];
 	readonly merges: MergeToDo[] = [];
 	readonly bringUps: Item[] = [];
+	readonly handedIn: HandedIn[] = [];
+	/** What was read here and passed. */
+	readonly toSend: Item[] = [];
+	/** The pull requests of which GitHub is still to hear that they were read. */
+	readonly wereRead: { readonly item: Item; readonly pull: Pull }[] = [];
 
 	/** Pull requests that were merged a moment ago, and what they were opened for: what was read before knows neither. */
 	readonly #mergedNow = new Set<string>();
@@ -177,7 +184,7 @@ export class Decision {
 		const known = thing === null ? item : asSeen(item, thing);
 		return {
 			item: known,
-			thing,
+			thing: thing === null ? null : asItWouldBe(known, thing, this.#seen.repository),
 			settings: this.#given.settings,
 			now: this.#given.now,
 			loopsOn: this.#given.loopsOn,
@@ -194,6 +201,7 @@ export class Decision {
 			run: this.#runOf(known),
 			ownPull: this.#ownPullOf(known),
 			isPushed: this.#seen.pushed.has(known.key),
+			readHere: this.#readHere(known, thing),
 			...this.#roomFor(known),
 		};
 	}
@@ -204,8 +212,19 @@ export class Decision {
 		return thing !== null && isPull(thing) && thing.base !== defaultBranch ? "" : newest.head;
 	}
 
+	/** The work that brought exactly this commit: the pull request's own repair, or the issue or ticket it is for. */
+	#readHere(item: Item, thing: Issue | Pull | null): Item | null {
+		if (item.kind !== "pull" || thing === null || !isPull(thing)) return null;
+		const isIts = isBehind(item.branch, []);
+		return [item, ...[...this.items.values()].filter(isIts)].find(({ sent }) => sent === thing.head) ?? null;
+	}
+
 	#goOn(item: Item, thing: Issue | Pull): void {
-		let about = this.#hear(this.#takeWhatEnded(this.step("seen open", this.caseOf(item, thing))));
+		const { unsent } = item;
+		// Our own commit is there after a stop right behind the push: the rest of it is still to be said.
+		const isKnown = unsent === null || !isPull(thing) || [unsent.before, unsent.commit].includes(thing.head);
+		const now = isKnown ? item : this.step("somebody pushed meanwhile", this.caseOf(item, thing)).item;
+		let about = this.#hear(this.#takeWhatEnded(this.step("seen open", this.caseOf(now, thing))));
 		if (this.#given.loopIsOn && this.#mayGoFurther(about)) about = this.step(DUE[this.#given.loop], about);
 
 		const keepsItsNote = ["aside", "stuck", ...DONE].includes(about.item.state);
@@ -285,7 +304,8 @@ export class Decision {
 
 		if (row.to !== state) {
 			this.log.push(`${nameOf(after.item)}: ${note}`);
-			this.steps.push({ ...stepOf(row, before.item, note), ...(words === "" ? {} : { words }) });
+			const own = words === "" ? {} : { words };
+			this.steps.push({ ...stepOf(row, before.item, note), ...own, ...foundUnderSteps(before) });
 		}
 		if (back) this.#act(back);
 		if (TASKS[state] && isShownByGitHub(event)) this.#act({ type: "stop", key });
@@ -313,6 +333,8 @@ export class Decision {
 			...repairAfter(to, and, about),
 			...asideAfter({ to, and, event, said }, about),
 			setupFails: setupFailsAfter(to, about),
+			unsent: unsentAfter(to, and, about),
+			...(and.includes("say that it was read") && about.readHere !== null ? whatItsReviewLeft(about.readHere) : {}),
 			// A session gets a folder, and that stays until the clean-up.
 			leftovers: TASKS[to] ? "Its folder and its branch are still to be removed." : item.leftovers,
 		};
@@ -322,7 +344,10 @@ export class Decision {
 		if (and.includes("ask a person")) this.#act(cardFor(after, this.#seen.repository));
 		if (and.includes("start a session")) this.#act(this.#startOf(after));
 		const pull = pullTextOf(before);
-		if (and.includes("open the pull request") && pull !== null) this.pulls.push(pullToOpen(after, pull));
+		this.#doItHere(and, before, after);
+		const isSentFirst = and.includes("send exactly this commit");
+		if (and.includes("open the pull request") && pull !== null && !isSentFirst)
+			this.pulls.push(pullToOpen(after, pull));
 		if (and.includes("bring it up to date")) this.bringUps.push(before.item);
 		if (and.includes("merge exactly this commit"))
 			this.merges.push({ item: after.item, head: after.item.head ?? pullOf(after).head });
@@ -335,6 +360,13 @@ export class Decision {
 				isSecondLook: before.item.state === "second-look",
 				begun: before.item.since,
 			});
+	}
+
+	#doItHere(and: readonly Deed[], { run }: Case, after: Case): void {
+		const { item } = after;
+		if (and.includes("make the one commit")) this.handedIn.push({ item, run });
+		if (and.includes("send exactly this commit")) this.toSend.push(item);
+		if (and.includes("say that it was read")) this.wereRead.push({ item, pull: pullOf(after) });
 	}
 
 	/** `start` got its folder and is `ready`; `null`: it can't start. */
@@ -356,7 +388,12 @@ export class Decision {
 			key: item.key,
 			task,
 			title: `${VERBS[task]} ${nameOf(item)}${item.number === null ? "" : ` ${item.title}`}`,
-			facts: factsFor(task, about, this.#seen.repository.defaultBranch, this.#wishBehind(about)),
+			facts: factsFor(
+				task,
+				about,
+				this.#seen.repository.defaultBranch,
+				wishBehind(about, { ...this.#seen, tickets: this.#given.tickets, items: this.items }),
+			),
 			branch: judges(task) ? null : item.branch,
 			head: item.head,
 			folder: "",
@@ -366,28 +403,7 @@ export class Decision {
 
 	/** The ticket a piece of work was asked for in, if it was one. */
 	ticketBehind({ branch }: Pick<Item, "branch">): Ticket | null {
-		const { name } = this.#seen.repository;
-		return this.#given.tickets.find((each) => branchFor(asIssue(each, name)) === branch) ?? null;
-	}
-
-	#wishBehind({ item, thing }: Case): Wish {
-		const { repository, issues } = this.#seen;
-		const closes = thing !== null && isPull(thing) ? thing.closes : [];
-		// What was written about the issue or the ticket holds for its pull request, too.
-		const behind = item.kind === "pull" ? [...this.items.values()].filter(isBehind(item.branch, closes)) : [];
-		return {
-			said: [...behind, item].flatMap(({ wishes }) => wishes),
-			ticket: this.ticketBehind(item),
-			earlier: earlierThan(item, [...this.items.values()]),
-			lessons: [...lessonsOf(item, [...this.items.values()]).values()],
-			issues: closes.map((number) => {
-				const issue = issues.find((each) => each.number === number) ?? null;
-				const known = this.items.get(`${repository.name}#${number}`);
-				// While the card is open, `shown` says what was asked about, not what was allowed.
-				const allowed = known === undefined || known.state === "asked" ? null : known.shown;
-				return { number, issue, allowed: issue !== null && isAllowed(issue, allowed) };
-			}),
-		};
+		return ticketOf(branch, this.#given.tickets, this.#seen.repository);
 	}
 
 	/**
@@ -474,27 +490,4 @@ export class Decision {
 			if (DONE.includes(state) && isLookedAt && isOld && leftovers === null && !isStillOpen) this.items.delete(key);
 		}
 	}
-}
-
-function pullToOpen(about: Case, { title, text }: { readonly title: string; readonly text: string }): PullToOpen {
-	const { item } = about;
-	const issue = issueOf(about);
-	return {
-		item,
-		title,
-		body: closing(text, issue.number === null ? [] : [issue.number]),
-		branch: item.branch ?? "",
-		weaknessIsPublic: issue.number !== null && tellsAWeakness(`${issue.title}\n${issue.body}`),
-	};
-}
-
-/** Whether a piece of work is what the pull request on `branch`, which closes these issues, was opened for. */
-function isBehind(branch: string | null, closes: readonly number[]): (item: Item) => boolean {
-	return ({ kind, branch: its, number }) =>
-		kind !== "pull" && ((branch !== null && its === branch) || (number !== null && closes.includes(number)));
-}
-
-/** What may not be posted in this repository. */
-export function privateFor({ settings, tickets, items }: TickInput, { isPublic }: Repository): Private {
-	return { words: isPublic ? settings.privateWords : [], tickets, said: items.flatMap(({ wishes }) => wishes) };
 }

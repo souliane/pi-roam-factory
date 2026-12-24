@@ -7,7 +7,7 @@ import { waitFor } from "@testing-library/dom";
 import { CHANGED, keysOf, listed, rowsIn } from "../../shared/test/few-settings.ts";
 import { FactoryFile } from "../code.ts";
 import { PLACE, type Shown, shown, state, THING } from "./page-kit.tsx";
-import { SETTINGS } from "./sample.ts";
+import { repository, SETTINGS } from "./sample.ts";
 
 let on: Shown | undefined;
 afterEach(async () => {
@@ -16,10 +16,12 @@ afterEach(async () => {
 });
 
 it("has the rows on its page that the list says", async () => {
-	// The fullest page: a place of its own, a set of skills, and something that is not as shipped.
+	// The fullest page: a place of its own, a set of skills, a private repository, and something that is not as shipped.
 	const skill = { name: "style", description: "How we write.", requires: [], problem: null, paths: ["*.md"] };
 	const set = { repository: "acme/skills", commit: "a".repeat(40), looking: false, failure: null, newer: null };
-	on = await shown(state({ skillSets: [{ ...set, skills: [skill] }], settings: { ...SETTINGS, keepDays: 7 } }), {
+	const repositories = [repository("acme/shop", { public: false })];
+	const settings = { ...SETTINGS, keepDays: 7 };
+	on = await shown(state({ skillSets: [{ ...set, skills: [skill] }], settings, repositories }), {
 		part: "settings",
 		ownPlace: true,
 		address: `/w/pi/${PLACE}/t/${THING}/settings`,

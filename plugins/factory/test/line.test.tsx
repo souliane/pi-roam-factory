@@ -10,6 +10,7 @@ import type { TakenStep } from "../step-history.ts";
 import { part, type Shown, shown, state, VIEWER } from "./page-kit.tsx";
 import { ago, item, REVIEW, SEEN } from "./sample.ts";
 
+const NOTHING_FOUND: string[] = [];
 let on: Shown | undefined;
 afterEach(async () => {
 	await on?.page.close(context);
@@ -30,7 +31,7 @@ it("shows its pictures, and only a line with some offers them", async () => {
 it("tells every step it took, the newest first, and marks the row of the table", async () => {
 	const row = pull.find(({ to, from }) => to === "reviewing" && from.includes("found"))!;
 	const later = pull.find(({ to, from }) => to === "findings" && from.includes("reviewing"))!;
-	const step = { order: 0, note: "", words: "", session: null } as const;
+	const step = { order: 0, note: "", words: "", found: NOTHING_FOUND, session: null } as const;
 	const taken: TakenStep[] = [
 		{ ...step, at: ago(30), from: "found", to: "reviewing", when: row.when, only: row.only, by: "factory" },
 		{
@@ -59,10 +60,30 @@ it("tells every step it took, the newest first, and marks the row of the table",
 	assert.match(marked[0]!.textContent, /Reviewing.*It went this way/);
 });
 
+it("shows below a step what a review found that GitHub didn't get", async () => {
+	const found = ["src/shop.ts:3: It rounds down.", "It names a customer."];
+	const by = { when: "the session ended", only: "", by: "agent", words: "", note: "", session: null } as const;
+	const taken: TakenStep[] = [{ ...by, order: 0, at: ago(5), from: "reviewing", to: "findings", found }];
+	on = await shown(state({ board: [item(12, "findings")] }), { taken });
+	await press("More about acme/shop #12");
+	await on.page.user.click(await on.page.screen.findByRole("menuitem", { name: "Its steps: acme/shop #12" }));
+	const history = await on.page.screen.findByRole("region", { name: "What happened so far" });
+	const shownThere = [...history.querySelectorAll("blockquote")].map((each) => each.textContent);
+	assert.deepEqual(shownThere, found);
+});
+
 it("shows below a step what a person wrote, as they wrote it", async () => {
-	const step = { order: 0, note: "", session: null, at: ago(5), from: "asked-to-merge", to: "findings" } as const;
+	const step = { order: 0, note: "", found: NOTHING_FOUND, session: null, at: ago(5) } as const;
 	const taken: TakenStep[] = [
-		{ ...step, when: "sent back with a wish", only: "", by: "person", words: "Round up.\nAlways." },
+		{
+			...step,
+			from: "asked-to-merge",
+			to: "findings",
+			when: "sent back with a wish",
+			only: "",
+			by: "person",
+			words: "Round up.\nAlways.",
+		},
 	];
 	on = await shown(state({ board: [item(12, "findings")] }), { taken });
 	await press("More about acme/shop #12");

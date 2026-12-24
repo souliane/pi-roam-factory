@@ -203,12 +203,14 @@ describe("a set of skills", () => {
 	});
 	after(() => rmSync(root, { recursive: true, force: true }));
 
+	let isPrivate = false;
 	/** What GitHub says of the folder's branch, as git has it. */
 	const onGitHub = async (asked: Program): Promise<Ran> => {
 		const compared = asked.args.find((arg) => arg.includes("/compare/"))?.split("/compare/")[1];
 		if (compared === undefined) {
 			const github = new PlayedGitHub();
 			github.setMain("SUCCESS", inOrigin("rev-parse", "HEAD"));
+			github.repository.isPrivate = isPrivate;
 			return github.run(asked);
 		}
 		const [newest = "", commit = ""] = compared.split("...");
@@ -317,6 +319,7 @@ describe("a set of skills", () => {
 			folder: work,
 			sets: [{ repository: "acme/skills", commit: inOrigin("rev-parse", "HEAD") }],
 			always: ["style"],
+			isPublic: false,
 		};
 		const given = await skillsFor(run, wish);
 		assert.deepEqual(
@@ -338,6 +341,15 @@ describe("a set of skills", () => {
 		] as const)
 			await assert.rejects(skillsFor(run, { ...wish, always: [name] }), why);
 		assert.deepEqual(await skillsFor(run, { ...wish, sets: [], always: [] }), []);
+
+		isPrivate = true;
+		assert.deepEqual(await skillsFor(run, { ...wish, isPublic: true, always: [] }), []);
+		await assert.rejects(
+			skillsFor(run, { ...wish, isPublic: true }),
+			/style can't be loaded: no set has it, and this repository is public, so it gets none of acme\/skills, which isn't\./,
+		);
+		isPrivate = false;
+		assert.equal((await skillsFor(run, { ...wish, isPublic: true })).length, given.length);
 	});
 
 	it("whose head says anything at all never stops a session: that one skill is offered, or unusable", async () => {
@@ -360,7 +372,13 @@ describe("a set of skills", () => {
 		inOrigin("add", "-A");
 		inOrigin("commit", "--quiet", "-m", "Odd ones");
 		const sets = [{ repository: "acme/skills", commit: inOrigin("rev-parse", "HEAD") }];
-		const given = await skillsFor(run, { root, folder: join(root, "work"), sets, always: ["style"] });
+		const given = await skillsFor(run, {
+			root,
+			folder: join(root, "work"),
+			sets,
+			always: ["style"],
+			isPublic: false,
+		});
 		const whys = new Map(given.map(({ name, why }) => [name, why]));
 		assert.deepEqual(
 			["style", "fine", "asks", "round", "huge", "above", "hidden-above", "top"].map((name) => whys.get(name)),

@@ -12,7 +12,7 @@ import { StepHistory } from "../step-history.ts";
 import { stepsOf } from "../step-members.ts";
 import { unset } from "../step-store.ts";
 import { inEffect, type SkillName, STEPS } from "../steps.ts";
-import { World } from "./kit.ts";
+import { issue, nothing, World } from "./kit.ts";
 import { THING } from "./rows.ts";
 import { SETTINGS } from "./sample.ts";
 
@@ -115,6 +115,26 @@ describe("on a server", () => {
 			const settings = await until(held.settings!, ({ model }) => model !== null, within("the settings", ctx));
 			assert.deepEqual(settings.model, { ...SMALL, thinking: "off" });
 		});
+	});
+
+	it("what a review found is there for who answers the cards, as plain text, and not for who may only look", async () => {
+		const shop = await world.factory(["Done."]);
+		const item = issue({ state: "findings" });
+		const found = ["src/shop.ts:3: Anybody gets in.\u202E"];
+		const at = { key: item.key, when: "the session ended", only: "", by: "agent", note: "" } as const;
+		const steps = [{ ...at, from: "reviewing", to: "findings", found } as const];
+		world.says({ answer: { ...nothing, items: [item], steps } });
+		await world.ran(shop, "code");
+		const work = { workspace: world.pi, thing: shop, repository: "acme/shop", key: item.key };
+		const seenBy = (who?: Parameters<typeof world.as>[1]) =>
+			world.as(
+				async (ctx) =>
+					until((await ctx.get(StepHistory, work)).steps, (list) => list.length > 0, within("the step", ctx)),
+				who,
+			);
+		assert.deepEqual((await seenBy())[0]?.found, ["src/shop.ts:3: Anybody gets in.⟨U+202E⟩"]);
+		const viewer = await person(world.server, { name: "Ada", in: [world.pi], role: "viewer" }, context);
+		assert.deepEqual((await seenBy(viewer))[0]?.found, []);
 	});
 
 	it("a history is there for who sees the factory, and for nobody else", async () => {

@@ -36,6 +36,9 @@ it("is a session of Reviewing that reports what it found, once its verdict fits"
 	const [line] = await world.board(factory, "its session", ([row]) => row !== undefined && row.review !== null);
 	assert.equal(line!.building, null);
 	const entries = await world.transcript(line!.review!, "both reports", (now) => resultsOf(now).length === 2);
-	assert.match(resultsOf(entries)[0]!, /a finding is `blocking`: the verdict is `changes`/);
+	assert.match(
+		resultsOf(entries)[0]!,
+		/a finding is `blocking`, or `tells` names something: the verdict is `changes`/,
+	);
 	assert.match(entries.map(textOf).join("\n"), /# A second look, for security and money alone[\s\S]*src\/pay\.py/);
 });

@@ -7,7 +7,10 @@ import type { ReviewReport } from "./reports.ts";
 
 const MISSING: Readonly<Record<Lack["what"], (about: Lack["about"]) => string>> = {
 	"a finding that blocks": () => "a verdict of `changes` needs a finding that is `blocking`: say what must change.",
-	"the verdict changes": () => "a finding is `blocking`: the verdict is `changes`.",
+	"the verdict changes": () => "a finding is `blocking`, or `tells` names something: the verdict is `changes`.",
+	"what it tells the world": () =>
+		"nothing of this change is public yet: say in `tells` what a stranger would learn from it, an empty list for nothing " +
+		"(`owner`, `examples`, `weakness`, `unread`).",
 	"what was asked for": () => "`asked` is empty: list each thing the issue, the ticket or the description asks for.",
 	"something asked for": (about) =>
 		`not everything asked for is done (${about.join("; ")}): the verdict is \`changes\`.`,

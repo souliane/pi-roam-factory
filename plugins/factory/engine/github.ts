@@ -231,7 +231,7 @@ export async function readChangedLines(
 export async function openPull(
 	run: RunProgram,
 	{ name, defaultBranch: base }: Repository,
-	{ title, body, branch: head }: PullToOpen,
+	{ title, body, branch: head }: Pick<PullToOpen, "title" | "body" | "branch">,
 ): Promise<void> {
 	await sendRest(run, "POST", `repos/${name}/pulls`, { title, head, base, body });
 }

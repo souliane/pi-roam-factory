@@ -26,7 +26,7 @@ export type Skills =
 	| { readonly kind: "missing"; readonly why: string };
 
 /** The skills of the session `asked` for. A stranger's change is only shown: that session can read no file, so it has none. */
-async function skillsOf(parts: Parts, { factory, row, step }: Asked, ctx: Own): Promise<Skills> {
+async function skillsOf(parts: Parts, { factory, row, step, isPublic }: Asked, ctx: Own): Promise<Skills> {
 	if (row.task === "review" && byOutsider(row)) return { kind: "ready", given: [] };
 	const store = await ctx.get(SkillStore, {});
 	const sets = setsCode((await store.sets.of.page({ factory: factory.factory }, ROWS_MAX, ctx)).items);
@@ -36,6 +36,7 @@ async function skillsOf(parts: Parts, { factory, row, step }: Asked, ctx: Own): 
 		root: factory.location?.folder ?? "",
 		folder: row.folder,
 		always: step.skills,
+		isPublic,
 	};
 	const said = await askEngine(parts.reach, factory, (engine, run) => engine.skillsFor(run, wish), ctx);
 	return said.kind === "answered" ? { kind: "ready", given: said.answer } : { kind: "missing", why: said.text };

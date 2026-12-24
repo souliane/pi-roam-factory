@@ -122,10 +122,9 @@ describe("a mistake that was found before", () => {
 
 	it("isn't remembered when the review could not be posted", async (t) => {
 		const shop = new Shop(t);
-		shop.settings = { ...shop.settings, privateWords: ["Globex"] };
 		shop.addPull();
 		await shop.tick("review");
-		assert.deepEqual(kinds(await shop.finish("review", 12, wants("Globex pays twice."))), ["ask"]);
+		assert.deepEqual(kinds(await shop.finish("review", 12, wants(`It logs ${`ghp_${"a1B2".repeat(9)}`}.`))), ["ask"]);
 		assert.deepEqual(shop.item(12).found, []);
 	});
 });
