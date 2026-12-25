@@ -36,9 +36,6 @@ const LOOK_AGAIN_MS = 2000;
 /** How long nobody must have been in a session that somebody had open, or brought back, before it goes. */
 const LEFT_MS = 10 * 60_000;
 
-/** How long after a start of Pi an open page may take to be back: nothing goes before. */
-const BACK_MS = 10_000;
-
 /** The job that takes a session out of the lists. */
 export function archiveJob(parts: Parts) {
 	const { self, rows } = parts;
@@ -123,13 +120,14 @@ function putAway(parts: Parts, session: SessionId): Act {
 type Free = { readonly session: SessionId; readonly freeSince: EpochMs; readonly wasOpen: boolean };
 
 /**
- * Whether it stays a while yet: right after a start of Pi an open page may not be back, the page of somebody who had it
- * open may only be away for a moment, and a person who brought one back may still be on their way into it.
+ * Whether it stays a while yet: the page of somebody who had it open may only be away for a moment, and a person who
+ * brought one back may still be on their way into it. Of one from before the start of Pi nobody knows whether it was open,
+ * and on a slow machine its page takes long to be back.
  */
 async function isTooSoon({ rows, tx, since }: Parts, { session, freeSince, wasOpen }: Free, ctx: Own) {
 	const runs = await tx((own) => rows.runsOf(own, session), ctx);
-	const mayComeBack = wasOpen || runs.some(({ archived }) => archived);
-	return (mayComeBack && epochNow() - freeSince < LEFT_MS) || epochNow() - since < BACK_MS;
+	const mayComeBack = wasOpen || runs.some(({ archived, madeAt }) => archived || madeAt < since);
+	return mayComeBack && epochNow() - freeSince < LEFT_MS;
 }
 
 /** Does something to a session; `false`: not yet. */

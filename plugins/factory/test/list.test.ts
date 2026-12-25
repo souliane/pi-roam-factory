@@ -191,8 +191,9 @@ it("that was open when Pi started again isn't taken before its page is back", as
 	await world.told(1);
 	await world.restart();
 	await first().catch(() => undefined);
-	const leave = await world.enter(session);
+	// Longer than any page should need: a busy machine lets it wait.
 	await pause(LOOKS_MS + 6000);
+	const leave = await world.enter(session);
 	assert.equal(await world.stateOf(session), "live");
 	stopTheClock();
 	await leave();
@@ -209,7 +210,10 @@ it("that stood there finished before the update goes too", async () => {
 	await store.exec(`UPDATE "souliane.factory.store:souliane.factory.sessions" SET "archived" = 0`);
 	await store.close();
 	await world.restart();
-	await world.becomes(session, "archived");
+	await pause(LOOKS_MS);
+	assert.equal(await world.stateOf(session), "live", "somebody may have had it open");
+	stopTheClock();
+	await goesInTime(session);
 });
 
 it("is between two tries and after a restart, not done: it stays", async () => {
