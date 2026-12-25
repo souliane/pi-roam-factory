@@ -1,6 +1,7 @@
 // The line of finished work: in a private repository one pull request of the factory's is open at a time, and what is
 // finished meanwhile goes out together in the next one.
 
+import { onlyAPersonHelpsIt } from "./hindrances.ts";
 import { newItem } from "./item.ts";
 import type { Item, State, TickInput } from "./shapes.ts";
 import type { Pull, Repository } from "./things.ts";
@@ -16,7 +17,7 @@ const SHOWN_WITHIN = 10 * MINUTE;
 const MOVES: readonly State[] = ["found", "reviewing", "second-look", "findings", "fixing", "ready", "merging"];
 
 type Known = {
-	readonly given: Pick<TickInput, "now" | "onHold" | "asking">;
+	readonly given: Pick<TickInput, "now" | "onHold" | "asking" | "loopsOn">;
 	readonly pulls: readonly Pull[];
 	readonly repository: Repository;
 	readonly items: ReadonlyMap<string, Item>;
@@ -29,11 +30,15 @@ export function onTheirWay({ given, pulls, repository, items }: Known): readonly
 	const isYoung = ({ since }: Item, ms: number) => Date.parse(given.now) - Date.parse(since) < ms;
 	const own = pulls.filter(({ openedByFactory, base }) => openedByFactory && base === repository.defaultBranch);
 	const open = own
-		.filter(({ ours, draft, leftAlone, needsApproval }) => ours && !(draft || needsApproval) && leftAlone === null)
+		.filter(({ ours }) => ours)
 		.map((pull) => {
 			const key = `${repository.name}#${pull.number}`;
-			return items.get(key) ?? newItem(key, pull, given.now);
+			return { pull, item: items.get(key) ?? newItem(key, pull, given.now) };
 		})
+		.filter(({ pull, item }) => !onlyAPersonHelpsIt(pull, item.state === "ready"))
+		.map(({ item }) => item)
+		// Switched off, nobody reviews it.
+		.filter(({ state }) => state !== "found" || given.loopsOn.includes("review"))
 		.filter((item) => MOVES.includes(item.state) && !waits.has(item.key) && isYoung(item, STANDS_AFTER));
 	const isShown = ({ branch }: Item) => own.some((pull) => pull.branch === branch);
 	const sent = [...items.values()].filter(

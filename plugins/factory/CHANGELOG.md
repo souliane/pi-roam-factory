@@ -16,8 +16,9 @@
   one, a commit each, so that one run of the checks does for all. Where the repository allows it they aren't squashed.
 - What doesn't fit onto what goes before it is repaired while that waits for its checks, not before its review is
   through: its commit could still change. What changes nothing any more isn't sent, and a card says so. "Do this first"
-  goes out at once. Nothing waits for a pull request that itself waits: for your yes, on hold, a draft, or one that got
-  no further for six hours. What needs your eye goes out alone, and a ticket too.
+  goes out at once. Nothing waits for a pull request that itself waits: for your yes, for a comment that only you can
+  resolve, on hold, a draft, or one that got no further for six hours. What needs your eye goes out alone, and a ticket
+  too.
 - With "Ask me", one yes merges all that is in such a pull request. A file kept with Git LFS can't be sent this way,
   which a card says, and the commits aren't signed. The repair of a red default branch goes the short way as before.
   With git older than 2.38 they go out one by one.
