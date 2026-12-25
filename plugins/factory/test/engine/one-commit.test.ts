@@ -144,7 +144,7 @@ describe("the look at it", () => {
 		[
 			"a private word in a file",
 			{ "gift.py": "# for globex" },
-			/^it holds a word of the private list: “.*globex.*”\. Take it out\.$/,
+			/^it holds a word of the private list: “Globex”\. Take it out\.$/,
 		],
 		["a private word in the name of an empty file", { "globex/__init__.py": "" }, /private list/],
 		[

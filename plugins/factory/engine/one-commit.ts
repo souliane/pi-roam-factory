@@ -2,6 +2,7 @@
 // stay on this machine. Everything here can be done twice. A stop in between is found and only the rest is done.
 
 import { type Ask, asking, GITHUB, type Outbox, openOutbox, type Place } from "./outbox.ts";
+import { finderOf } from "./privacy.ts";
 import { FOUND, lookScript } from "./push-guard.ts";
 import type { RunProgram } from "./run.ts";
 import { Trouble } from "./trouble.ts";
@@ -97,11 +98,9 @@ async function whatHolds(
 	if (!by.split("\n").every((email) => email.endsWith("@users.noreply.github.com")))
 		throw new Trouble("The commit names an address that isn't GitHub's own for its author.", { isOurs: true });
 
-	const args = ["-s", await ask("rev-parse", "--absolute-git-dir"), commit, branch, base, before ?? ""];
-	const script = lookScript(words, passages);
-	const { code, stdout, stderr } = await run({ program: "sh", args, stdin: script, timeoutMs: LOOK_MS });
-	if (code === FOUND) return { kind: "refused", why: stdout };
-	if (code !== 0) throw new Trouble(`The commit could not be looked through: ${lastWords(stderr)}`, { retry: true });
+	const about = [await ask("rev-parse", "--absolute-git-dir"), commit, branch, base, before ?? ""];
+	const found = await privateIn(run, about, { words, passages });
+	if (found !== null) return { kind: "refused", why: found };
 
 	const kept = await changedIn(ask, commit, ["--text", "--no-textconv", LFS_POINTER]);
 	if (kept[0] !== undefined)
@@ -113,6 +112,38 @@ async function whatHolds(
 	return workflow === undefined
 		? null
 		: { kind: "asks", why: `it changes ${workflow}, which GitHub acts on by itself` };
+}
+
+/** So much of the text is brought over at once. */
+const PIECE = 6 * 1024 * 1024;
+/** No name is longer: so much of a piece is looked through again with the next one, since a name may go on there. */
+const OVERLAP = 4096;
+
+/** What is private in all that a commit brings, in a sentence. The machine looks for what its sessions know; names stay here. */
+async function privateIn(
+	run: RunProgram,
+	about: readonly string[],
+	{ words, passages }: Rules,
+): Promise<string | null> {
+	const script = lookScript(passages);
+	const find = finderOf(words);
+	let end: Buffer = Buffer.alloc(0);
+	for (let from = 0, size = 1; from < size; from += PIECE) {
+		const args = ["-s", ...about, String(from + 1), String(PIECE)];
+		const { code, stdout, stderr } = await run({ program: "sh", args, stdin: script, timeoutMs: LOOK_MS });
+		if (code === FOUND) return stdout;
+		const [length = "", text = ""] = stdout.split(/\n(.*)/s);
+		const piece = Buffer.from(text, "base64");
+		size = Number(length);
+		if (code !== 0 || piece.length === 0 || piece.length !== Math.min(PIECE, size - from))
+			throw new Trouble(`The commit could not be looked through: ${lastWords(stderr)}`, { retry: true });
+		const word = find(Buffer.concat([end, piece]).toString("utf8"));
+		if (word !== undefined) return `it holds a word of the private list: “${word}”. Take it out.`;
+		const last = piece.subarray(-OVERLAP);
+		// From the end of a line or word on: the rest of a longer word would look like a whole one.
+		end = last.subarray(last.findIndex((byte) => byte === 0x0a || byte === 0x20) + 1);
+	}
+	return null;
 }
 
 /** The line that a changed file of Git LFS always changes. Its content is uploaded by a hook, and none runs here. */

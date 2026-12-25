@@ -102,6 +102,8 @@ describe("the search", () => {
 		["Latin-1, with a letter of its own", Buffer.from("Frau Zoë Müller", "latin1")],
 		["UTF-16", Buffer.from("\ufeffname=Globex\r\n", "utf16le")],
 		["UTF-16, with a letter of its own", Buffer.from('\ufeffname="Zoë Müller"\r\n', "utf16le")],
+		["UTF-16, right at its beginning", Buffer.from("\ufeffGlobex", "utf16le")],
+		["UTF-16, the other way round", Buffer.from("\ufeffGlobex", "utf16le").swap16()],
 		["UTF-16, as a passage", Buffer.from("The nightly job of our biggest client in Wien", "utf16le")],
 	] as const)
 		it(`reads a file in ${how}`, async (t) => {
@@ -138,18 +140,63 @@ describe("the search", () => {
 		commit(folder, { "gift.py": "for Globex" });
 		const what = { branch: BRANCH, base: "main", before: null, commit: await made() };
 		// A grep that ends as one does whose list is too long, at each of its turns.
-		for (const turn of [1, 2, 3, 4, 5]) {
+		for (const turn of [1, 2, 3, 5]) {
 			const count = join(github.folder, `greps-${turn}`);
 			const broken: RunProgram = (program) => {
 				if (program.program !== "sh" || program.args[0] !== "-s") return github.run(program);
 				const grep = `grep() { echo >> '${count}'; [ "$(wc -l < '${count}')" -ne ${turn} ] || return 126; command grep "$@"; }`;
 				return github.run({ ...program, stdin: `${grep}\n${program.stdin ?? ""}` });
 			};
-			await assert.rejects(whyNotToSend(broken, place, what, { ...RULES, words: turn < 5 ? RULES.words : [] }), {
+			await assert.rejects(whyNotToSend(broken, place, what, { ...RULES, words: [] }), {
 				message: "The commit could not be looked through: grep could not look through it.",
 				retry: true,
 			});
 		}
+	});
+
+	it("that gets less than all of the text is no “nothing found”", async (t) => {
+		const { github, folder, made, place } = await building(t);
+		commit(folder, { "gift.py": "for Globex" });
+		const what = { branch: BRANCH, base: "main", before: null, commit: await made() };
+		for (const less of [
+			(said: string) => said.replace(/\n.*/s, "\n"),
+			(said: string) => said.slice(0, -8),
+			() => "",
+		]) {
+			const cut: RunProgram = async (program) => {
+				const ran = await github.run(program);
+				return program.program === "sh" && program.args[0] === "-s" ? { ...ran, stdout: less(ran.stdout) } : ran;
+			};
+			await assert.rejects(whyNotToSend(cut, place, what, RULES), {
+				message: /could not be looked through/,
+				retry: true,
+			});
+		}
+	});
+
+	it("gives no private name to the machine where agents work", async (t) => {
+		const { github, folder, made, place } = await building(t);
+		commit(folder, { "gift.py": "one" });
+		const what = { branch: BRANCH, base: "main", before: null, commit: await made() };
+		const heard: string[] = [];
+		const listening: RunProgram = (program) => {
+			heard.push(JSON.stringify(program));
+			return github.run(program);
+		};
+		assert.deepEqual(await sendCommit(listening, place, what, NOT_ALLOWED), { kind: "sent" });
+		assert.doesNotMatch(heard.join("\n"), /globex/i);
+	});
+
+	it("goes through a very large text in pieces, also where a name lies across two", async (t) => {
+		const { folder, made, look } = await building(t);
+		const line = "gift card number seven\n";
+		// In the text each line has a sign before it, and a few words stand before them all.
+		const lines = line.repeat(Math.floor((6 * 1024 * 1024 - 2000) / (line.length + 1)));
+		commit(folder, { "large.txt": `${lines}Acme${".".repeat(3500)}Bank\n${line.repeat(9)}` });
+		const one = await made();
+
+		assert.equal((await look(one, ["Acme Bank"]))?.kind, "refused");
+		assert.equal(await look(one, ["Acme Card", "even"]), null);
 	});
 
 	it("lets no address go out that isn't GitHub's own", async (t) => {

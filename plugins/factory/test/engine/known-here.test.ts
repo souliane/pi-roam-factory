@@ -21,7 +21,7 @@ const entry = (name: string, isPrivate: boolean) => ({
 type Machine = {
 	readonly run: RunProgram;
 	readonly folder: string;
-	/** What every user of the machine can read of the programs that ran. */
+	/** All that the machine was told: the programs that ran, and what they were given. */
 	readonly seen: string[];
 };
 
@@ -50,7 +50,7 @@ function machine(test: TestContext, repositories: readonly object[], says: Reado
 
 	const seen: string[] = [];
 	const run: RunProgram = async ({ program, args, stdin }) => {
-		seen.push([program, ...args].join(" "));
+		seen.push([program, ...args, stdin ?? ""].join(" "));
 		if (program === "gh") return { code: 0, stdout: JSON.stringify([repositories]), stderr: "" };
 		const env = { HOME: home, PATH: `${join(home, "bin")}:${process.env.PATH}`, GIT_CONFIG_NOSYSTEM: "1" };
 		const { status, stdout, stderr } = spawnSync(program, args, { env, input: stdin, encoding: "utf8" });
@@ -112,11 +112,39 @@ it("says so when it couldn't look, instead of nothing", async (t) => {
 		(program: string): RunProgram =>
 		async (asked) =>
 			asked.program === program ? { code: 128, stdout: "user dana\n", stderr: "it broke" } : run(asked);
-	for (const program of ["sh", "git"])
-		await assert.rejects(knownHere(broken(program), SHOP, folder, PLACES), { name: "Trouble", retry: true });
+	await assert.rejects(knownHere(broken("sh"), SHOP, folder, PLACES), { name: "Trouble", retry: true });
+
+	const cut =
+		(less: (said: string) => string): RunProgram =>
+		async (asked) => {
+			const ran = await run(asked);
+			return asked.args[1]?.startsWith("words=") ? { ...ran, stdout: less(ran.stdout) } : ran;
+		};
+	for (const less of [() => "", (said: string) => said.slice(0, -9), (said: string) => said.replace(/^\d+/, "7")])
+		await assert.rejects(knownHere(cut(less), SHOP, folder, PLACES), {
+			message: /^The public words of .* could not be read/,
+			retry: true,
+		});
+	await assert.rejects(knownHere(run, { ...SHOP, defaultBranch: "gone" }, folder, PLACES), { retry: true });
 });
 
-it("puts no name on a command line, where every user of the machine could read it", async (t) => {
+it("takes a name for public only where it stands alone", async (t) => {
+	const { run, folder } = machine(t, [], DANA);
+	const texts = "see /srv/open-1/x, OPEN-2. (open-3) xopen-4 open-55 open-5_ ünopen-6 a-open-7 open 8\n";
+	writeFileSync(join(folder, "README.md"), texts);
+	git(folder, "commit", "--quiet", "-am", "More");
+	git(folder, "update-ref", "refs/remotes/origin/main", "HEAD");
+	const names = [1, 2, 3, 4, 5, 6, 7].map((at) => `open-${at}`);
+
+	const { refused } = await knownHere(run, SHOP, folder, [...names, "open 8"]);
+
+	assert.deepEqual(
+		[...names, "open 8"].filter((name) => refused.includes(name)),
+		["open-4", "open-5", "open-6", "open 8"],
+	);
+});
+
+it("tells the machine no name, neither on a command line nor in a file", async (t) => {
 	const mine = ["acme/moonlight-books", "acme/well-known-3"].map((name) => ({
 		full_name: name,
 		html_url: "",

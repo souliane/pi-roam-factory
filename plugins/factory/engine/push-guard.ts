@@ -1,7 +1,7 @@
 // The git hooks of the sessions' folders. A push that must not happen is refused on the machine, before anything of it is
 // on GitHub. The repository's own hooks still run: each of these calls the one of the same name.
 
-import { GITLEAKS, SECRETS, wordsForGrep } from "./privacy.ts";
+import { GITLEAKS, SECRETS } from "./privacy.ts";
 
 /** Set in the folder of a branch: the one its session may push. */
 export const OWN_BRANCH = "factory.branch";
@@ -29,8 +29,6 @@ const OTHERS = [
 
 export type Rules = {
 	readonly defaultBranch: string;
-	/** Words that may not be pushed. Empty where the repository isn't public. */
-	readonly privateWords: readonly string[];
 };
 
 /** Every hook file by its name, below the folder of the hooks. */
@@ -74,7 +72,7 @@ own=$(git config --worktree --get ${OWN_BRANCH}) || refuse 'this folder has no b
 [ "$2" = "$(git remote get-url --push origin)" ] || refuse 'it goes to another place than origin.'
 passages=$(git rev-parse --path-format=absolute --git-path ${PASSAGES})
 there=--remotes=origin base=refs/remotes/origin/$default everywhere=' of every commit'
-${beginning(rules.privateWords)}
+${BEGINNING}
 pushed=$room/pushed
 cat > "$pushed"
 
@@ -86,22 +84,25 @@ while read -r _ commit to old; do
 		git merge-base --is-ancestor "$old" "$commit" 2> /dev/null ||
 			refuse 'it would overwrite commits on GitHub. Fetch them and merge.' ;;
 	esac
-${SEARCH}
+${GATHER}
+${FIND}
 done < "$pushed" || exit 1
 
 ${find("pre-push")}"$theirs/pre-push" "$@" < "$pushed"
 `;
 }
 
-/** How `lookScript` ends when it found something; what it found is all it says. */
+/** How `lookScript` ends when it found something. Then what it found is all it says. */
 export const FOUND = 3;
 
 /**
- * The same search, for the engine: a program for `sh -s <repository> <commit> <branch> <base> [before]`. It looks through what
- * `commit` would bring to GitHub as `branch`, where GitHub has the commits `base` and `before`. No name of a branch says
- * what GitHub has: a session can write those. `passages`: those that are private.
+ * The same search, for the engine: a program for `sh -s <repository> <commit> <branch> <base> <before, or ""> <from> <most>`. It
+ * looks through what `commit` would bring to GitHub as `branch`, where GitHub has the commits `base` and `before`. No name of
+ * a branch says what GitHub has: a session can write those. `passages`: those that are private. When it finds nothing it
+ * says how long the text is that it looked through, and in base64 `most` bytes of it from byte `from` on: names are looked for
+ * where Pi runs.
  */
-export function lookScript(words: readonly string[], passages: readonly string[]): string {
+export function lookScript(passages: readonly string[]): string {
 	// One function, so that nothing in it reads the rest of the script as its own input.
 	return `look() {
 refuse() {
@@ -113,29 +114,28 @@ fail() {
 	exit 1
 }
 cd "$1" || exit 1
-commit=$2 own=$3 base=$4 there="$4 $5" everywhere=
-${beginning(words)}
+commit=$2 own=$3 base=$4 there="$4 $5" from=$6 most=$7 everywhere=
+${BEGINNING}
 passages=$room/passages
 printf '%s' ${quoted(linesFor(passages))} > "$passages" || fail 'there is no room for temporary files.'
-${SEARCH}
+${GATHER}
+[ "$from" != 1 ] || {
+${FIND}
+}
+wc -c < "$texts"
+tail -c "+$from" "$texts" | head -c "$most" | base64
 }
 look "$@" < /dev/null
 `;
 }
 
 /** What both begin with. */
-function beginning(words: readonly string[]): string {
-	return `secrets=${quoted(SECRETS)}
+const BEGINNING = `secrets=${quoted(SECRETS)}
 
 export LC_ALL=C.UTF-8 GIT_NO_REPLACE_OBJECTS=1
 room=$(mktemp -d) && mkdir "$room/empty" || fail 'there is no room for temporary files.'
 trap 'rm -rf "$room"' EXIT
-all=$room/all texts=$room/texts changes=$room/changes line=$room/line
-printf '%s' ${quoted(
-		wordsForGrep(words)
-			.map((each) => `${each}\n`)
-			.join(""),
-	)} > "$room/words" || fail 'there is no room for temporary files.'
+all=$room/all texts=$room/texts changes=$room/changes
 finds_a_secret() { (cd "$room/empty" && unset GITLEAKS_CONFIG GITLEAKS_CONFIG_TOML && gitleaks ${GITLEAKS.join(" ")}) > /dev/null 2>&1; }
 plain_words() {
 	{ echo; cat; echo; } | sed -e 's/[^[:alnum:]]\\{1,\\}/ /g' -e 'y/${CAPITALS}/${CAPITALS.toLowerCase()}/' |
@@ -143,9 +143,12 @@ plain_words() {
 }
 # grep ends with 0 or 1 when it has looked. Anything else is no “nothing found”.
 looked() { [ "$1" -le 1 ] || fail 'grep could not look through it.'; }
+# The two bytes a file in UTF-16 begins with, either way round.
+little=$(printf '\\377\\376') big=$(printf '\\376\\377')
 # Says a file, and once more what is written in it otherwise than in UTF-8: UTF-16, by its NULs, and Latin-1.
 readable() {
-	LC_ALL=C tr -d '\\000' < "$1" > "$room/bare" && cat "$1" || fail 'there is no room for temporary files.'
+	LC_ALL=C tr -d '\\000' < "$1" > "$room/ends" && LC_ALL=C sed -e "s/$little//g" -e "s/$big//g" "$room/ends" > "$room/bare" && cat "$1" ||
+		fail 'there is no room for temporary files.'
 	[ "$(wc -c < "$1")" = "$(wc -c < "$room/bare")" ] || cat "$room/bare"
 	grep -a -v -x '.*' "$room/bare" > "$room/old"
 	looked $?
@@ -159,7 +162,6 @@ first() {
 	looked $?
 	found=$(printf '%s\\n' "$found" | head -n 1)
 }`;
-}
 
 /** Zero width, soft hyphens, direction marks, tags and the like: a name with one of them inside reads as without it. */
 const UNSEEN = [
@@ -180,11 +182,8 @@ const UNSEEN = [
 	.flatMap(([from = 0, to = 0]) => Array.from({ length: to - from + 1 }, (_, at) => String.fromCodePoint(from + at)))
 	.join("|");
 
-/**
- * Looks through what `$commit` brings to the branch `$own` beyond `$there`: `refuse` says what it found, `fail` that it
- * couldn't look.
- */
-const SEARCH = `
+/** Leaves in the file `$texts` what `$commit` brings to the branch `$own` beyond `$there`; `fail` says that it couldn't. */
+const GATHER = `
 	# The messages, the names, and every line that a commit adds, also one that a later commit takes out again.
 	# “there” is one word or two.
 	{
@@ -197,18 +196,12 @@ const SEARCH = `
 	grep -a '^[ +]*[+]' "$changes" >> "$all"
 	looked $?
 	readable "$all" > "$room/read"
-	LC_ALL=C sed -E 's/${UNSEEN}//g' "$room/read" > "$texts" || fail 'there is no room for temporary files.'
+	LC_ALL=C sed -E 's/${UNSEEN}//g' "$room/read" > "$texts" || fail 'there is no room for temporary files.'`;
 
-	first C.UTF-8 -E -e "$secrets" "$texts"
+/** Looks through `$texts`: `refuse` says what it found, `fail` that it couldn't look. */
+const FIND = `	first C.UTF-8 -E -e "$secrets" "$texts"
 	[ -z "$found" ] ||
 		refuse "it holds what looks like a secret, beginning with $(printf %.6s "$found"). Take it out$everywhere."
-	# As one line, since a name may go on in the next one.
-	LC_ALL=C tr '\\n\\000' '  ' < "$texts" > "$line" || fail 'there is no room for temporary files.'
-	while IFS= read -r each; do
-		printf '%s\\n' "$each" > "$room/each" || fail 'there is no room for temporary files.'
-		first C.UTF-8 -E -i -f "$room/each" "$line"
-		[ -z "$found" ] || refuse "it holds a word of the private list: “$found”. Take it out$everywhere."
-	done < "$room/words"
 	if [ -s "$passages" ]; then
 		cat "$passages" > "$room/looked-for" && plain_words < "$texts" > "$room/said" && [ -s "$room/said" ] ||
 			fail 'there is no room for temporary files.'
@@ -219,9 +212,11 @@ const SEARCH = `
 			grep -a '^[- ]' > "$room/before" && readable "$room/before" > "$room/read" &&
 			plain_words < "$room/read" > "$room/known"
 		while first C -F -f "$room/looked-for" "$room/said" && [ -n "$found" ]; do
-			LC_ALL=C grep -a -q -F -e "$found" "$room/known" ||
+			# By a file: everybody on the machine can read a command line.
+			printf '%s\\n' "$found" > "$room/one" || fail 'there is no room for temporary files.'
+			LC_ALL=C grep -a -q -F -f "$room/one" "$room/known" ||
 				refuse "it repeats a passage of what was written on a card, or of the private ticket: “$found”. Take it out$everywhere, and say it in your own words."
-			LC_ALL=C grep -v -x -F -e "$found" "$room/looked-for" > "$room/rest"
+			LC_ALL=C grep -v -x -F -f "$room/one" "$room/looked-for" > "$room/rest"
 			looked $?
 			mv "$room/rest" "$room/looked-for"
 		done

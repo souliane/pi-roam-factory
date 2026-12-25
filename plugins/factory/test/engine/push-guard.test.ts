@@ -17,7 +17,6 @@ async function building(test: TestContext, change: (shop: Shop) => void = () => 
 	const shop = new Shop(test, { realGit: true });
 	const work = openOrigin(shop);
 	shop.repository.isPrivate = false;
-	shop.settings = { ...shop.settings, privateWords: ["Globex", "J. Doe", "O'Neill"] };
 	change(shop);
 	shop.addIssue();
 	await shop.tick("code");
@@ -145,57 +144,6 @@ describe("a session", () => {
 		writeFileSync(join(folder, "README.md"), "# Shop\n");
 		commit(folder, "one");
 
-		assert.doesNotThrow(() => push(folder));
-	});
-
-	for (const [where, text, message] of [
-		["a file", "for our client GLOBEX.", "Gift card"],
-		["a message", "one", "- For J. Doe"],
-		["a line with an apostrophe", "as O'Neill asked", "Gift card"],
-		["the name of a file", "one", "Gift card"],
-	] as const)
-		it(`can't push a word of the private list in ${where}`, async (t) => {
-			const { folder } = await building(t);
-			if (where === "the name of a file") writeFileSync(join(folder, "globex-prices.txt"), "1");
-			commit(folder, text, message);
-
-			assert.throws(() => push(folder), refused(/private list: .*(globex|J\. Doe|O'Neill)/i));
-		});
-
-	it("can push a word that only holds one of the list", async (t) => {
-		const { folder } = await building(t);
-		commit(folder, "Globexian; J, Doe");
-		assert.doesNotThrow(() => push(folder));
-	});
-
-	it("can push the words of the list where the repository is private", async (t) => {
-		const { folder } = await building(t, (shop) => {
-			shop.repository.isPrivate = true;
-		});
-		commit(folder, "for our client Globex");
-		assert.doesNotThrow(() => push(folder));
-	});
-
-	it("can't push a name of the private list whose pieces stand apart, or in the next line", async (t) => {
-		const { folder } = await building(t, (shop) => {
-			shop.settings = { ...shop.settings, privateWords: ["Acme Bank", "Acme Bänk"] };
-		});
-		for (const [text, message] of [
-			["one", "Gift card\n\nAs it was wished for by the people of Acme\nBank in May"],
-			["# For the good people of acme\n#   bank\n", "Gift card"],
-			["one", "Fix acme-bank"],
-			["ACME_BANK = 1", "Gift card"],
-			["class AcmeBank:", "Gift card"],
-		] as const) {
-			commit(folder, text, message);
-			assert.throws(() => push(folder), refused(/private list: “.*acme.*bank/i), `${message}: ${text}`);
-			git(folder, "reset", "--quiet", "--hard", "HEAD~1");
-		}
-		writeFileSync(join(folder, "acme-bänk.txt"), "1");
-		commit(folder, "two", "Umlaut");
-		assert.throws(() => push(folder), refused(/private list: “.*acme-bänk/));
-		git(folder, "reset", "--quiet", "--hard", "HEAD~1");
-		commit(folder, "The bank of Acme; Acme's own bank; acmebankers");
 		assert.doesNotThrow(() => push(folder));
 	});
 
@@ -356,15 +304,6 @@ describe("the guard", () => {
 		assert.equal(existsSync(join(shop.folder, "ran")), false);
 	});
 
-	it("follows the list when it changes", async (t) => {
-		const { shop, folder } = await building(t);
-		shop.settings = { ...shop.settings, privateWords: ["Initech"] };
-		await shop.finish("code", 7);
-		commit(folder, "Initech");
-
-		assert.throws(() => push(folder), refused(/Initech/));
-	});
-
 	/** What each tool does to put its hooks in, and where its hook for a push is then. */
 	const TOOLS = [
 		// It refuses while anybody set `core.hooksPath`.
@@ -430,6 +369,50 @@ describe("the guard", () => {
 		chmodSync(hooks, 0o700);
 		await shop.finish("code", 7);
 		assert.equal((statSync(hooks).mode % 0o1000).toString(8), "500");
+	});
+
+	describe("at a look that starts no session", () => {
+		const looked = async (shop: Shop) => {
+			const output = await shop.tick("review");
+			assert.ok(!output.actions.some(({ type }) => type === "start"));
+			return output;
+		};
+
+		it("is written anew: one of an earlier version held the person's private words", async (t) => {
+			const { shop, folder } = await building(t);
+			const hook = join(shop.clone, ".git", "factory-hooks", "work", "pre-push");
+			chmodSync(hook, 0o700);
+			writeFileSync(hook, "#!/bin/sh\nwords='Globex'\nexit 0\n");
+
+			await looked(shop);
+
+			assert.doesNotMatch(readFileSync(hook, "utf8"), /Globex/);
+			commit(folder, "one");
+			assert.throws(() => push(folder, "origin", "HEAD:main"), refused(/only to its own branch/));
+		});
+
+		it("isn't made where there was none", async (t) => {
+			const shop = new Shop(t, { realGit: true });
+			openOrigin(shop);
+			git(shop.folder, "clone", "--quiet", shop.origin, shop.clone);
+			await looked(shop);
+			assert.equal(existsSync(join(shop.clone, ".git", "factory-hooks")), false);
+		});
+
+		it("that can't be written stops nothing, and is said", async (t) => {
+			const { shop } = await building(t);
+			const hooks = join(shop.clone, ".git", "factory-hooks");
+			chmodSync(join(hooks, "work"), 0o700);
+			const broken: Shop["start"] = async (program) =>
+				program.program === "install"
+					? { code: 1, stdout: "", stderr: "No space left on device" }
+					: shop.run(program);
+			Object.assign(shop, { start: broken });
+
+			const { warnings } = await looked(shop);
+
+			assert.match(JSON.stringify(warnings), /acme\/shop: .*No space left on device/);
+		});
 	});
 
 	it("is only for the factory's folders, not for a person in the clone", async (t) => {

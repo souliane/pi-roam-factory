@@ -51,7 +51,7 @@ let work: string;
 beforeEach(() => {
 	github = new PlayedGitHub();
 	work = openOrigin(github);
-	clone = new Clone(github.run, ACME, github.clone, []);
+	clone = new Clone(github.run, ACME, github.clone);
 });
 afterEach(() => github.remove());
 
@@ -371,7 +371,7 @@ describe("what isn't the factory's", () => {
 
 	for (const folder of ["", "/", "//", "shop", ".", "..", "-rf", "/srv/../etc", "/srv/."])
 		it(`is never reached from the clone folder “${folder}”`, () => {
-			assert.throws(() => new Clone(github.run, ACME, folder, []), {
+			assert.throws(() => new Clone(github.run, ACME, folder), {
 				name: "Trouble",
 				message: /needs a full path/,
 			});

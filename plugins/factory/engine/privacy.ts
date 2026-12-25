@@ -62,7 +62,7 @@ export type Private = {
 /** Why `text` must not be posted, in a few words; `null`: it may. */
 export function whatIsPrivateIn(text: string, { words, tickets, said }: Private): string | null {
 	if (new RegExp(SECRETS).test(text)) return "something that looks like a secret";
-	const word = wordsIn(words).find((each) => new RegExp(asWholeWords([each], "\\p{L}\\p{N}"), "iu").test(text));
+	const word = finderOf(words)(text);
 	if (word !== undefined) return `the word “${word}” from the private list`;
 	const passage = tickets.map((ticket) => quoted(text, ticket)).find((each) => each !== null);
 	if (passage !== undefined) return `a passage of a private ticket: “${passage}”`;
@@ -87,33 +87,86 @@ export function placesOf(
 	texts: readonly { readonly place: string; readonly text: string }[],
 ): readonly string[] {
 	return words.flatMap((word) => {
-		const itself = new RegExp(asWholeWords([word], "\\p{L}\\p{N}"), "iu");
-		return texts.filter(({ text }) => itself.test(text)).map(({ place }) => `${word}: ${place}`);
+		const find = finderOf([word]);
+		return texts.filter(({ text }) => find(text) !== undefined).map(({ place }) => `${word}: ${place}`);
 	});
 }
 
-/** For `grep -Ei`, one after the other: any of `words`, each as a whole word. With all in one, grep gives up on a long list. */
-export function wordsForGrep(words: readonly string[]): readonly string[] {
-	const all = wordsIn(words);
-	const portions = Array.from({ length: Math.ceil(all.length / PORTION) }, (_, at) =>
-		all.slice(at * PORTION, (at + 1) * PORTION),
-	);
-	return portions.map((portion) => asWholeWords(portion, "[:alnum:]"));
+/** With the sign for what can't be read: half a letter of an old file is no end of a word. */
+const LETTER = "\\p{L}\\p{N}\\uFFFD";
+const LETTERS = new RegExp(`[${LETTER}]+`, "gu");
+
+/**
+ * Answers which of `words` stands in a text as a whole word; `undefined`: none. It goes through a text once, however long
+ * the list is. A list of private names is private itself, so this runs where Pi does, and never where agents work.
+ */
+export function finderOf(words: readonly string[]): (text: string) => string | undefined {
+	const names = Map.groupBy(words.flatMap(nameIn), ({ letters }) => letters.join(""));
+	const beginnings = new Set([...names.values()].flat().flatMap(({ letters }) => beginningsOf(letters)));
+	return (text) => {
+		const plain = text.normalize("NFC");
+		/** Where a name may have begun, and its letters so far. */
+		let begun: readonly { readonly at: number; readonly said: string }[] = [];
+		for (const { 0: letters, index } of plain.matchAll(LETTERS)) {
+			const next = folded(letters);
+			const goingOn = begun.map(({ at, said }) => ({ at, said: said + next }));
+			begun = [...goingOn, { at: index, said: next }].filter(({ said }) => beginnings.has(said));
+			for (const { at, said } of begun) {
+				const found = names.get(said)?.find((name) => name.standsAt(plain, at));
+				if (found !== undefined) return found.word;
+			}
+		}
+		return undefined;
+	};
 }
 
-const PORTION = 250;
+type Name = {
+	readonly word: string;
+	/** Its letters, folded, between all that is none. */
+	readonly letters: readonly string[];
+	/** Whether it is written in `text` with its first letter at `at`. */
+	readonly standsAt: (text: string, at: number) => boolean;
+};
 
-function wordsIn(list: readonly string[]): readonly string[] {
-	return list.map((word) => word.trim()).filter((word) => /[\p{L}\p{N}]/u.test(word));
+function nameIn(listed: string): readonly Name[] {
+	const word = listed.trim().normalize("NFC");
+	const letters = word.match(LETTERS)?.map(folded);
+	if (letters === undefined) return [];
+	// Made when it is needed the first time: that takes a millisecond, and of a long list hardly one is.
+	let pattern: RegExp | undefined;
+	const standsAt = (text: string, at: number) => {
+		pattern ??= patternOf(word);
+		pattern.lastIndex = at;
+		return pattern.test(text);
+	};
+	return [{ word, letters, standsAt }];
 }
 
-/** Between the pieces of a name stands whatever is no letter: a line's end, the mark of a comment, a hyphen, or nothing. */
-function asWholeWords(words: readonly string[], letters: string): string {
-	const names = words.map((word) => {
-		const pieces = word.split(/[\s_-]+/).filter((piece) => piece !== "");
-		return pieces.map((piece) => piece.replace(/[.[\]{}()*+?^$|\\/]/g, "\\$&")).join(`[^${letters}]*`);
-	});
-	return `(^|[^${letters}])(${names.join("|")})([^${letters}]|$)`;
+/** The same for all that a pattern without regard to case takes for the same, such as ß and ẞ, σ and ς, s and ſ. */
+function folded(letters: string): string {
+	return letters.toLowerCase().toUpperCase().toLowerCase().replaceAll("ς", "σ");
+}
+
+/**
+ * A pattern that begins at the first letter; what the name has before it is looked for backwards. Between its pieces stands
+ * whatever is no letter: a line's end, the mark of a comment, a hyphen, or nothing.
+ */
+function patternOf(word: string): RegExp {
+	const first = word.search(LETTERS);
+	const [before, from] = [word.slice(0, first), word.slice(first)].map(piecesOf);
+	const isApart = /[\s_-]$/.test(word.slice(0, first)) && before !== "";
+	return new RegExp(`(?<=(?<![${LETTER}])${before}${isApart ? BETWEEN : ""})${from}(?![${LETTER}])`, "iuy");
+}
+
+const BETWEEN = `[^${LETTER}]*`;
+
+function piecesOf(text: string): string {
+	const pieces = text.split(/[\s_-]+/).filter((piece) => piece !== "");
+	return pieces.map((piece) => piece.replace(/[.[\]{}()*+?^$|\\/]/g, "\\$&")).join(BETWEEN);
+}
+
+function beginningsOf(letters: readonly string[]): readonly string[] {
+	return letters.map((_, last) => letters.slice(0, last + 1).join(""));
 }
 
 /** The passage of `ticket` that `text` repeats; `null`: none. */

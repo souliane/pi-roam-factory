@@ -2,6 +2,7 @@
 // they called things in Pi. None of it may get into a public repository. A name that is a plain word can't be refused, since
 // it may just be that word: whoever reads the change before it goes out is told of it instead.
 
+import { gunzip } from "node:zlib";
 import { readWritableRepositories } from "./github.ts";
 import type { RunProgram } from "./run.ts";
 import type { Repository } from "./things.ts";
@@ -88,7 +89,20 @@ async function askTheMachine(run: RunProgram, clones: string): Promise<readonly 
 	);
 }
 
-/** Those of `names` that stand in the public default branch already, in small letters: to refuse them keeps nothing private. */
+/**
+ * Says each word of the default branch once that has more in it than letters: how many bytes that is, and then the words, packed.
+ * `$1`: the clone, `$2`: the branch. grep ends with 1 when it finds none, which is no failure.
+ */
+const PUBLIC_WORDS = `words=$(mktemp) || exit 2
+trap 'rm -f "$words"' EXIT
+LC_ALL=C.UTF-8 git -C "$1" grep -I -h -o -E '[^[:space:]]*[^[:alpha:][:space:]][^[:space:]]*' "$2" -- > "$words"
+[ $? -le 1 ] || exit 2
+LC_ALL=C sort -u -o "$words" "$words" && wc -c < "$words" && gzip -c "$words" | base64`;
+
+/**
+ * Those of `names` that stand in the public default branch already, in small letters: to refuse them keeps nothing private.
+ * The names never go to the machine. One of several words is taken for private, since only single words come from there.
+ */
 async function inPublic(
 	run: RunProgram,
 	folder: string,
@@ -96,18 +110,35 @@ async function inPublic(
 	names: readonly string[],
 ): Promise<ReadonlySet<string>> {
 	if (names.length === 0) return new Set();
-	const where = `refs/remotes/origin/${defaultBranch}`;
-	// Ends with 1 when it finds none, which is no failure.
-	const args = ["-C", folder, "grep", "-I", "-h", "-o", "-i", "-w", "-F", "-f", "-", where, "--"];
-	// Never as arguments: every user of the machine can read those.
-	const { code, stdout, stderr } = await run({
-		program: "git",
-		args,
-		stdin: `${names.join("\n")}\n`,
-		timeoutMs: 40_000,
+	const args = ["-c", PUBLIC_WORDS, "sh", folder, `refs/remotes/origin/${defaultBranch}`];
+	const { code, stdout, stderr } = await run({ program: "sh", args, timeoutMs: 60_000 });
+	const [length = "", packed = ""] = stdout.split(/\n(.*)/s);
+	const words = code === 0 ? await unpacked(Buffer.from(packed, "base64")) : undefined;
+	if (words === undefined || words.length !== Number(length))
+		throw new Trouble(`The public words of ${folder} could not be read: ${stderr.trim().slice(-200)}`, {
+			retry: true,
+		});
+	const text = words.toString("utf8").toLowerCase();
+	return new Set(names.map(small).filter((name) => standsAlone(name, text)));
+}
+
+/** `undefined`: it isn't whole. */
+async function unpacked(packed: Buffer): Promise<Buffer | undefined> {
+	return new Promise((done) => {
+		gunzip(packed, (error, words) => done(error === null ? words : undefined));
 	});
-	if (code > 1) throw new Trouble(`git said: ${stderr.trim().slice(-200)}`, { retry: true });
-	return new Set(stdout.split("\n").map(small));
+}
+
+/** Whether `name` stands somewhere in `text` and is no part of a longer word there. */
+function standsAlone(name: string, text: string): boolean {
+	for (let at = text.indexOf(name); at >= 0; at = text.indexOf(name, at + 1)) {
+		const end = at + name.length;
+		const goesOn =
+			/[\p{L}\p{N}_]$/u.test(text.slice(Math.max(0, at - 2), at)) ||
+			/^[\p{L}\p{N}_]/u.test(text.slice(end, end + 2));
+		if (!goesOn) return true;
+	}
+	return false;
 }
 
 /** Whether what the machine says can mean nothing else. */
