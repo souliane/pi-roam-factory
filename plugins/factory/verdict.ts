@@ -56,6 +56,15 @@ export function incomplete(missing: string) {
 	return invalid("args", `The report was not taken: ${missing}`);
 }
 
+/** The refusal of a pull request that doesn't say how others solve it. */
+export function othersMissing() {
+	return invalid(
+		"args",
+		"This was not taken: say in `others` how others do it: the places you opened, what you took and left out, and why; or " +
+			'"not looked, since …" in one line.',
+	);
+}
+
 /** The refusal of a proof for a change nothing of which may be run. */
 export function ranOutsiders() {
 	return forbidden(

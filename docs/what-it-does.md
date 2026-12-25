@@ -11,6 +11,8 @@ for real](safety.md#what-nobody-has-tried-yet).
 
 - Turns an open issue with the label into a pull request
 - Turns a ticket into a pull request of its own in each repository chosen
+- Looks first how others solved it, before it builds the first of its kind in a repository or changes how a whole part
+  works. Each of its pull requests says what it took and what it didn't, or why it didn't look
 - Takes "nothing to do here" with a reason as the end of a ticket, and asks a person when an issue needs nothing
 - Takes what you say about whose turn it is: "Do this first", or "On hold"
 - Clones a repository that isn't in the folder yet, and gives each piece of work a git worktree of its own

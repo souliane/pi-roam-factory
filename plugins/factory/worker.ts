@@ -27,8 +27,8 @@ import { closeChats } from "./hand-over-worker.ts";
 import { namesHook } from "./names-hook.ts";
 import {
 	CodeKind,
+	HandedPull,
 	NothingToDo,
-	PullRequest,
 	RepairReport,
 	ReviewKind,
 	ReviewReport,
@@ -134,8 +134,9 @@ function pullRequestTool(ref: Partial<Pick<Reference<typeof CodeKind.contract>, 
 	const description =
 		"Hands in the title and the text of your pull request, once your branch is pushed. The factory opens it: " +
 		"never open it or write on GitHub yourself. The text is public Markdown; `Closes #…` is added for you. " +
+		'`others`: how others solve it, what you took and left out and why; or "not looked, since …". ' +
 		"Call it as your last step; a second call replaces the first.";
-	return handInTool(PULL_REQUEST, description, PullRequest, ref.handIn);
+	return handInTool(PULL_REQUEST, description, HandedPull, ref.handIn);
 }
 
 /** Says that a repository needs no change. */

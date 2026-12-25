@@ -18,7 +18,7 @@ import { refused } from "./refused.ts";
 import { CodeKind, ReviewKind, type ReviewReport, SecondReviewKind, ShipKind } from "./reports.ts";
 import { judgedIn } from "./session-facts.ts";
 import { StrangerReviewKind } from "./stranger-review.ts";
-import { incomplete, missingIn, missingInSecond, ranOutsiders } from "./verdict.ts";
+import { incomplete, missingIn, missingInSecond, othersMissing, ranOutsiders } from "./verdict.ts";
 
 /** Serves the kinds a session's agent reports through on `host`. */
 export function serveReports(host: FacetHost<PiRoamPrincipal>): void {
@@ -59,8 +59,10 @@ export function serveReports(host: FacetHost<PiRoamPrincipal>): void {
 			const store = self.get(FactoryStore, {});
 			return {
 				names: () => namesIn(self, store, sessionOf(workspace)),
-				handIn: async (pull, ctx) => {
+				handIn: async ({ title, text: its, others = "" }, ctx) => {
+					if (others.trim() === "") throw othersMissing();
 					const session = sessionOf(workspace);
+					const pull = { title, text: `${its.trimEnd()}\n\n## How others do it\n\n${others.trim()}` };
 					await mustBePublic(store, { session, text: `${pull.title}\n${pull.text}`, answers: [] }, ctx);
 					return handedIn<"code">(store, session, pull, ctx);
 				},

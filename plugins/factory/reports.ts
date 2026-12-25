@@ -186,12 +186,23 @@ export const NothingBuilt = obj({ nothing_to_do: str({ min: 1, max: 2000 }) });
 /** The title and the text of the pull request the factory opens for a branch the agent pushed. */
 export const PullRequest = obj({ title: str({ min: 1, max: 200 }), text: str({ min: 1, max: 60_000 }) });
 
+/** How long what is said of others may be, with its heading. */
+const OTHERS_MAX = 4000;
+
+/** The same as its agent hands it in. `others`: how others solve it, a part of the text from then on. */
+export const HandedPull = obj({
+	title: str({ min: 1, max: 200 }),
+	text: str({ min: 1, max: 60_000 - OTHERS_MAX - 100 }),
+	/** Without it the server says what is missing: a repository's own instruction may not know it. */
+	others: opt(str({ max: OTHERS_MAX })),
+});
+
 /** In a coding session: hands in the pull request's words, or says that this repository needs no change, and why. */
 export const CodeKind = factoryPlugin.thing("code", {
-	version: 2,
+	version: 3,
 	input: obj({}),
 	state: NAMES,
-	methods: { handIn: method(PullRequest), nothingToDo: method(NothingToDo) },
+	methods: { handIn: method(HandedPull), nothingToDo: method(NothingToDo) },
 	ticks: {
 		report: {
 			label: messages.message("tickReport"),
