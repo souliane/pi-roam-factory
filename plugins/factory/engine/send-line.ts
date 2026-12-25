@@ -31,11 +31,11 @@ export class Line {
 		const [open, another] = onTheirWay;
 		if (open === undefined) await this.#send(nextOf(others));
 		// With several open from before nobody knows which is merged first.
-		else if (another === undefined && open.kind === "pull" && open.branch !== null)
+		else if (another === undefined && isThroughItsReview(open) && open.branch !== null)
 			await this.#makeFit(others, open.branch);
 	}
 
-	/** What waits is made to fit while the open one is checked. */
+	/** What waits is made to fit while the open one waits for its checks. */
 	async #makeFit(items: readonly Item[], open: string): Promise<void> {
 		const whole = items.filter((item) => !isPartlyThere(item));
 		if (whole.length > 0) await this.#join(whole, open);
@@ -120,6 +120,11 @@ export class Line {
 		this.#decision.items.set(item.key, { ...now, unsent: null, sent: tip, branch });
 		await this.#sender.forget(item);
 	}
+}
+
+/** Its commit stays, unless its checks turn red. Until then whatever is made to fit onto it would have to be made to fit again. */
+function isThroughItsReview({ kind, state }: Item): boolean {
+	return kind === "pull" && (state === "ready" || state === "merging");
 }
 
 function isReady(item: Item): item is Ready {
