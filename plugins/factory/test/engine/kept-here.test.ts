@@ -44,7 +44,7 @@ beforeEach(() => {
 afterEach(() => github.remove());
 
 async function folderFor(task: Task, repository = PUBLIC): Promise<string> {
-	const clone = new Clone(github.run, repository, github.clone, []);
+	const clone = new Clone(github.run, repository, github.clone);
 	await clone.makeReady();
 	const head = task === "code" ? null : pushBranch(work, BRANCH, "one");
 	if (head !== null) git(work, "push", "--quiet", "--force", "origin", "HEAD:refs/pull/12/head");

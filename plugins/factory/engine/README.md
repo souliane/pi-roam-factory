@@ -371,9 +371,11 @@ stateDiagram-v2
   stands in the item's `leftovers`, and every tick tries again until that is empty.
 - **Nothing private in public:** sessions have no way of their own to write on GitHub. They hand in the text of a pull
   request, their answers and their reviews, and the engine posts them after a look for secrets, for words of the private
-  list and for passages of a ticket (`privacy.ts`). A weakness that a review finds goes to the owner's card only. A git
-  hook looks at every push in the same way (`push-guard.ts`). It is a net against mistakes, not a lock: whoever wants to
-  get round it, with `--no-verify` or `gh api`, can.
+  list and for passages of a ticket (`privacy.ts`). A weakness that a review finds goes to the owner's card only. In a
+  public repository the engine alone sends a commit, from a repository of its own (`outbox.ts`), after the same look at
+  all it brings. Private names are looked for where Pi runs, and their list never gets to the agents' machine. Where
+  agents push themselves, a git hook looks for secrets and passages (`push-guard.ts`). It is a net against mistakes, not
+  a lock: whoever wants to get round it, with `--no-verify` or `gh api`, can.
 - **Weaker checks** are found by code (`weakened.ts`): tests that go, checks that are silenced, settings, workflows and
   rules that change. Each needs a reason in the review, and the merge is always asked for.
 - **A red default branch** is repaired without a question, before all other work, and nothing is merged into it until it

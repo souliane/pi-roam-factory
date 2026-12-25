@@ -1,7 +1,7 @@
 // Nothing private and no weakness gets onto GitHub by what the factory posts.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { passagesFor, tellsAWeakness, whatIsPrivateIn, wordsForGrep } from "../../engine/privacy.ts";
+import { finderOf, passagesFor, tellsAWeakness, whatIsPrivateIn } from "../../engine/privacy.ts";
 import type { TickOutput } from "../../engine/shapes.ts";
 import { printedIn, repairTicket } from "../../setup-card.ts";
 import { by, COLLEAGUE, HEAD_2, OWNER } from "./played-github.ts";
@@ -392,12 +392,100 @@ describe("what is private", () => {
 	});
 });
 
-it("a long list is looked for in portions: grep gives up on all of it at once", () => {
-	const names = Array.from({ length: 501 }, (_, at) => `Name-${at}`);
-	const patterns = wordsForGrep([...names, " - "]);
-	assert.deepEqual(
-		patterns.map((each) => each.split("|").length),
-		[252, 252, 3],
-	);
-	assert.deepEqual(wordsForGrep(["", " - "]), []);
+describe("a list of private names", () => {
+	const names = ["Globex", "Acme Bank", "J. Doe", "O'Neill", "Zoë Müller", ".vault", "db.acme.example", " - ", ""];
+	const find = finderOf(names);
+	for (const [text, found] of [
+		["for GLOBEX.", "Globex"],
+		["globex", "Globex"],
+		["the people of Acme\nBank in May", "Acme Bank"],
+		["# For the good people of acme\n#   bank\n", "Acme Bank"],
+		["Fix acme-bank", "Acme Bank"],
+		["ACME_BANK = 1", "Acme Bank"],
+		["class AcmeBank:", "Acme Bank"],
+		["acme acme bank", "Acme Bank"],
+		["as j. doe said", "J. Doe"],
+		["as O'Neill asked", "O'Neill"],
+		["Frau Zoe\u0308 Mu\u0308ller", "Zoë Müller"],
+		["see .vault/key", ".vault"],
+		["host=db.acme.example;", "db.acme.example"],
+	] as const)
+		it(`is found in ${JSON.stringify(text)}`, () => assert.equal(find(text), found));
+
+	for (const text of [
+		"Globexian",
+		"The bank of Acme; Acme's own bank; acmebankers",
+		"J, Doe",
+		"a.vault",
+		"db-acme-example",
+		"vault",
+		"",
+	])
+		it(`isn't found in ${JSON.stringify(text)}`, () => assert.equal(find(text), undefined));
+
+	it("is found as a plain pattern for each name finds it, whatever the names and the text", () => {
+		// The slow way: right by looking at it.
+		const slowly = (names: readonly string[], text: string) =>
+			names.filter((name) => {
+				const pieces = name
+					.trim()
+					.normalize("NFC")
+					.split(/[\s_-]+/)
+					.filter(Boolean);
+				if (!/[\p{L}\p{N}]/u.test(name)) return false;
+				const whole = pieces.map((each) => each.replace(/[.[\]{}()*+?^$|\\/]/g, "\\$&")).join("[^\\p{L}\\p{N}]*");
+				return new RegExp(`(?<![\\p{L}\\p{N}])${whole}(?![\\p{L}\\p{N}])`, "iu").test(text.normalize("NFC"));
+			});
+		const signs = [
+			..."aAbB1 -_./\n",
+			"\u0130",
+			"i",
+			"\u0131",
+			"ß",
+			"ẞ",
+			"σ",
+			"ς",
+			"Σ",
+			"ſ",
+			"s",
+			"S",
+			"µ",
+			"μ",
+			"\u212a",
+			"k",
+			"é",
+			"e\u0301",
+			"🎁",
+		];
+		// Always the same row of numbers, so that a red one can be looked at again.
+		let seed = 20_261_224;
+		const next = (below: number) => {
+			seed = (seed * 48_271) % 2_147_483_647;
+			return seed % below;
+		};
+		const some = (most: number) => Array.from({ length: 1 + next(most) }, () => signs[next(signs.length)]).join("");
+		for (let turn = 0; turn < 3000; turn += 1) {
+			const listed = [some(5), some(4)];
+			const text = next(2) === 0 ? some(14) : `${some(3)}${listed[0]?.toUpperCase()}${some(3)}`;
+			const right = slowly(listed, text);
+			const found = finderOf(listed)(text);
+			assert.equal(found !== undefined, right.length > 0, JSON.stringify({ listed, text, right, found }));
+		}
+	});
+
+	for (const [name, text] of [
+		["- Acme Corp", "for Acme Corp."],
+		["-kranich", "Kranich"],
+		["_intern_x", "see intern_x"],
+		[".-é", ".  é"],
+		["İnan", "von İnan"],
+		["Straße 7", "STRAẞE 7"],
+	] as const)
+		it(`is found when a name on it is written ${JSON.stringify(name)}`, () =>
+			assert.equal(finderOf([name])(text), name));
+
+	it("may be very long", () => {
+		const long = finderOf([...Array.from({ length: 100_000 }, (_, at) => `private-name-${at}`), "Globex"]);
+		assert.equal(long(`${"private name, private card. ".repeat(100_000)} for Globex`), "Globex");
+	});
 });

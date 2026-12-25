@@ -282,12 +282,12 @@ export class PlayedGitHub {
 			GIT_CONFIG_NOSYSTEM: "1",
 		};
 		// As on the factory's machine: a program that is given a text reads it from a file.
-		const given = join(this.folder, ".given");
-		writeFileSync(given, input);
-		const stdin = openSync(given, "r");
+		writeFileSync(join(this.folder, ".given"), input);
+		const stdin = openSync(join(this.folder, ".given"), "r");
 		const { status, stdout, stderr, error } = spawnSync(program, args, {
 			env,
 			timeout,
+			maxBuffer: 32 * 1024 * 1024,
 			stdio: [stdin, "pipe", "pipe"],
 			encoding: "utf8",
 		});

@@ -49,7 +49,8 @@ reviewed on your machine before any of it is there:
 3. A program looks through that commit, the title and the text for secrets, your private words, passages of a ticket or
    of what you wrote on a card, and for what the machine knows of you: the names of your private repositories, of the
    clones beside this one and of your projects in Pi, its own name, its home folders, its addresses and your e-mail
-   address. What it finds goes back to an agent.
+   address. It looks where Pi Roam runs, so the machine where the agents work never gets that list. What it finds goes
+   back to an agent.
 4. Another agent reviews exactly this. It also has to say what a stranger would learn from it: about you, from an
    example that isn't made up, of a weakness that is still open, and what it couldn't read. Whatever it names is
    repaired first, here too, or the work steps aside and in the end asks you.
@@ -89,9 +90,10 @@ you write in an issue, and what a chat or a loop of your own writes on GitHub, n
 - **Say in public what is private.** Pull requests, reviews and answers are posted by code, which first looks for
   secrets, your private words, what a ticket says and what you wrote on a card: more than seven of its words in a row,
   or a ticket's title or a whole text from six words on. In a private repository, where agents push themselves, a git
-  hook looks for the same, but lets an agent use what a ticket or a card's text gives in quotation marks. For a public
-  one there is [more](#what-gets-into-a-public-repository). The factory posts no weakness that a review finds. In a
-  public repository its repair is public once it is sent, and who reads it closely can tell, so release it soon.
+  hook looks for secrets and such passages, but lets an agent use what a ticket or a card's text gives in quotation
+  marks. For a public one there is [more](#what-gets-into-a-public-repository), and the list of your private words never
+  gets to the machine where its agents work. The factory posts no weakness that a review finds. In a public repository
+  its repair is public once it is sent, and who reads it closely can tell, so release it soon.
 - **Try for ever, or twice at once.** After two tries, or three rounds of repair, work steps aside. It is tried again
   twice by itself, hours apart, and then a card asks.
 
@@ -137,9 +139,16 @@ Tests hold all of this, but they play GitHub and the model. So watch it the firs
   that they change again and again, somebody who loses write access while an agent works, and whether the tool of a loop
   leaves their texts out.
 - **A branch where a rule demands somebody else's approval.**
-- **In a public repository:** that work is reviewed here before any of it is on GitHub, from the first commit to the
-  sending; what its reviewer notices of names and examples; the card before a change of `.github/` is sent; and the card
-  before an update by Dependabot.
+- **A truly public repository.** The way of its work was rehearsed with real agents and made-up private names, in a
+  private repository that Factory took for a public one, and none of the planted names got out. In a public one itself
+  nobody has worked that way yet, nor on a stranger's pull request there.
+- **The names Factory finds by itself,** such as those of your private repositories and projects: tests alone hold that
+  they are kept out, where nobody has written them into **Private words**.
+- **What only the reviewer can notice before work gets public:** it caught both private things that were planted for it
+  and stood in no list. That says that it can, not that it always does. An example that isn't made up hasn't come up
+  yet.
+- **Two cards in a public repository:** "Leave it" on the one before a change of `.github/` is sent, and the one before
+  an update by Dependabot.
 - **The look at a changed page:** a hole, a crowded place and text that is too pale have come up. Something cut off, or
   out of the keyboard's reach, hasn't yet.
 - **The second look at files you marked:** it has run a few times and found one real mistake. The card for a change of the
