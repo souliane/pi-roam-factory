@@ -48,11 +48,11 @@ request says in its own words what was changed.
 
 On each line of the Board, and for a whole ticket, you can say two things under "More". **Do this first** gives it the
 next free agent, before everything else that waits, also in your other repositories, and has work that was set aside
-tried again at once. Only the repair of a red default branch comes before it in the same repository, since nothing can
-be merged there without that. **On hold** lets nothing new begin for it: no agent, no new question, no merge by itself.
-An agent that is at work finishes, and a question that is open already still counts when you answer it. **Go on**, on
-the line itself, ends the hold. What is first stands on top of its column. An issue and its pull request always have the
-same.
+tried again at once. Work whose card asks you already waits for your answer there. Only the repair of a red default
+branch comes before it in the same repository, since nothing can be merged there without that. **On hold** lets nothing
+new begin for it: no agent, no new question, no merge by itself. An agent that is at work finishes, and a question that
+is open already still counts when you answer it. **Go on**, on the line itself, ends the hold. What is first stands on
+top of its column. An issue and its pull request always have the same.
 
 ## What a change looks like
 
