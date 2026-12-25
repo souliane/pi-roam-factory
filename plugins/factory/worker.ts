@@ -39,6 +39,7 @@ import {
 } from "./reports.ts";
 import { mentionStatus, statusTool } from "./status-tool.ts";
 import { LOOK_LIMITS, Look, Seen, StrangerReviewKind } from "./stranger-review.ts";
+import { timeLimitHook } from "./time-limit-hook.ts";
 
 const REPORT = agentTool(ReviewKind.name, "report");
 const SECOND = agentTool(SecondReviewKind.name, "report");
@@ -64,12 +65,12 @@ const REVIEW =
 export default defineFacet((host, self) => {
 	closeChats(host);
 	whileHeld(self, ReviewKind, (ref) => ({
-		hooks: [namesHook(() => ref.names?.value ?? {}), onlyTools(REPORT)],
+		hooks: [timeLimitHook, namesHook(() => ref.names?.value ?? {}), onlyTools(REPORT)],
 		description: "Hands in the verdict of the review this session was started for.",
 		tools: [handInTool(REPORT, REVIEW, ReviewReport, ref.handIn)],
 	}));
 	whileHeld(self, SecondReviewKind, (ref) => ({
-		hooks: [namesHook(() => ref.names?.value ?? {}), onlyTools(SECOND)],
+		hooks: [timeLimitHook, namesHook(() => ref.names?.value ?? {}), onlyTools(SECOND)],
 		description: "Hands in the verdict of the second look this session was started for.",
 		tools: [secondTool(ref)],
 	}));
@@ -79,12 +80,12 @@ export default defineFacet((host, self) => {
 		tools: [handInTool(STRANGER_REPORT, REVIEW, StrangersReport, ref.handIn), lookTool(ref)],
 	}));
 	whileHeld(self, CodeKind, (ref) => ({
-		hooks: [namesHook(() => ref.names?.value ?? {}), onlyTools(PULL_REQUEST, NOTHING_TO_DO)],
+		hooks: [timeLimitHook, namesHook(() => ref.names?.value ?? {}), onlyTools(PULL_REQUEST, NOTHING_TO_DO)],
 		description: "Hands in what came of the work this session was started for.",
 		tools: [pullRequestTool(ref), nothingToDoTool(ref)],
 	}));
 	whileHeld(self, ShipKind, (ref) => ({
-		hooks: [namesHook(() => ref.names?.value ?? {}), onlyTools(ANSWERS)],
+		hooks: [timeLimitHook, namesHook(() => ref.names?.value ?? {}), onlyTools(ANSWERS)],
 		description: "Hands in what this session, which repairs a pull request, has to say about it.",
 		tools: [answersTool(ref)],
 	}));

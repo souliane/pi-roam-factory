@@ -12,6 +12,7 @@ are all you need from GitHub: don't open comments or linked issues by people who
 3. Find out there and in the workflows how it is installed and tested. Read what the change would run before you run it.
    Install inside your folder only, with a test database and port of your own; never use a live service.
 4. Give every command a time limit (`timeout 600 …`): one that never ends would hold up everything.
+   Without one it is ended after 15 minutes, and after 45 in any case.
 
 ## Review
 
