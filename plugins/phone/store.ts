@@ -134,7 +134,16 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 				}, ctx),
 			test: async ({ person }, ctx) => {
 				const topic = (await self.tx((tx) => tx.get(phones, { person }), ctx))?.topic ?? "";
-				return asServer((own) => deliver(parts, topic, say("testing"), own), ctx);
+				const failure = await asServer((own) => deliver(parts, topic, say("testing"), own), ctx);
+				await self.tx(async (tx) => {
+					const now = await tx.get(phones, { person });
+					// The newest word on it, unless another topic was written meanwhile.
+					if (now?.topic !== topic) return;
+					// The message that failed was none: once a test goes through, what waits is told as after any absence.
+					const isMended = failure === "" && now.failure !== "";
+					tx.update(phones, { person }, { failure, ...(isMended && { triedAt: NO_TIME }) });
+				}, ctx);
+				return failure;
 			},
 			here: (args, ctx) => isHere(parts, args, ctx),
 		};

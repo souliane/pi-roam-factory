@@ -1,9 +1,6 @@
 // What a phone is told on a real server, and when: a played ntfy server takes the messages, the things that wait are real
 // cards in the Inbox, and the test sets the clock.
 import assert from "node:assert/strict";
-import { once } from "node:events";
-import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
 import {
@@ -25,35 +22,7 @@ import { type PagePerson, person, within } from "@earendil-works/pi-roam/v1/test
 import { LoopNews } from "../../loops/contract.ts";
 import { opened, PiWorld } from "../../shared/test/pi-world.ts";
 import { isAToken, MyPhone, PageHere, PhoneServerKind, serverIn } from "../contract.ts";
-
-type Got = { readonly token: string | undefined; readonly body: Record<string, unknown> };
-
-/** The ntfy server the test plays. */
-class Ntfy {
-	readonly got: Got[] = [];
-	status = 200;
-	readonly #server: Server = createServer(async (request, response) => {
-		let text = "";
-		for await (const part of request) text += part;
-		if (this.status === 200) this.got.push({ token: request.headers.authorization, body: JSON.parse(text) });
-		response.writeHead(this.status, { location: "http://127.0.0.1:1/" }).end("{}");
-	});
-
-	async open(): Promise<this> {
-		this.#server.listen(0, "127.0.0.1");
-		await once(this.#server, "listening");
-		return this;
-	}
-
-	get address(): string {
-		return `http://127.0.0.1:${(this.#server.address() as AddressInfo).port}`;
-	}
-
-	close(): void {
-		this.#server.close();
-		this.#server.closeAllConnections();
-	}
-}
+import { Ntfy } from "./ntfy.ts";
 
 /** Between two looks at the Inbox: the one timer of this length here. It doesn't run by itself: `looks` ends it. */
 const LOOK_MS = 20_000;
@@ -374,6 +343,33 @@ describe("a phone", () => {
 		await looks(1);
 		assert.equal(ntfy.got[0]!.token, "Bearer tk_good");
 		await failure((now) => now === "");
+	});
+
+	it("says on its person's page why a test didn't go through, until one does or Pi has no server any more", async () => {
+		await setTopic("mine");
+		for (const isMended of [true, false]) {
+			await setAddress(ntfy.address);
+			ntfy.status = 403;
+			await assert.rejects(test(), /refuses it/);
+			assert.match(await failure((now) => now !== ""), /^The ntfy server refuses it/);
+			ntfy.status = 200;
+			await (isMended ? test() : setAddress(""));
+			await failure((now) => now === "");
+		}
+	});
+
+	it("is told of what waits after the next absence, though a test mended it", async () => {
+		ntfy.status = 403;
+		await waits("a");
+		at(MINUTES_10);
+		await looks(2);
+		await failure((now) => now !== "");
+		await here();
+		ntfy.status = 200;
+		await test();
+		at(2 * MINUTES_10);
+		await looks(2);
+		assert.deepEqual(told(), ["This is a test. Your phone hears from Pi.", "1 thing waits for you"]);
 	});
 });
 

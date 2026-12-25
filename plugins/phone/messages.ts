@@ -38,6 +38,10 @@ export const messages = phonePlugin.messages({
 		unreachable: "The ntfy server can't be reached.",
 		broken: "Something went wrong here; Pi's log says what.",
 
+		// In the status line, on every page.
+		statusSilent: "Your phone gets no messages",
+		statusWhere: "You can send a test in your own settings, under Phone. The message is tried again by itself.",
+
 		// On the phone.
 		waiting: (things: number, news: number) => {
 			const asked = things === 1 ? "1 thing waits for you" : `${things} things wait for you`;

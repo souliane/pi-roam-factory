@@ -30,10 +30,11 @@ export default defineFacet((host) => {
 		(_params, _principal, { person }, self) => {
 			const store = self.get(PhoneStore, {});
 			const row = self.liveQuery(store.phones.of, { person }, { first: 1 });
-			const mine = self.derive([row, store.sender], ([{ rows }, { address }]) => ({
-				...(rows[0] ?? { topic: "", failure: "" }),
-				hasServer: address !== "",
-			}));
+			const mine = self.derive([row, store.sender], ([{ rows }, { address }]) => {
+				const { topic, failure } = rows[0] ?? { topic: "", failure: "" };
+				// Without a server nothing is sent, so nothing fails any more.
+				return { topic, failure: address === "" ? "" : failure, hasServer: address !== "" };
+			});
 			return {
 				mine,
 				setTopic: ({ topic }, ctx) => store.setTopic({ person, topic }, ctx),
