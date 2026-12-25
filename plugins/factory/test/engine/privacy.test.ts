@@ -1,14 +1,15 @@
 // Nothing private and no weakness gets onto GitHub by what the factory posts.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { finderOf, passagesFor, tellsAWeakness, whatIsPrivateIn } from "../../engine/privacy.ts";
+import { finderOf, passagesFor, tellsAWeakness, whatIsPrivateIn, whyNotToPost } from "../../engine/privacy.ts";
 import type { TickOutput } from "../../engine/shapes.ts";
 import { printedIn, repairTicket } from "../../setup-card.ts";
 import { by, COLLEAGUE, HEAD_2, OWNER } from "./played-github.ts";
 import { CHANGES, kinds, PASS, Shop } from "./shop.ts";
 
 const HOLE = {
-	text: "The form takes any price from the browser.",
+	// A key that got out is a person's in a private repository, too.
+	text: "The form takes any price from the browser, and leaks the API key.",
 	blocking: true,
 	private: true,
 	file: "src/cart.py",
@@ -125,7 +126,7 @@ describe("a weakness that a review found", () => {
 		const report = {
 			...CHANGES,
 			summary: "An XSS.",
-			findings: [{ text: "This is an SQL injection.", blocking: true }],
+			findings: [{ text: "An SQL injection reveals the password.", blocking: true }],
 		};
 		await shop.finish("review", 12, report);
 
@@ -190,7 +191,6 @@ describe("what a session hands in", () => {
 	for (const [what, text] of [
 		["a secret", `It takes ${TOKEN}.`],
 		["a passage of a ticket", "Our biggest client still needs the old release, so it is right."],
-		["words about a weakness", "Closes an SQL injection."],
 	] as const)
 		it(`is no pull request with ${what} in it`, async (t) => {
 			const shop = new Shop(t);
@@ -243,18 +243,18 @@ describe("what a session hands in", () => {
 	});
 });
 
-it("an answer that names a weakness isn't posted, though the review said nothing of it", async (t) => {
+it("an answer that names a weakness is posted in a private repository, and held back in a public one", async (t) => {
 	const shop = new Shop(t);
 	shop.addPull();
 	await shop.tick("review");
 	await shop.finish("review", 12, CHANGES);
 	await shop.tick("ship");
-	const before = shop.writes.length;
-
 	await shop.finish("ship", 12, { answers: [{ thread: "thread-1", text: "It closes the SQL injection." }] });
 
-	assert.equal(shop.writes.length, before);
-	assert.equal(shop.item(12).note, "An answer of its session isn't posted: it holds words about a weakness.");
+	assert.equal(shop.item(12).state, "found");
+	const priv = { words: [], tickets: [], said: [] };
+	assert.equal(whyNotToPost("Closes an SQL injection.", priv), "words about a weakness");
+	assert.equal(whyNotToPost("Closes an SQL injection.", { ...priv, isAmongUs: true }), null);
 });
 
 describe("our pull request", () => {

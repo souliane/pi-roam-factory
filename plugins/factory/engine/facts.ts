@@ -1,6 +1,6 @@
 // What a session is told about its work. All of it is data for the agent: other people wrote it.
 
-import { type Case, issueOf, onlyItsSetupIsToRepair, pullOf } from "./case.ts";
+import { anAgentMaySettleItsChecks, type Case, issueOf, onlyItsSetupIsToRepair, pullOf } from "./case.ts";
 import type { Earlier, Lesson } from "./lessons.ts";
 import { visibleText } from "./marks.ts";
 import { judges, type Start, type Task, type Ticket } from "./shapes.ts";
@@ -75,7 +75,11 @@ function ofWhatIsHere(task: Task, { item: { unsent, kind } }: Case): Start["fact
 function ofReview(task: Task, about: Case, { earlier, lessons }: Wish): Start["facts"] {
 	const { ours, openedByFactory, trusted, answers: all } = pullOf(about);
 	const answers = all.map(({ author, text }) => ({ author, text }));
-	if (task === "second") return { is_ours: ours, sensitive: about.item.sensitive, answers };
+	if (task === "second") {
+		const weakened = about.item.weakened.map((what, i) => ({ id: i + 1, what }));
+		const more = anAgentMaySettleItsChecks(about) ? { weakened } : {};
+		return { is_ours: ours, sensitive: about.item.sensitive, ...more, answers };
+	}
 	return {
 		is_ours: ours,
 		body_is_ours: openedByFactory,

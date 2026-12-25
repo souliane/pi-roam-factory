@@ -11,6 +11,8 @@ for real](safety.md#what-nobody-has-tried-yet).
 
 - Turns an open issue with the label into a pull request
 - Turns a ticket into a pull request of its own in each repository chosen
+- Looks first how others solved it, before it builds the first of its kind in a repository or changes how a whole part
+  works. Each of its pull requests says what it took and what it didn't, or why it didn't look
 - Takes "nothing to do here" with a reason as the end of a ticket, and asks a person when an issue needs nothing
 - Takes what you say about whose turn it is: "Do this first", or "On hold"
 - Clones a repository that isn't in the folder yet, and gives each piece of work a git worktree of its own
@@ -40,8 +42,11 @@ for real](safety.md#what-nobody-has-tried-yet).
 - Posts the review on GitHub once, with its findings at their lines, and closes the findings of the one before; in a
   public repository one sentence, and shows the findings on the Board, under Steps, to those who may answer its cards
 - Throws a verdict away when a newer commit came during the review
-- Tells a weakness in safety to a person on a card, and keeps it out of the posted review; in its own work for a public
-  repository has it repaired before anything is there, and shows it under Steps
+- Repairs a weakness in safety in a private repository like any other finding, and says so on the pull request
+- In a public repository, and in a stranger's change, tells a weakness to a person on a card and keeps it out of the
+  posted review; in its own work for a public repository has it repaired before anything is there, and shows it under
+  Steps
+- Always tells a person alone that a key got out, and of a weakness that doesn't hold the change up
 - Shows a changed page before and after on the pull request in a private repository, unless you switch it off
 - Shows the same on the Board and on the card that asks for the merge
 - Finds by code what a change newly breaks on a page: cut off, too pale, out of the keyboard's reach; says it, holds
@@ -66,8 +71,10 @@ for real](safety.md#what-nobody-has-tried-yet).
 - Stops after three repairs in a row that no review let pass, tries again later, and then asks; after six in all it asks
   at once
 - Merges exactly the reviewed commit, after a yes or by itself
-- Asks before the merge when there are no checks, or when the change weakens some or touches what agents are told,
-  whatever the rule
+- Asks before the merge, whatever the rule, when there are no checks, or when the change touches anything in `.github/`
+  or `.factory`, or the agents' tools and skills. Where it touches tests, the settings of checks or the rules in
+  `AGENTS.md`, a second agent first says in a private repository whether less is checked afterwards; the card comes
+  where that is so, or where it isn't sure
 - Takes checks for done only once every workflow of the commit is, so one that waits for a person's release on GitHub
   holds the merge
 - Reviews and merges updates by Dependabot that change nothing but packages like its own, in a public repository after

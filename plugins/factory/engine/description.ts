@@ -36,13 +36,13 @@ function handedIn(run: Run, item: Item, { head }: Pull): string | null | undefin
 	if (run.ended !== "finished") return null;
 	if (run.task === "ship") return run.report?.description;
 	if (run.task !== "review" || run.head !== head) return null;
-	const read = verdictIn(run, item, false);
+	const read = verdictIn(run, item);
 	return read.fault === undefined && isPass(read.value) ? run.report?.description : null;
 }
 
 /** Whether a review found something that isn't for the public: a text of its may tell it in words no list knows. */
 export function foundSomethingPrivate(run: Run, item: Item): boolean {
-	const read = run.task === "review" ? verdictIn(run, item, false) : null;
+	const read = run.task === "review" ? verdictIn(run, item) : null;
 	return read !== null && read.fault === undefined && privateFindings(read.value).length > 0;
 }
 

@@ -27,8 +27,8 @@ import { closeChats } from "./hand-over-worker.ts";
 import { namesHook } from "./names-hook.ts";
 import {
 	CodeKind,
+	HandedPull,
 	NothingToDo,
-	PullRequest,
 	RepairReport,
 	ReviewKind,
 	ReviewReport,
@@ -58,7 +58,8 @@ const REVIEW =
 	"`no_proof`: why no test is possible. `weakened`: for each id in the facts' `weakened`, why it is right. `seen`: each " +
 	"page people see something new of, as pictures in your folder before and after, or `not_seen`: why there is nothing " +
 	"to see. A finding that " +
-	"describes a security weakness or exposed data is `private`: say it there only, never in `summary`, " +
+	"describes a security weakness or exposed data is `private`, and says in `key_got_out` whether somebody has to " +
+	"replace a key: say it there only, never in `summary`, " +
 	"`asked` or `how`. `description`: with a `pass`, the whole new text of the pull request when the facts say " +
 	"`body_is_ours` and the old one is wrong. A `pass` that lacks something is refused with what it lacks.";
 
@@ -134,8 +135,9 @@ function pullRequestTool(ref: Partial<Pick<Reference<typeof CodeKind.contract>, 
 	const description =
 		"Hands in the title and the text of your pull request, once your branch is pushed. The factory opens it: " +
 		"never open it or write on GitHub yourself. The text is public Markdown; `Closes #…` is added for you. " +
+		'`others`: how others solve it, what you took and left out and why; or "not looked, since …". ' +
 		"Call it as your last step; a second call replaces the first.";
-	return handInTool(PULL_REQUEST, description, PullRequest, ref.handIn);
+	return handInTool(PULL_REQUEST, description, HandedPull, ref.handIn);
 }
 
 /** Says that a repository needs no change. */
@@ -168,7 +170,8 @@ function secondTool(ref: Partial<Pick<Reference<typeof SecondReviewKind.contract
 		"Hands in what you found out about the commit you were given: mistakes with security and money alone. Call it " +
 		"once, as your last step; a second call replaces the first. The factory posts it on GitHub: never post it " +
 		"yourself. `verdict` is `changes` when a finding is `blocking`, else `pass`. A finding that describes a security " +
-		"weakness or exposed data is `private`: say it there only, never in `summary`.";
+		"weakness or exposed data is `private`, and says in `key_got_out` whether somebody has to replace a key: say it " +
+		"there only, never in `summary`.";
 	return handInTool(SECOND, description, SecondReport, ref.handIn);
 }
 

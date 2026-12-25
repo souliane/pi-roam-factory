@@ -47,6 +47,8 @@ export function heldBack(parts: Parts, { session, text, answers }: Texts, ctx: C
 			words: repository.public === false ? [] : factory.privateWords,
 			tickets: await ticketsFor(rows, tx, at, repository.setupRepair),
 			said: (await rows.itemsAt(tx, at)).flatMap(({ item }) => item.wishes),
+			// Nobody knows yet: then it counts as public.
+			isAmongUs: repository.public === false,
 		};
 		const weaknessIsPublic = tellsAWeakness(titleAndBodyIn(work));
 		return whyNotToPost(text, priv, { weaknessIsPublic }) ?? whyNotToPost(answers.join("\n"), priv);

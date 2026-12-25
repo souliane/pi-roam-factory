@@ -10,6 +10,22 @@
 
 ### Changed
 
+- A weakness that a review finds in a private repository is repaired like any other finding, and no card asks first. So
+  it stands on the pull request now, where whoever reads can read the code, too; if you make the repository public one
+  day, that gets public with it. A card still tells you alone that a key got out, since only a person can replace it, of
+  a weakness that doesn't hold the change up, and of any in a stranger's change. In public repositories all stays as it
+  was.
+- Each pull request of the factory's says how others do it. Before an agent builds the first of its kind in your
+  repository, such as signing, a login or sending mail, or changes how a whole part works, it looks how others solved
+  that, and says what it took, what it left out, and why. Where it didn't look it says so in one line, and the review
+  refuses a reason that is wrong. Name the projects whose way you like in your `AGENTS.md`, under "Look at". If you
+  wrote an instruction of your own for coding, add that `pull_request` wants `others` now.
+- With "By itself", a change that touches its own checks no longer asks you each time in a private repository. A second
+  agent looks whether less is checked afterwards, and has to name what still catches the same mistake; you find it under
+  "Steps". The card comes where it finds less, or isn't sure, with its reason, and where a rule in `AGENTS.md` or
+  `CONTRIBUTING.md` says more than how to build, test, write or find something there. A change of anything in
+  `.github/`, of `.factory`, of `CODEOWNERS`, of `.gitleaks.toml` or of the agents' tools and skills still always asks
+  you, and so does each of these in a public repository.
 - A card comes to your Inbox up to twenty minutes after its reason, and never when that went away meanwhile, as many do:
   with a new commit, or with what is new on the default branch. On the Board you can answer from the beginning. The card
   still comes at once about a stranger's text, a red default branch and its repair, a weakness, and a missing sign-in to

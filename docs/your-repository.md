@@ -36,6 +36,14 @@ on the default branch.
 Say there how to run a single test file, and one browser test. The agents run only the tests that reach their change;
 the whole suite runs on GitHub, once for each push. Only where no workflow runs the tests, the agents run them all.
 
+**Look at:** before an agent builds the first of its kind in your repository, such as signing, a login or sending mail,
+or changes how a whole part works, it looks how others solved that, and the pull request says what it took and what it
+didn't. Name the projects whose way you like, each with what for:
+
+```
+Look at: https://github.com/saleor/saleor for baskets, prices and taxes
+```
+
 **One command of theirs ends after 45 minutes at most,** and after 15 where the agent asks for no longer. If your tests
 or a build take longer in one command, say there how to run them in parts. A command that plainly waits for GitHub's
 checks is refused, since the factory waits for them itself.

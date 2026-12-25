@@ -9,7 +9,7 @@ exports[`the Board > puts every state in its lane, with a sentence of its own, a
     "working": [
       "acme/shop #3 2 minutes agoChange 3An agent builds it.GitHubMore",
       "acme/shop #6 5 minutes agoChange 6An agent reviews it.Reviewing · step 3 of 5GitHubMore",
-      "acme/shop #7 6 minutes agoChange 7It passed. A second agent looks for mistakes with security and money alone.Second look · step 3 of 5GitHubMore",
+      "acme/shop #7 6 minutes agoChange 7It passed. A second agent looks whether less is checked after it.Second look · step 3 of 5GitHubMore",
       "acme/shop #9 8 minutes agoChange 9An agent repairs it.Repairing · step 3 of 5GitHubMore"
     ],
     "github": [

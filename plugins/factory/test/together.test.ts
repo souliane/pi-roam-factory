@@ -84,7 +84,11 @@ it("takes a labelled issue to a merged pull request whose checks take longer tha
 				"git -c user.name=Dana -c user.email=dana@acme.example commit -qm 'Add a gift card' && git push -q origin HEAD",
 		},
 	};
-	const words = { title: "Add a gift card", text: "A gift card, as asked for in #7." };
+	const words = {
+		title: "Add a gift card",
+		text: "A gift card, as asked for in #7.",
+		others: "Not looked, since it is one more kind of item.",
+	};
 	factory = await world.factory([build, { tool: "souliane__factory__code__pull_request", input: words }, "Pushed."]);
 	const made = factory;
 	await world.only(made, "code");
@@ -166,7 +170,11 @@ for (const isPublic of [false, true])
 			"printf 'gift card\\n' > gift.txt && git add . && " +
 			"git -c user.name=Dana -c user.email=dana@acme.example commit -qm 'Peter wants it by Monday'" +
 			(isPublic ? "" : " && git push -q origin HEAD");
-		const words = { title: "Add a gift card", text: "A gift card, as asked for in #7." };
+		const words = {
+			title: "Add a gift card",
+			text: "A gift card, as asked for in #7.",
+			others: "Not looked, since it is one more kind of item.",
+		};
 		const report = {
 			verdict: "pass",
 			summary: "Adds the gift card.",

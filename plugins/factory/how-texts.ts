@@ -47,7 +47,7 @@ export const howTexts = {
 	stepReviewingLine: "A second agent, which wrote none of it, checks exactly this commit.",
 	stepSecondLook: "Second look",
 	stepSecondLookLine:
-		"When the change touches files you marked, a further agent looks for mistakes with security and money alone.",
+		"When the change touches files you marked, a further agent looks for mistakes with security and money alone. In a private repository it can also say whether a change of the checks leaves less checked.",
 	stepFindings: "Findings",
 	stepFindingsLine: "The review or a failed check shows something to repair.",
 	stepFixing: "Repairing",

@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import { verdictIn } from "../engine/reports.ts";
 import type { Run } from "../engine/shapes.ts";
 import type { ReviewReport } from "../reports.ts";
-import { missingIn } from "../verdict.ts";
+import { missingIn, missingInSecond } from "../verdict.ts";
 
 const done = { what: "A gift card", done: true, how: "test_gift_card" };
 const pass: ReviewReport = {
@@ -108,7 +108,7 @@ describe("a review of what isn't public yet", () => {
 
 			const run = { key: "k", task: "review", head: "h", ended: "finished", report } as unknown as Run;
 			const about = { head: "h", weakened: [], visible: [] };
-			const read = verdictIn(run, about, false, true);
+			const read = verdictIn(run, about, { isReadFirst: true });
 			const [finding] = read.fault === undefined ? read.value.findings : [];
 			assert.match(finding?.text ?? "", /: The name of a customer\.$/);
 			assert.deepEqual([finding?.blocking, finding?.file, finding?.line], [true, found.file, found.line]);
@@ -117,7 +117,30 @@ describe("a review of what isn't public yet", () => {
 	it("counts for nothing in the engine either when it says none of it", () => {
 		const run = { key: "k", task: "review", head: "h", ended: "finished", report: pass } as unknown as Run;
 		const about = { head: "h", weakened: [], visible: [] };
-		assert.match(verdictIn(run, about, false, true).fault ?? "", /doesn't say what the change would tell the world/);
-		assert.equal(verdictIn(run, about, false).fault, undefined);
+		assert.match(
+			verdictIn(run, about, { isReadFirst: true }).fault ?? "",
+			/doesn't say what the change would tell the world/,
+		);
+		assert.equal(verdictIn(run, about).fault, undefined);
 	});
+});
+
+it("a private finding says whether a key got out, in each kind of review", () => {
+	const finding = { text: "Anybody can read it.", blocking: true, private: true };
+	const judged = {
+		nothingWasRun: false,
+		isVisible: false,
+		weakened: [],
+		shown: null,
+		hasPageScript: false,
+		isReadFirst: false,
+	};
+	const said = { verdict: "changes" as const, summary: "One.", asked: [] };
+	const missing = (change: { key_got_out?: boolean }) => {
+		const report = { ...said, findings: [{ ...finding, ...change }] };
+		return [missingIn(report, judged), missingInSecond(report, [])];
+	};
+	for (const each of missing({}))
+		assert.match(each ?? "", /say in `key_got_out` .*so that somebody has to replace it: "Anybody can read it\."/);
+	for (const key_got_out of [true, false]) assert.deepEqual(missing({ key_got_out }), [undefined, undefined]);
 });

@@ -63,6 +63,8 @@ const FINDING = {
 	blocking: bool(),
 	/** It describes a security weakness or exposed data: a person is told, nothing of it is posted. */
 	private: opt(bool()),
+	/** Said with `private`: a key, a password or a sign-in of a real account that others could have seen has to be replaced. */
+	key_got_out: opt(bool()),
 	/** No commit can repair it, only a person on GitHub: the description, a label, a setting. It never blocks. */
 	for_person: opt(bool()),
 };
@@ -150,7 +152,7 @@ export type ReviewReport = Static<typeof ReviewReport>;
 
 /** In a review session: hands in its verdict. A later one replaces it until the session's run ended. */
 export const ReviewKind = factoryPlugin.thing("review", {
-	version: 6,
+	version: 7,
 	input: obj({}),
 	state: NAMES,
 	methods: { handIn: method(ReviewReport) },
@@ -159,12 +161,18 @@ export const ReviewKind = factoryPlugin.thing("review", {
 
 const { verdict, summary, findings } = FOUND;
 
-/** What a second look found: it goes for mistakes with security and money alone. */
-export const SecondReport = obj({ verdict, summary, findings });
+/** What a second look found: mistakes with security and money, and whether the change has less checked than before. */
+export const SecondReport = obj({
+	verdict,
+	summary,
+	findings,
+	/** For each thing in the facts' `weakened`. `why`: what still catches the same mistake, or what nothing catches any more. */
+	checks: opt(arr(obj({ id: int(), less: bool(), why: str({ min: 1, max: 2000 }) }), { max: 200 })),
+});
 
 /** In the session of a second look: hands in its verdict. */
 export const SecondReviewKind = factoryPlugin.thing("second-review", {
-	version: 1,
+	version: 3,
 	input: obj({}),
 	state: NAMES,
 	methods: { handIn: method(SecondReport) },
@@ -180,12 +188,23 @@ export const NothingBuilt = obj({ nothing_to_do: str({ min: 1, max: 2000 }) });
 /** The title and the text of the pull request the factory opens for a branch the agent pushed. */
 export const PullRequest = obj({ title: str({ min: 1, max: 200 }), text: str({ min: 1, max: 60_000 }) });
 
+/** How long what is said of others may be, with its heading. */
+const OTHERS_MAX = 4000;
+
+/** The same as its agent hands it in. `others`: how others solve it, a part of the text from then on. */
+export const HandedPull = obj({
+	title: str({ min: 1, max: 200 }),
+	text: str({ min: 1, max: 60_000 - OTHERS_MAX - 100 }),
+	/** Without it the server says what is missing: a repository's own instruction may not know it. */
+	others: opt(str({ max: OTHERS_MAX })),
+});
+
 /** In a coding session: hands in the pull request's words, or says that this repository needs no change, and why. */
 export const CodeKind = factoryPlugin.thing("code", {
-	version: 2,
+	version: 3,
 	input: obj({}),
 	state: NAMES,
-	methods: { handIn: method(PullRequest), nothingToDo: method(NothingToDo) },
+	methods: { handIn: method(HandedPull), nothingToDo: method(NothingToDo) },
 	ticks: {
 		report: {
 			label: messages.message("tickReport"),

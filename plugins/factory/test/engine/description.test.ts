@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it, type TestContext } from "node:test";
 import { nodes, type PlayedPull } from "./played-github.ts";
-import { CHANGES, PASS, Shop } from "./shop.ts";
+import { CHANGES, PASS, Shop, startOf } from "./shop.ts";
 
 /** Put together here, so that nobody takes this file for a leak. */
 const TOKEN = `ghp_${"a1B2".repeat(9)}`;
@@ -192,3 +192,31 @@ describe("a review that finds the text of the factory's pull request wrong", () 
 			);
 		});
 });
+
+for (const isOnALine of [false, true])
+	it(`a text that alone is wrong is reviewed again once it was put right, at the same commit (${isOnALine ? "on a line" : "in the review"})`, async (t) => {
+		const shop = new Shop(t);
+		const pull = shop.addPull({
+			headRefName: "factory/12-x",
+			body: "Adds it.\n\n## How others do it\n\nNot looked.",
+		});
+		const finding = {
+			text: "It had to look how others sign.",
+			blocking: true,
+			...(isOnALine && { file: "src/a.py", line: 1 }),
+		};
+		await shop.tick("review");
+		await shop.finish("review", 12, { ...CHANGES, findings: [finding] });
+		const { facts } = startOf(await shop.tick("ship"));
+		assert.equal(facts.body_is_ours, true);
+		const { headRefOid } = pull;
+		const text = "Adds it.\n\n## How others do it\n\nSaleor signs with a key for each shop; taken.";
+		const thread = isOnALine ? (pull.reviewThreads.nodes[0]?.id ?? null) : null;
+		await shop.finish("ship", 12, { answers: [{ thread, text: "It says so now." }], description: text });
+		assert.equal(shop.item(12).state, "found");
+		const again = startOf(await shop.tick("review"));
+
+		assert.deepEqual([again.task, again.head, pull.headRefOid], ["review", headRefOid, headRefOid]);
+		await shop.finish("review", 12, PASS);
+		assert.equal(shop.item(12).state, "ready");
+	});

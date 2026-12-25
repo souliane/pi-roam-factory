@@ -75,7 +75,7 @@ export const HERE: readonly Row[] = [
 	{
 		from: ["reviewing"],
 		when: "the session ended",
-		only: is.itPassedOnceAndIsSensitive,
+		only: is.itPassedOnceAndIsLookedAtTwice,
 		to: "built",
 		and: ["keep the review here"],
 	},
