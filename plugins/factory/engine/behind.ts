@@ -61,5 +61,10 @@ export function isBehind(branch: string | null, closes: readonly number[]): (ite
 
 /** What may not be posted in this repository. */
 export function privateFor({ settings, tickets, items }: TickInput, { isPublic }: Repository): Private {
-	return { words: isPublic ? settings.privateWords : [], tickets, said: items.flatMap(({ wishes }) => wishes) };
+	return {
+		words: isPublic ? settings.privateWords : [],
+		tickets,
+		said: items.flatMap(({ wishes }) => wishes),
+		isAmongUs: !isPublic,
+	};
 }

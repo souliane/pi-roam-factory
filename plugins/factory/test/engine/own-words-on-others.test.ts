@@ -7,7 +7,7 @@ import { CHANGES, kinds, PASS, Shop, startOf } from "./shop.ts";
 
 const WORDS = "Do not let this in, look at the login again first.";
 const REMARK = { ...PASS, findings: [{ text: "The voucher could name its owner.", private: true, blocking: false }] };
-const WEAKNESS = { ...CHANGES, findings: [{ text: "The login lets anybody in.", private: true, blocking: true }] };
+const WEAKNESS = { ...CHANGES, findings: [{ text: "The login logs the password.", private: true, blocking: true }] };
 
 /** A colleague's pull request, and the card that tells the owner alone what its review found. */
 async function told(test: TestContext, report: typeof REMARK | typeof WEAKNESS) {

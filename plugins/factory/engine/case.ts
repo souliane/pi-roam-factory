@@ -3,6 +3,7 @@
 
 import { builtIn, type PullWords, repliesIn, verdictIn } from "./reports.ts";
 import {
+	type Finding,
 	type Item,
 	isPass,
 	judges,
@@ -91,7 +92,18 @@ export function verdictOf(about: Case): Verdict | null {
 	const { run, item, thing } = about;
 	if (run === null || !judges(run.task) || thing === null) return null;
 	const read = verdictIn(run, item, howItWasRead(about));
-	return read.fault === undefined ? read.value : null;
+	if (read.fault !== undefined) return null;
+	return about.isPublic || !thing.trusted ? read.value : { ...read.value, findings: read.value.findings.map(amongUs) };
+}
+
+/**
+ * Whoever can read a private repository can read the code with the weakness, too: so one that holds the change up is a finding
+ * like any other. A person is told what holds nothing up, since that is mostly about what runs already, and of a key that got
+ * out.
+ */
+function amongUs(finding: Finding): Finding {
+	const { isPrivate, blocking, isKeyOut } = finding;
+	return { ...finding, isPrivate: isPrivate && (!blocking || isKeyOut === true) };
 }
 
 export function nothingToDo({ run }: Case): string | null {

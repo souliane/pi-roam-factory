@@ -35,7 +35,7 @@ export type Seen = Static<typeof Seen>;
 
 /** In the session that reviews a stranger's change: shows it, and takes the verdict. */
 export const StrangerReviewKind = factoryPlugin.thing("stranger-review", {
-	version: 2,
+	version: 3,
 	input: obj({}),
 	methods: { look: method(Look, Seen), handIn: method(StrangersReport) },
 	ticks: {

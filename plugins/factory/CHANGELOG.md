@@ -10,6 +10,11 @@
 
 ### Changed
 
+- A weakness that a review finds in a private repository is repaired like any other finding, and no card asks first. So
+  it stands on the pull request now, where whoever reads can read the code, too; if you make the repository public one
+  day, that gets public with it. A card still tells you alone that a key got out, since only a person can replace it, of
+  a weakness that doesn't hold the change up, and of any in a stranger's change. In public repositories all stays as it
+  was.
 - Each pull request of the factory's says how others do it. Before an agent builds the first of its kind in your
   repository, such as signing, a login or sending mail, or changes how a whole part works, it looks how others solved
   that, and says what it took, what it left out, and why. Where it didn't look it says so in one line, and the review

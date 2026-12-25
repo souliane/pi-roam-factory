@@ -41,6 +41,25 @@ const WEAKNESS = new RegExp(
 	"i",
 );
 
+/** No commit takes a key back that got out: somebody has to replace it. */
+const KEY = "(secret|token|password|credential|passphrase|(api|private|access|signing|ssh) key)s?\\b";
+const GOT_OUT = new RegExp(
+	[
+		`(leak\\w*|expos\\w*|publish\\w*|logs|logged|logging|print\\w*|commit\\w*|reveal\\w*|sends?|sent|echo\\w*) ([\\w']+ ){0,4}${KEY}`,
+		`${KEY} ([\\w']+ ){0,4}(leak|expos|publish|logged|printed|committed|revealed|public|hard-?coded|readable)`,
+		`${KEY} ([\\w']+ ){0,3}(in|inside|on) ([\\w']+ ){0,2}(code|repository|history|log|page|commit|image|bundle)s?\\b`,
+	].join("|"),
+	"i",
+);
+
+/**
+ * Whether a finding says in plain words that a key got out: a net below what its review has to say of it. Better a person
+ * asked for nothing than a key that nobody replaces.
+ */
+export function tellsOfAKeyThatGotOut(text: string): boolean {
+	return GOT_OUT.test(text);
+}
+
 export function tellsAWeakness(text: string): boolean {
 	return WEAKNESS.test(text);
 }
@@ -48,7 +67,8 @@ export function tellsAWeakness(text: string): boolean {
 /** Why a text about work must not be posted, in a few words; `null`: it may. */
 export function whyNotToPost(text: string, priv: Private, { weaknessIsPublic = false } = {}): string | null {
 	const found = whatIsPrivateIn(text, priv);
-	return found ?? (!weaknessIsPublic && tellsAWeakness(text) ? "words about a weakness" : null);
+	const mayTell = weaknessIsPublic || priv.isAmongUs === true;
+	return found ?? (!mayTell && tellsAWeakness(text) ? "words about a weakness" : null);
 }
 
 export type Private = {
@@ -57,6 +77,8 @@ export type Private = {
 	readonly tickets: readonly Ticket[];
 	/** What people wrote on cards. */
 	readonly said: readonly string[];
+	/** The repository is private: whoever reads about a weakness there can read the code that has it, too. */
+	readonly isAmongUs?: boolean;
 };
 
 /** Why `text` must not be posted, in a few words; `null`: it may. */

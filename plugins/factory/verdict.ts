@@ -39,16 +39,25 @@ const MISSING: Readonly<Record<Lack["what"], (about: Lack["about"]) => string>> 
 		"`no_proof` why no test is possible.",
 };
 
+/** Nothing but the reviewer can say it, and nobody replaces a key that they aren't told of. */
+function unsaidKeys({ findings }: Pick<Parameters<typeof lackOfSecond>[0], "findings">): string | undefined {
+	const bare = findings.filter((each) => each.private === true && each.key_got_out === undefined);
+	return bare.length === 0
+		? undefined
+		: "say in `key_got_out` of each `private` finding whether a key, a password, a token or a sign-in of a real account could " +
+				`have been seen by others, so that somebody has to replace it: "${bare.map(({ text }) => text.slice(0, 80)).join('", "')}".`;
+}
+
 /** What is missing for `report` to be taken; `undefined`: nothing. */
 export function missingIn(report: ReviewReport, change: Judged): string | undefined {
 	const lack = lackOf(report, change);
-	return lack === null ? undefined : MISSING[lack.what](lack.about);
+	return lack === null ? unsaidKeys(report) : MISSING[lack.what](lack.about);
 }
 
 /** The same for a second look. `weakened`: the ids of what it has to say about. */
 export function missingInSecond(...given: Parameters<typeof lackOfSecond>): string | undefined {
 	const lack = lackOfSecond(...given);
-	return lack === null ? undefined : MISSING[lack.what](lack.about);
+	return lack === null ? unsaidKeys(given[0]) : MISSING[lack.what](lack.about);
 }
 
 /** The refusal of a report that `missing` says is not complete. */

@@ -130,7 +130,7 @@ describe("a change that people see", () => {
 
 	it("shows none beside a weakness", async (t) => {
 		const { shop } = await reviewing(t);
-		const findings = [{ text: "Anyone can read it.", blocking: true, private: true }];
+		const findings = [{ text: "It prints the access token.", blocking: true, private: true }];
 		await shop.finish("review", 12, { ...PASS, verdict: "changes", findings, seen: SEEN });
 
 		assert.doesNotMatch(bodyOf(shop), /cart/);

@@ -106,7 +106,7 @@ describe("a mistake that was found before", () => {
 	});
 
 	for (const [what, more] of [
-		["isn't for the public", { private: true }],
+		["tells of a key that got out", { private: true, text: "The API key stands in the log." }],
 		["holds nothing up", { blocking: false }],
 	] as const)
 		it(`isn't remembered when it ${what}`, async (t) => {

@@ -380,6 +380,8 @@ export type Finding = {
 	readonly blocking: boolean;
 	/** It describes a security weakness or exposed data, so it is not posted. */
 	readonly isPrivate: boolean;
+	/** A key got out, so somebody has to replace it; also where a review didn't say. */
+	readonly isKeyOut?: true;
 	/** No commit can repair it, only a person on GitHub. It never blocks. */
 	readonly isForPerson: boolean;
 	/** The earlier mistake in another pull request that is of the same kind; `null`: none. */

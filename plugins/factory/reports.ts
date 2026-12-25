@@ -63,6 +63,8 @@ const FINDING = {
 	blocking: bool(),
 	/** It describes a security weakness or exposed data: a person is told, nothing of it is posted. */
 	private: opt(bool()),
+	/** Said with `private`: a key, a password or a sign-in of a real account that others could have seen has to be replaced. */
+	key_got_out: opt(bool()),
 	/** No commit can repair it, only a person on GitHub: the description, a label, a setting. It never blocks. */
 	for_person: opt(bool()),
 };
@@ -150,7 +152,7 @@ export type ReviewReport = Static<typeof ReviewReport>;
 
 /** In a review session: hands in its verdict. A later one replaces it until the session's run ended. */
 export const ReviewKind = factoryPlugin.thing("review", {
-	version: 6,
+	version: 7,
 	input: obj({}),
 	state: NAMES,
 	methods: { handIn: method(ReviewReport) },
@@ -170,7 +172,7 @@ export const SecondReport = obj({
 
 /** In the session of a second look: hands in its verdict. */
 export const SecondReviewKind = factoryPlugin.thing("second-review", {
-	version: 2,
+	version: 3,
 	input: obj({}),
 	state: NAMES,
 	methods: { handIn: method(SecondReport) },

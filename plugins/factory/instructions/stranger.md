@@ -34,9 +34,13 @@ style, small wishes. Drop what you can't show in the code.
 - `summary`: what you read and what came out, in one or two sentences, and that nothing was run.
 - `asked`: `[{ what, done, how }]`, a line for each thing of step 2; `how` says where in the code you saw it.
 - `weakened`: `[{ id, reason }]`, for each entry of the facts' `weakened`: why it is right. If it isn't, that blocks.
-- `findings`: `[{ file, line, text, blocking, private }]`, at a line of the head, or without both when it is about the
+- `findings`: `[{ file, line, text, blocking, private, key_got_out }]`, at a line of the head, or without both when it is about the
   whole. `private: true` for a security weakness or exposed data: say it there only. The text says what happens, with
   which input, and what should happen instead. Never the value of a secret.
+- `key_got_out`: said with every `private` finding, `true` or `false`: whether a key, a password, a token or a sign-in of a
+  real account stands where others could have seen it (in the code, a commit, a log, a page, a file that was sent), so
+  that somebody has to replace it. Also `true` when a later commit took it out, and when you can't tell. No commit takes
+  it back, so a person is told.
 
 A pass is only taken once `look` showed the whole change. A file in it that is no text can't be shown: then the verdict is
 `"changes"`, with a blocking finding that a person has to look at that file. A sign such as `⟨U+202E⟩` stands for a character

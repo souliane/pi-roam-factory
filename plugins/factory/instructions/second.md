@@ -41,9 +41,13 @@ Call this once, as your last step: `souliane__factory__second_review__report({ v
 
 - `verdict`: `"changes"` when a finding blocks, else `"pass"`.
 - `summary`: what you looked at and what came out, in one or two sentences, without a word of a private finding.
-- `findings`: `[{ file, line, text, blocking, private }]`. The text says what happens, with which input, and what should happen
-  instead. `private: true` for a security weakness or exposed data: say it there only; a person is told, nothing of it is
-  posted. A mistake with money that this change brings is `blocking`. Never the value of a secret.
+- `findings`: `[{ file, line, text, blocking, private, key_got_out }]`. The text says what happens, with which input, and what should
+  happen instead. `private: true` for a security weakness or exposed data: say it in that finding only, whoever may read
+  it then. A mistake with money that this change brings is `blocking`. Never the value of a secret.
+- `key_got_out`: said with every `private` finding, `true` or `false`: whether a key, a password, a token or a sign-in of a
+  real account stands where others could have seen it (in the code, a commit, a log, a page, a file that was sent), so
+  that somebody has to replace it. Also `true` when a later commit took it out, and when you can't tell. No commit takes
+  it back, so a person is told.
 - `checks`: `[{ id, less, why }]`, one for each entry of the facts' `weakened`; left out where there is none. `why`, in one or
   two sentences: what still catches the same mistake, with its place, or what nothing catches any more. With
   `less: true` a person is asked before the merge: that is no finding and doesn't block.

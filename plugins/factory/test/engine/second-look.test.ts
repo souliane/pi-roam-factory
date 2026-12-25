@@ -124,13 +124,19 @@ describe("a second look", () => {
 		assert.equal(shop.item(12).told, "The old till has a hole.\n\nSo has the new one.");
 	});
 
-	it("that finds a weakness tells it on a card only", async (t) => {
+	it("that finds a key that got out tells it on a card only, and any other weakness goes to repair", async (t) => {
 		const { shop } = await passedOnce(t);
 		await shop.tick("review");
-		const secret = { ...TWICE, private: true };
+		const secret = { ...TWICE, text: `${TWICE.text} The log prints its secret key.`, private: true };
 		const [ask] = (await shop.finish("review", 12, { ...BAD, summary: "One thing.", findings: [secret] })).actions;
 		assert.ok(ask?.type === "ask" && ask.text.includes(TWICE.text));
 		assert.doesNotMatch(JSON.stringify(shop.writes), /pay the voucher out twice/);
+
+		const { shop: other } = await passedOnce(t);
+		await other.tick("review");
+		await other.finish("review", 12, { ...BAD, findings: [{ ...TWICE, private: true, key_got_out: false }] });
+		assert.equal(other.item(12).state, "findings");
+		assert.match(JSON.stringify(other.writes), /pay the voucher out twice/);
 	});
 
 	it("never follows a first review that could not be posted: a card says why, and it is reviewed again", async (t) => {

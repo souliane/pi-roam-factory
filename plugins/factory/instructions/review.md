@@ -96,10 +96,16 @@ Call this once, as your last step. A refusal says what is missing: do that, then
   theirs. `weakness`: a weakness it tells of that is still open; the repair of one isn't that, unless its message or text
   says what could be done with it before. `unread`: what you could not read, such as a packed file or what is hidden in a
   picture.
-- `findings`: `[{ file, line, text, blocking, private, for_person, again }]`. The line is one at the head; leave out both when it
-  is about the whole change. The text says what happens, with which input, and what should happen instead. Never the value
-  of a secret. `private: true` for a security weakness or exposed data: say it there only; a person is told, nothing of it
-  is posted. It is `blocking` only when this change brings it or must not go out with it.
+- `findings`: `[{ file, line, text, blocking, private, key_got_out, for_person, again }]`. The line is one at the head; leave out
+  both when it is about the whole change. The text says what happens, with which input, and what should happen instead.
+  Never the value of a secret. `private: true` for a security weakness or exposed data: say it in that finding only,
+  never in `summary` or elsewhere. Who may read it the factory knows: in a public repository a person alone, in a
+  private one also the agent that repairs it. It is `blocking` only when this change brings it or must not go out with
+  it.
+- `key_got_out`: said with every `private` finding, `true` or `false`: whether a key, a password, a token or a sign-in of a
+  real account stands where others could have seen it (in the code, a commit, a log, a page, a file that was sent), so
+  that somebody has to replace it. Also `true` when a later commit took it out, and when you can't tell. No commit takes
+  it back, so a person is told.
 - `description`: only with a pass and `body_is_ours`, and only when the pull request's text (`body`) says something that
   isn't so: the whole new text, which is public; keep what still holds. Then it is no finding.
 

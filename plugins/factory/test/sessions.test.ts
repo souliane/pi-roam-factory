@@ -286,7 +286,8 @@ describe("what goes onto GitHub", () => {
 			assert.match(each, /a passage of what a person wrote on a card: “keep the total at zero when/);
 	});
 
-	it("is told of a repair's answers, too, and a weakness that the pull request tells itself is none there", async () => {
+	it("is told of a repair's answers in public, too, but for a weakness that the pull request tells itself", async () => {
+		world.engine.isPublic = true;
 		const description = "Repairs the XSS in the search.";
 		const answers = (text: string) => ({ answers: [{ thread: null, text }], description });
 		const tool = "souliane__factory__ship__answers";
@@ -295,12 +296,21 @@ describe("what goes onto GitHub", () => {
 			{ tool, input: answers("Repaired.") },
 			"Done.",
 		]);
+		await world.knows(factory, true);
 		const item = { ...pull, state: "fixing" as const };
 		const begin = start(item, { task: "ship", title: "Repair #12", head: HEAD, folder: world.clones });
 		const facts = { number: 12, title: "Repair the XSS in the search", body: "" };
 		const { report, said } = await handedIn(factory, item, { ...begin, facts });
 		assert.deepEqual(report, answers("Repaired."));
 		assert.match(said[0]!, /words about a weakness/);
+	});
+	it("may tell of a weakness in a private repository", async () => {
+		const report = { answers: [{ thread: null, text: "It was a vulnerability." }], description: null };
+		const factory = await world.factory([{ tool: "souliane__factory__ship__answers", input: report }, "Done."]);
+		await world.knows(factory, false);
+		const item = { ...pull, state: "fixing" as const };
+		const begin = start(item, { task: "ship", title: "Repair #12", head: HEAD, folder: world.clones });
+		assert.deepEqual((await handedIn(factory, item, begin, 1)).report, report);
 	});
 });
 

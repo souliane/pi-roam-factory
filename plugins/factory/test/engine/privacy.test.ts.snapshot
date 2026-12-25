@@ -1,6 +1,6 @@
 exports[`a weakness that a review found > goes to the owner on a card, and the posted review only says that there is something 1`] = `
 {
-  "text": "The review of #12 “Add a gift card” found something that isn't on GitHub, since it may be a weakness. Shall an agent repair it?\\n\\nsrc/cart.py:12: The form takes any price from the browser.",
+  "text": "The review of #12 “Add a gift card” found something that isn't on GitHub, since it may be a weakness. Shall an agent repair it?\\n\\nsrc/cart.py:12: The form takes any price from the browser, and leaks the API key.",
   "choices": [
     "Let an agent repair it",
     "Leave it"

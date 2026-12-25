@@ -2,7 +2,7 @@
 
 import { faultInWords, type NewFault } from "./page-faults.ts";
 import { type Lack, lackOf, lackOfSecond } from "./pass.ts";
-import { tellsAWeakness } from "./privacy.ts";
+import { tellsAWeakness, tellsOfAKeyThatGotOut } from "./privacy.ts";
 import { type Finding, type Item, judges, type Look, type Run, type Verdict } from "./shapes.ts";
 
 /** The answers of the factory's script in a page, before and after the change, as files in the folder of the review. */
@@ -17,6 +17,7 @@ export type HandedIn = {
 			readonly text: string;
 			readonly blocking: boolean;
 			readonly private?: boolean;
+			readonly key_got_out?: boolean;
 			readonly for_person?: boolean;
 			/** The id of one of the facts' `earlier_findings`. */
 			readonly again?: string | null;
@@ -150,13 +151,17 @@ function verdictOf(head: string, report: HandedIn["review"], weakened: readonly 
 }
 
 function findingOf(found: HandedIn["review"]["findings"][number]): Finding {
-	const { text, blocking, private: isPrivate = false, for_person: isForPerson = false } = found;
+	const { text, blocking, private: saysPrivate = false, for_person: isForPerson = false } = found;
 	const { again = null, file = null, line = null } = found;
+	const tellsIt = tellsOfAKeyThatGotOut(text);
+	const isKeyOut = tellsIt || (saysPrivate && found.key_got_out !== false);
 	return {
 		text,
 		blocking,
 		isForPerson,
-		isPrivate: isPrivate || tellsAWeakness(text),
+		// Also where the review forgot to say so.
+		isPrivate: saysPrivate || tellsIt || tellsAWeakness(text),
+		...(isKeyOut && { isKeyOut }),
 		again,
 		file,
 		line,
@@ -166,7 +171,15 @@ function findingOf(found: HandedIn["review"]["findings"][number]): Finding {
 /** It holds nothing up: how often it is wrong on real pages isn't known yet, and a false alarm would cost rounds. */
 function findingOfPage(fault: NewFault): Finding {
 	const text = faultInWords(fault);
-	return { text, blocking: false, isForPerson: false, isPrivate: false, again: null, file: null, line: null };
+	return {
+		text,
+		blocking: false,
+		isForPerson: false,
+		isPrivate: false,
+		again: null,
+		file: null,
+		line: null,
+	};
 }
 
 /** What a coding session handed in; `null`: nothing. */
