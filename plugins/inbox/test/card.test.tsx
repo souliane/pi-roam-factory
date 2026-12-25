@@ -69,8 +69,16 @@ let page: PageStandIns;
 let sent: unknown[];
 afterEach(() => page?.close(context));
 
+/** Opens a page showing the card of `view` (see `justShown`), until its buttons take a press. */
+async function shown(...given: Parameters<typeof justShown>): Promise<void> {
+	await justShown(...given);
+	if (given[0].canAnswer) await takesPresses();
+}
+
+const takesPresses = () => waitFor(async () => assert.equal((await button("Decline")).hasAttribute("disabled"), false));
+
 /** Opens a page showing the card of `view`; its server holds `chat` as answered in the chat, and why it was `takenBack`. */
-async function shown(view: RequestView, chat: string | null = null, takenBack = ""): Promise<void> {
+async function justShown(view: RequestView, chat: string | null = null, takenBack = ""): Promise<void> {
 	sent = [];
 	const revision = standInValue("1");
 	const words = standInValue(chat === null ? null : { text: chat, at: ids.epochMs(2) });
@@ -134,6 +142,18 @@ const picked = () =>
 		.map((radio: HTMLElement) => radio.getAttribute("data-choice-option"));
 
 describe("an open question", () => {
+	it("sends and declines nothing while it has just appeared, but can be filled in", async () => {
+		await justShown(viewOf(undefined));
+		await page.user.type(await box(), "Oracle");
+		await page.user.click(await button("Decline"));
+		await page.user.click(await button("Submit"));
+		(await box()).form!.requestSubmit();
+		await takesPresses();
+		assert.deepEqual(sent, []);
+		await page.user.click(await button("Submit"));
+		await waitFor(() => assert.deepEqual(sent, [{ text: "Oracle" }]));
+	});
+
 	it("offers its choices and always a text box, and sends the one picked", async () => {
 		await shown(viewOf(["Postgres", "SQLite"]));
 		assert.equal((await page.screen.findAllByRole("radio")).length, 2);

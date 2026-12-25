@@ -296,6 +296,7 @@ describe("the card of a result", () => {
 		const answers: unknown[] = [];
 		const { page } = await open([], { sessions });
 		const props = {
+			request: "news",
 			workspace: "pi",
 			input: { name: "Press review", text: "Tuesday", document, session: SESSION },
 			canAnswer: true,
@@ -311,7 +312,11 @@ describe("the card of a result", () => {
 		const { page, answers } = await card(DOCUMENT);
 		const link = (await page.screen.findByRole("link", { name: "Open it" })) as HTMLAnchorElement;
 		assert.match(link.href, new RegExp(DOCUMENT));
-		await press("Seen");
+		const seen = (await page.screen.findByRole("button", { name: "Seen" })) as HTMLButtonElement;
+		await page.user.click(seen);
+		await waitFor(() => assert.equal(seen.disabled, false));
+		assert.deepEqual(answers, [], "it had just appeared");
+		await page.user.click(seen);
 		await waitFor(() => assert.deepEqual(answers, [{}]));
 	});
 

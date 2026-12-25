@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- The card of a result can't be put away in its first two seconds: when a card goes, the Inbox shows the next one by
+  itself, and a press meant for the last one could put that away unread.
+
 ## [0.0.6]
 
 Nothing changed here: all plugins of this repository carry the same number.

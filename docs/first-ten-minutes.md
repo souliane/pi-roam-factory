@@ -8,7 +8,9 @@ You have [a factory](install.md), and it is at work. If you chose **Off**, pick 
    for it; its line on the Board says why. You can open the session behind any line, read along, and write to the agent.
    **More**, then **Steps** shows what happened to it so far.
 3. When the checks are green and the review found nothing that blocks, a card in your Inbox asks whether to merge. Read
-   the pull request, then answer: with a button, or by writing what you want changed first.
+   the pull request, then answer: with a button, or by writing what you want changed first. For a longer answer take
+   **Answer** on its line of the Board: a card in the Inbox can go while you type, such as when somebody pushes, and
+   your words with it.
 
    ![The card that asks whether to merge](pictures/question-desktop-light.png)
 
