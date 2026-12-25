@@ -8,6 +8,14 @@
   agents work. The factory has the text of a change handed over and looks through it where Pi Roam runs. In the clone of
   a public repository a file of the factory held your words until now; it is written anew without them at the next look.
 
+### Changed
+
+- A shell command of an agent that builds, reviews or repairs ends after 15 minutes, or after the time it asks for, 45
+  minutes at most. One that never ended held a place until somebody looked at the machine, and tests without a limit ran
+  for up to four hours. If your tests take longer in one command, say in `AGENTS.md` how to run them in parts.
+- Such an agent no longer waits for GitHub's checks: a command that plainly does so is refused. The factory waits for
+  them itself, and what turns red comes back to an agent. Repairs held places for up to an hour with that.
+
 ### Fixed
 
 - A session you have open stays in the list of chats when Pi starts again: its page has ten minutes to be back, where it

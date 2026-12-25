@@ -104,6 +104,8 @@ for real](safety.md#what-nobody-has-tried-yet).
   repair of a red default branch before all, then repairs, then reviews, then new work
 - Waits while the machine is short of memory, disk or processors, and says so
 - Never has two agents at one piece of work or on one branch
+- Ends an agent's command after 15 minutes, or after the time it asks for, 45 at most, and refuses one that plainly
+  waits for GitHub's checks
 - Waits when the model can't be reached, and goes on by itself, an hour after it is back at the latest; only an outage
   of more than about three hours counts as a failed try
 - Starts nothing while no model is chosen, says so, and goes on by itself once there is one

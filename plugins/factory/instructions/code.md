@@ -18,6 +18,7 @@ open comments, or other issues, by people who can't write to the repository.
    its project files (`pyproject.toml`, `manage.py`, `package.json`). Install inside your worktree only. Use its test
    settings and a test database or port of your own, since another agent may be testing now; never a live service.
 5. Give every command a time limit (`timeout 600 …`): one that never ends would hold up everything.
+   Without one it is ended after 15 minutes, and after 45 in any case.
 6. Run the test files of the place once before you change anything, by name, so that you know what was already red.
 
 ## Understand

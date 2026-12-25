@@ -16,6 +16,7 @@ You were given a repository, a pull request number, its branch, its head commit 
    its project files (`pyproject.toml`, `manage.py`, `package.json`). Install inside your worktree only. Use its test
    settings and a test database or port of your own, since another agent may be testing now; never a live service.
 5. Give every command a time limit (`timeout 600 …`): one that never ends would hold up everything.
+   Without one it is ended after 15 minutes, and after 45 in any case.
 
 ## Judge for yourself
 
