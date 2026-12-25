@@ -7,6 +7,7 @@ import { setTimeout as pause } from "node:timers/promises";
 import { Request, type SessionId, until, Workspace, withTicks } from "@earendil-works/pi-roam/v1";
 import { openNodeSqliteDatabase } from "@earendil-works/pi-roam/v1/server";
 import { within } from "@earendil-works/pi-roam/v1/testing";
+import { comes } from "../../shared/test/comes.ts";
 import type { FactoryId } from "../contract.ts";
 import type { Item, Task } from "../engine/shapes.ts";
 import { issue, nothing, SHOP, type Step, start, World } from "./kit.ts";
@@ -32,6 +33,13 @@ const LOOKS_MS = 8000;
 
 /** From now on `Date` moves only when told to; timers go on. */
 const stopTheClock = () => mock.timers.enable({ apis: ["Date"], now: Date.now() });
+
+/** Its time goes by until it is out of the list. It counts from when the store looks at it, which may be late. */
+const goesInTime = (session: SessionId) =>
+	comes("the end of its time", async () => {
+		mock.timers.tick(LEFT_MS);
+		return (await world.stateOf(session)) === "archived";
+	});
 
 /** A factory with one issue in a session whose model takes `steps`, and that session. */
 async function building(steps: readonly Step[]): Promise<{ factory: FactoryId; session: SessionId }> {
@@ -135,8 +143,7 @@ it("stays while somebody has it open, also over a reload, and goes a little afte
 	await leave();
 	await pause(LOOKS_MS);
 	assert.equal(await world.stateOf(session), "live", "counted from when they were last in it");
-	mock.timers.tick(LEFT_MS);
-	await world.becomes(session, "archived");
+	await goesInTime(session);
 });
 
 it("that a person brought back stays while they are in it, and goes a little after they left", async () => {
@@ -156,8 +163,7 @@ it("that a person brought back stays while they are in it, and goes a little aft
 	mock.timers.tick(LEFT_MS - 60_000);
 	await pause(LOOKS_MS);
 	assert.equal(await world.stateOf(session), "live", "a call came in between");
-	mock.timers.tick(LEFT_MS);
-	await world.becomes(session, "archived");
+	await goesInTime(session);
 });
 
 /** It waits for one look after another, so a busy machine needs longer than other tests get. */
@@ -176,8 +182,7 @@ it("that a person archived themselves gets the same time when they bring it back
 	await world.restore(session);
 	await pause(LOOKS_MS);
 	assert.equal(await world.stateOf(session), "live");
-	mock.timers.tick(LEFT_MS);
-	await world.becomes(session, "archived");
+	await goesInTime(session);
 });
 
 it("that was open when Pi started again isn't taken before its page is back", async () => {
@@ -192,8 +197,7 @@ it("that was open when Pi started again isn't taken before its page is back", as
 	stopTheClock();
 	await leave();
 	await pause(LOOKS_MS);
-	mock.timers.tick(LEFT_MS);
-	await world.becomes(session, "archived");
+	await goesInTime(session);
 });
 
 it("that stood there finished before the update goes too", async () => {

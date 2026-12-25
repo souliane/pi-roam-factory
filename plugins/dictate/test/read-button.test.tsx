@@ -43,22 +43,34 @@ afterEach(async () => {
 	removeFakes();
 });
 
-/** A session's agent on its worker: `says` writes the main conversation's next view. */
+/**
+ * A session's agent on its worker: `says` writes the main conversation's next view. What it says before the page has
+ * `followed` is in the first view, and so counts as old.
+ */
 function agentOf(session: typeof talk): {
 	standIn: StandIn;
 	says: (entries: readonly Answer[], written?: Answer) => void;
+	followed: () => Promise<void>;
 } {
+	let isFollowed = false;
 	const views: StandInValue<JsonValue> = standInValue<JsonValue>(json(view(OLD)));
 	const refused = async (): Promise<never> => assert.fail("the page only reads the conversation");
 	return {
 		says: (entries, written) => views.set(json(view(entries, written))),
+		followed: async () => {
+			await waitFor(() => assert.ok(isFollowed, "the page follows the conversation"));
+			await settled();
+		},
 		standIn: {
 			session,
 			serve: (host) =>
 				host.serve(
 					AgentConversation,
 					(_params, _principal, _admitted, self) => ({
-						view: () => views.watch(self),
+						view: () => {
+							isFollowed = true;
+							return views.watch(self);
+						},
 						returned: () => constant([]),
 						entries: refused,
 						image: refused,
@@ -158,7 +170,7 @@ async function open({ on = false, shown = true, conversation = MAIN }: Options =
 		turnOn: async () => {
 			await p.user.click(button()!);
 			await state("on");
-			await settled();
+			await agent.followed();
 		},
 		/** The socket the page reads over, once it is open and has asked `texts` in all; it says it is ready. */
 		reads: async (...texts: string[]) => {
@@ -197,7 +209,7 @@ describe("the reading button", () => {
 		await tap();
 		await state("on");
 		assert.equal(button()!.getAttribute("aria-label"), "Stop reading answers aloud");
-		await settled();
+		await agent.followed();
 		agent.says([...OLD, answer(3, 30, "Not asked for.")], answer(0, 40, "New words. An"));
 		const socket = await reads("New words.");
 		await state("reading");
@@ -239,13 +251,14 @@ describe("the reading button", () => {
 	});
 
 	it("turns on before there is a session, for the one that starts", async () => {
-		const { go, second, turnOn, state, reads, button } = await open();
+		const { go, second, tap, state, reads, button } = await open();
 		await go(undefined);
 		await state("off");
-		await turnOn();
+		await tap();
+		await state("on");
 		await go(other);
 		await state("on");
-		await settled();
+		await second.followed();
 		second.says([...OLD, answer(3, 30, "Hello.")]);
 		await reads("Hello.");
 		assert.equal(button()?.getAttribute("aria-pressed"), "true");
@@ -278,11 +291,11 @@ describe("what is read", () => {
 		const socket = await reads("Heard.");
 		await go(other);
 		await state("on");
-		await settled();
+		await second.followed();
 		agent.says([...OLD, answer(3, 30, "Heard."), answer(4, 40, "Said while away.")]);
 		await go(talk);
 		await state("on");
-		await settled();
+		await agent.followed();
 		assert.equal(readings().length, 1, "nothing asked for since");
 		assert.equal(socket.asked.length, 1);
 		second.says([...OLD, answer(3, 30, "Elsewhere.")]);
@@ -302,7 +315,7 @@ describe("what is read", () => {
 		assert.equal(readings().length, 0);
 		await p.user.click(await find("[data-message]"));
 		await state("on");
-		await settled();
+		await agent.followed();
 		agent.says([...OLD, answer(3, 30, "By surprise."), answer(4, 40, "Expected.")]);
 		await reads("Expected.");
 		await tap();

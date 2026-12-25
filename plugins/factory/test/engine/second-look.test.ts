@@ -223,7 +223,8 @@ it("takes no longer for a line full of stars", () => {
 		{ length: 2999 },
 		(): ChangedFile => ({ name, previousName: null, status: "modified", changes: 1, patch: null }),
 	);
-	const began = performance.now();
+	// Its own time, not the clock's: a busy machine makes it wait.
+	const began = process.cpuUsage();
 	assert.equal(sensitiveIn(files, ["**/*a*a*a*a*a*a*a*a*a*a*a*b", `${"**/".repeat(50)}b`]).length, 0);
-	assert.ok(performance.now() - began < 10_000);
+	assert.ok(process.cpuUsage(began).user < 10_000_000);
 });
