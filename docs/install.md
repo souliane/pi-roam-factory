@@ -2,20 +2,24 @@
 
 ## What you need
 
-- **[Pi Roam](https://pi.dev/roam) 1.10.0 or 1.11.0**, running, with a model provider signed in. The agents use your
-  allowance or your money there. A newer version can break something here.
-- **npm** on the machine Pi Roam runs on: `npm --version` shows it. It comes with [Node.js](https://nodejs.org), not with
-  Pi Roam's installer. Without it the install below ends with "installing its dependencies failed".
+- **[Pi Roam](https://pi.dev/roam) 1.10.0 or 1.11.0**, running, with a model provider signed in. The command that
+  installs it stands at the top of that page. The agents use your allowance or your money there. A newer version can
+  break something here.
+- **npm** on the machine Pi Roam runs on: `npm --version` shows it. It comes with [Node.js](https://nodejs.org), not
+  with Pi Roam's installer; that of Node.js 22 was enough where it was tried. Without it the install below ends with
+  "installing its dependencies failed".
 - **A machine** its agents work on, Linux or macOS, with git 2.31 or newer and what your tests need, such as Python,
-  Node or a database. It can be the one Pi Roam runs on, but [a user of its own](safety.md#give-it-a-user-of-its-own) is
-  better. **Nobody has tried it on a Mac yet.** It is made for both, but was tried on Linux only; if you try it there,
-  please [say how it went](https://github.com/souliane/pi-roam-factory/issues).
+  Node or a database. The agents can read and change there all that their user can. It can be the one Pi Roam runs on,
+  but [a user of its own](safety.md#give-it-a-user-of-its-own) is better. **Nobody has tried it on a Mac yet.** It is
+  made for both, but was tried on Linux only; if you try it there, please
+  [say how it went](https://github.com/souliane/pi-roam-factory/issues).
 - **The [GitHub CLI](https://cli.github.com)** on that machine, signed in as the user the agents work as:
-  `gh auth login`, then `gh auth setup-git` so that git can push. The factory acts on GitHub as that person, and keeps
-  no token.
+  `gh auth login`, then `gh auth setup-git` so that git can push. Take it from that page, since your system's package
+  may be too old: the one of Ubuntu 24.04 (2.45) couldn't read a sign-in that a newer one had made. The factory acts on
+  GitHub as that person, and keeps no token.
 - **[gitleaks](https://github.com/gitleaks/gitleaks/releases) 8.19 or newer** on that machine, if you can; your system's
-  package may be too old. It looks for secrets before each push; without it only the best-known ones are found, and a
-  warning says so.
+  package may be too old here, too. It looks for secrets before each push; without it only the best-known ones are
+  found, and a warning says so.
 - **One or more GitHub repositories** you may write to, each with a workflow that runs its tests. Any language will do.
   [What helps the agents there](your-repository.md).
 
@@ -51,7 +55,8 @@ server](../plugins/dictate/README.md#what-it-needs).
    **Switch app…**, then **Factory**. Or put `?app=souliane.factory.app` after your Pi's address, for example
    <http://127.0.0.1:8799/?app=souliane.factory.app>.
 3. Press **Make a factory**.
-4. Choose the machine and one folder for the clones. What isn't cloned there yet is cloned when work begins.
+4. Choose the machine and one folder for the clones. It needn't be there yet: the field begins with `~/`, so type
+   `factory` behind it and choose **Create ~/factory**. What isn't cloned there yet is cloned when work begins.
 5. Name your repositories, one or more, as on GitHub: `acme/shop`.
 6. Choose the model the agents think with. If your Pi has a default model for new sessions, that one is taken and you
    aren't asked. You can choose another one later in the settings.

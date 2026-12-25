@@ -145,20 +145,20 @@ Tests hold all of this, but they play GitHub and the model. So watch it the firs
 - **A truly public repository.** The way of its work was rehearsed with real agents and made-up private names, in a
   private repository that Factory took for a public one, and none of the planted names got out. In a public one itself
   nobody has worked that way yet, nor on a stranger's pull request there.
-- **The names Factory finds by itself,** such as those of your private repositories and projects: tests alone hold that
-  they are kept out, where nobody has written them into **Private words**.
-- **What only the reviewer can notice before work gets public:** it caught both private things that were planted for it
-  and stood in no list. That says that it can, not that it always does. An example that isn't made up hasn't come up
-  yet.
-- **Two cards in a public repository:** "Leave it" on the one before a change of `.github/` is sent, and the one before
-  an update by Dependabot.
+- **Some of the names Factory finds by itself.** A project's name and that of a private repository, in no list, were
+  held back when they were planted into the work of real agents. That it keeps out the machine's own name, its home
+  folders and addresses, and your e-mail address, tests alone hold.
+- **What only the reviewer can notice before work gets public:** it caught all three things that were planted for it and
+  stood in no list, customers that looked real among them. That says that it can, not that it always does.
+- **The card before an update by Dependabot,** in a public repository.
 - **The look at a changed page:** a hole, a crowded place and text that is too pale have come up. Something cut off, or
   out of the keyboard's reach, hasn't yet.
 - **The second look at files you marked:** it has run a few times and found one real mistake. The card for a change of the
   list itself wasn't tried.
 - **Checks on GitHub:** one that turns red while a review or a repair goes on, a workflow of several jobs, one that waits
   for a person's release, a repository where no workflow runs the tests, and little left of what GitHub allows in an hour.
-- **A name of several words** in your private words.
+- **A model that is away for hours,** or while more than two agents work. With two, for a quarter of an hour, both went
+  on by themselves.
 - **Several very large projects in one factory:** GitHub may refuse the one small question that asks for news of all of
   them. Then Factory looks every fifteen minutes.
 - **The phone, over whole days:** how few messages it really sends to somebody who comes and goes.
