@@ -29,7 +29,7 @@ import { asSeen, hasItsAuthorLeft, newItem } from "./item.ts";
 import { learntAfter } from "./lessons.ts";
 import { onTheirWay } from "./line.ts";
 import { whatIsPrivateIn } from "./privacy.ts";
-import { isHeldByMain, isTheRepairOfMain, repairsMain } from "./red-main.ts";
+import { isHeldByMain, isTheRepairOfMain, newestFor, repairsMain } from "./red-main.ts";
 import { isAnAnswer, isShownByGitHub } from "./row.ts";
 import {
 	type Action,
@@ -108,6 +108,7 @@ export class Decision {
 	readonly reviews: ReviewToPost[] = [];
 	readonly merges: MergeToDo[] = [];
 	readonly bringUps: Item[] = [];
+	readonly closings: Item[] = [];
 	readonly handedIn: HandedIn[] = [];
 	/** What was read here and passed. */
 	readonly toSend: Item[] = [];
@@ -201,7 +202,7 @@ export class Decision {
 			isHeldByMain: thing !== null && isPull(thing) && isHeldByMain(thing, this.#given.items, this.#seen.repository),
 			mendsMain:
 				thing !== null && isPull(thing) && isTheRepairOfMain(thing, this.#given.items, this.#seen.repository),
-			mainNow: this.#mainFor(thing),
+			mainNow: newestFor(thing, this.#seen.repository),
 			...asideBeside(
 				known,
 				[...this.items.values()].filter(({ kind }) => KINDS[this.#given.loop].includes(kind)),
@@ -214,12 +215,6 @@ export class Decision {
 			goesBefore: this.onTheirWay().find(({ key }) => key !== known.key) ?? null,
 			...this.#roomFor(known),
 		};
-	}
-
-	/** Empty for a pull request that goes elsewhere: that the default branch moves says nothing about it. */
-	#mainFor(thing: Issue | Pull | null): string {
-		const { defaultBranch, newest } = this.#seen.repository;
-		return thing !== null && isPull(thing) && thing.base !== defaultBranch ? "" : newest.head;
 	}
 
 	/** What is on its way to a merge now. */
@@ -360,6 +355,7 @@ export class Decision {
 		if (and.includes("open the pull request") && pull !== null && !isSentFirst)
 			this.pulls.push(pullToOpen(after, pull));
 		if (and.includes("bring it up to date")) this.bringUps.push(before.item);
+		if (and.includes("close the pull request")) this.closings.push(before.item);
 		if (and.includes("merge exactly this commit"))
 			this.merges.push({ item: after.item, head: after.item.head ?? pullOf(after).head });
 		const verdict = verdictOf(before);

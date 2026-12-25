@@ -101,6 +101,8 @@ export type Pull = {
 	/** The runs of its red checks on GitHub, if each of them was cancelled; else empty. */
 	readonly cancelledRuns: readonly number[];
 	readonly mergeState: MergeState;
+	/** It changes no file. */
+	readonly isEmpty: boolean;
 	readonly needsApproval: boolean;
 	readonly changesRequested: boolean;
 	/** The issues of this repository that its merge closes. */

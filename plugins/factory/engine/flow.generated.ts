@@ -322,6 +322,20 @@ export const pull: readonly FlowRow[] = [
 		and: ["count from zero"],
 	},
 	{
+		from: ["found", "findings", "ready"],
+		when: "Reviewing is due",
+		to: "stuck",
+		only: "it is ours and changes nothing",
+		and: ["ask a person"],
+	},
+	{
+		from: ["found", "findings", "ready"],
+		when: "Shipping is due",
+		to: "stuck",
+		only: "it is ours and changes nothing",
+		and: ["ask a person"],
+	},
+	{
 		from: ["found"],
 		when: "Reviewing is due",
 		to: "ready",
@@ -684,6 +698,20 @@ export const pull: readonly FlowRow[] = [
 		to: "stuck",
 		only: "it was tried again often enough and a card may come",
 		and: ["ask a person"],
+	},
+	{
+		from: ["stuck"],
+		when: "a person says yes",
+		to: "closed",
+		only: "it is ours and changes nothing",
+		and: ["close the pull request"],
+	},
+	{
+		from: ["stuck"],
+		when: "sent back with a wish",
+		to: "findings",
+		only: "it is wanted all the same",
+		and: ["count from zero"],
 	},
 	{
 		from: ["stuck", "aside"],

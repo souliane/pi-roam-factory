@@ -1,7 +1,7 @@
 // The default branch when its checks fail: one piece of work of its own, and nothing is merged until it is green again.
 
 import { DONE, type Item, type TickInput } from "./shapes.ts";
-import { type Issue, type Pull, REPAIR_BRANCH_PREFIX, type Repository } from "./things.ts";
+import { type Issue, isPull, type Pull, REPAIR_BRANCH_PREFIX, type Repository } from "./things.ts";
 
 const MARK = "#red-";
 
@@ -37,6 +37,11 @@ export function isHeldByMain(pull: Pull, items: readonly Item[], repository: Rep
 /** Its pull request, while nothing else is merged. Never a stranger's, whatever they call their branch. */
 export function isTheRepairOfMain(pull: Pull, items: readonly Item[], repository: Repository): boolean {
 	return repairsMain(pull, repository) && isRed(items, repository);
+}
+
+/** Empty for a pull request that goes elsewhere: that the default branch moves says nothing about it. */
+export function newestFor(thing: Issue | Pull | null, { defaultBranch, newest }: Repository): string {
+	return thing !== null && isPull(thing) && thing.base !== defaultBranch ? "" : newest.head;
 }
 
 /** Also once main is green again. */

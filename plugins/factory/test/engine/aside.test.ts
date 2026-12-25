@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it, type TestContext } from "node:test";
 import { asideBeside } from "../../engine/after.ts";
+import { goesOn } from "../../engine/next.ts";
 import type { Loop } from "../../engine/shapes.ts";
 import { by, OUTSIDER } from "./played-github.ts";
 import { CHANGES, kinds, PASS, Shop } from "./shop.ts";
@@ -39,11 +40,14 @@ async function lookAfter(shop: Shop, minutes: number, loop: Loop = "code") {
 }
 
 /** Until every second try is used up; answers what the last look brought. */
-async function triedTwiceMore(shop: Shop, numbers?: readonly number[]) {
+async function triedInVain(shop: Shop, numbers?: readonly number[]) {
 	for (const _ of [1, 2]) {
 		await lookAfter(shop, SIX_HOURS);
 		await bringNothing(shop, numbers);
 	}
+	// The last one, which waits for nothing.
+	await shop.tick("code");
+	await bringNothing(shop, numbers);
 	return shop.tick("code");
 }
 
@@ -77,7 +81,7 @@ describe("work that didn't come out", () => {
 		assert.deepEqual(kinds(await lookAfter(shop, 1)), ["start"]);
 	});
 
-	it("waits the six hours before its last try, however often the default branch moves", async (t) => {
+	it("waits the six hours before its second try, however often the default branch moves", async (t) => {
 		const shop = await aside(t);
 		shop.setMain("SUCCESS", "d".repeat(40));
 		await shop.tick("code");
@@ -89,9 +93,39 @@ describe("work that didn't come out", () => {
 		assert.deepEqual(kinds(await lookAfter(shop, SIX_HOURS)), ["start"]);
 	});
 
+	it("is tried a last time at once, by an agent that knows every reason and goes another way", async (t) => {
+		const shop = await aside(t);
+		await lookAfter(shop, SIX_HOURS);
+		await bringNothing(shop);
+		const [second] = (await lookAfter(shop, SIX_HOURS)).actions;
+		assert.ok(second?.type === "start");
+		assert.equal(second.facts.last_try, undefined);
+		const output = await shop.finish("code", 7);
+		assert.match(shop.item(7).note, /A fresh agent looks for another way now\.$/);
+		assert.deepEqual([...goesOn("code", output, 1).loops], ["code"]);
+
+		shop.items = shop.items.map((item) => ({
+			...item,
+			whyAside: `The branch was gone. Before that: ${item.whyAside}`,
+		}));
+		const [last] = (await shop.tick("code")).actions;
+		assert.ok(last?.type === "start");
+		assert.equal(last.facts.last_try, true);
+		assert.equal(
+			last.facts.earlier_try_ended,
+			"The branch was gone. Before that: 2 sessions ended without a pull request.",
+		);
+		await bringNothing(shop);
+		assert.equal(
+			shop.item(7).whyAside,
+			"2 sessions ended without a pull request. Before that: The branch was gone.",
+			"each once, the newest first",
+		);
+	});
+
 	it("waits for nothing while the default branch is red, since nothing is merged then", async (t) => {
 		const shop = await aside(t);
-		await triedTwiceMore(shop);
+		await triedInVain(shop);
 		shop.settings = { ...shop.settings, merge: "by-itself" };
 		shop.addPull();
 		await shop.tick("review");
@@ -193,22 +227,22 @@ describe("work that didn't come out", () => {
 });
 
 describe("the card about what stepped aside", () => {
-	it("comes after two more tries in vain, and names what is wrong", async (t) => {
+	it("comes after three more tries in vain, and names what is wrong", async (t) => {
 		const shop = await aside(t);
 
-		const [ask] = (await triedTwiceMore(shop)).actions;
+		const [ask] = (await triedInVain(shop)).actions;
 
 		assert.ok(ask?.type === "ask");
 		assert.equal(
 			ask.text,
-			"#7 “Wish 7” in acme/shop is stuck. It was tried again twice by itself. Shall an agent try once more?\n\n2 sessions ended without a pull request.",
+			"#7 “Wish 7” in acme/shop is stuck. It was tried again three times by itself. Shall an agent try once more?\n\n2 sessions ended without a pull request.",
 		);
 	});
 
 	it("is one for all of them, and its yes is a yes to each", async (t) => {
 		const shop = await aside(t, [7, 8, 9]);
 
-		const { actions } = await triedTwiceMore(shop, [7, 8, 9]);
+		const { actions } = await triedInVain(shop, [7, 8, 9]);
 
 		assert.deepEqual(
 			actions.map(({ type }) => type),
@@ -236,7 +270,7 @@ describe("the card about what stepped aside", () => {
 
 	it("leaves all of them after a no", async (t) => {
 		const shop = await aside(t, [7, 8]);
-		await triedTwiceMore(shop, [7, 8]);
+		await triedInVain(shop, [7, 8]);
 		const asked = shop.item(7).state === "stuck" ? 7 : 8;
 
 		await shop.answer("code", asked, "stuck", "Leave it");
@@ -246,11 +280,11 @@ describe("the card about what stepped aside", () => {
 
 	it("goes with its answer to none that stepped aside after it was asked", async (t) => {
 		const shop = await aside(t, [7]);
-		await triedTwiceMore(shop);
+		await triedInVain(shop);
 		shop.addIssue({ number: 8, title: "Wish 8" });
 		await shop.tick("code");
 		await bringNothing(shop, [8]);
-		shop.items = shop.items.map((item) => (item.number === 8 ? { ...item, secondTries: 2 } : item));
+		shop.items = shop.items.map((item) => (item.number === 8 ? { ...item, secondTries: 3 } : item));
 
 		await shop.answer("code", 7, "stuck", "Leave it");
 
@@ -261,7 +295,7 @@ describe("the card about what stepped aside", () => {
 describe("words on the card about all that stepped aside", () => {
 	it("reach the agent of each that it named", async (t) => {
 		const shop = await aside(t, [7, 8]);
-		await triedTwiceMore(shop, [7, 8]);
+		await triedInVain(shop, [7, 8]);
 		await shop.tick("code", {
 			answers: [{ key: shop.item(7).key, card: "stuck", answer: "", words: "Use the old cart for #8." }],
 		});
@@ -277,7 +311,7 @@ describe("words on the card about all that stepped aside", () => {
 		await shop.tick("code");
 		await shop.answer("code", 8, "outsider", "Yes, go ahead");
 		await bringNothing(shop, [7, 8]);
-		const { actions } = await triedTwiceMore(shop, [7, 8]);
+		const { actions } = await triedInVain(shop, [7, 8]);
 
 		const ask = actions.find((action) => action.type === "ask");
 		assert.match(ask?.text ?? "", /#8/);
@@ -291,12 +325,12 @@ describe("words on the card about all that stepped aside", () => {
 
 it("the card's answer reaches none that stepped aside in the very look that asked", async (t) => {
 	const shop = await aside(t, [7, 8]);
-	await triedTwiceMore(shop, [7, 8]);
+	await triedInVain(shop, [7, 8]);
 	const { since } = shop.item(7);
 	shop.items = shop.items.map((item) => (item.number === 8 ? { ...item, since } : { ...item, alsoAsked: [] }));
 	await shop.answer("code", 7, "stuck", "Leave it");
 
-	assert.deepEqual([shop.item(7).state, shop.item(8).secondTries], ["declined", 2]);
+	assert.deepEqual([shop.item(7).state, shop.item(8).secondTries], ["declined", 3]);
 	assert.notEqual(shop.item(8).state, "declined");
 });
 

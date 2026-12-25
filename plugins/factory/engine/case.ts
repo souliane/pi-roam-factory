@@ -145,6 +145,7 @@ export function hindrancesOf(about: Case): readonly string[] {
 	const reasons: readonly (readonly [string, boolean])[] = [
 		["the factory leaves it alone", pull.leftAlone !== null],
 		["it is a draft", pull.draft],
+		["it changes nothing any more", pull.isEmpty],
 		[`the checks of ${pull.base} fail`, about.isHeldByMain],
 		[checks ?? "", checks !== null],
 		[`it conflicts with ${pull.base}`, pull.mergeState === "conflict"],

@@ -57,7 +57,7 @@ query($owner: String!, $name: String!, $viewer: String!, $after: String) {
         author { __typename login }
         headRepositoryOwner { login }
         headRefOid headRefName baseRefName
-        mergeable mergeStateStatus reviewDecision
+        mergeable mergeStateStatus reviewDecision changedFiles
         labels(first: 100) { pageInfo { hasNextPage } nodes { name } }
         closingIssuesReferences(first: 50) {
           pageInfo { hasNextPage }

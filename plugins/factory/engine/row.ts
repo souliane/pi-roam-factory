@@ -38,6 +38,7 @@ export type Deed =
 	| "go on after others repaired it"
 	| "take up a new word"
 	| "bring it up to date"
+	| "close the pull request"
 	| "take the wish as done"
 	| "make the one commit"
 	| "keep the review here"

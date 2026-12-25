@@ -66,6 +66,7 @@ export type PlayedPull = Written & {
 	baseRefName: string;
 	mergeable: string;
 	mergeStateStatus: string;
+	changedFiles: number;
 	reviewDecision: string | null;
 	labels: Nodes<{ name: string }>;
 	closingIssuesReferences: Nodes<{ number: number; repository: { nameWithOwner: string } }>;
@@ -208,6 +209,7 @@ export class PlayedGitHub {
 			baseRefName: "main",
 			mergeable: "MERGEABLE",
 			mergeStateStatus: "CLEAN",
+			changedFiles: 1,
 			reviewDecision: null,
 			labels: nodes(),
 			closingIssuesReferences: nodes(),
@@ -409,7 +411,8 @@ export class PlayedGitHub {
 
 	/** With a text: it is the new one. */
 	#pull(pull: PlayedPull, stdin: string): unknown {
-		if (stdin !== "") Object.assign(pull, { body: JSON.parse(stdin).body, lastEditedAt: "2026-12-22T12:00:00Z" });
+		const { state = pull.ended, body = pull.body } = JSON.parse(stdin || "{}");
+		Object.assign(pull, { ended: state, body, ...(body !== pull.body && { lastEditedAt: "2026-12-22T12:00:00Z" }) });
 		return restPull(pull);
 	}
 

@@ -13,6 +13,8 @@ type Facts = {
 	readonly outsider?: boolean;
 	/** What a person wrote on cards about this work. */
 	readonly person_says?: readonly string[];
+	/** After it a person is asked. */
+	readonly last_try?: true;
 	/** What a repair is to remove. */
 	readonly problems?: readonly string[];
 	/** The branch it goes to. */

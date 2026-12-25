@@ -17,15 +17,17 @@ import {
 	verdictOf,
 	whatItsChecksHold,
 } from "./case.ts";
+import { itIsOursAndChangesNothing } from "./case-empty.ts";
 import {
 	hadAllItsConflicts,
 	hadAllItsRepairs,
 	MOST_CONFLICT_REPAIRS,
 	MOST_REPAIRS,
 	MOST_ROUNDS,
-	MOST_SECOND_TRIES,
 	onlyItsChecksTurnedRedMeanwhile,
+	onlyTheLastTryIsLeft,
 	roundsSoFar,
+	wasTriedOftenEnough,
 } from "./case-repairs.ts";
 import { isAnswer, isReview } from "./marks.ts";
 import type { Item, Loop, State } from "./shapes.ts";
@@ -110,6 +112,7 @@ export function strangersComments(pull: Pull): string {
 /** `about` is how things stood when it happened; `refusal`: what GitHub or git said. */
 export function whyStuck(about: Case, refusal: string): string {
 	if (refusal !== "") return refusal;
+	if (itIsOursAndChangesNothing(about)) return "It changes nothing any more. A card asks whether to close it.";
 	const nothing = nothingToDo(about);
 	if (nothing !== null) return `The agent found nothing to do: ${nothing}`;
 	if (about.run?.ended === "stopped") return "A person stopped its session.";
@@ -125,10 +128,17 @@ export function whyStuck(about: Case, refusal: string): string {
 	return whatTheSessionsBrought(about);
 }
 
+export function timesOf({ secondTries }: Item): string {
+	return secondTries > 2 ? "three times" : "twice";
+}
+
 /** With when it is tried again: nobody has to do anything about it. */
-export function whatAsideWaitsFor({ whyAside, secondTries, lacksRepair }: Item, isAskedAbout: boolean): string {
+export function whatAsideWaitsFor(item: Item, isAskedAbout: boolean): string {
+	const { whyAside, secondTries, lacksRepair } = item;
 	if (isAskedAbout) return `${whyAside ?? ""} A card asks about it.`;
-	if (secondTries >= MOST_SECOND_TRIES) return `${whyAside ?? ""} It was tried again twice, so a card asks about it.`;
+	if (wasTriedOftenEnough(item))
+		return `${whyAside ?? ""} It was tried again ${timesOf(item)}, so a card asks about it.`;
+	if (onlyTheLastTryIsLeft(item)) return `${whyAside ?? ""} A fresh agent looks for another way now.`;
 	const when =
 		secondTries === 0
 			? "Tried again by itself once the default branch moves on, or after six hours."

@@ -62,7 +62,7 @@ export const howTexts = {
 	stepMergedLine: "Done, and cleaned up.",
 	stepAside: "Set aside",
 	stepAsideLine:
-		"It didn't come out this time. It is tried again by itself: once the default branch moves on or after six hours, and once more after that. You have nothing to do.",
+		"It didn't come out this time. It is tried again by itself: once the default branch moves on or after six hours, once more after that, and a last time by an agent that looks for another way. You have nothing to do.",
 	stepStuck: "Stuck",
 	stepStuckLine: "It can't go on by itself. A card asks you, one for all that was tried again in vain.",
 	stepDeclined: "Declined",
