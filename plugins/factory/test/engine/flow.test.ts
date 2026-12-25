@@ -86,7 +86,8 @@ describe("the table for what isn't on GitHub yet", () => {
 		assert.deepEqual(
 			ways.map(({ from, only }) => `${from}: ${only.name}`),
 			[
-				"reviewing,second-look: itIsNewAndTheReviewPassed",
+				"reviewing,second-look: itIsNewAndPassedAndEverybodyCanReadIt",
+				"ready: itIsExactlyWhatWasRead",
 				"reviewing,second-look: theReviewPassed",
 				"stuck: itIsNew",
 				"stuck: always",

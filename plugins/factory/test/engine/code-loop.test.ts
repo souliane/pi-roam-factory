@@ -5,8 +5,9 @@ import { epochOf } from "@earendil-works/pi-roam/v1";
 import type { TicketId } from "../../contract.ts";
 import { newTicketLine } from "../../rows.ts";
 import { THING } from "../rows.ts";
+import { OurShop } from "./our-shop.ts";
 import { by, COLLEAGUE, nodes, OUTSIDER, OWNER } from "./played-github.ts";
-import { kinds, Shop } from "./shop.ts";
+import { kinds, PASS, Shop, startOf } from "./shop.ts";
 
 const CLOSES_7 = () => nodes({ number: 7, repository: { nameWithOwner: "acme/shop" } });
 const BUMP = { key: "ticket:k3", title: "Bump Python to 3.14", text: "In every repository." };
@@ -40,19 +41,20 @@ describe("the code loop", () => {
 		assert.equal(shop.waits, 1);
 	});
 
-	it("opens the pull request that a session handed in", async (t) => {
-		const shop = new Shop(t);
+	it("opens the pull request that a session handed in, once its review passed here", async (t) => {
+		const shop = new OurShop(t);
 		shop.addIssue();
 		await shop.tick("code");
-		shop.branches.add("factory/7-add-a-gift-card");
+		await shop.finish("code", 7, { kind: "pull request", title: "Sell gift cards", text: "A card is a product." });
+		assert.deepEqual([shop.item(7).state, shop.writes, shop.sent], ["built", [], []]);
+		const { facts } = startOf(await shop.tick("review"));
+		assert.deepEqual([facts.read_first, facts.known_words, facts.number], [undefined, undefined, null]);
 
-		const { actions } = await shop.finish("code", 7, {
-			kind: "pull request",
-			title: "Sell gift cards",
-			text: "A card is a product.",
-		});
+		await shop.finish("review", 7, PASS);
+		const { actions } = await shop.tick("ship");
 
 		assert.deepEqual(actions, []);
+		assert.equal(shop.sent.length, 1);
 		assert.deepEqual(shop.writes, [
 			{
 				path: "repos/acme/shop/pulls",
@@ -67,42 +69,42 @@ describe("the code loop", () => {
 	});
 
 	it("opens it once, also when the plugin stopped before it stored the answer", async (t) => {
-		const shop = new Shop(t);
-		shop.addIssue();
-		await shop.tick("code");
-		shop.branches.add("factory/7-add-a-gift-card");
+		const shop = new OurShop(t);
+		await shop.build();
+		await shop.tick("review");
+		await shop.finish("review", 7, PASS);
 		const before = shop.items;
-		const report = { kind: "pull request", title: "Sell gift cards", text: "Closes #7" };
-		await shop.finish("code", 7, report);
+		await shop.tick("ship");
 
 		shop.items = before;
-		await shop.finish("code", 7, report);
+		const exists = { stderr: "gh: A pull request already exists for acme:factory/7-add-a-gift-card. (HTTP 422)" };
+		shop.refusals = { "--method POST repos/acme/shop/pulls": exists };
+		await shop.tick("ship");
 
-		assert.equal(shop.writes.length, 1);
-		assert.equal(shop.writes[0]?.body, "Closes #7");
+		assert.deepEqual([shop.pulls.size, shop.item(7).state], [1, "proposed"]);
 	});
 
-	it("tries again when a session handed a pull request in and pushed nothing", async (t) => {
-		const shop = new Shop(t);
+	it("tries again when a session handed a pull request in and committed nothing", async (t) => {
+		const shop = new OurShop(t);
+		shop.written = null;
 		shop.addIssue();
 		await shop.tick("code");
 		const report = { kind: "pull request", title: "Sell gift cards", text: "Done." };
 
-		assert.deepEqual(kinds(await shop.finish("code", 7, report)), ["start"]);
-		assert.deepEqual(kinds(await shop.finish("code", 7, report)), []);
-		assert.equal(shop.item(7).whyAside, "2 sessions ended without a pull request. It pushed no branch.");
+		await shop.finish("code", 7, report);
+		assert.deepEqual([shop.item(7).state, shop.item(7).tries], ["found", 1]);
+		assert.deepEqual(kinds(await shop.tick("code")), ["start"]);
+		await shop.finish("code", 7, report);
+		assert.equal(shop.item(7).state, "aside");
 	});
 
 	it("steps aside with what GitHub says against the pull request", async (t) => {
-		const shop = new Shop(t);
-		shop.addIssue();
-		await shop.tick("code");
-		shop.branches.add("factory/7-add-a-gift-card");
+		const shop = new OurShop(t);
 		shop.refusals = {
 			"--method POST repos/acme/shop/pulls": { stderr: "gh: No commits between main and x (HTTP 422)" },
 		};
 
-		assert.deepEqual(kinds(await shop.finish("code", 7, { kind: "pull request", title: "Sell", text: "Done." })), []);
+		assert.deepEqual(kinds(await shop.passes()), []);
 		assert.match(shop.item(7).note, /No commits between.* Tried again by itself once the default branch moves on/s);
 	});
 

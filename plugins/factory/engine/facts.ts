@@ -64,10 +64,10 @@ function whatWasSaid(task: Task, { item: { whyAside } }: Case, { said }: Wish): 
 }
 
 /** Of a pull request that is there already only the newest commit isn't on GitHub. */
-function ofWhatIsHere(task: Task, { item: { unsent, kind } }: Case): Start["facts"] {
+function ofWhatIsHere(task: Task, { item: { unsent, kind }, isPublic }: Case): Start["facts"] {
 	if (unsent === null) return {};
 	return {
-		...(task === "review" ? { read_first: true } : {}),
+		...(task === "review" && isPublic ? { read_first: true } : {}),
 		...(kind === "pull" ? {} : { number: null, url: null }),
 	};
 }

@@ -34,8 +34,9 @@ const WORK_AT: Readonly<Partial<Record<WorkState, number>>> = {
 	building: 2,
 	aside: 2,
 	stuck: 2,
-	// In a public repository it is reviewed and repaired before its pull request is there.
+	// It is reviewed and repaired before its pull request is there.
 	built: 3,
+	ready: 3,
 	reviewing: 3,
 	"second-look": 3,
 	findings: 3,

@@ -1,0 +1,235 @@
+// The line of finished work in a private repository: one pull request of the factory's is open at a time.
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { OurShop } from "./our-shop.ts";
+import { BUILT } from "./public-shop.ts";
+import { CHANGES, kinds, PASS, startOf } from "./shop.ts";
+
+const statesOf = (shop: OurShop) => [7, 8, 9].map((number) => shop.item(number).state);
+
+/** Three are finished, and none is on GitHub. */
+async function threeWait(shop: OurShop): Promise<void> {
+	shop.loopsOn = ["code", "review"];
+	await shop.passes(7, "Add a gift card");
+	await shop.passes(8, "Round the total");
+	await shop.passes(9, "Name the tax");
+}
+
+describe("finished work in a private repository", () => {
+	it("waits while one of the factory's is on its way, says so, and then goes out together", async (t) => {
+		const shop = new OurShop(t);
+		await shop.passes(7, "Add a gift card");
+		await shop.passes(8, "Round the total");
+		await shop.passes(9, "Name the tax");
+		assert.deepEqual(statesOf(shop), ["proposed", "ready", "ready"]);
+		assert.match(shop.item(8).note, /One pull request is open at a time: #12 goes before it\./);
+		assert.equal(shop.sent.length, 1);
+
+		shop.newest.ended = "merged";
+		await shop.tick("review");
+		await shop.tick("ship");
+		assert.deepEqual(statesOf(shop), ["merged", "proposed", "proposed"]);
+		assert.deepEqual([shop.pulls.size, shop.sent.length], [2, 2]);
+		const { title, body, headRefName } = shop.newest;
+		assert.deepEqual([title, headRefName.startsWith("factory/landing-")], ["Name the tax (and 1 more)", true]);
+		for (const word of ["## Round the total", "## Name the tax", "Closes #8", "Closes #9"])
+			assert.ok(body.includes(word));
+
+		await shop.tick("review");
+		shop.newest.ended = "merged";
+		await shop.tick("ship");
+		assert.deepEqual(statesOf(shop), ["merged", "merged", "merged"]);
+	});
+
+	it("isn't reviewed a second time, and is merged so that each stays a commit of its own", async (t) => {
+		const shop = new OurShop(t);
+		shop.settings = { ...shop.settings, merge: "by-itself" };
+		shop.loopsOn = ["code", "review"];
+		await shop.passes(8, "Round the total");
+		await shop.passes(9, "Name the tax");
+		await shop.tick("ship");
+		shop.setChecks(shop.newest, "SUCCESS");
+		assert.deepEqual(kinds(await shop.tick("review")), []);
+		await shop.tick("ship");
+
+		const merge = shop.writes.find(({ path }) => String(path).endsWith("/merge"));
+		assert.deepEqual([merge?.merge_method, merge?.sha], ["merge", shop.sent.at(-1)]);
+		assert.deepEqual([shop.item(8).state, shop.item(9).state], ["merged", "merged"]);
+	});
+
+	const STANDING: Readonly<Record<string, (shop: OurShop) => unknown>> = {
+		"is on hold": (shop) => {
+			shop.onHold = ["acme/shop#12"];
+		},
+		"has an agent that asked a person something": async (shop) => {
+			shop.setChecks(shop.newest, "FAILURE");
+			const { task } = startOf(await shop.tick("ship"));
+			assert.deepEqual([task, shop.item(12).state, shop.item(8).state], ["ship", "fixing", "ready"]);
+			shop.room = { asking: ["acme/shop#12"] };
+		},
+		"is a draft": (shop) => {
+			shop.newest.isDraft = true;
+		},
+		"waits for a person's yes": async (shop) => {
+			shop.setChecks(shop.newest, "SUCCESS");
+			await shop.tick("review");
+			await shop.tick("ship");
+			assert.equal(shop.item(12).state, "asked-to-merge");
+		},
+		"got no further for hours": (shop) => {
+			shop.minutesATick = 7 * 60;
+		},
+	};
+	for (const [why, stand] of Object.entries(STANDING))
+		it(`doesn't wait for one that ${why}`, async (t) => {
+			const shop = new OurShop(t);
+			await shop.passes(7, "Add a gift card");
+			await shop.passes(8, "Round the total");
+			await stand(shop);
+			await shop.tick("ship");
+			assert.deepEqual([shop.item(8).state, shop.pulls.size], ["proposed", 2]);
+		});
+
+	it("goes back at once to be made to fit, while the one before it is checked", async (t) => {
+		const shop = new OurShop(t);
+		await shop.passes(7, "Add a gift card");
+		await shop.passes(8, "Round the total");
+		shop.conflicting = [8];
+		await shop.tick("ship");
+		assert.equal(shop.open, "factory/7-add-a-gift-card");
+		assert.equal(shop.item(8).state, "findings");
+		const { facts } = startOf(await shop.tick("ship"));
+		assert.match(
+			JSON.stringify(facts.findings),
+			/conflicts with what goes before it, in src\/cart\.py\. Merge the commit 0{40}/,
+		);
+
+		shop.conflicting = [];
+		shop.written = "both";
+		await shop.finish("ship", 8, { answers: [] });
+		await shop.tick("review");
+		await shop.finish("review", 8, PASS);
+		assert.deepEqual([shop.item(8).state, shop.pulls.size], ["ready", 1]);
+	});
+
+	it("leaves out what doesn't fit, and the others go", async (t) => {
+		const shop = new OurShop(t);
+		await threeWait(shop);
+		shop.conflicting = [8];
+		await shop.tick("ship");
+		assert.deepEqual(statesOf(shop), ["proposed", "findings", "proposed"]);
+		assert.doesNotMatch(shop.newest.body, /Closes #8/);
+	});
+
+	it("is never sent empty: a card says that nothing of it is left", async (t) => {
+		const shop = new OurShop(t);
+		shop.loopsOn = ["code", "review"];
+		await shop.passes(8, "Round the total");
+		shop.empty = [8];
+		const { actions } = await shop.tick("ship");
+		assert.deepEqual([shop.item(8).state, shop.pulls.size], ["stuck", 0]);
+		assert.match(JSON.stringify(actions), /It changes nothing any more/);
+	});
+
+	it("stays here where its commit holds only a part of its work, and the others go", async (t) => {
+		const shop = new OurShop(t);
+		await threeWait(shop);
+		const { commit } = shop.item(8).unsent!;
+		shop.parts = [8];
+		await shop.tick("ship");
+		assert.deepEqual(statesOf(shop), ["proposed", "aside", "proposed"]);
+		assert.match(shop.item(8).note, /^Its commit holds only a part of its work, so it isn't sent\./);
+		assert.equal(shop.item(8).unsent?.commit, commit, "nothing of it is lost");
+		assert.doesNotMatch(shop.newest.body, /Closes #8/);
+	});
+
+	it("goes alone where a person has to look at it", async (t) => {
+		const shop = new OurShop(t);
+		await threeWait(shop);
+		shop.items = shop.items.map((item) => (item.number === 7 ? { ...item, weakened: ["A test is gone."] } : item));
+		await shop.tick("ship");
+		assert.deepEqual(statesOf(shop), ["proposed", "ready", "ready"]);
+	});
+
+	it("goes alone, on its own branch and just as it is, where its agent had pushed some of it by itself", async (t) => {
+		const shop = new OurShop(t);
+		await threeWait(shop);
+		const pushed = (number: number) => {
+			shop.items = shop.items.map((item) =>
+				item.number === number && item.unsent !== null
+					? { ...item, unsent: { ...item.unsent, before: "b".repeat(40) } }
+					: item,
+			);
+		};
+		pushed(8);
+		await shop.tick("ship");
+		assert.deepEqual(statesOf(shop), ["proposed", "ready", "proposed"]);
+		assert.doesNotMatch(shop.newest.body, /Closes #8/);
+		shop.setChecks(shop.newest, "PENDING");
+		shop.conflicting = [8];
+		await shop.tick("ship");
+		assert.equal(shop.item(8).state, "ready", "nobody sets it onto the open one");
+
+		shop.newest.ended = "merged";
+		await shop.tick("ship");
+		await shop.tick("ship");
+		assert.deepEqual([shop.item(8).state, shop.newest.headRefName], ["proposed", "factory/8-round-the-total"]);
+		assert.equal(shop.sent.at(-1), shop.item(8).sent);
+	});
+
+	it("steps aside with all that went with it when GitHub refuses, and nothing of it is lost", async (t) => {
+		const shop = new OurShop(t);
+		await threeWait(shop);
+		shop.no = { kind: "refused", why: "It holds a secret." };
+		await shop.tick("ship");
+		assert.deepEqual(statesOf(shop), ["findings", "findings", "findings"]);
+		assert.equal(shop.pulls.size, 0);
+		assert.ok([7, 8, 9].every((number) => shop.item(number).unsent !== null));
+	});
+
+	it("what a person wants first goes out beside the one that is open", async (t) => {
+		const shop = new OurShop(t);
+		await shop.passes(7, "Add a gift card");
+		await shop.passes(8, "Round the total");
+		shop.first = ["acme/shop#8"];
+		await shop.tick("ship");
+
+		assert.deepEqual([shop.item(8).state, shop.sent.length], ["proposed", 2]);
+	});
+
+	it("is repaired here, too, before it goes out, and keeps its place in the line", async (t) => {
+		const shop = new OurShop(t);
+		await shop.passes(7, "Add a gift card");
+		shop.addIssue({ number: 8, title: "Round the total" });
+		await shop.tick("code");
+		await shop.finish("code", 8, { ...BUILT, title: "Round the total" });
+		await shop.tick("review");
+		await shop.finish("review", 8, CHANGES);
+		const { task, facts } = startOf(await shop.tick("ship"));
+		assert.deepEqual([task, facts.sent_by_factory], ["ship", "private"]);
+		shop.written = "two";
+		await shop.finish("ship", 8, { answers: [] });
+		assert.deepEqual([shop.item(8).state, shop.sent.length], ["built", 1]);
+		await shop.tick("review");
+		await shop.finish("review", 8, PASS);
+
+		assert.deepEqual([shop.item(8).state, shop.pulls.size], ["ready", 1]);
+		assert.doesNotMatch(JSON.stringify(shop.writes), /empty cart/i);
+	});
+
+	it("goes nowhere while Shipping is off, and says so", async (t) => {
+		const shop = new OurShop(t);
+		await shop.passes(7, "Add a gift card");
+		await shop.passes(8, "Round the total");
+		shop.loopsOn = ["code", "review"];
+		shop.newest.ended = "merged";
+		await shop.tick("review");
+		shop.loopIsOn = false;
+		await shop.tick("ship");
+
+		assert.deepEqual(
+			[shop.item(8).state, shop.item(8).note],
+			["ready", "It passed its review here. Waits, since Shipping is switched off."],
+		);
+	});
+});

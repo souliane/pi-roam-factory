@@ -8,6 +8,7 @@ import { ISSUES, PULLS, REPOSITORY, THREADS } from "./questions.ts";
 import type { RunProgram } from "./run.ts";
 import type { Item, PullToOpen, RepositoryEntry } from "./shapes.ts";
 import type { Ending, Issue, Pull, PullBehind, PullNow, Repository } from "./things.ts";
+import { LANDING_PREFIX } from "./things.ts";
 import { says, Trouble } from "./trouble.ts";
 import type { ChangedFile } from "./weakened.ts";
 
@@ -24,6 +25,8 @@ export async function readRepository(run: RunProgram, name: string): Promise<Rep
 	// One that was cancelled there isn't run again: on the default branch it may be a delivery.
 	const { checks, redChecks, endsUnseen } = checksOf(branch.at("target"));
 	const permission = repository.at("viewerPermission").maybe?.text ?? "";
+	const mergeMethod = repository.at("viewerDefaultMergeMethod").text.toLowerCase();
+	const canRebase = repository.at("rebaseMergeAllowed").flag ? "rebase" : mergeMethod;
 	return {
 		name: repository.at("nameWithOwner").text,
 		url: repository.at("url").text,
@@ -33,7 +36,8 @@ export async function readRepository(run: RunProgram, name: string): Promise<Rep
 		viewerEmail: `${viewer.at("databaseId").number}+${login}@users.noreply.github.com`,
 		mayWrite: ["ADMIN", "MAINTAIN", "WRITE"].includes(permission),
 		isPublic: !repository.at("isPrivate").flag,
-		mergeMethod: repository.at("viewerDefaultMergeMethod").text.toLowerCase(),
+		mergeMethod,
+		mergeEach: repository.at("mergeCommitAllowed").flag ? "merge" : canRebase,
 		newest: { head: branch.at("target", "oid").text, checks, redChecks, ...(endsUnseen && { endsUnseen }) },
 	};
 }
@@ -246,8 +250,14 @@ export async function rewriteText(
 }
 
 /** GitHub refuses when the head is no longer this one. */
-export async function merge(run: RunProgram, repository: Repository, number: number, head: string): Promise<void> {
-	const body = { sha: head, merge_method: repository.mergeMethod };
+export async function merge(
+	run: RunProgram,
+	repository: Repository,
+	{ number, branch, isOwnBranch }: Pick<Pull, "number" | "branch" | "isOwnBranch">,
+	head: string,
+): Promise<void> {
+	const isLanding = isOwnBranch && branch.startsWith(LANDING_PREFIX);
+	const body = { sha: head, merge_method: isLanding ? repository.mergeEach : repository.mergeMethod };
 	await sendRest(run, "PUT", `repos/${repository.name}/pulls/${number}/merge`, body);
 }
 

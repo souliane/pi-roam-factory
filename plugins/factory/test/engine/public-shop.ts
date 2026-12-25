@@ -18,6 +18,13 @@ export class PublicShop extends Shop {
 	written: string | null = "one";
 	/** What the factory's own look says of a commit. */
 	no: No = null;
+	/** The pieces that don't fit onto what goes before them, and those of which nothing is left. */
+	conflicting: readonly number[] = [];
+	empty: readonly number[] = [];
+	/** Those whose one commit holds only a part of their work. */
+	parts: readonly number[] = [];
+	/** Onto what the line was last set: a branch, or `null` for the default one. */
+	open: string | null = null;
 	/** Somebody pushed to the branch. */
 	isBehind = false;
 	/** The commits that went out, in order. */
@@ -29,6 +36,20 @@ export class PublicShop extends Shop {
 		super(test);
 		this.repository.isPrivate = false;
 		this.hands = {
+			joinPieces: async (_run, _place, { open }, pieces) => {
+				this.open = open;
+				const isOne = (numbers: readonly number[], key: string) => numbers.some((each) => key.endsWith(`#${each}`));
+				const others = [...this.conflicting, ...this.empty, ...this.parts];
+				const fits = pieces.filter(({ key }) => !isOne(others, key));
+				return {
+					fits: fits.map((piece) => ({ ...piece, isOnBase: true })),
+					conflicts: pieces
+						.filter(({ key }) => isOne(this.conflicting, key))
+						.map(({ key }) => ({ key, onto: "0".repeat(40), files: ["src/cart.py"] })),
+					parts: pieces.map(({ key }) => key).filter((key) => isOne(this.parts, key)),
+					empty: pieces.map(({ key }) => key).filter((key) => isOne(this.empty, key)),
+				};
+			},
 			makeCommit: async (_run, _clone, { before }, { title, at }) => {
 				if (this.isBehind) return { kind: "behind" };
 				if (this.written === null || this.written === before) return { kind: "nothing" };

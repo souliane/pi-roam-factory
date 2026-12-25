@@ -149,14 +149,19 @@ function rulesFor(work: Work): string[] {
 		);
 	rules.push(...setupRules(work));
 	const { running_checks: running, sent_by_factory: isSent, check_logs: logs } = factsOf(work);
-	if (isSent) rules.push(SENT_BY_FACTORY);
+	rules.push(...whoSends(isSent));
 	if (logs !== undefined)
 		rules.push(
 			`What the red checks printed is in \`${logs}\`: you can't ask GitHub for it. Where a log is missing it says why.`,
 		);
-	if (running !== undefined) rules.push(besideChecks(task, isSent === true));
+	if (running !== undefined) rules.push(besideChecks(task, isSent !== undefined));
 	if (ticket !== null) rules.push(TICKET_RULES[task]);
 	return rules;
+}
+
+function whoSends(isSent: true | "private" | undefined): readonly string[] {
+	if (isSent === undefined) return [];
+	return [isSent === "private" ? SENT_IN_ITS_TURN : SENT_BY_FACTORY];
 }
 
 const SENT_BY_FACTORY =
@@ -167,6 +172,12 @@ const SENT_BY_FACTORY =
 	"your own: name none in an answer or a text, say what you changed and where. Names, paths and examples from this " +
 	"machine or from other work have no place in a commit, " +
 	"a title or a text: make them up.";
+
+const SENT_IN_ITS_TURN =
+	"Nothing of your work goes to GitHub before it was read here. Commit on your branch and hand in: that takes the place of " +
+	"every push, and of the pull request, named in the instruction above. Another agent reads your commit; the factory " +
+	"sends it when its turn has come, and opens the pull request. So push nothing yourself. The factory makes one commit of " +
+	"yours when it sends: name none of your own in an answer or a text, say what you changed and where.";
 
 function besideChecks(task: Task, isSent: boolean): string {
 	if (judges(task)) return REVIEW_BESIDE_CHECKS;

@@ -21,6 +21,7 @@ const ACME: Repository = {
 	mayWrite: true,
 	isPublic: false,
 	mergeMethod: "squash",
+	mergeEach: "merge",
 	newest: { head: "a".repeat(40), checks: "green", redChecks: [] },
 };
 const BRANCH = "factory/7-add-a-gift-card";

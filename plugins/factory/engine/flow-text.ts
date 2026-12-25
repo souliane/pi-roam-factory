@@ -9,7 +9,7 @@ export function wordsOf(question: Question): string {
 	return question === always ? "" : question.name.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`);
 }
 
-const HERE_TITLE = "What isn't on GitHub yet, in a public repository";
+const HERE_TITLE = "What isn't on GitHub yet";
 
 export function flowAsMarkdown(): string {
 	const here = chapter(HERE_TITLE, HERE).replace("[*] --> found", "[*] --> built");

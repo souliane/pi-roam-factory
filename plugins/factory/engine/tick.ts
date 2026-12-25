@@ -2,7 +2,7 @@
 
 import { runCancelledAgain } from "./cancelled.ts";
 import { isPublishedHere } from "./case-here.ts";
-import { broughtBy, changedHere, unreadableIn } from "./changed-here.ts";
+import { broughtBy, changedHere, otherWorkBelow, unreadableIn } from "./changed-here.ts";
 import { protectionWarnings } from "./check.ts";
 import { logsOf } from "./check-logs.ts";
 import { cleanUp } from "./cleanup.ts";
@@ -12,6 +12,7 @@ import { gitMustBeNewEnough } from "./gh.ts";
 import { gotWhatIsNew, merge, openPull, readChangedFiles, readPullNow } from "./github.ts";
 import { keyOf } from "./identity.ts";
 import { signedOut } from "./kept-here.ts";
+import { joinPieces } from "./landing.ts";
 import { ruleIn } from "./lessons.ts";
 import { look } from "./look.ts";
 import { readMarks } from "./look-twice.ts";
@@ -24,6 +25,7 @@ import { postWhatSessionsSay } from "./replies.ts";
 import { postReview, sayThatItWasRead } from "./review.ts";
 import type { RunProgram } from "./run.ts";
 import { type Hands, Sender, shownToItsReviewer } from "./send-here.ts";
+import { Line } from "./send-line.ts";
 import { sensitiveIn } from "./sensitive.ts";
 import {
 	DONE,
@@ -57,7 +59,7 @@ export async function tick(
 	run: RunProgram,
 	given: TickInput,
 	wait: Wait = fiveSeconds,
-	hands: Hands = { makeCommit, sendCommit, whyNotToSend },
+	hands: Hands = { joinPieces, makeCommit, sendCommit, whyNotToSend },
 ): Promise<TickOutput> {
 	await gitMustBeNewEnough(run);
 	if (given.runs.some(({ task }) => task === "code" || task === "ship")) await wait();
@@ -109,6 +111,7 @@ class Tick {
 		await this.#bringUpToDate();
 		if (decision.actions.some(({ type }) => type === "start")) await this.#clone.makeReady();
 		else await this.#clone.renewGuard();
+		await this.#sendTheLine();
 		if (await this.#sender.sendAll()) await this.#wait();
 		await this.#openPulls();
 		await this.#postReviews();
@@ -128,6 +131,12 @@ class Tick {
 			],
 			...(this.#waitsUnseen() && { endsUnseen: true as const }),
 		};
+	}
+
+	async #sendTheLine(): Promise<void> {
+		const { loop, loopIsOn, first, onHold } = this.#given;
+		if (loop === "ship" && loopIsOn && !this.#seen.repository.isPublic)
+			await new Line(this.#sender, this.#decision).go(first, onHold);
 	}
 
 	/** Whether the loop waits for checks whose end a glance may not show. */
@@ -236,7 +245,7 @@ class Tick {
 		const pull = this.#things.get(item.key);
 		if (item.number === null || pull === undefined || !isPull(pull)) return;
 
-		const trouble = await troubleOf(merge(this.#run, repository, item.number, head));
+		const trouble = await troubleOf(merge(this.#run, repository, pull, head));
 		if (trouble === null) return this.#step("merged on GitHub", item);
 
 		const now = await this.#readAfterARefusal(item.number, head);
@@ -286,21 +295,23 @@ class Tick {
 			...(await this.#showAStrangersChange(start, folder)),
 			...(await this.#helpToCheckPages(start, folder)),
 			...(await this.#tellWhatStaysHere(start, folder)),
+			...(await this.#tellWhatItStandsOn(start, folder)),
 		};
 		const env = { ...ownNames(folder), ...(this.#seen.repository.isPublic ? signedOut(folder) : {}) };
 		return { ...start, folder, facts, env };
 	}
 
-	/** In a public repository no session is signed in (`kept-here.ts`), so it is told what it can't look up. */
+	/** Who builds what the factory sends is told so; in a public repository nobody is signed in (`kept-here.ts`) to look it up. */
 	async #tellWhatStaysHere({ key, task }: Start, folder: string): Promise<Start["facts"]> {
 		const { isPublic, name } = this.#seen.repository;
 		const thing = this.#things.get(key);
 		if (judges(task) || !isPublishedHere({ isPublic, thing: thing ?? null })) return {};
 		const pull = thing;
 		const red = pull && isPull(pull) ? pull.redChecks : [];
-		if (red.length === 0) return { sent_by_factory: true };
+		const sent = { sent_by_factory: isPublic ? true : ("private" as const) };
+		if (red.length === 0) return sent;
 		const logs = await logsOf(this.#run, name, red);
-		return { sent_by_factory: true, check_logs: await this.#clone.writeCheckLogs(folder, logs) };
+		return { ...sent, check_logs: await this.#clone.writeCheckLogs(folder, logs) };
 	}
 
 	/** Its reviewer runs nothing, git neither. */
@@ -328,10 +339,11 @@ class Tick {
 		const item = this.#decision.items.get(key);
 		const pull = this.#shownAs(key);
 		if (task !== "review" || !item || !pull) return {};
+		const below = isNew(item) ? await otherWorkBelow(this.#run, folder, pull) : null;
 		const files =
 			item.unsent === null
 				? await readChangedFiles(this.#run, this.#seen.repository, pull.number)
-				: await changedHere(this.#run, folder, pull);
+				: await changedHere(this.#run, folder, pull, below);
 		const links = await this.#clone.linksIn(folder, files.filter(mayBeALink));
 		const known = files.map((file) => (links.has(file.name) ? { ...file, isLink: true as const } : file));
 		const weakened = whatIsWeakened(known, pull.isUpdate);
@@ -339,8 +351,20 @@ class Tick {
 		const sensitive = sensitiveIn(files, (await readMarks(this.#run, this.#seen.repository)).patterns);
 		const rule = item.taught.length === 0 ? null : ruleIn(files);
 		this.#decision.items.set(key, { ...item, weakened, visible, sensitive, rule });
-		const here = item.unsent === null ? {} : await this.#whatNobodySearched(files, item.unsent);
+		const here =
+			item.unsent === null || !this.#seen.repository.isPublic
+				? {}
+				: await this.#whatNobodySearched(files, item.unsent);
 		return { weakened: weakened.map((what, i) => ({ id: i + 1, what })), visible, ...here };
+	}
+
+	/** Its reader compares with what it was built on: work before it in the line is read by itself. */
+	async #tellWhatItStandsOn({ key, task }: Start, folder: string): Promise<Start["facts"]> {
+		const item = this.#decision.items.get(key);
+		const pull = this.#shownAs(key);
+		if (!judges(task) || !item || !pull || !isNew(item)) return {};
+		const below = await otherWorkBelow(this.#run, folder, pull);
+		return below === null ? {} : { base: below };
 	}
 
 	/**
@@ -409,6 +433,11 @@ class Tick {
 		const end = Date.parse(item.since) + this.#given.settings.keepDays * DAY;
 		return Date.parse(this.#given.now) >= end ? null : new Date(end).toISOString().slice(0, 10);
 	}
+}
+
+/** It has no pull request yet, and one commit that says all. */
+function isNew({ kind, unsent }: Item): boolean {
+	return kind !== "pull" && unsent !== null;
 }
 
 /** Whether both are work on one branch. A pull request out of a fork has none here, so it shares none. */

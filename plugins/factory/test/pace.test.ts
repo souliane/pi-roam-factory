@@ -5,12 +5,12 @@ import { describe, it, type TestContext } from "node:test";
 import { glance } from "../engine/glance.ts";
 import { goesOn } from "../engine/next.ts";
 import { type Action, type CardAnswer, type Loop, loopOf, type Run, type Start } from "../engine/shapes.ts";
+import { OurShop } from "./engine/our-shop.ts";
 import { checkNamed, type PlayedCheck, suites } from "./engine/played-checks.ts";
-import { HEAD_1, HEAD_2, type PlayedPull } from "./engine/played-github.ts";
+import type { PlayedPull } from "./engine/played-github.ts";
 import { CHANGES, kinds, PASS, Shop } from "./engine/shop.ts";
 import { MINUTE, PlayedStore, type Row } from "./played-store.ts";
 
-const BRANCH = "factory/7-add-a-gift-card";
 const ON_GITHUB = { repositories: ["acme/shop"], label: "factory" };
 
 const TAKES: Readonly<Record<Start["task"], number>> = {
@@ -22,7 +22,7 @@ const TAKES: Readonly<Record<Start["task"], number>> = {
 
 /** acme/shop with its agents, its checks and the person who answers. */
 class Day {
-	readonly shop: Shop;
+	readonly shop: OurShop;
 	readonly store: PlayedStore;
 	/** Who of those that work or are waited for is busy now. */
 	agents = 0;
@@ -33,7 +33,7 @@ class Day {
 	#reviews = 0;
 
 	constructor(t: TestContext) {
-		this.shop = new Shop(t);
+		this.shop = new OurShop(t);
 		this.store = new PlayedStore(["acme/shop"], {
 			glance: async () => (await glance(this.shop.run, ON_GITHUB)).seen,
 			look: (row) => this.#look(row),
@@ -52,15 +52,14 @@ class Day {
 		const before = (await glance(this.shop.run, ON_GITHUB)).seen.get("acme/shop")![loop];
 		const opened = this.shop.pulls.size;
 		const output = await this.shop.tick(loop, { runs, answers });
-		if (this.shop.pulls.size > opened) this.#runChecks(HEAD_1);
+		if (this.shop.pulls.size > opened) this.#runChecks();
 		for (const action of output.actions) this.#do(action);
 		return { before, goes: goesOn(loop, output, runs.length), endsUnseen: output.endsUnseen };
 	}
 
 	/** Checks take five minutes, and are done right after a glance, the worst moment there is. */
-	#runChecks(head: string): void {
+	#runChecks(): void {
 		this.checks += 1;
-		this.shop.push(this.pull!, head);
 		this.shop.setChecks(this.pull!, "PENDING");
 		this.store.in(5 * MINUTE, () =>
 			this.store.in(this.store.justAfterAGlance, () => {
@@ -90,15 +89,15 @@ class Day {
 		this.store.tell("acme/shop", loopOf(task));
 	}
 
-	/** What the agent leaves: a pushed branch, a review that finds something once, a repair. */
+	/** What the agent leaves: a commit, a review that finds something once, a repair. */
 	#workOf(task: Start["task"]): unknown {
 		if (task === "code") {
-			this.shop.branches.add(BRANCH);
 			return { kind: "pull request", title: "Sell gift cards", text: "A card is a product." };
 		}
 		if (task === "ship") {
-			this.#runChecks(HEAD_2);
-			return null;
+			// Before its pull request is open it is repaired here.
+			this.shop.written = "two";
+			return { answers: [{ thread: "here-1", text: "It counts them now." }] };
 		}
 		this.#reviews += 1;
 		return this.#reviews === 1 ? CHANGES : PASS;

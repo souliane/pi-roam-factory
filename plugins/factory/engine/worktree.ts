@@ -187,6 +187,12 @@ export class Clone {
 		return this.#isOurs(this.folderOf(work, "code"));
 	}
 
+	/** Whether its folder, if there is one, holds nothing that nobody committed. */
+	async isTidy(work: Work): Promise<boolean> {
+		const folder = this.folderOf(work, "code");
+		return !(await this.#isOurs(folder)) || isClean(this.#run, folder);
+	}
+
 	/** Takes the folder and the local branch away. `false`: it left them, since they hold work that is nowhere else. */
 	async removeWork(work: Work, { pull, evenIfUnsaved }: RemoveWork): Promise<boolean> {
 		const folder = this.folderOf(work, "code");

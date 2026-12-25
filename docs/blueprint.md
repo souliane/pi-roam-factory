@@ -90,10 +90,15 @@ stateDiagram-v2
 A ticket or an issue is "proposed" once it has a pull request, which then goes its own way. A pull request is "found"
 again after each repair: the new commit is reviewed like the first.
 
-In a public repository a third table comes in between, for the factory's own work. What an agent hands in is "built":
-one commit, on the machine alone. It is reviewed and repaired there, in the same steps, and sent once it passed. On
-GitHub that commit isn't reviewed a second time: it waits for its checks and for the merge. Why, and what it doesn't
-hold, is in [how it stays safe](safety.md#what-gets-into-a-public-repository).
+A third table comes in between, for the factory's own work. What an agent hands in is "built": one commit, on the
+machine alone. It is reviewed and repaired there, in the same steps, and sent once it passed. On GitHub that commit isn't
+reviewed a second time: it waits for its checks and for the merge.
+
+In a public repository that keeps private things out; what it doesn't hold is in [how it stays
+safe](safety.md#what-gets-into-a-public-repository). In a private one it saves checks: each merge sets the other open pull
+requests back, and each has to be checked anew. So only one of the factory's is open at a time, and what is finished is
+"ready" in a line. Up to five go out together, set one onto the other as a row of commits, which git does and no agent:
+what doesn't fit goes back to be repaired. That pull request is merged so that each commit stays, and is repaired on GitHub.
 
 ## What is kept where
 

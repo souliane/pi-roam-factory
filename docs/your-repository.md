@@ -13,19 +13,26 @@ branch](https://docs.github.com/en/repositories/configuring-branches-and-merges-
 and require its checks. The factory warns you of every one that isn't protected, except where GitHub offers no
 protection: in private repositories of its free plan.
 
-## When it is public
+## How work gets onto GitHub
 
-There the factory's own work is [reviewed on your machine first](safety.md#what-gets-into-a-public-repository), and the
-factory sends it, not the agent. So some things are different for the repository:
+The factory's work is reviewed on your machine first, and then the factory sends it, not the agent. That makes some
+things different:
 
-- **One commit comes at a time,** for the work and for each repair. Its message is the title of the pull request alone.
-  Say in `AGENTS.md` how such a title has to look.
+- **It comes as one commit.** Its message is the title of the pull request alone. Say in `AGENTS.md` how such a title
+  has to look.
 - **It isn't signed,** and no hook of yours runs when it is sent. A rule on GitHub that demands signed commits refuses
   it, and what your `pre-push` hook looks for belongs into a workflow.
-- **`.factory/setup` isn't signed in to GitHub** either. What it fetches has to be public.
 - **A file kept with Git LFS can't be sent.** A card says so; push such a change by hand.
-- **GitHub's checks begin only after the review.** A piece of work takes longer by that. When a check is red, the agent
-  gets what it printed, if it is a job of GitHub Actions.
+- **GitHub's checks begin only after the review.** When a check is red, the agent gets what it printed, if it is a job
+  of GitHub Actions.
+
+**In a private repository** one of the factory's pull requests is open at a time, and up to five finished pieces of work
+go out together in the next one, a commit each. Allow merge commits or rebasing there: where only squashing is allowed,
+they become one commit. Once it is open, agents push its repairs themselves.
+
+**In a public one** each piece of work has its own pull request, and each repair is [reviewed here
+first](safety.md#what-gets-into-a-public-repository), too. `.factory/setup` isn't signed in to GitHub there, so what it
+fetches has to be public.
 
 ## Words for the agents
 

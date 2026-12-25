@@ -1,5 +1,6 @@
 // The steps of work that isn't on GitHub yet (`Item.unsent`), a table like the two in flow.ts. It is read here, repaired
-// here, and then exactly what was read is sent. Only the factory's own work in a public repository comes here.
+// here, and then exactly what was read is sent. Only the factory's own work comes here, in a private repository until it has
+// a pull request.
 
 import * as is from "./case.ts";
 import * as here from "./case-here.ts";
@@ -10,7 +11,9 @@ import type { State } from "./shapes.ts";
 const REVIEWS: readonly State[] = ["reviewing", "second-look"];
 /** It passed, and is being sent. */
 const SENDING: readonly State[] = ["proposed", "found"];
-const ANY: readonly State[] = ["built", ...REVIEWS, "findings", "fixing", ...SENDING, "aside", "stuck"];
+/** It passed, too, and waits for its turn. */
+const PASSED: readonly State[] = ["ready", ...SENDING];
+const ANY: readonly State[] = ["built", ...REVIEWS, "findings", "fixing", "ready", ...SENDING, "aside", "stuck"];
 
 export const HERE: readonly Row[] = [
 	{ from: ANY, when: "merged on GitHub", only: is.always, to: "merged" },
@@ -82,10 +85,25 @@ export const HERE: readonly Row[] = [
 	{
 		from: REVIEWS,
 		when: "the session ended",
-		only: here.itIsNewAndTheReviewPassed,
+		only: here.itIsNewAndPassedAndEverybodyCanReadIt,
 		to: "proposed",
 		and: ["keep the review here", "send exactly this commit", "open the pull request"],
 	},
+	{
+		from: REVIEWS,
+		when: "the session ended",
+		only: here.itIsNewAndTheReviewPassed,
+		to: "ready",
+		and: ["keep the review here"],
+	},
+	{
+		from: ["ready"],
+		when: "Shipping is due",
+		only: here.itIsExactlyWhatWasRead,
+		to: "proposed",
+		and: ["send exactly this commit", "open the pull request"],
+	},
+	{ from: ["ready"], when: "it conflicts with what goes before it", only: is.always, to: "findings" },
 	{
 		from: REVIEWS,
 		when: "the session ended",
@@ -125,12 +143,12 @@ export const HERE: readonly Row[] = [
 	{ from: ["fixing"], when: "the session ended", only: is.always, to: "aside", and: ["count a try"] },
 
 	// What the factory itself finds in it, and what only a person may send
-	{ from: ["built", ...SENDING], when: "a text must not go onto GitHub", only: is.always, to: "findings" },
-	{ from: ["built", ...SENDING], when: "it can never be sent", only: is.always, to: "stuck", and: ["ask a person"] },
-	{ from: SENDING, when: "it isn't what was read", only: is.always, to: "built" },
+	{ from: ["built", ...PASSED], when: "a text must not go onto GitHub", only: is.always, to: "findings" },
+	{ from: ["built", ...PASSED], when: "it can never be sent", only: is.always, to: "stuck", and: ["ask a person"] },
+	{ from: PASSED, when: "it isn't what was read", only: is.always, to: "built" },
 	{ from: SENDING, when: "only a person may send it", only: is.always, to: "stuck", and: ["ask a person"] },
 	{
-		from: ["built", "reviewing", "second-look", "findings", "fixing", ...SENDING],
+		from: ["built", "reviewing", "second-look", "findings", "fixing", ...PASSED],
 		when: "GitHub or git refused",
 		only: is.always,
 		to: "aside",

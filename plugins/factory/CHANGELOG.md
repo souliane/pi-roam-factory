@@ -10,6 +10,16 @@
 
 ### Changed
 
+- **In a private repository, too, an agent's work is reviewed and repaired on your machine before its pull request is
+  opened, and what is finished goes out together.** Each merge set all other pull requests back, and each had to be checked
+  anew. Now one of the factory's is open at a time. What is finished meanwhile waits, and then up to five go out in the next
+  one, a commit each, so that one run of the checks does for all. Where the repository allows it they aren't squashed.
+- What doesn't fit onto what goes before it is repaired at once, while that is still checked. What changes nothing any more
+  isn't sent, and a card says so. "Do this first" goes out at once. Nothing waits for a pull request that itself waits: for
+  your yes, on hold, a draft, or one that got no further for six hours. What needs your eye goes out alone, and a ticket too.
+- With "Ask me", one yes merges all that is in such a pull request. A file kept with Git LFS can't be sent this way,
+  which a card says, and the commits aren't signed. The repair of a red default branch goes the short way as before.
+  With git older than 2.38 they go out one by one.
 - Only a real mistake sends a pull request back to an agent now: something asked for that is missing, a wrong result,
   money, security, lost data, a broken page, less checked than before, or what nobody can take back. Everything else,
   such as a missing test or a thing built twice, the review says once, and it holds nothing up. Each round costs another

@@ -1,14 +1,20 @@
-// The questions about work that isn't on GitHub yet. In a public repository all of the factory's own is read here first,
-// by an agent that wrote none of it: what was pushed once stays public, also when it is taken back.
+// The questions about work that isn't on GitHub yet. Whatever the factory builds is read here first, by an agent that wrote
+// none of it. In a public repository so is each repair: what was pushed once stays public, also when it is taken back. In a
+// private one a pull request that is open goes on there, and only one of the factory's is open at a time: each merge sets the
+// others back, and each has to be checked anew.
 
 import { type Case, pullTextOf, theReviewPassed, triesAreLeft } from "./case.ts";
 import { itIsTimeToTryAgain } from "./case-repairs.ts";
+import { sumOf } from "./here.ts";
+import { isRepairOfMain } from "./red-main.ts";
 import type { Item } from "./shapes.ts";
 import { isPull, needsWork } from "./things.ts";
 
 /** The one place that says for which repositories this holds. */
 export function isPublishedHere({ isPublic, thing }: Pick<Case, "isPublic" | "thing">): boolean {
-	return isPublic && thing !== null && (!isPull(thing) || thing.ours);
+	if (thing === null) return false;
+	// All merges wait for the repair of a red default branch, and GitHub's checks are what it is about: there they run at once.
+	return isPull(thing) ? isPublic && thing.ours : isPublic || !isRepairOfMain(thing.key);
 }
 
 export function itsWorkIsReadHereFirst(about: Case): boolean {
@@ -17,8 +23,10 @@ export function itsWorkIsReadHereFirst(about: Case): boolean {
 
 /** Also one that only answers: the answers go to GitHub, too. */
 export function itsRepairIsReadHereFirst(about: Case): boolean {
-	const { run } = about;
-	return isPublishedHere(about) && run?.task === "ship" && run.ended === "finished" && run.report !== null;
+	const { run, item } = about;
+	// What isn't on GitHub yet looks like its pull request already.
+	const isHere = item.unsent !== null || isPublishedHere(about);
+	return isHere && run?.task === "ship" && run.ended === "finished" && run.report !== null;
 }
 
 function nothingCameOfIt({ item, thing }: Case): boolean {
@@ -44,6 +52,16 @@ export function itIsNewAndTheReviewPassed(about: Case): boolean {
 	return itIsNew(about) && theReviewPassed(about);
 }
 
+/** Its commit, its title and its text, to the letter. */
+export function itIsExactlyWhatWasRead({ item }: Case): boolean {
+	return item.unsent !== null && item.unsent.read === sumOf(item, item.unsent);
+}
+
+/** In a private repository it waits for its turn (`send-line.ts`). */
+export function itIsNewAndPassedAndEverybodyCanReadIt(about: Case): boolean {
+	return itIsNewAndTheReviewPassed(about) && about.isPublic;
+}
+
 /** It could not be made, such as with git out of reach. What was handed in is kept, so no agent has to build it again. */
 export function itsCommitIsStillToBeMade({ item }: Case): boolean {
 	return item.unsent?.commit === null;
@@ -60,13 +78,22 @@ export function itIsNew({ item }: Case): boolean {
 
 /** Exactly this commit was read here before it was sent. */
 export function itWasReadHere({ readHere }: Case): boolean {
-	return readHere !== null;
+	return readHere.length > 0;
 }
 
-/** What its review here left, for the pull request that came of it: else a weaker check would be merged without a word. */
+/** What the reviews here left, for the pull request that came of it: else a weaker check would be merged without a word. */
 export function whatItsReviewLeft(
-	item: Item,
-): Pick<Item, "weakened" | "visible" | "sensitive" | "passedHead" | "told" | "forPerson" | "taught" | "rule"> {
+	read: readonly Item[],
+): Partial<Pick<Item, "weakened" | "visible" | "sensitive" | "passedHead" | "told" | "forPerson" | "taught" | "rule">> {
+	const [item, another] = read;
+	if (item === undefined) return {};
+	// Only what leaves nothing to a person goes out with others (`line.ts`).
+	if (another !== undefined)
+		return {
+			visible: read.flatMap(({ visible }) => visible),
+			sensitive: read.flatMap(({ sensitive }) => sensitive),
+			taught: read.flatMap(({ taught }) => taught),
+		};
 	const { weakened, visible, sensitive, passedHead, told, forPerson, taught, rule } = item;
 	return { weakened, visible, sensitive, passedHead, told, forPerson, taught, rule };
 }
