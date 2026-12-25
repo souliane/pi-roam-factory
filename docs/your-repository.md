@@ -36,6 +36,15 @@ on the default branch.
 Say there how to run a single test file, and one browser test. The agents run only the tests that reach their change;
 the whole suite runs on GitHub, once for each push. Only where no workflow runs the tests, the agents run them all.
 
+**What blocks:** a review sends a pull request back only for a real mistake: something asked for that is missing, a
+wrong result, money, security, lost data, a broken page, less checked than before, or what nobody can take back. The
+rest it says once, and that holds nothing up. If more has to block here, name it under that heading in `AGENTS.md`, for
+example:
+
+```
+What blocks: a changed address of the API without a line in docs/api.md
+```
+
 **Look at:** before an agent builds the first of its kind in your repository, such as signing, a login or sending mail,
 or changes how a whole part works, it looks how others solved that, and the pull request says what it took and what it
 didn't. Name the projects whose way you like, each with what for:

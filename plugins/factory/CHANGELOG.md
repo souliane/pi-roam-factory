@@ -10,6 +10,11 @@
 
 ### Changed
 
+- Only a real mistake sends a pull request back to an agent now: something asked for that is missing, a wrong result,
+  money, security, lost data, a broken page, less checked than before, or what nobody can take back. Everything else,
+  such as a missing test or a thing built twice, the review says once, and it holds nothing up. Each round costs another
+  agent, another review and all of GitHub's checks. Name what else has to block in your `AGENTS.md`, under "What
+  blocks".
 - A weakness that a review finds in a private repository is repaired like any other finding, and no card asks first. So
   it stands on the pull request now, where whoever reads can read the code, too; if you make the repository public one
   day, that gets public with it. A card still tells you alone that a key got out, since only a person can replace it, of
@@ -18,8 +23,8 @@
 - Each pull request of the factory's says how others do it. Before an agent builds the first of its kind in your
   repository, such as signing, a login or sending mail, or changes how a whole part works, it looks how others solved
   that, and says what it took, what it left out, and why. Where it didn't look it says so in one line, and the review
-  refuses a reason that is wrong. Name the projects whose way you like in your `AGENTS.md`, under "Look at". If you
-  wrote an instruction of your own for coding, add that `pull_request` wants `others` now.
+  tells you where that isn't so. Name the projects whose way you like in your `AGENTS.md`, under "Look at". If you wrote
+  an instruction of your own for coding, add that `pull_request` wants `others` now.
 - With "By itself", a change that touches its own checks no longer asks you each time in a private repository. A second
   agent looks whether less is checked afterwards, and has to name what still catches the same mistake; you find it under
   "Steps". The card comes where it finds less, or isn't sure, with its reason, and where a rule in `AGENTS.md` or
