@@ -67,7 +67,8 @@ The steps are in [`engine/flow.ts`](engine/flow.ts), in one table. A step that i
 - Only in a review session: the tool `souliane__factory__review__report`. No other session can give a verdict. It
   refuses a pass whose report says that something asked for isn't done or that a test didn't fail without the change, or
   leaves either out. It checks what is reported, not whether it is true.
-- Only in the session of a second look: a tool to say whether there is a mistake with security or money.
+- Only in the session of a second look: a tool to say whether there is a mistake with security or money, or less is
+  checked than before.
 - Only in the review of a stranger's pull request: a tool to look at the change and one to report, and nothing else.
 - Only in a coding session: a tool to hand in the title and text of the pull request, and one to say that the repository
   needs no change, and why. Only in a repairing session: a tool to hand in its answers to findings, and

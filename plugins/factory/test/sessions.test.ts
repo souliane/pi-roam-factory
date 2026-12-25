@@ -117,7 +117,10 @@ describe("a review of a change that brings its own rules", () => {
 describe("work that is no longer wanted", () => {
 	it("takes the question of its session out of the Inbox, also while the issue itself stays", async () => {
 		const code = 'return await tools.souliane__inbox__questions__ask({ question: "Which colour?" });';
+		// There a person is asked at once.
+		world.engine.isPublic = true;
 		const factory = await world.factory([{ tool: "codemode", input: { code } }, "I wait."]);
+		await world.knows(factory, true);
 		const item = issue();
 		world.says(
 			{ answer: { ...nothing, items: [item], actions: [start(item, { folder: world.clones })] } },

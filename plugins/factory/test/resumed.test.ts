@@ -31,6 +31,8 @@ const QUESTION: Step = {
 
 /** A factory whose coding always reads the skill `style`, with one agent under way whose model takes `steps`. */
 async function working(steps: readonly Step[]): Promise<{ factory: FactoryId; session: SessionId }> {
+	// There a person is asked at once.
+	world.engine.isPublic = steps.includes(QUESTION);
 	const factory = await world.factory(steps);
 	const style = { name: "style", description: "s", requires: [], paths: [], path: "style/SKILL.md", tree: "t" };
 	world.engine.skillSet = { commit: COMMIT, skills: [{ ...style, problem: null }] };

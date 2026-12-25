@@ -169,6 +169,8 @@ it("starts a review beside a build whose setup runs for ten minutes", async () =
 it("tells the engine which agents wait for a person, and how many folders the disk has room for", async () => {
 	world.engine.machineRoom = { kind: "free", disk: 6 * 1024 * 1024 };
 	const code = 'return await tools.souliane__inbox__questions__ask({ question: "Which one?" });';
+	// There a person is asked at once.
+	world.engine.isPublic = true;
 	const factory = await world.factory([{ tool: "codemode", input: { code } }, "Done."]);
 	const [build] = issues(7);
 	const review = issue({ key: `${SHOP}#12`, kind: "pull", number: 12, state: "reviewing", branch: null });

@@ -158,6 +158,13 @@ Tests hold all of this, but they play GitHub and the model. So watch it the firs
   out of the keyboard's reach, hasn't yet.
 - **The second look at files you marked:** it has run a few times and found one real mistake. The card for a change of the
   list itself wasn't tried.
+- **An agent that answers another one's question in your place:** whether each question that is yours really comes to
+  you, and a stop of Pi while one is being answered. By tests alone so far.
+- **Finished work that goes out together:** more than three pieces at once, a ticket among them, and a pull request that
+  got no further for six hours and lets the others pass.
+- **The last try by a fresh agent,** where a piece of work is still being built. With repairs it has run.
+- **A second agent that says in your place whether less is checked:** it was tried in one evening, on thirteen planted
+  changes. None that loosened something was merged that way.
 - **Checks on GitHub:** one that turns red while a review or a repair goes on, a workflow of several jobs, one that waits
   for a person's release, a repository where no workflow runs the tests, and little left of what GitHub allows in an hour.
 - **A model that is away for hours,** or while more than two agents work. With two, for a quarter of an hour, both went

@@ -25,6 +25,13 @@
   such as a missing test or a thing built twice, the review says once, and it holds nothing up. Each round costs another
   agent, another review and all of GitHub's checks. Name what else has to block in your `AGENTS.md`, under "What
   blocks".
+- Finished pieces of work that each add a line to the same list, such as a changelog, go out together where your
+  repository's `.gitattributes` says that this list keeps the lines of both sides (`CHANGELOG.md merge=union`). It takes git
+  2.41 or newer. Without it the second one is repaired and reviewed once more.
+- **Another agent answers the agents' questions first**, in a private repository. Most were about how to build something, in
+  words only the code explains. Now a fresh agent that only reads answers what is about building, testing, naming or
+  arranging, and its answer stands in the pull request under "Decided on the way". What is about the product, money,
+  access, other people, deleting, publishing or the rules of who is asked still comes to you, and in doubt it does, too.
 - Before a card asks "Shall an agent try once more?" a fresh agent does. It is told why the others failed, and goes another
   way or asks you in one sentence what only you can decide. The card names every reason now, not the last one alone. A red
   default branch still asks as soon as before.

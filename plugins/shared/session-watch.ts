@@ -33,7 +33,9 @@ export type WatchDesk = {
 	/** Whether it shall stop: its work is no longer wanted. */
 	readonly halted: (ctx: Ctx<PiRoamPrincipal>) => Promise<boolean>;
 	/** Whether it waits for a person's answer now; told at each change. */
-	readonly asks: (asking: boolean, ctx: Ctx<PiRoamPrincipal>) => Promise<unknown>;
+	readonly asks?: (asking: boolean, ctx: Ctx<PiRoamPrincipal>) => Promise<unknown>;
+	/** Whether it waits for something that isn't a person's: then it isn't over, though nothing in it works. */
+	readonly awaits?: (ctx: Ctx<PiRoamPrincipal>) => Promise<boolean>;
 	/** Its model could not be reached (`why`): counts it, and answers how often so far. Nothing new starts until `until`. */
 	readonly unreachable: (why: string, ctx: Ctx<PiRoamPrincipal>) => Promise<{ times: number; until: EpochMs }>;
 	/** The model it works with, once there is one; `undefined`: its work is no longer wanted. */
@@ -41,7 +43,7 @@ export type WatchDesk = {
 	/** The model chosen for it now, if it can be used. */
 	readonly chosen?: (ctx: Ctx<PiRoamPrincipal>) => Promise<ModelChoice | undefined>;
 	/** Its model answered again, or it has another one now. */
-	readonly reached: (ctx: Ctx<PiRoamPrincipal>) => Promise<unknown>;
+	readonly reached?: (ctx: Ctx<PiRoamPrincipal>) => Promise<unknown>;
 };
 
 /** A session at work. */
@@ -129,16 +131,28 @@ class Watch {
 		}
 		this.#quiet += 1;
 		if (this.#quiet < QUIET_LOOKS) return undefined;
+		if (!(await this.#awaits(now))) return this.#endedAs(now);
+		// What it waited for starts its next run, and there may be a short gap before that.
+		this.#quiet = 0;
+		return undefined;
+	}
+
+	async #awaits({ kind }: Pick<State, "kind">): Promise<boolean> {
+		return kind === "finished" && (await this.#desk.awaits?.(this.#ctx)) === true;
+	}
+
+	/** Nothing in it works any more: how it ended, or it is told to go on. */
+	async #endedAs(now: Exclude<State, { readonly kind: "working" | "asking" | "gone" }>): Promise<Ended | undefined> {
 		if (now.kind === "modelless") return this.#goOnWithModel(now.conversation);
 		if (now.kind === "unreachable") return this.#goOnLater(now);
-		if (this.#wasUnreachable) await this.#desk.reached(this.#ctx);
+		if (this.#wasUnreachable) await this.#desk.reached?.(this.#ctx);
 		return now.kind;
 	}
 
 	async #noteAsking(isAsking: boolean): Promise<void> {
 		if (isAsking === this.#isAsking) return;
 		this.#isAsking = isAsking;
-		await this.#desk.asks(isAsking, this.#ctx);
+		await this.#desk.asks?.(isAsking, this.#ctx);
 	}
 
 	#worksOn(): Ended | undefined {
@@ -194,7 +208,7 @@ class Watch {
 		while (epochNow() < goesOn) {
 			if (await this.#desk.halted(this.#ctx)) return "stopped";
 			if ((await this.#goesOnItself()) || (await this.#takesAnother(now, failed))) {
-				await this.#desk.reached(this.#ctx);
+				await this.#desk.reached?.(this.#ctx);
 				return undefined;
 			}
 			await sleep(Math.min(PAUSE_LOOK_MS, Math.max(1, goesOn - epochNow())), this.#ctx);
@@ -209,7 +223,10 @@ type Unreachable = { readonly conversation: ConversationKey; readonly why: strin
 
 /** What a session does now. */
 type State =
-	| { readonly kind: "working" | "asking" | Ended | "gone" }
+	| { readonly kind: "working" }
+	| { readonly kind: "asking" }
+	| { readonly kind: "gone" }
+	| { readonly kind: Ended }
 	| ({ readonly kind: "unreachable" } & Unreachable)
 	/** Nobody chose a model for it, or the one it had isn't offered any more. */
 	| { readonly kind: "modelless"; readonly conversation: ConversationKey };

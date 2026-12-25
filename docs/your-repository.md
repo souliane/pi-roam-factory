@@ -30,6 +30,16 @@ things different:
 go out together in the next one, a commit each. Allow merge commits or rebasing there: where only squashing is allowed,
 they become one commit. Once it is open, agents push its repairs themselves.
 
+Pieces that each add a line at the same place of a list, such as a changelog, don't fit onto each other, and each costs
+a repair and a review. Spare those with a line in `.gitattributes` on your default branch:
+
+```
+CHANGELOG.md merge=union
+```
+
+It is for lists alone, never for code: of a line that both changed, both stay. It takes git 2.41 or newer on the agents'
+machine.
+
 **In a public one** each piece of work has its own pull request, and each repair is [reviewed here
 first](safety.md#what-gets-into-a-public-repository), too. `.factory/setup` isn't signed in to GitHub there, so what it
 fetches has to be public.

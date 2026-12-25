@@ -65,6 +65,17 @@ for real](safety.md#what-nobody-has-tried-yet).
 - Hands what you wrote to the agents that build, review and repair, above the text of the issue, and never posts it
 - Shows what you wrote in the steps of the piece of work
 
+## Its agents' questions
+
+- Has another agent answer a question of one at work in a private repository, when it is about how something is built,
+  tested, named or arranged there. That one only reads, and its answer stands in the pull request, where the review judges
+  it
+- Asks you as before about everything else: what the product does, money, access, other people, deleting or publishing,
+  who is asked and what runs by itself. The program goes by what the agent says, by the words of the question and by the
+  files the change touches; one sign is enough, and so is a doubt of the agent that answers
+- Asks you from the third question of a piece of work on, when it is the last try, when you sent the work back with words,
+  and always in a public repository or about a stranger's text
+
 ## Repairing and merging
 
 - Lets one branch whose setup fails hold up no other work, and has it merge or repair that first

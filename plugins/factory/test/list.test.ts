@@ -109,6 +109,8 @@ it("shows only who works, through a review, two repairs and the merge", { timeou
 
 it("stays while it asks in the Inbox, and goes once the answer came an hour later and the work went on", async () => {
 	const code = 'return await tools.souliane__inbox__questions__ask({ question: "Net or gross?" });';
+	// There a person is asked at once.
+	world.engine.isPublic = true;
 	const { factory, session } = await building([{ tool: "codemode", input: { code } }, "I asked.", "Net it is."]);
 	await world.board(factory, "its question", ([row]) => row?.waits === "answer");
 	const [card] = await world.cards(1);

@@ -3,6 +3,7 @@
 
 import type { Judged, Shown } from "./engine/pass.ts";
 import type { SetUp, Works } from "./engine/provision.ts";
+import { judges } from "./engine/shapes.ts";
 import type { SessionLine } from "./tables.ts";
 
 type Facts = {
@@ -15,8 +16,12 @@ type Facts = {
 	readonly person_says?: readonly string[];
 	/** After it a person is asked. */
 	readonly last_try?: true;
+	/** The issues a pull request closes, with their texts. */
+	readonly issues?: readonly unknown[];
 	/** What a repair is to remove. */
 	readonly problems?: readonly string[];
+	/** The factory wrote the text of the pull request. */
+	readonly body_is_ours?: boolean;
 	/** The branch it goes to. */
 	readonly base?: string;
 	/** GitHub's checks that haven't ended; there while any runs. */
@@ -66,6 +71,15 @@ export function withFact(work: Work, ours: Pick<Facts, "setup" | "shown">): stri
 /** Whether someone without write access to the repository wrote what this work is about; also when nothing says who did. */
 export function byOutsider(work: Work): boolean {
 	return factsOf(work).outsider !== false;
+}
+
+/**
+ * Whether its questions go to another agent first. Not where a stranger wrote something of it, where a person has said what
+ * they want, or where it is the last try, which ends with a person.
+ */
+export function asksFirst(work: Work & Pick<SessionLine, "task">): boolean {
+	const { person_says, last_try } = factsOf(work);
+	return !judges(work.task) && !byOutsider(work) && person_says === undefined && last_try === undefined;
 }
 
 const NOTHING_SHOWN = { to: 0, isWhole: false, files: [] };

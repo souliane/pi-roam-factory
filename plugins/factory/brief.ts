@@ -4,6 +4,7 @@
 
 import { posix } from "node:path";
 import { fencedData } from "../shared/data-fence.ts";
+import { ASK_FIRST_RULE } from "./advice-words.ts";
 import { SENT_BACK } from "./engine/facts.ts";
 import type { Works } from "./engine/provision.ts";
 import { judges, type Task } from "./engine/shapes.ts";
@@ -23,6 +24,8 @@ export type Work = {
 	readonly facts: string;
 	/** The ticket it is for; `null`: none, the work comes from GitHub. */
 	readonly ticket: { readonly title: string; readonly text: string } | null;
+	/** Whether its questions go to another agent before a person. */
+	readonly isAskedFirst?: boolean;
 };
 
 /** The first message of a session: `instruction`, the rules, a ticket's text, then the work as data. */
@@ -169,6 +172,7 @@ function rulesFor(work: Work): string[] {
 	rules.push(...setupRules(work));
 	const { running_checks: running, sent_by_factory: isSent, check_logs: logs } = factsOf(work);
 	rules.push(...whoSends(isSent));
+	if (work.isAskedFirst) rules.push(ASK_FIRST_RULE);
 	if (logs !== undefined)
 		rules.push(
 			`What the red checks printed is in \`${logs}\`: you can't ask GitHub for it. Where a log is missing it says why.`,
