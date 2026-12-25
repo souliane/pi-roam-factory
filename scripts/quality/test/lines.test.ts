@@ -34,18 +34,19 @@ it("asks what for above the line, once what went is taken off", () => {
 	assert.match(growthFault({ added: 999, removed: 0 }, "feat: a\n\nGrows: a lot") ?? "", /more than 300/);
 });
 
-it("holds the whole of a version to its number, which follows it down and goes up with a reason", () => {
+it("has the change that grows the whole past its ceiling set a new one, and say why", () => {
 	const why = "feat: 2\n\nGrows: carts can be shared by a family";
-	assert.equal(wholeFault({ lines: 990, most: 1000, mostBefore: 1000 }, ""), null);
-	assert.match(wholeFault({ lines: 1001, most: 1000, mostBefore: 1000 }, why) ?? "", /1001 lines, and .* allows 1000/);
+	const past = { added: 2, removed: 1, lines: 1001, most: 1000, mostBefore: 1000 };
+	assert.match(wholeFault(past, why) ?? "", /has 1001 lines now, and .* allows 1000\. .* write 2000 there/);
 	assert.match(
-		wholeFault({ lines: 600, most: 1000, mostBefore: 1000 }, why) ?? "",
-		/write that into .* instead of 1000/,
+		wholeFault({ ...past, lines: 1701 }, why) ?? "",
+		/write 3000 there/,
+		"with room for small ones after it",
 	);
-	assert.match(
-		wholeFault({ lines: 1200, most: 1200, mostBefore: 1000 }, "feat: 2") ?? "",
-		/goes up from 1000 to 1200/,
-	);
-	assert.equal(wholeFault({ lines: 1200, most: 1200, mostBefore: 1000 }, why), null);
-	assert.equal(wholeFault({ lines: 1200, most: 1200, mostBefore: null }, "feat: 1"), null);
+	assert.equal(wholeFault({ ...past, lines: 1000 }, "feat: 2"), null);
+	assert.equal(wholeFault({ ...past, added: 1 }, "feat: 2"), null, "it was past it before");
+	const raised = { ...past, most: 2000 };
+	assert.match(wholeFault(raised, "feat: 2") ?? "", /goes up from 1000 to 2000/);
+	assert.equal(wholeFault(raised, why), null);
+	assert.equal(wholeFault({ ...raised, mostBefore: null }, "feat: 1"), null);
 });
