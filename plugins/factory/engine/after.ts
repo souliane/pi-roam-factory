@@ -7,9 +7,9 @@ import {
 	lacksRepairAfter,
 	MOST_CONFLICT_REPAIRS,
 	MOST_ROUNDS,
-	MOST_SECOND_TRIES,
 	onlyItsConflictIsToRepair,
 	roundsSoFar,
+	wasTriedOftenEnough,
 } from "./case-repairs.ts";
 import { type Deed, type Event, isARefusal, type Row, TASKS } from "./flow.ts";
 import { foundIn, sumOf } from "./here.ts";
@@ -62,7 +62,7 @@ export function asideBeside(
 	const isAlone = ({ kind, key }: Item) => kind === "main" || alone.has(key);
 	if (isAlone(item)) return { alsoAside: [], mayAskAboutAside: true };
 	const others = items.filter((each) => each.key !== item.key && !isAlone(each));
-	const tried = others.filter(({ secondTries }) => secondTries >= MOST_SECOND_TRIES);
+	const tried = others.filter(wasTriedOftenEnough);
 	return {
 		alsoAside: tried.filter(({ state }) => state === "aside").slice(0, MOST_ON_A_CARD),
 		mayAskAboutAside: !(others.some(isAsidesCard) || tried.some(({ state }) => TASKS[state])),
@@ -74,7 +74,7 @@ export function asideAfter({ to, and, event, said }: Taken, about: Case): Left {
 	const isAskedAbout = to === "stuck" && item.state === "aside";
 	const again = item.secondTries + (and.includes("count a second try") ? 1 : 0);
 	return {
-		whyAside: to === "aside" ? withoutTheWord(whyStuck(about, said)) : item.whyAside,
+		whyAside: to === "aside" ? allReasons(item, withoutTheWord(whyStuck(about, said))) : item.whyAside,
 		// Over its whole life, or since a person had a say: else it would be tried for ever.
 		secondTries: isAnAnswer(event) ? 0 : again,
 		asideAt: to === "aside" ? mainNow : null,
@@ -85,6 +85,14 @@ export function asideAfter({ to, and, event, said }: Taken, about: Case): Left {
 		broughtUpFrom: broughtUpAfter(and, event, about),
 		alsoAsked: isAskedAbout ? alsoAside.map(({ key }) => key) : null,
 	};
+}
+
+const BEFORE = " Before that: ";
+
+/** The newest first, and each once: whoever tries it last, and a person, has to know what was tried. */
+function allReasons({ whyAside, secondTries }: Item, why: string): string {
+	if (whyAside === null || secondTries === 0) return why;
+	return [...new Set([why, ...whyAside.split(BEFORE)])].join(BEFORE);
 }
 
 function isAFreshStart(and: readonly Deed[]): boolean {

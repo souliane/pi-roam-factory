@@ -13,8 +13,26 @@ import { isPull, needsWork, newestWordOf, type Pull, waitsForAnAnswer } from "./
 import { HOUR } from "./time.ts";
 
 /** How often work that stepped aside is tried again by itself, and how long it waits at most until then. */
-export const MOST_SECOND_TRIES = 2;
+const MOST_SECOND_TRIES = 3;
+/** While the default branch is red nothing is merged, so a person hears of its repair sooner. */
+const MOST_FOR_MAIN = 2;
 const ASIDE_FOR = 6 * HOUR;
+
+/** Only a person helps now, as far as trying goes. */
+export function wasTriedOftenEnough({ kind, secondTries }: Pick<Item, "kind" | "secondTries">): boolean {
+	return secondTries >= (kind === "main" ? MOST_FOR_MAIN : MOST_SECOND_TRIES);
+}
+
+/** What comes next is the last try: a fresh agent that is to go another way, at once, since a card would come now. */
+export function onlyTheLastTryIsLeft({ kind, secondTries }: Pick<Item, "kind" | "secondTries">): boolean {
+	return kind !== "main" && secondTries === MOST_SECOND_TRIES - 1;
+}
+
+/** An agent is at the last try, and nothing has come of it yet: whatever did sets `tries` back. */
+export function isTheLastTry({ item, settings }: Pick<Case, "item" | "settings">): boolean {
+	return item.kind !== "main" && wasTriedOftenEnough(item) && item.tries >= settings.tries - 1;
+}
+
 /** In a row, without a review that passed. */
 export const MOST_ROUNDS = 3;
 /**
@@ -121,9 +139,10 @@ export function onlyItsChecksTurnedRedMeanwhile(about: Case): boolean {
 export function itIsTimeToTryAgain(about: Case): boolean {
 	const { item, now, mainNow, isOnHold, isFirst } = about;
 	const { secondTries, asideAt, since } = item;
-	if (isOnHold || secondTries >= MOST_SECOND_TRIES) return false;
+	if (isOnHold || wasTriedOftenEnough(item)) return false;
 	if (isFirst) return true;
 	if (aPersonIsAskedAtOnce(about)) return false;
+	if (onlyTheLastTryIsLeft(item)) return true;
 	const hasMainMoved = secondTries === 0 && asideAt !== mainNow;
 	// While the default branch is red nothing is merged, so for its repair there is nothing to wait for.
 	return item.kind === "main" || hasMainMoved || Date.parse(now) - Date.parse(since) >= ASIDE_FOR;
@@ -135,7 +154,7 @@ export function itIsTimeToTryAgainAndItNeedsWork(about: Case): boolean {
 
 export function itWasTriedAgainOftenEnoughAndACardMayCome(about: Case): boolean {
 	const { item, isOnHold, mayAskAboutAside } = about;
-	const wasTried = aPersonIsAskedAtOnce(about) || item.secondTries >= MOST_SECOND_TRIES;
+	const wasTried = aPersonIsAskedAtOnce(about) || wasTriedOftenEnough(item);
 	return wasTried && !isOnHold && mayAskAboutAside;
 }
 

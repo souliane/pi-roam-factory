@@ -1,5 +1,6 @@
 // What a tick leaves that can be taken on at once, with nothing new from GitHub or from a person.
 
+import { onlyTheLastTryIsLeft } from "./case-repairs.ts";
 import { CARDS, type Event, TASKS } from "./flow.ts";
 import type { Item, Loop, TickOutput } from "./shapes.ts";
 
@@ -34,11 +35,27 @@ export function goesOn(loop: Loop, { items, steps }: Pick<TickOutput, "items" | 
 }
 
 /** The loop that takes a piece of work on from where it is; none: a session, a person or GitHub comes first. */
-function takenOnBy({ kind, state, unsent }: Item): readonly Loop[] {
-	if (state === "built") return ["review"];
-	// A pull request of ours that is broken isn't reviewed but repaired.
-	if (state === "found" && unsent === null) return kind === "pull" ? ["review", "ship"] : ["code"];
-	// What was read here and passed goes out as soon as nothing goes before it.
-	const mayShip = unsent !== null || kind === "pull";
-	return mayShip && (state === "findings" || state === "ready") ? ["ship"] : [];
+function takenOnBy(item: Item): readonly Loop[] {
+	const { kind, state, unsent } = item;
+	const isOnlyHere = unsent !== null;
+	switch (state) {
+		case "built":
+			return ["review"];
+		// A pull request of ours that is broken isn't reviewed but repaired.
+		case "found":
+			if (isOnlyHere) return [];
+			return kind === "pull" ? ["review", "ship"] : ["code"];
+		// What was read here and passed goes out as soon as nothing goes before it.
+		case "findings":
+		case "ready":
+			return isOnlyHere || kind === "pull" ? ["ship"] : [];
+		case "aside":
+			return onlyTheLastTryIsLeft(item) ? [loopOfTheLastTry(item)] : [];
+		default:
+			return [];
+	}
+}
+
+function loopOfTheLastTry({ kind, unsent }: Item): Loop {
+	return kind === "pull" || unsent !== null ? "ship" : "code";
 }

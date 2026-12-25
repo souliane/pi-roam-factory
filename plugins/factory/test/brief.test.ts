@@ -41,6 +41,15 @@ describe("a session's first message", () => {
 		t.assert.snapshot(briefOf("# Review\n", { ...review, ticket: null, facts: '{"outsider":true}' }));
 	});
 
+	it("says to the last who tries it to go another way, or to ask what only a person can decide", () => {
+		const facts = { number: 7, earlier_try_ended: "2 sessions ended without a pull request." };
+		const told = briefOf("# Build\n", { ...work, facts: JSON.stringify({ ...facts, last_try: true }) });
+		assert.match(told, /## The last try\n\nOthers tried this before you.*After you a person is asked/);
+		assert.ok(told.includes(ASK_TOOL));
+		assert.doesNotMatch(told.slice(told.indexOf("## The work")), /last_try/);
+		assert.doesNotMatch(briefOf("# Build\n", { ...work, facts: JSON.stringify(facts) }), /The last try/);
+	});
+
 	it("keeps any run of backticks inside its fence", () => {
 		for (const length of [1, 3, 4, 17]) {
 			const body = "`".repeat(length);

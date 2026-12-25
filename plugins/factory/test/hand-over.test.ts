@@ -405,7 +405,7 @@ describe("a chat that looks after the work", () => {
 
 	it("says so where a card asks, or will ask, about more than that one", async () => {
 		const factory = await world.factory([]);
-		const other = issue({ key: `${SHOP}#8`, number: 8, state: "aside", secondTries: 2 });
+		const other = issue({ key: `${SHOP}#8`, number: 8, state: "aside", secondTries: 3 });
 		const asked = issue({ state: "stuck", alsoAsked: [other.key] });
 		const card = ask(asked, { card: "stuck", choices: ["Try again", "Leave it"] });
 		world.says({ answer: { ...nothing, items: [asked, other], actions: [card] } });

@@ -409,7 +409,8 @@ stateDiagram-v2
 - **Names of its own:** each session's folder has a name, 20 ports and a database (`own-names.ts`). What still runs under
   them ends when the folder goes.
 - **Tries and rounds:** after two sessions without a result (a setting), or three repairs in a row that no review let
-  pass, the work steps aside. It is tried again twice by itself, and then a person is asked. After six repairs in all a
+  pass, the work steps aside. It is tried again twice by itself, then at once by a fresh agent that is told why
+  the others failed and goes another way, and then a person is asked. After six repairs in all a
   card comes at once, and so it does when the repair of a red default branch steps aside, or when the repairs in a row
   left a person's comment on a line without an answer.
 

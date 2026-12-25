@@ -97,7 +97,8 @@ you write in an issue, and what a chat or a loop of your own writes on GitHub, n
   private one a weakness stands on the pull request like any other finding, since whoever reads there can read the code,
   too, but never that a key got out. If you make such a repository public one day, all this gets public with it.
 - **Try for ever, or twice at once.** After two tries, or after three repairs in a row that no review let pass, work
-  steps aside. It is tried again twice by itself, hours apart, and then a card asks. A new comment of yours on a line
+  steps aside. It is tried again twice by itself, hours apart, then once by a fresh agent that looks for another way, and
+  then a card asks. A new comment of yours on a line
   gets a repair at once, [but for one gap](planned.md). After six repairs in all the card comes in any case, whoever
   writes or pushes on GitHub meanwhile. Your answer to it begins that count anew, and so does a chat that you ask to try
   again.

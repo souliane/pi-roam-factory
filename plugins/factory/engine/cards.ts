@@ -10,7 +10,7 @@ import { visibleText } from "./marks.ts";
 import { TOLD_THE_AUTHOR } from "./own-words.ts";
 import { type Ask, type Card, DONE, type State, type Withdraw } from "./shapes.ts";
 import { isPull, type Pull, type Repository, unansweredWords } from "./things.ts";
-import { nameOf, strangersComments } from "./words.ts";
+import { nameOf, strangersComments, timesOf } from "./words.ts";
 
 /** The choice of each card that says yes. */
 export const YES: Record<Card, string> = { outsider: "Yes, go ahead", merge: "Merge", stuck: "Try again" };
@@ -155,8 +155,8 @@ function askAboutAllAside(about: Case, name: string, repository: string): Questi
 	const each = others.length === 0 ? [item.note] : [`- ${name}: ${item.note}`, ...others];
 	const again =
 		others.length === 0
-			? "It was tried again twice by itself. Shall an agent try once more?"
-			: "Each was tried again twice by itself. Shall agents try all of them once more?";
+			? `It was tried again ${timesOf(item)} by itself. Shall an agent try once more?`
+			: "Each was tried again by itself, the last time in another way. Shall agents try all of them once more?";
 	return { text: `${what} ${again}\n\n${each.join("\n")}`, choices: [YES.stuck, NO.stuck] };
 }
 

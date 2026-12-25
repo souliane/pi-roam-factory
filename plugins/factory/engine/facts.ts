@@ -1,6 +1,7 @@
 // What a session is told about its work. All of it is data for the agent: other people wrote it.
 
 import { anAgentMaySettleItsChecks, type Case, issueOf, onlyItsSetupIsToRepair, pullOf } from "./case.ts";
+import { isTheLastTry } from "./case-repairs.ts";
 import type { Earlier, Lesson } from "./lessons.ts";
 import { visibleText } from "./marks.ts";
 import { judges, type Start, type Task, type Ticket } from "./shapes.ts";
@@ -12,6 +13,7 @@ import {
 	type Pull,
 	problemsOf,
 	type Thread,
+	threadNeedsWork,
 	trustedComments,
 } from "./things.ts";
 
@@ -49,17 +51,21 @@ export function factsFor(task: Task, about: Case, base: string, wish: Wish): Sta
 		// Comments of people without write access reach no agent.
 		findings: openThreads(pull)
 			.filter((thread) => trustedComments(thread).length > 0)
+			// A repair is asked for an answer to each, and one that has its answer would get the same again each time.
+			.filter((thread) => judges(task) || threadNeedsWork(thread))
 			.map(ofThread),
 	};
 	const told = about.item.secret === null ? {} : { private_findings: about.item.secret };
 	return { ...facts, ...said, ...told, ...(task === "ship" ? ofRepair(about, wish) : ofReview(task, about, wish)) };
 }
 
-function whatWasSaid(task: Task, { item: { whyAside } }: Case, { said }: Wish): Start["facts"] {
+function whatWasSaid(task: Task, about: Case, { said }: Wish): Start["facts"] {
+	const { whyAside } = about.item;
 	return {
 		...(said.length === 0 ? {} : { person_says: said }),
 		// Whoever judges the work does so without what others thought of it.
 		...(whyAside === null || judges(task) ? {} : { earlier_try_ended: whyAside }),
+		...(!judges(task) && isTheLastTry(about) ? { last_try: true } : {}),
 	};
 }
 

@@ -36,6 +36,7 @@ export function briefOf(instruction: string, work: Work, skills: readonly GivenS
 		"is_ours",
 		"only_setup",
 		"person_says",
+		"last_try",
 		"sent_by_factory",
 		"check_logs",
 	]);
@@ -51,6 +52,7 @@ export function briefOf(instruction: string, work: Work, skills: readonly GivenS
 		...skillLines(skills),
 		...(ticket === null ? [] : [`## The ticket: ${ticket.title}`, "", ticket.text.trim(), ""]),
 		...saidLines(work),
+		...lastTryLines(work),
 		"## The work",
 		"",
 		fencedData({ repository, title, branch, head, facts }),
@@ -90,6 +92,23 @@ function saidLines(work: Work): string[] {
 				.join("\n"),
 			"",
 		]),
+	];
+}
+
+function lastTryLines(work: Work): string[] {
+	if (factsOf(work).last_try === undefined) return [];
+	return [
+		"## The last try",
+		"",
+		"Others tried this before you, and it didn't come out: `earlier_try_ended` in the facts says why. After you a person " +
+			"is asked. So don't go on as they did.",
+		"",
+		"1. Find out why it didn't come out: what they left in your folder, what the checks say, whether what is asked for " +
+			"can be done at all.",
+		"2. Then go another way, or a smaller one that still does all that was asked. A part alone doesn't pass its review.",
+		"3. If only a person can decide it, or only a part can be done, ask with `souliane__inbox__questions__ask`: one plain " +
+			"sentence that says what they have to decide, the choices, and the one you would take. The answer comes to you.",
+		"",
 	];
 }
 

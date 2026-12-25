@@ -19,7 +19,8 @@ for real](safety.md#what-nobody-has-tried-yet).
 - Gives each session a name, ports and a database name that hardly ever meet another's
 - Removes the containers and databases that carry a session's name when its folder goes, and on Linux ends its programs
 - Tries again after a session without a result. Then the work steps aside and is tried again by itself: once the default
-  branch moves on or after six hours, and once more after that. Only then a card asks, one for up to eleven such pieces
+  branch moves on or after six hours, once more after that, and then at once by a fresh agent that knows why the others
+  failed and looks for another way. Only then a card asks, one for up to eleven such pieces
   of a repository
 - Takes a pull request of its own that somebody closed as a no, and goes on with it when it is opened again
 - Sets a session's folder up and tidies it afterwards, with two programs the repository brings along

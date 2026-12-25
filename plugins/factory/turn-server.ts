@@ -4,7 +4,7 @@
 import type { Implementation, Tx } from "@earendil-works/pi-roam/v1";
 import type { FactoryId } from "./contract.ts";
 import { isDone } from "./endings.ts";
-import { MOST_SECOND_TRIES } from "./engine/case-repairs.ts";
+import { wasTriedOftenEnough } from "./engine/case-repairs.ts";
 import type { ItemLine } from "./item-tables.ts";
 import type { FactoryStore } from "./own.server.ts";
 import { askNow } from "./question-jobs.ts";
@@ -47,7 +47,7 @@ async function openWork({ rows }: Parts, tx: Tx, factory: FactoryId): Promise<re
 
 /** To put it first would do nothing: it was tried again as often as it is without a person. */
 export function waitsForACard({ item }: ItemLine): boolean {
-	return item.state === "aside" && item.secondTries >= MOST_SECOND_TRIES;
+	return item.state === "aside" && wasTriedOftenEnough(item);
 }
 
 /** `line` with all open work on its branch: an issue and its pull request are one thing to a person. */

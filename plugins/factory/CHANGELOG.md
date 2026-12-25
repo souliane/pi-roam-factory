@@ -25,6 +25,11 @@
   such as a missing test or a thing built twice, the review says once, and it holds nothing up. Each round costs another
   agent, another review and all of GitHub's checks. Name what else has to block in your `AGENTS.md`, under "What
   blocks".
+- Before a card asks "Shall an agent try once more?" a fresh agent does. It is told why the others failed, and goes another
+  way or asks you in one sentence what only you can decide. The card names every reason now, not the last one alone. A red
+  default branch still asks as soon as before.
+- A repair is asked only for answers that are still missing. It wrote "still fixed" below each old comment, round after
+  round.
 - A pull request of the factory's that changes nothing any more, such as when its repair took all of it back, is neither
   reviewed nor merged. One card asks whether to close it, and a yes closes it.
 - A weakness that a review finds in a private repository is repaired like any other finding, and no card asks first. So
