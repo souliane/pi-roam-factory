@@ -211,7 +211,10 @@ const PICTURES: Readonly<Record<string, (walk: Walk) => Promise<unknown>>> = {
 	ticket: (walk) => walk.writeTicket(),
 	question: async (walk) => {
 		await walk.open("asking", "app", "[data-factory-item]");
-		await walk.press("Answer: acme/shop #48", "[data-factory-question] [data-factory-seen]");
+		await walk.press(
+			"Answer: acme/shop #48",
+			"[data-factory-question]:has([data-factory-seen]) > :last-child button:enabled",
+		);
 	},
 	steps: async (walk) => {
 		await walk.open("asking", "app", "[data-factory-item]");

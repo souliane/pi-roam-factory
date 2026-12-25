@@ -57,8 +57,19 @@ function question(over: Partial<RequestView> = {}): RequestView {
 	};
 }
 
-/** Opens the question of a line on the Board; what was answered goes to `answers`. */
-async function asked(
+const buttons = () => [
+	...document.querySelectorAll<HTMLButtonElement>("[data-factory-question] button:not([type=submit])"),
+];
+const takePresses = () => waitFor(() => assert.ok(buttons().every((each) => !each.disabled)));
+
+/** Opens the question of a line on the Board, until its buttons take a press; what was answered goes to `answers`. */
+async function asked(...given: Parameters<typeof justAsked>): Promise<Shown> {
+	const shownNow = await justAsked(...given);
+	await takePresses();
+	return shownNow;
+}
+
+async function justAsked(
 	view: RequestView,
 	answers: unknown[] = [],
 	sessions = [SESSION],
@@ -110,6 +121,36 @@ describe("a question", () => {
 		assert.equal(link.href, "https://github.com/acme/shop/pull/12");
 		await page.user.click(await page.screen.findByRole("button", { name: "Not now" }));
 		await waitFor(() => assert.deepEqual(answers, [{ choice: "Not now" }]));
+	});
+
+	it("takes no press while it has just appeared, but words, and keeps no press for later", async () => {
+		const answers: unknown[] = [];
+		const { page } = await justAsked(question(), answers);
+		const field = await page.screen.findByRole("textbox", { name: LABEL });
+		assert.deepEqual(
+			buttons().map(({ disabled }) => disabled),
+			[true, true],
+		);
+		for (const each of buttons()) await page.user.click(each);
+		await page.user.type(field, "Hm");
+		await takePresses();
+		assert.deepEqual(answers, []);
+		assert.equal((field as HTMLTextAreaElement).value, "Hm");
+	});
+
+	it("says on its button which one it merges, and sends the choice alone", async () => {
+		const answers: unknown[] = [];
+		const { page } = await asked(question({ input: numbered("merge", ["Merge", "Not now"]) }), answers);
+		await page.user.click(await page.screen.findByRole("button", { name: "Merge #12" }));
+		await waitFor(() => assert.deepEqual(answers, [{ choice: "Merge" }]));
+	});
+
+	it("names no number on a button that merges nothing", async () => {
+		await asked(question({ input: numbered("stuck", ["Try again", "Leave it"]) }));
+		assert.deepEqual(
+			buttons().map(({ textContent }) => textContent),
+			["Try again", "Leave it"],
+		);
 	});
 
 	it("shows what follows the question as plain text with its line breaks", async () => {
@@ -181,6 +222,12 @@ describe("a question", () => {
 	});
 });
 
+/** A card as the engine asks it: its link names the work. */
+function numbered(card: string, choices: readonly string[]): RequestView["input"] {
+	const links = [{ label: "acme/shop #12", url: "https://github.com/acme/shop/pull/12" }];
+	return { ...(question().input as object), card, choices, links } as never;
+}
+
 const LABEL = "Or say it in your own words";
 const WORDS = "Round the total up.\nAnd say so below it.";
 
@@ -249,6 +296,15 @@ describe("a question takes own words", () => {
 
 			await waitFor(() => assert.ok(page.screen.queryByText(says) === null));
 		});
+
+	it("and takes what stands on its button for that button, not for a wish", async () => {
+		const answers: unknown[] = [];
+		const { page } = await asked(question({ input: numbered("merge", ["Merge", "Not now"]) }), answers);
+		await page.user.type(await page.screen.findByRole("textbox", { name: LABEL }), "merge #12");
+		await page.user.click(await page.screen.findByRole("button", { name: "Send" }));
+		await page.screen.findByText(/To merge, press Merge/);
+		assert.deepEqual(answers, []);
+	});
 
 	it("and sends none without a button about a stranger's text", async () => {
 		const answers: unknown[] = [];

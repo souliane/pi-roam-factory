@@ -18,6 +18,9 @@
 
 ### Fixed
 
+- A press on "Merge" could merge a pull request you hadn't read: when a card goes, the Inbox shows the next one by itself,
+  with its button at the same place. The button says which one it merges now, such as "Merge #228", and a card that has
+  just appeared takes no press for two seconds on a button that acts.
 - A session you have open stays in the list of chats when Pi starts again: its page has ten minutes to be back, where it
   had ten seconds. So the finished ones from before a start stay that much longer.
 - A comment of yours on a line starts a repair at once, also below an agent's answer, where the work had stepped aside,

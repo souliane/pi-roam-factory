@@ -4,6 +4,7 @@
 import { Button, ButtonLink, Stack } from "@earendil-works/elanor-react";
 import type { Static } from "@earendil-works/pi-roam/v1";
 import { type RequestFormProps, useLinks, useMessages, useWorkspace } from "@earendil-works/pi-roam/v1/web";
+import { useTakesPresses } from "../inbox/contract.web.ts";
 import { IN_CODING } from "./coding-link.ts";
 import type { LoopNews } from "./contract.ts";
 import styles from "./loops.module.css";
@@ -11,7 +12,8 @@ import { messages } from "./messages.ts";
 
 type Props = RequestFormProps<Static<typeof LoopNews.input>, Static<typeof LoopNews.answer>>;
 
-export function NewsCard({ workspace, input, canAnswer, refreshing, pending, answer }: Props) {
+export function NewsCard(props: Props) {
+	const { workspace, input } = props;
 	const { t } = useMessages(messages);
 	const links = useLinks();
 	const { document, session } = input;
@@ -30,12 +32,21 @@ export function NewsCard({ workspace, input, canAnswer, refreshing, pending, ans
 					{t(document === null ? "newsSession" : "newsTalk")}
 				</ButtonLink>
 			) : null}
-			{!canAnswer && !refreshing ? null : (
-				<Button disabled={!canAnswer} hierarchy="secondary" onClick={() => void answer({})} pending={pending}>
-					{t("newsSeen")}
-				</Button>
-			)}
+			<Seen {...props} />
 		</Stack>
+	);
+}
+
+/** Puts the card away. */
+function Seen({ request, canAnswer, refreshing, pending, answer }: Props) {
+	const { t } = useMessages(messages);
+	const takesPresses = useTakesPresses(request);
+	if (!(canAnswer || refreshing)) return null;
+	const isOff = !(canAnswer && takesPresses);
+	return (
+		<Button disabled={isOff} hierarchy="secondary" onClick={() => void answer({})} pending={pending}>
+			{t("newsSeen")}
+		</Button>
 	);
 }
 

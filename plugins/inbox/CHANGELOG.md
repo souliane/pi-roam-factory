@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- A question that has just appeared sends no answer for two seconds, nor is it declined: when a card goes, the Inbox shows
+  the next one by itself, and a press meant for the last one could answer that. You can type at once.
+
 ## [0.0.6]
 
 Nothing changed here: all plugins of this repository carry the same number.

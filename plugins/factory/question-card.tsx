@@ -6,6 +6,7 @@ import { Button, Field, Link, Notice, Stack, Text, TextArea } from "@earendil-wo
 import type { Static } from "@earendil-works/pi-roam/v1";
 import { type RequestFormProps, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useState } from "react";
+import { useTakesPresses } from "../inbox/contract.web.ts";
 import { ITS_CHANGE } from "./app-links.ts";
 import { FactoryKind } from "./contract.ts";
 import { saysSomething, TOLD_THE_AUTHOR } from "./engine/own-words.ts";
@@ -113,17 +114,26 @@ function CardLinks({ input }: Pick<Props, "input">) {
 	);
 }
 
+/** What the button of `choice` says: which one is merged, since every such card has the same button at the same place. */
+function labelOf(choice: string, { card, choices, links }: Props["input"]): string {
+	const number = card === "merge" && choice === choices[0] ? /#\d+$/.exec(links[0]?.label ?? "") : null;
+	return number === null ? choice : `${choice} ${number[0]}`;
+}
+
 /**
  * A button per choice and a field for own words. A button decides, and what is in the field goes along; on a stranger's
  * text nothing is sent without one. Nothing for who may not answer.
  */
 function Reply(props: Props) {
-	const { input, canAnswer, refreshing, pending, answer, draft, setDraft } = props;
+	const { request, input, refreshing, pending, answer, draft, setDraft } = props;
+	const takesPresses = useTakesPresses(request);
+	const canAnswer = props.canAnswer && takesPresses;
 	const [words, setWords] = useState(() => draft?.words ?? "");
 	// What was sent last: a choice, or the words alone (`""`).
 	const [sent, setSent] = useState<string>();
-	if (!(canAnswer || refreshing)) return null;
-	const own = saysSomething(words, input.choices) ? words.trim() : "";
+	if (!(props.canAnswer || refreshing)) return null;
+	const labels = input.choices.map((choice) => labelOf(choice, input));
+	const own = saysSomething(words, [...input.choices, ...labels]) ? words.trim() : "";
 	const send = (choice: string) => {
 		setSent(choice);
 		void answer(choice === "" ? { words: own } : { choice, ...(own === "" ? {} : { words: own }) });
@@ -135,7 +145,7 @@ function Reply(props: Props) {
 	};
 	return (
 		<Stack align="stretch" gap="medium">
-			<Choices canAnswer={canAnswer} choices={input.choices} onPress={send} sending={sending} />
+			<Choices canAnswer={canAnswer} input={input} onPress={send} sending={sending} />
 			<OwnWords
 				canAnswer={canAnswer}
 				input={input}
@@ -156,14 +166,14 @@ type Sending = Pick<Props, "canAnswer"> & {
 
 /** The first choice is the likely answer. */
 function Choices({
-	choices,
+	input,
 	canAnswer,
 	sending,
 	onPress,
-}: Sending & { readonly choices: readonly string[]; readonly onPress: (choice: string) => void }) {
+}: Sending & Pick<Props, "input"> & { readonly onPress: (choice: string) => void }) {
 	return (
 		<Stack className={styles.choices} direction="row" gap="small" wrap="wrap">
-			{choices.map((choice, index) => (
+			{input.choices.map((choice, index) => (
 				<Button
 					disabled={!canAnswer || (sending !== undefined && sending !== choice)}
 					hierarchy={index === 0 ? "primary" : "secondary"}
@@ -171,7 +181,7 @@ function Choices({
 					onClick={() => onPress(choice)}
 					pending={sending === choice}
 				>
-					{choice}
+					{labelOf(choice, input)}
 				</Button>
 			))}
 		</Stack>
@@ -207,6 +217,7 @@ function OwnWords({ input, words, isEnough, canAnswer, sending, onChange, onSend
 		<form
 			onSubmit={(event) => {
 				event.preventDefault();
+				if (!canAnswer) return;
 				if (isEnough) onSend();
 				else setRefused(true);
 			}}
