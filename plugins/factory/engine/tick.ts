@@ -95,7 +95,7 @@ class Tick {
 		this.#seen = seen;
 		this.#wait = wait;
 		this.#decision = new Decision(given, seen, unposted);
-		this.#clone = new Clone(run, seen.repository, given.folder, given.settings.privateWords);
+		this.#clone = new Clone(run, seen.repository, given.folder);
 		this.#things = new Map(seen.things.map((thing) => [keyOf(thing, seen.repository.name), thing]));
 		const { things, clone, decision } = { things: this.#things, clone: this.#clone, decision: this.#decision };
 		this.#sender = new Sender({ run, given, seen, decision, clone, things, hands });
@@ -108,6 +108,7 @@ class Tick {
 		await this.#sender.makeAll();
 		await this.#bringUpToDate();
 		if (decision.actions.some(({ type }) => type === "start")) await this.#clone.makeReady();
+		else await this.#clone.renewGuard();
 		if (await this.#sender.sendAll()) await this.#wait();
 		await this.#openPulls();
 		await this.#postReviews();

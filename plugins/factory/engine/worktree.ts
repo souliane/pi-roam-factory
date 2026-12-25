@@ -44,12 +44,10 @@ export class Clone {
 	readonly notes: string[] = [];
 	readonly #run: RunProgram;
 	readonly #github: Repository;
-	readonly #privateWords: readonly string[];
 
-	constructor(run: RunProgram, github: Repository, folder: string, privateWords: readonly string[]) {
+	constructor(run: RunProgram, github: Repository, folder: string) {
 		this.#run = run;
 		this.#github = github;
-		this.#privateWords = github.isPublic ? privateWords : [];
 		this.folder = folder.replace(/(?<=[^/])\/+$/, "");
 		if (!isPlainPath(this.folder))
 			throw new Trouble(
@@ -76,10 +74,21 @@ export class Clone {
 		await this.mustBeTheRepository();
 		await this.#letSessionsCommitAndPush();
 		await this.#nameTheDefaultBranch();
-		await writeGuard(this.#run, this.folder, {
-			defaultBranch: this.#github.defaultBranch,
-			privateWords: this.#privateWords,
-		});
+		await writeGuard(this.#run, this.folder, { defaultBranch: this.#github.defaultBranch });
+	}
+
+	/**
+	 * Writes the guard as it is now where an earlier version of the factory left one, also while no session starts: one held
+	 * the person's private words, and folders of sessions still point there.
+	 */
+	async renewGuard(): Promise<void> {
+		if (!(await exists(this.#run, `${this.folder}/.git/factory-hooks`))) return;
+		try {
+			await writeGuard(this.#run, this.folder, { defaultBranch: this.#github.defaultBranch });
+		} catch (error) {
+			if (!(error instanceof Trouble)) throw error;
+			this.notes.push(`${this.#github.name}: ${error.message}`);
+		}
 	}
 
 	/** What git itself says; GitHub's other answers are a moment late after a push. */

@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import type { TestContext } from "node:test";
+import { gzipSync } from "node:zlib";
 import type { Program, Ran } from "../../engine/run.ts";
 import type { Action, CardAnswer, Item, Loop, Run, Start, Ticket, TickInput, TickOutput } from "../../engine/shapes.ts";
 import { tick } from "../../engine/tick.ts";
@@ -162,6 +163,8 @@ function played({ program, args }: Program): Ran {
 	const line = [program, ...args].join(" ");
 	// What this machine knows of its owner: nothing.
 	if (line.includes('echo "end here" sh')) return { code: 0, stdout: "end here\n", stderr: "" };
+	// No word of its default branch: none, packed.
+	if (line.includes("words=")) return { code: 0, stdout: `0\n${gzipSync("").toString("base64")}\n`, stderr: "" };
 	if (line.includes("get-url")) return { code: 0, stdout: "https://github.com/acme/shop.git\n", stderr: "" };
 	return { code: 0, stdout: line.includes("--get") ? "known\n" : "", stderr: "" };
 }

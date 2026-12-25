@@ -20,7 +20,7 @@ export async function check(
 	const warnings: Warn[] = [];
 	const oldGit = await whyGitIsTooOld(run);
 	if (oldGit !== null) warnings.push({ text: oldGit, url: "https://git-scm.com/downloads" });
-	const clone = new Clone(run, repository, folder, settings.privateWords);
+	const clone = new Clone(run, repository, folder);
 	// What an old git says of the clone would be wrong, and hide the line above.
 	if (oldGit === null && (await clone.exists())) await clone.mustBeTheRepository();
 

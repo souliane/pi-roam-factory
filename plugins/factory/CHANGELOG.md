@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### Security
+
+- The list of your private words, and of the names the factory finds by itself, is no longer put on the machine where
+  agents work. The factory has the text of a change handed over and looks through it where Pi Roam runs. In the clone of
+  a public repository a file of the factory held your words until now; it is written anew without them at the next look.
+
 ## [0.0.6]
 
 ### Changed
