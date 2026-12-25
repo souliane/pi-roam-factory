@@ -18,6 +18,10 @@ export function newItem(key: string, thing: Issue | Pull, now: string): Item {
 		branch: branchOf(thing),
 		tries: 0,
 		rounds: 0,
+		repairs: 0,
+		newestWord: "",
+		lacksRepair: false,
+		resumedAt: null,
 		shown: null,
 		askedAt: null,
 		outdated: false,
@@ -61,4 +65,9 @@ function branchOf(thing: Issue | Pull): string | null {
 export function asSeen(item: Item, thing: Issue | Pull): Item {
 	const branch = isPull(thing) ? branchOf(thing) : (item.branch ?? branchOf(thing));
 	return { ...item, title: titleForAgents(thing), isByOutsider: !thing.trusted, url: thing.url, branch };
+}
+
+/** `item` as it was stored: it says how things stood when it was looked at last. */
+export function hasItsAuthorLeft({ isByOutsider }: Item, thing: Issue | Pull | null): boolean {
+	return !isByOutsider && thing?.trusted === false;
 }

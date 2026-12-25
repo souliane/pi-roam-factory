@@ -17,25 +17,18 @@ import {
 } from "./after.ts";
 import { isBehind, privateFor, pullToOpen, ticketOf, wishBehind } from "./behind.ts";
 import { cardFor, takingBack } from "./cards.ts";
-import {
-	type Case,
-	hasItsAuthorLeft,
-	MOST_OUTSIDER_CARDS,
-	pullOf,
-	pullTextOf,
-	verdictOf,
-	whatWasShownChanged,
-} from "./case.ts";
+import { type Case, MOST_OUTSIDER_CARDS, pullOf, pullTextOf, verdictOf, whatWasShownChanged } from "./case.ts";
 import { whatItsReviewLeft } from "./case-here.ts";
+import { onlyAPersonHelps } from "./case-repairs.ts";
 import { factsFor } from "./facts.ts";
 import { CARDS, type Deed, type Event, isARefusal, nextRow, type Row, refusalOf, stepOf, TASKS } from "./flow.ts";
 import { heardStep, readingOf, sentBackAfter, wished } from "./heard.ts";
 import { asItWouldBe } from "./here.ts";
 import { keyOf } from "./identity.ts";
-import { asSeen, newItem } from "./item.ts";
+import { asSeen, hasItsAuthorLeft, newItem } from "./item.ts";
 import { learntAfter } from "./lessons.ts";
 import { whatIsPrivateIn } from "./privacy.ts";
-import { isHeldByMain } from "./red-main.ts";
+import { isHeldByMain, isTheRepairOfMain, repairsMain } from "./red-main.ts";
 import { isAnAnswer, isShownByGitHub } from "./row.ts";
 import {
 	type Action,
@@ -180,6 +173,18 @@ export class Decision {
 		}
 	}
 
+	/** What all others wait for, and what has no repair left. */
+	#withACardOfTheirOwn(): ReadonlySet<string> {
+		const { pulls, repository } = this.#seen;
+		const keys = pulls.flatMap((pull) => {
+			const key = keyOf(pull, repository.name);
+			const item = this.items.get(key);
+			const hasOne = repairsMain(pull, repository) || (item !== undefined && onlyAPersonHelps(item, pull));
+			return hasOne ? [key] : [];
+		});
+		return new Set(keys);
+	}
+
 	caseOf(item: Item, thing: Issue | Pull | null): Case {
 		const known = thing === null ? item : asSeen(item, thing);
 		return {
@@ -193,10 +198,13 @@ export class Decision {
 			itsAuthorLeft: hasItsAuthorLeft(item, thing),
 			isPublic: this.#seen.repository.isPublic,
 			isHeldByMain: thing !== null && isPull(thing) && isHeldByMain(thing, this.#given.items, this.#seen.repository),
+			mendsMain:
+				thing !== null && isPull(thing) && isTheRepairOfMain(thing, this.#given.items, this.#seen.repository),
 			mainNow: this.#mainFor(thing),
 			...asideBeside(
 				known,
 				[...this.items.values()].filter(({ kind }) => KINDS[this.#given.loop].includes(kind)),
+				this.#withACardOfTheirOwn(),
 			),
 			run: this.#runOf(known),
 			ownPull: this.#ownPullOf(known),
@@ -321,7 +329,7 @@ export class Decision {
 			// Only what starts afresh takes a new head: every other state speaks about the commit it was reached with.
 			head: to === "found" && thing !== null && isPull(thing) ? thing.head : item.head,
 			tries: triesAfter(and, about),
-			rounds: roundsAfter(to, and, about),
+			...roundsAfter({ to, and, event }, about),
 			shown: shownAfter(to, event, item, thing),
 			askedAt: askedAtAfter(to, event, item, this.#given.now),
 			outdated: false,

@@ -3,6 +3,7 @@
 
 import * as is from "./case.ts";
 import * as here from "./case-here.ts";
+import * as repairs from "./case-repairs.ts";
 import type { Row } from "./row.ts";
 import type { State } from "./shapes.ts";
 
@@ -103,8 +104,8 @@ export const HERE: readonly Row[] = [
 	{ from: REVIEWS, when: "the session ended", only: is.always, to: "aside", and: ["count a try"] },
 
 	// It is repaired here
-	{ from: ["findings"], when: "Shipping is due", only: is.itIsOursAndHadAllItsRounds, to: "aside" },
-	{ from: ["findings"], when: "Shipping is due", only: is.itIsOursAndWasSentBackAtTheSameCommit, to: "aside" },
+	{ from: ["findings"], when: "Shipping is due", only: repairs.itIsOursAndHadAllItsRounds, to: "aside" },
+	{ from: ["findings"], when: "Shipping is due", only: repairs.itIsOursAndWasSentBackAtTheSameCommit, to: "aside" },
 	{
 		from: ["findings"],
 		when: "Shipping is due",
@@ -146,15 +147,15 @@ export const HERE: readonly Row[] = [
 	{
 		from: ["aside"],
 		when: "seen open",
-		only: is.itIsTimeToTryAgainAndItNeedsWork,
+		only: repairs.itIsTimeToTryAgainAndItNeedsWork,
 		to: "findings",
 		and: ["count a second try"],
 	},
-	{ from: ["aside"], when: "seen open", only: is.itIsTimeToTryAgain, to: "built", and: ["count a second try"] },
+	{ from: ["aside"], when: "seen open", only: repairs.itIsTimeToTryAgain, to: "built", and: ["count a second try"] },
 	{
 		from: ["aside"],
 		when: "seen open",
-		only: is.itWasTriedAgainOftenEnoughAndACardMayCome,
+		only: repairs.itWasTriedAgainOftenEnoughAndACardMayCome,
 		to: "stuck",
 		and: ["ask a person"],
 	},

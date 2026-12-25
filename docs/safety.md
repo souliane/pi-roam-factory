@@ -94,8 +94,11 @@ you write in an issue, and what a chat or a loop of your own writes on GitHub, n
   marks. For a public one there is [more](#what-gets-into-a-public-repository), and the list of your private words never
   gets to the machine where its agents work. The factory posts no weakness that a review finds. In a public repository
   its repair is public once it is sent, and who reads it closely can tell, so release it soon.
-- **Try for ever, or twice at once.** After two tries, or three rounds of repair, work steps aside. It is tried again
-  twice by itself, hours apart, and then a card asks.
+- **Try for ever, or twice at once.** After two tries, or after three repairs in a row that no review let pass, work
+  steps aside. It is tried again twice by itself, hours apart, and then a card asks. A new comment of yours on a line
+  gets a repair at once, [but for one gap](planned.md). After six repairs in all the card comes in any case, whoever
+  writes or pushes on GitHub meanwhile. Your answer to it begins that count anew, and so does a chat that you ask to try
+  again.
 
 A ticket counts as yours, and no card asks about it: its text is the task itself. That holds too when an agent in one of
 your own sessions wrote it, which it may when you may write tickets. Such a session isn't held in by the factory, so

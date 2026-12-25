@@ -10,6 +10,7 @@ import { commitWith, type PlayedCommit } from "./played-checks.ts";
 import { git } from "./played-git.ts";
 import { glanceAnswer } from "./played-glance.ts";
 import { asGhGivesIt } from "./played-log.ts";
+import { answerIn, commentOn, dated } from "./played-threads.ts";
 
 export const HEAD_1 = "1".repeat(40);
 export const HEAD_2 = "2".repeat(40);
@@ -21,7 +22,7 @@ const TIES: Readonly<Record<string, string>> = { [OWNER]: "OWNER", [COLLEAGUE]: 
 
 type Account = { __typename: string; login: string };
 type Nodes<T> = { pageInfo: { hasNextPage: boolean }; nodes: T[] };
-type Written = { author: Account | null; authorAssociation: string; body: string };
+export type Written = { author: Account | null; authorAssociation: string; body: string; createdAt?: string };
 
 export type PlayedIssue = Written & {
 	number: number;
@@ -237,14 +238,9 @@ export class PlayedGitHub {
 		this.setChecks(pull, "SUCCESS");
 	}
 
-	/** A comment on a line, in the thread of this name. */
+	/** A comment on a line, in the thread of this name, each later than the last. */
 	comment(pull: PlayedPull, login: string, text: string, id = "talk"): void {
-		let thread = pull.reviewThreads.nodes.find((known) => known.id === id);
-		if (thread === undefined) {
-			thread = { id, isResolved: false, path: "src/cart.py", line: 3, comments: nodes() };
-			pull.reviewThreads.nodes.push(thread);
-		}
-		thread.comments.nodes.push(by(login, text));
+		commentOn(pull, by(login, text), id);
 	}
 
 	readonly run = async ({ program, args, stdin = "", timeoutMs }: Program): Promise<Ran> => {
@@ -310,7 +306,7 @@ export class PlayedGitHub {
 		if (question.includes("addPullRequestReviewThreadReply")) return this.#reply(given.thread, given.body ?? "");
 		if (question.includes("node(id: $pull)")) {
 			const pull = [...this.pulls.values()].find(({ number }) => given.pull === `pull-${number}`);
-			return { data: { node: { reviewThreads: pull?.reviewThreads } } };
+			return { data: { node: { reviewThreads: pull && dated(pull.reviewThreads) } } };
 		}
 		if (question.includes("viewer {")) {
 			const viewer = { login: this.viewer, name: "Dana", databaseId: 42 };
@@ -335,8 +331,7 @@ export class PlayedGitHub {
 
 	#reply(id: string | undefined, body: string): unknown {
 		for (const pull of this.pulls.values())
-			for (const thread of pull.reviewThreads.nodes)
-				if (thread.id === id) thread.comments.nodes.push(by(this.viewer, body));
+			for (const thread of pull.reviewThreads.nodes) if (thread.id === id) answerIn(thread, by(this.viewer, body));
 		return { data: { addPullRequestReviewThreadReply: { comment: { id: "1" } } } };
 	}
 

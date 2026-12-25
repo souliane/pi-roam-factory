@@ -13,7 +13,12 @@ const MINE = "here-";
 /** `thing` as it would stand on GitHub with what `item` holds back; without anything, as it is. */
 export function asItWouldBe({ unsent, branch }: Item, thing: Issue | Pull, repository: Repository): Issue | Pull {
 	if (unsent === null) return thing;
-	const by = (text: string): Comment => ({ author: repository.viewer, trusted: true, text });
+	const by = (text: string): Comment => ({
+		author: repository.viewer,
+		trusted: true,
+		text,
+		at: unsent.at,
+	});
 	const found = unsent.found.map((each) => threadOf(each, by));
 	const about = { title: unsent.title, body: unsent.text, head: unsent.commit ?? unsent.before ?? "" };
 	if (isPull(thing))

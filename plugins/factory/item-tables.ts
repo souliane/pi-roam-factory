@@ -247,6 +247,7 @@ export const ItemsWithSecondTries = evolveTable(ItemsWithWishes, (t) =>
 
 /** What version 12 added to a piece of work, for one from before it. */
 const NEW_IN_TWELVE = { unsent: null, sent: null };
+const NEW_IN_THIRTEEN = { repairs: 0, newestWord: "", lacksRepair: false, resumedAt: null };
 
 const StoredFound = obj({
 	id: str(),
@@ -273,11 +274,23 @@ const StoredUnsent = obj({
 /** Version 12: what was handed in and isn't on GitHub yet, and the newest commit that was read here before it was sent. */
 const TWELFTH_ITEM = { ...ELEVENTH_ITEM, unsent: noneOr(StoredUnsent), sent: noneOr(str()) };
 
-export const Items = evolveTable(ItemsWithSecondTries, (t) =>
+/** Version 13: its repairs in all, the newest of a person's words that one of them was handed, and what can end its lying aside. */
+const THIRTEENTH_ITEM = {
+	...TWELFTH_ITEM,
+	repairs: int(),
+	newestWord: str(),
+	lacksRepair: bool(),
+	resumedAt: noneOr(str()),
+};
+
+export const ItemsReadHere = evolveTable(ItemsWithSecondTries, (t) =>
+	t.json("item", json(obj(TWELFTH_ITEM), { version: 11 })),
+);
+export const Items = evolveTable(ItemsReadHere, (t) =>
 	t.json(
 		"item",
-		json(obj(TWELFTH_ITEM), {
-			version: 11,
+		json(obj(THIRTEENTH_ITEM), {
+			version: 12,
 			migrate: (old) => {
 				// biome-ignore lint/nursery/noUnsafeTypeAssertion: what any version before stored; the first has the least.
 				const known = old as Static<typeof FirstStoredItem> & { readonly isByOutsider?: boolean };
@@ -305,6 +318,7 @@ export const SINCE_THE_FIRST = {
 	...NEW_IN_TEN,
 	...NEW_IN_ELEVEN,
 	...NEW_IN_TWELVE,
+	...NEW_IN_THIRTEEN,
 };
 
 /** Whether other people can have written it: a ticket and the default branch's repair are the factory's own. */

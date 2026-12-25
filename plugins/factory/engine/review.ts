@@ -8,7 +8,7 @@ import { type Private, tellsAWeakness, whatIsPrivateIn } from "./privacy.ts";
 import { RESOLVE_THREAD } from "./questions.ts";
 import type { RunProgram } from "./run.ts";
 import { type Finding, isPass, privateFindings, type ReviewToPost } from "./shapes.ts";
-import { isFromATicket, openThreads, type Pull, type Repository } from "./things.ts";
+import { isFromATicket, openThreads, type Pull, type Repository, waitsForAnAnswer } from "./things.ts";
 import { says, Trouble } from "./trouble.ts";
 
 /** GitHub takes 65,536 characters. */
@@ -84,9 +84,11 @@ function mayBeShown(review: ReviewToPost): boolean {
 }
 
 async function closeEarlierFindings(run: RunProgram, { pull, begun }: ReviewToPost): Promise<void> {
-	for (const { id, byFactory, comments } of openThreads(pull))
-		if (byFactory && !isFinding(comments[0]?.text ?? "", begun))
-			await askGraphql(run, RESOLVE_THREAD, { thread: id });
+	for (const thread of openThreads(pull)) {
+		const isEarlier = thread.byFactory && !isFinding(thread.comments[0]?.text ?? "", begun);
+		// What somebody wrote below it since is still to be answered.
+		if (isEarlier && !waitsForAnAnswer(thread)) await askGraphql(run, RESOLVE_THREAD, { thread: thread.id });
+	}
 }
 
 /** The review stands without its pictures, too. A failure that may pass is tried again. */

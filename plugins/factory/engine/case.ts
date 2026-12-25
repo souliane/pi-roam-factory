@@ -22,15 +22,9 @@ import {
 	problemsOf,
 	strangersThreads,
 } from "./things.ts";
-import { DAY, HOUR, MINUTE } from "./time.ts";
+import { DAY, MINUTE } from "./time.ts";
 
-export const MOST_ROUNDS = 3;
 export const MOST_OUTSIDER_CARDS = 3;
-/** How often work that stepped aside is tried again by itself, and how long it waits at most until then. */
-export const MOST_SECOND_TRIES = 2;
-const ASIDE_FOR = 6 * HOUR;
-/** What others merge costs it no round, but a busy branch could cost an agent for ever. */
-export const MOST_CONFLICT_REPAIRS = 10;
 const BROUGHT_UP_WITHIN = 10 * MINUTE;
 
 export type Case = {
@@ -50,6 +44,8 @@ export type Case = {
 	readonly isPublic: boolean;
 	/** The default branch is red, so nothing is merged into it. */
 	readonly isHeldByMain: boolean;
+	/** The pull request that repairs a red default branch: all others wait for it. */
+	readonly mendsMain: boolean;
 	/** The newest commit of the default branch. */
 	readonly mainNow: string;
 	/** What else stepped aside and was tried again often enough. */
@@ -138,11 +134,6 @@ export function hindrancesOf(about: Case): readonly string[] {
 
 export function always(): boolean {
 	return true;
-}
-
-/** `item` as it was stored: it says how things stood when it was looked at last. */
-export function hasItsAuthorLeft({ isByOutsider }: Item, thing: Case["thing"]): boolean {
-	return !isByOutsider && thing?.trusted === false;
 }
 
 export function itsAuthorLostWriteAccess(about: Case): boolean {
@@ -387,24 +378,6 @@ export function nothingIsLeftToRepair(about: Case): boolean {
 	return everythingIsRepairedOrAnswered(about) && pullOf(about).mergeState !== "unknown";
 }
 
-/** What a person sends it back for is repaired all the same. */
-export function itIsOursAndHadAllItsRounds(about: Case): boolean {
-	const hadAll = roundsSoFar(about) >= MOST_ROUNDS || hadAllItsConflicts(about);
-	return pullOf(about).ours && hadAll && about.item.sentBack !== "waiting" && !isWaitedFor(about);
-}
-
-export function hadAllItsConflicts(about: Case): boolean {
-	return about.item.conflictRepairs >= MOST_CONFLICT_REPAIRS && onlyItsConflictIsToRepair(about);
-}
-
-/** Its repair brought no new commit, only answers, and something is to be repaired again. */
-export function itIsOursAndWasSentBackAtTheSameCommit(about: Case): boolean {
-	const { head, repairedHead, sentBack } = about.item;
-	const isAtTheSame = repairedHead !== null && repairedHead === head && sentBack !== "waiting";
-	// A conflict that came since is something new, whatever the last repair left as it was.
-	return pullOf(about).ours && isAtTheSame && !onlyItsConflictIsToRepair(about) && !isWaitedFor(about);
-}
-
 /**
  * Nothing speaks against it but red checks, or that it is behind: what is new on its target may be all it lacks. Not an
  * update: a person's yes to that holds for its commit. And not while its target is red: it would get that fault, too.
@@ -438,51 +411,12 @@ export function isBeingBroughtUp({ item, thing, now }: Case): boolean {
 	return isAsked && Date.parse(now) - Date.parse(item.since) < BROUGHT_UP_WITHIN;
 }
 
-function isWaitedFor(about: Case): boolean {
+export function isWaitedFor(about: Case): boolean {
 	return isBeingBroughtUp(about) || itWaitsForItsTarget(about);
 }
 
 export function gitHubBroughtItUp(about: Case): boolean {
 	return theHeadMoved(about) && about.item.broughtUpFrom === about.item.head;
-}
-
-/** All else that its repair was given is answered or repaired: what is left is a check it didn't get. */
-export function onlyItsChecksTurnedRedMeanwhile(about: Case): boolean {
-	const pull = pullOf(about);
-	const besides = { ...about, thing: { ...pull, checks: "green" as const } };
-	return !about.item.redAtRepair && pull.checks === "red" && everythingIsRepairedOrAnswered(besides);
-}
-
-/** The default branch moved on, which may be all it needed, or it waited long enough, or a person wants it first. */
-export function itIsTimeToTryAgain({ item, now, mainNow, isOnHold, isFirst }: Case): boolean {
-	const { secondTries, asideAt, since } = item;
-	if (isOnHold || secondTries >= MOST_SECOND_TRIES) return false;
-	const hasMainMoved = secondTries === 0 && asideAt !== mainNow;
-	// While the default branch is red nothing is merged, so for its repair there is nothing to wait for.
-	return item.kind === "main" || isFirst || hasMainMoved || Date.parse(now) - Date.parse(since) >= ASIDE_FOR;
-}
-
-export function itIsTimeToTryAgainAndItNeedsWork(about: Case): boolean {
-	return itIsTimeToTryAgain(about) && itIsOursAndNeedsWork(about);
-}
-
-export function itWasTriedAgainOftenEnoughAndACardMayCome({ item, isOnHold, mayAskAboutAside }: Case): boolean {
-	return item.secondTries >= MOST_SECOND_TRIES && !isOnHold && mayAskAboutAside;
-}
-
-/**
- * What others merge says nothing about the change, so a repair for nothing but a conflict is no round: only where the
- * same is to be repaired once more though the default branch stood still.
- */
-export function roundsSoFar(about: Case): number {
-	const { rounds, conflictAt } = about.item;
-	return rounds + (conflictAt === about.mainNow && onlyItsConflictIsToRepair(about) ? 1 : 0);
-}
-
-export function onlyItsConflictIsToRepair(about: Case): boolean {
-	const pull = pullOf(about);
-	const isApart = pull.mergeState === "conflict" || pull.mergeState === "behind";
-	return isApart && everythingIsRepairedOrAnswered({ ...about, thing: { ...pull, mergeState: "clean" } });
 }
 
 export function itIsOursAndAnAgentMayStart(about: Case): boolean {

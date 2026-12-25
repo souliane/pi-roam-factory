@@ -1,20 +1,20 @@
 // Posts what a repair session answers to findings, and the new text of a pull request that a repair or a review handed in.
 // The sessions have no way of their own to write on GitHub.
 
-import { hasItsAuthorLeft } from "./case.ts";
 import { isPublishedHere } from "./case-here.ts";
 import { privateFor } from "./decide.ts";
 import { foundSomethingPrivate, newDescriptionIn } from "./description.ts";
 import { TASKS } from "./flow.ts";
 import { askGraphql, sendRest } from "./gh.ts";
 import { rewriteText } from "./github.ts";
+import { hasItsAuthorLeft } from "./item.ts";
 import { ANSWER, withoutMarks } from "./marks.ts";
 import { tellsAWeakness, whyNotToPost } from "./privacy.ts";
 import { REPLY } from "./questions.ts";
 import { type Reply, repliesIn } from "./reports.ts";
 import type { RunProgram } from "./run.ts";
 import type { Item, Run, Seen, TickInput } from "./shapes.ts";
-import type { Pull } from "./things.ts";
+import type { Comment, Pull } from "./things.ts";
 import { Trouble } from "./trouble.ts";
 
 export type Posted = {
@@ -96,7 +96,7 @@ async function postReplies(run: RunProgram, given: TickInput, seen: Seen): Promi
 	let count = 0;
 	for (const { item, pull, reply } of given.runs.flatMap((ended) => handedInBy(ended, given, seen))) {
 		const body = `${withoutMarks(reply.text)}\n\n${ANSWER}`;
-		if (!isMissing(reply, body, pull)) continue;
+		if (!isMissing(reply, body, pull, item.newestWord)) continue;
 		const found = whyNotToPost(reply.text, privateFor(given, seen.repository));
 		if (found !== null) refused.set(item.key, ours(`An answer of its session isn't posted: it holds ${found}.`));
 		else {
@@ -114,10 +114,11 @@ export async function postAnswers(
 	repository: string,
 	pull: Pull,
 	said: readonly Reply[],
+	newestWord: string,
 ): Promise<void> {
 	for (const { thread, text } of said) {
 		const body = `${withoutMarks(text)}\n\n${ANSWER}`;
-		if (isMissing({ thread, text }, body, pull)) await post(run, repository, pull, thread, body);
+		if (isMissing({ thread, text }, body, pull, newestWord)) await post(run, repository, pull, thread, body);
 	}
 }
 
@@ -138,11 +139,15 @@ function workOf(ended: Run, given: TickInput, seen: Seen): Omit<ToPost, "reply">
 	return isStill && !isReadFirst && !hasItsAuthorLeft(item, pull) ? { item, pull } : null;
 }
 
-/** Also `false` for a thread that isn't there or is closed. */
-function isMissing({ thread }: Reply, body: string, { threads, answers }: Pull): boolean {
-	if (thread === null) return !answers.some(({ text }) => text === body);
+/**
+ * Also `false` for a thread that isn't there or is closed. `newestWord`: when the newest of the words was written that its
+ * repair was handed. The same few words may stand there from before, and then they answered an earlier one.
+ */
+function isMissing({ thread }: Reply, body: string, { threads, answers }: Pull, newestWord: string): boolean {
+	const stands = (comments: readonly Comment[]) => comments.some(({ text, at }) => text === body && at > newestWord);
+	if (thread === null) return !stands(answers);
 	const found = threads.find(({ id }) => id === thread);
-	return found !== undefined && !found.resolved && !found.comments.some(({ text }) => text === body);
+	return found !== undefined && !found.resolved && !stands(found.comments);
 }
 
 async function post(

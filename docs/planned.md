@@ -7,6 +7,9 @@ None of this is there yet, and none of it has a date. It is what we want to buil
   work as.
 - **Hearing from GitHub.** Today the factory asks GitHub several times a minute whether anything is new. With GitHub's
   events it wouldn't have to ask.
+- **Hearing a comment while an agent answers the one before.** Today a second comment in the same thread, written while
+  an agent works on the first, starts no repair of its own, since the agent's answer then stands below it. The next
+  review reads it, and nothing is merged while that thread is open.
 - **Settings in a repository, more simply.** Your settings as files in a repository of yours, changed by pull request,
   with one question for all that is new there.
 - **Beginning without a prepared machine.** Today you bring a machine with git, the GitHub CLI and what your tests need,

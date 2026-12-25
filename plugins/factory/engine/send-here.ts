@@ -203,7 +203,7 @@ export class Sender {
 			return;
 		}
 		if (thing.openedByFactory && text !== thing.body) await rewriteText(run, seen.repository, thing.number, text);
-		await postAnswers(run, seen.repository.name, thing, answers);
+		await postAnswers(run, seen.repository.name, thing, answers, item.newestWord);
 	}
 
 	/** For the agent that repairs it. */

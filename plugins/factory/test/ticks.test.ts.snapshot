@@ -50,6 +50,10 @@ exports[`a tick's answer > becomes the rows to write 1`] = `
         "alsoAsked": null,
         "unsent": null,
         "sent": null,
+        "repairs": 0,
+        "newestWord": "",
+        "lacksRepair": false,
+        "resumedAt": null,
         "isByOutsider": false,
         "since": "2026-12-22T10:00:00Z",
         "note": "An agent is building it."

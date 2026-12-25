@@ -651,6 +651,20 @@ export const pull: readonly FlowRow[] = [
 		and: ["count a try"],
 	},
 	{
+		from: ["aside", "stuck"],
+		when: "seen open",
+		to: "findings",
+		only: "it is ours and a person wrote on it",
+		and: ["take up a new word"],
+	},
+	{
+		from: ["aside", "stuck"],
+		when: "seen open",
+		to: "found",
+		only: "others repaired what it lacked",
+		and: ["go on after others repaired it"],
+	},
+	{
 		from: ["aside"],
 		when: "seen open",
 		to: "findings",

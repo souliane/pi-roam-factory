@@ -93,7 +93,7 @@ query($pull: ID!) {
           id isResolved path line
           comments(first: 50) {
             pageInfo { hasNextPage }
-            nodes { body authorAssociation author { __typename login } }
+            nodes { createdAt body authorAssociation author { __typename login } }
           }
         }
       }

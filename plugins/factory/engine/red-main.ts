@@ -34,6 +34,16 @@ export function isHeldByMain(pull: Pull, items: readonly Item[], repository: Rep
 	return !isElsewhere && isRed(items, repository);
 }
 
+/** Its pull request, while nothing else is merged. Never a stranger's, whatever they call their branch. */
+export function isTheRepairOfMain(pull: Pull, items: readonly Item[], repository: Repository): boolean {
+	return repairsMain(pull, repository) && isRed(items, repository);
+}
+
+/** Also once main is green again. */
+export function repairsMain({ ours, base, branch }: Pull, { defaultBranch }: Repository): boolean {
+	return ours && base === defaultBranch && branch.startsWith(REPAIR_BRANCH_PREFIX);
+}
+
 export function isRepairOfMain(key: string): boolean {
 	return key.includes(MARK);
 }

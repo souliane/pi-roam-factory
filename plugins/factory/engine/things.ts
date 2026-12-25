@@ -1,7 +1,7 @@
 // What is read from GitHub, and the plain questions about it. Times are ISO texts, as GitHub sends them.
 
 import { createHash } from "node:crypto";
-import { isAnswer } from "./marks.ts";
+import { isAnswer, isReview } from "./marks.ts";
 
 export const BRANCH_PREFIX = "factory/";
 export const TICKET_BRANCH_PREFIX = "factory/ticket-";
@@ -31,10 +31,17 @@ export type Comment = {
 	/** Its author may write to the repository. */
 	readonly trusted: boolean;
 	readonly text: string;
+	/** When it was written; an edit changes nothing about that. */
+	readonly at: string;
 };
 
 /** A reviewer's text that asks for changes. An answer to it is a comment on the pull request. */
-export type Remark = { readonly author: string; readonly text: string; readonly answered: boolean };
+export type Remark = {
+	readonly author: string;
+	readonly text: string;
+	readonly at: string;
+	readonly answered: boolean;
+};
 
 /** Comments on one place of the change. */
 export type Thread = {
@@ -150,6 +157,24 @@ function isAnswered(thread: Thread): boolean {
 
 export function threadNeedsWork(thread: Thread): boolean {
 	return !thread.resolved && !isAnswered(thread) && trustedComments(thread).length > 0;
+}
+
+/** Its last word is a person's, and no answer has met it: a comment of theirs, or what they wrote below a finding of ours. */
+export function waitsForAnAnswer(thread: Thread): boolean {
+	const isTheirs = !thread.byFactory || trustedComments(thread).at(-1) !== thread.comments[0];
+	return isTheirs && threadNeedsWork(thread);
+}
+
+/** What people with write access wrote, on a line or in a review, and no answer has met. */
+export function unansweredWords({ threads, remarks }: Pull): readonly Pick<Comment, "author" | "text" | "at">[] {
+	const onLines = threads.filter(waitsForAnAnswer).flatMap((thread) => trustedComments(thread).slice(-1));
+	return [...onLines, ...remarks.filter(({ text, answered }) => !answered && !isReview(text))];
+}
+
+/** When the last of them was written; empty: there is none. */
+export function newestWordOf(pull: Pull): string {
+	const times = unansweredWords(pull).map(({ at }) => at);
+	return times.sort().at(-1) ?? "";
 }
 
 /** What is wrong with the head itself, whatever a review says. */
