@@ -84,8 +84,8 @@ GitHub runs the same commands for every pull request.
   longer list needs a line in the commit for each new one: `Setting: <its name there>: <why, and which one went>`.
 - **Nothing unwired:** no text that nobody says, and no script that nobody starts. What is for later comes later.
 - **Lines:** a commit that grows the product by more than 300 lines, tests aside, says in a line
-  `Grows: <what people get for it>`. The whole has a ceiling, `scripts/quality/most-lines.txt`, raised only with a
-  reason; it follows the product down by itself.
+  `Grows: <what people get for it>`. So does one that grows the whole past the number in
+  `scripts/quality/most-lines.txt`, and it writes a new one there.
 - **Commits:** [Conventional Commits](https://www.conventionalcommits.org), such as `fix(engine): say why it waits`.
 
 The gate asks at every move of `main`, by a merge, a commit or a reset: it has to be green, and what is weaker needs its

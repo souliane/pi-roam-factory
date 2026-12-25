@@ -99,7 +99,7 @@ it("the message in a file is judged with what is staged, as the hook hands it ov
 	git("merge", "--quiet", "--no-ff", "-m", "chore: other goes into this", "other");
 });
 
-it("a version may not be larger than its ceiling, nor the ceiling much larger than it", (t) => {
+it("a change may not grow the product past its ceiling", (t) => {
 	const folder = mkdtempSync(join(tmpdir(), "factory-ceiling-"));
 	t.after(() => rmSync(folder, { recursive: true, force: true }));
 	const who = { GIT_AUTHOR_NAME: "a", GIT_AUTHOR_EMAIL: "a@b", GIT_COMMITTER_NAME: "a", GIT_COMMITTER_EMAIL: "a@b" };
@@ -107,11 +107,10 @@ it("a version may not be larger than its ceiling, nor the ceiling much larger th
 	const git = (...args: readonly string[]) =>
 		assert.equal(spawnSync("git", args, { cwd: folder, env, encoding: "utf8" }).status, 0);
 	const program = fileURLToPath(new URL("../commit.ts", import.meta.url));
-	/** What is said of a version with a ceiling of `most`, whose product has ten lines beside a test and what is made. */
-	const said = (version: string, most: number) => {
+	/** What is said of a change to ten lines of product, beside a test and what is made, under a ceiling of `most`. */
+	const said = (most: number) => {
 		git("checkout", "--quiet", "-B", "next", "main");
 		for (const [name, text] of Object.entries({
-			"package.json": JSON.stringify({ version }),
 			"scripts/quality/most-lines.txt": `${most}\n`,
 			"plugins/shop/web.tsx": "a\n".repeat(7),
 			"plugins/shop/look.css": "a\n".repeat(3),
@@ -122,7 +121,7 @@ it("a version may not be larger than its ceiling, nor the ceiling much larger th
 			writeFileSync(join(folder, name), text);
 		}
 		git("add", ".");
-		git("commit", "--quiet", "-m", "feat: a version\n\nWeakens: package.json: only a try");
+		git("commit", "--quiet", "-m", "feat: a shop");
 		return spawnSync("node", [program, "since", "main"], { env, encoding: "utf8" }).stderr.split("\n")[0];
 	};
 	git("init", "--quiet", "--initial-branch=main");
@@ -130,11 +129,8 @@ it("a version may not be larger than its ceiling, nor the ceiling much larger th
 	git("add", ".");
 	git("commit", "--quiet", "-m", "feat: the first");
 
-	assert.equal(said("0.0.2", 10), "");
-	assert.equal(said("0.0.2", 310), "");
-	assert.match(said("0.0.2", 9) ?? "", /^The product has 10 lines, and .* allows 9\. Take something out/);
-	assert.match(said("0.0.2", 311) ?? "", /^The product has 10 lines: write that into .* instead of 311/);
-	assert.equal(said("0.0.1", 9), "", "it is looked at with each version, not with each change");
+	assert.equal(said(10), "");
+	assert.match(said(9) ?? "", /^The product has 10 lines now, and .* allows 9\. Take something out/);
 });
 
 describe("a change that weakens a check", () => {

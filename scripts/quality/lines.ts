@@ -30,22 +30,24 @@ export function growthFault({ added, removed }: Change, messages: string): strin
 	return `It grows the product by ${net} lines, more than ${MOST}. Say in the message: Grows: <what people get for it>`;
 }
 
-/** The whole, looked at once for each version, so that no branch trips over another's lines. */
-export type Whole = {
+/** The whole, once a change is in. */
+export type Whole = Change & {
 	readonly lines: number;
-	/** The most it may have, as the version writes it down, and as the one before did; `null`: there was none. */
+	/** How many it may have, as the change writes it down, and as it was before; `null`: there was none. */
 	readonly most: number;
 	readonly mostBefore: number | null;
 };
 
-export function wholeFault({ lines, most, mostBefore }: Whole, messages: string): string | null {
+/** Red for the change that grows the product past its ceiling: it sets a new one, with room for small ones after it. */
+export function wholeFault({ added, removed, lines, most, mostBefore }: Whole, messages: string): string | null {
 	const file = "scripts/quality/most-lines.txt";
-	if (lines > most)
-		return `The product has ${lines} lines, and ${file} allows ${most}. Take something out, or raise it there.`;
-	if (most - lines > MOST)
-		return `The product has ${lines} lines: write that into ${file} instead of ${most}, so that it stays small.`;
+	const reason = "say in the message: Grows: <what people get for it>";
+	if (added > removed && lines > most) {
+		const next = Math.ceil((lines + MOST) / 1000) * 1000;
+		return `The product has ${lines} lines now, and ${file} allows ${most}. Take something out, or write ${next} there and ${reason}`;
+	}
 	if (mostBefore !== null && most > mostBefore && !saysWhy(messages))
-		return `${file} goes up from ${mostBefore} to ${most}. Say in the message: Grows: <what people get for it>`;
+		return `${file} goes up from ${mostBefore} to ${most}. Lower it, or ${reason}`;
 	return null;
 }
 

@@ -75,27 +75,28 @@ function settingsAt(commit: string): Settings | null {
 	return isThere ? settingsIn(fileAt(commit)(list)) : null;
 }
 
+const changeOf = (...range: readonly string[]) => changeIn(git("diff", "--numstat", "-z", "--find-renames", ...range));
+
 function linesFaults(range: readonly string[], messages: string): readonly string[] {
-	const change = changeIn(git("diff", "--numstat", "-z", "--find-renames", ...range));
+	const change = changeOf(...range);
 	console.log(inWords(change));
 	const fault = growthFault(change, messages);
 	return fault === null ? [] : [fault];
 }
 
-/** Where a version begins, the whole is looked at. */
-function versionFaults(past: string, until: string, messages: string): readonly string[] {
-	const versionAt = (commit: string): string => JSON.parse(fileAt(commit)("package.json")).version ?? "";
+/** The whole of the product, with all that is new since `past`. */
+function wholeFaults(past: string, until: string, messages: string): readonly string[] {
 	const file = "scripts/quality/most-lines.txt";
 	const mostAt = (commit: string) =>
 		git("ls-tree", commit, "--", file) === "" ? null : Number(fileAt(commit)(file).trim());
 	const most = mostAt(until);
-	if (most === null || versionAt(past) === versionAt(until)) return [];
+	if (most === null) return [];
 	const counts = git("grep", "--count", "-I", "", until, "--", "plugins").trim().split("\n");
 	const lines = counts
 		.map((line) => /^[^:]+:(.+):(\d+)$/.exec(line) ?? [])
 		.filter(([, name = ""]) => isProduct(name))
 		.reduce((sum, [, , count]) => sum + Number(count), 0);
-	const fault = wholeFault({ lines, most, mostBefore: mostAt(past) }, messages);
+	const fault = wholeFault({ ...changeOf(past, until), lines, most, mostBefore: mostAt(past) }, messages);
 	return fault === null ? [] : [fault];
 }
 
@@ -113,7 +114,7 @@ function faultsSince(where: string, until: string): readonly string[] {
 	return [
 		...moreSettings(settingsAt(past), settingsAt(until), messages),
 		...linesFaults([past, until], messages),
-		...versionFaults(past, until, messages),
+		...wholeFaults(past, until, messages),
 		...withoutReason(files, messages),
 	];
 }
