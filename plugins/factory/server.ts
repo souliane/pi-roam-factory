@@ -12,7 +12,7 @@ import { OldQuestion } from "./old-question.ts";
 import { servePictureStore } from "./picture-store.ts";
 import { servePlace } from "./place-server.ts";
 import { FactoryQuestion } from "./question.ts";
-import { serveReports } from "./reports-server.ts";
+import { serveQuestions, serveReports } from "./reports-server.ts";
 import { serveScoreCard } from "./score-server.ts";
 import { serveSkillStore } from "./skill-store.ts";
 import { serveStepHistory } from "./step-history-server.ts";
@@ -35,4 +35,5 @@ export default defineFacet((host, self) => {
 	servePlace(host);
 	takeOldCardsBack(host);
 	serveReports(host);
+	serveQuestions(host);
 });

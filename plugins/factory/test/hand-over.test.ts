@@ -25,6 +25,7 @@ import { ChatRule } from "../chat-rule.ts";
 import { type FactoryId, FactoryKind } from "../contract.ts";
 import { FactoryPlace } from "../place.ts";
 import { wasAChat } from "../stored-standing.ts";
+import { type Factory, projectWithAFactory } from "./in-a-project.ts";
 import { ask, issue, nothing, resultsOf, SHOP, type Step, start, World } from "./kit.ts";
 
 let world: World;
@@ -40,19 +41,9 @@ afterEach(async () => {
 	await world?.close();
 });
 
-type Factory = { readonly workspace: WorkspaceId; readonly factory: FactoryId };
 const location = () => ({ machine: world.machine, folder: folder as TypedPath });
 
-/** A project of the person's with a factory in it. */
-function inAProject(): Promise<Factory> {
-	return world.as(async (ctx) => {
-		const pi = await ctx.get(Workspace, { workspace: world.pi });
-		await until(pi.state, () => pi.makeWorkspace !== undefined, within("Make in Pi", ctx));
-		const made = await pi.makeWorkspace!({ kind: Project.name, name: "Shop", input: { folder } }, ctx);
-		world.home = made.workspace;
-		return { workspace: made.workspace, factory: await factoryIn(made.workspace) };
-	});
-}
+const inAProject = () => projectWithAFactory(world, location());
 
 /** A factory in a place of its own. */
 function inItsPlace(): Promise<Factory> {
@@ -65,15 +56,6 @@ function inItsPlace(): Promise<Factory> {
 		const { list } = await ctx.get(ThingsList, { workspace, kind: FactoryKind.name, from: "" });
 		const { rows } = await until(list, (now) => now.rows.length > 0, within("the factory there", ctx));
 		return { workspace, factory: rows[0]!.thing as FactoryId };
-	});
-}
-
-function factoryIn(workspace: WorkspaceId): Promise<FactoryId> {
-	return world.as(async (ctx) => {
-		const place = await ctx.get(Workspace, { workspace });
-		await until(place.state, () => place.makeThing !== undefined, within("Make there", ctx));
-		const input = { location: location(), repositories: [SHOP] };
-		return (await place.makeThing!({ kind: FactoryKind.name, name: "Factory", input }, ctx)).thing as FactoryId;
 	});
 }
 

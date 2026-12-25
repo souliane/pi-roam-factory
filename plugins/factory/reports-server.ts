@@ -12,11 +12,12 @@ import {
 	sessionOf,
 } from "@earendil-works/pi-roam/v1";
 import { thingServer } from "@earendil-works/pi-roam/v1/server";
+import { AdviceKind, decisionIn, QuestionKind, withDecisions } from "./advice.ts";
 import type { Kept } from "./engine-run.ts";
 import { FactoryStore } from "./own.server.ts";
 import { refused } from "./refused.ts";
 import { CodeKind, ReviewKind, type ReviewReport, SecondReviewKind, ShipKind } from "./reports.ts";
-import { judgedIn } from "./session-facts.ts";
+import { factsOf, judgedIn } from "./session-facts.ts";
 import { StrangerReviewKind } from "./stranger-review.ts";
 import { incomplete, missingIn, missingInSecond, othersMissing, ranOutsiders } from "./verdict.ts";
 
@@ -62,7 +63,8 @@ export function serveReports(host: FacetHost<PiRoamPrincipal>): void {
 				handIn: async ({ title, text: its, others = "" }, ctx) => {
 					if (others.trim() === "") throw othersMissing();
 					const session = sessionOf(workspace);
-					const pull = { title, text: `${its.trimEnd()}\n\n## How others do it\n\n${others.trim()}` };
+					const written = `${its.trimEnd()}\n\n## How others do it\n\n${others.trim()}`;
+					const pull = { title, text: withDecisions(written, await decisionsOf(store, session, ctx)) };
 					await mustBePublic(store, { session, text: `${pull.title}\n${pull.text}`, answers: [] }, ctx);
 					return handedIn<"code">(store, session, pull, ctx);
 				},
@@ -76,8 +78,9 @@ export function serveReports(host: FacetHost<PiRoamPrincipal>): void {
 			const store = self.get(FactoryStore, {});
 			return {
 				names: () => namesIn(self, store, sessionOf(workspace)),
-				handIn: async (report, ctx) => {
+				handIn: async (handed, ctx) => {
 					const session = sessionOf(workspace);
+					const report = { ...handed, description: await describedIn(store, session, handed.description, ctx) };
 					const answers = report.answers.map(({ text }) => text);
 					const text = [report.title, report.description].filter(Boolean).join("\n");
 					await mustBePublic(store, { session, text, answers }, ctx);
@@ -86,6 +89,65 @@ export function serveReports(host: FacetHost<PiRoamPrincipal>): void {
 			};
 		},
 	});
+}
+
+/** Serves what a session asks first, and what another one answers. */
+export function serveQuestions(host: FacetHost<PiRoamPrincipal>): void {
+	thingServer(host, QuestionKind, {
+		implement: ({ workspace, self }) => {
+			const store = self.get(FactoryStore, {});
+			const session = sessionOf(workspace);
+			const row = self.liveQuery(store.forAPerson.session, { session }, { first: 100 });
+			return {
+				mayAsk: () => self.derive([row], ([{ rows }]) => rows.includes(true)),
+				ask: (asked, ctx) => store.askFirst({ session, asked }, ctx),
+			};
+		},
+	});
+	thingServer(host, AdviceKind, {
+		implement: ({ workspace, self }) => {
+			const store = self.get(FactoryStore, {});
+			return {
+				handIn: async (advice, ctx) => taken(await store.advise({ session: sessionOf(workspace), advice }, ctx)),
+			};
+		},
+	});
+}
+
+/** The new text of a pull request, with what another agent decided; `null`: the old one holds. */
+async function describedIn(
+	store: Reference<typeof FactoryStore>,
+	session: SessionId,
+	description: string | null,
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<string | null> {
+	const facts = await store.factsOf({ session }, ctx);
+	const { body, body_is_ours: isOurs } = facts === null ? {} : factsOf({ facts });
+	const old = description ?? (isOurs === true ? (body ?? null) : null);
+	if (old === null) return description;
+	const text = withDecisions(old, await decisionsOf(store, session, ctx));
+	if (text === body) return null;
+	return text === old ? description : text;
+}
+
+const NOT_SHOWN = "- One answer isn't shown here: it holds something that stays private.";
+
+/**
+ * What another agent decided for the work of `session`. Each was looked through when it came, but what is private may have
+ * grown since: then that one is left out, since the agent that hands its work in can't say it in other words.
+ */
+async function decisionsOf(
+	store: Reference<typeof FactoryStore>,
+	session: SessionId,
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<readonly string[]> {
+	const lines: string[] = [];
+	for (const decided of await store.decided({ session }, ctx)) {
+		const text = decisionIn(decided);
+		if (text === null) continue;
+		lines.push((await store.heldBack({ session, text, answers: [] }, ctx)) === null ? text : NOT_SHOWN);
+	}
+	return lines;
 }
 
 /** Refuses a text that must not get onto GitHub, while its agent can still say it in other words. */

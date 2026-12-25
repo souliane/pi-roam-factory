@@ -18,6 +18,7 @@ import {
 	WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { Location, ModelChoice } from "@earendil-works/pi-roam/v1/harness";
+import { Advice, Answerer, AskedFirst, Decided } from "./advice.ts";
 import {
 	Catalog,
 	FactoryId,
@@ -128,7 +129,7 @@ export const FactoryStore = factoryPlugin.local("store", {
 		places: method(obj({}), arr(obj({ workspace: WorkspaceId }))),
 		/** Notes where a factory is now; its new sessions go there. */
 		placed: method(obj({ ...ONE, workspace: WorkspaceId })),
-		/** Whether a loop started session `session`. */
+		/** Whether session `session` is the factory's own: a loop started it, or it answers a question of one of those. */
 		started: method(obj({ session: SessionId }), bool()),
 		/** The skills changed: what waits for one is tried again at once. */
 		skillsChanged: method(obj(ONE)),
@@ -146,6 +147,14 @@ export const FactoryStore = factoryPlugin.local("store", {
 		),
 		/** What the texts of session `session` hold that must not get onto GitHub, in a few words; `null`: nothing. */
 		heldBack: method(obj({ session: SessionId, text: str(), answers: arr(str()) }), union([str(), nul()])),
+		/** Takes a question of session `session`, and says who answers it. */
+		askFirst: method(obj({ session: SessionId, asked: AskedFirst }), Answerer),
+		/** Keeps what session `session` answers; `false`: nobody waits for it any more. */
+		advise: method(obj({ session: SessionId, advice: Advice }), bool()),
+		/** The questions of the work that session `session` does, with what became of them. */
+		decided: method(obj({ session: SessionId }), arr(Decided)),
+		/** By question of session `session`: whether it is a person's. */
+		forAPerson: queries(bool(), { session: obj({ session: SessionId }) }),
 		/** The engine's facts, as JSON, of the work session `session` does now; `null`: it does none. */
 		factsOf: method(obj({ session: SessionId }), union([str(), nul()])),
 		/** Keeps what session `session`'s agent reports, as JSON; `false`: no run of it is under way. */

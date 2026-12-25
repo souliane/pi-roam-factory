@@ -31,7 +31,7 @@ describe("a pull request that changes nothing any more", () => {
 		assert.ok(card?.type === "ask");
 		assert.match(
 			card.text,
-			/changes nothing any more\. Close it\?.*\n\nThe last answer on it: The shop has gift cards/,
+			/changes nothing any more\. Close it\? The issue or ticket behind it stays open, but the factory doesn't go on with it by itself\.\n\nThe last answer on it: The shop has gift cards/,
 		);
 		assert.deepEqual(card.choices, ["Close it", "Leave it"]);
 		for (const other of ["review", "ship", "ship"] as const) assert.deepEqual(kinds(await shop.tick(other)), []);

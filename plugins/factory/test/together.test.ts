@@ -37,6 +37,7 @@ const shipped: Engine = {
 	readSkillSet: ENGINE.readSkillSet,
 	skillsFor: ENGINE.skillsFor,
 	setUp: async (_run, folder, goesTo) => (setsUp ? ENGINE.setUp(github.run, folder, goesTo) : { kind: "none" }),
+	rulesTouched: ENGINE.rulesTouched,
 	askedFrom: ({ since }) => since,
 };
 beforeEach(async () => {

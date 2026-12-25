@@ -12,6 +12,7 @@ import {
 	type Tx,
 } from "@earendil-works/pi-roam/v1";
 import { type Ended, letGo } from "../shared/session-watch.ts";
+import { isAdvised } from "./advice-store.ts";
 import { placeOf } from "./endings.ts";
 import { judges, loopOf } from "./engine/shapes.ts";
 import { wordsOf } from "./engine-call.ts";
@@ -164,6 +165,7 @@ function deskOf(parts: Parts, run: string): Desk {
 	return {
 		read,
 		halted,
+		awaits: (own) => withRow(own, false, (tx, row) => isAdvised(parts, tx, row)),
 		chosen: (own) => modelNow({ read }, own),
 		model: (own) => modelThere(parts, { read, halted }, own),
 		made: (session, { model }, own) =>

@@ -133,10 +133,12 @@ function askAboutThisOne(about: Case, name: string, repository: string): Questio
 	return { text: `${start} ${next}\n\n${all}`, choices: [ours ? REPAIR_IT : TOLD_THE_AUTHOR, NO.stuck] };
 }
 
+const WHAT_STAYS = "The issue or ticket behind it stays open, but the factory doesn't go on with it by itself.";
+
 function askToClose({ answers }: Pull, name: string, repository: string): Question {
 	const last = answers.at(-1);
 	const why = last === undefined ? [] : [`The last answer on it: ${shortened(visibleText(last.text).trim())}`];
-	const what = `${name} in ${repository} changes nothing any more. Close it? What it was opened for stays open.`;
+	const what = `${name} in ${repository} changes nothing any more. Close it? ${WHAT_STAYS}`;
 	return { text: [what, ...why].join("\n\n"), choices: [CLOSE_IT, NO.stuck] };
 }
 

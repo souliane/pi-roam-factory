@@ -71,6 +71,7 @@ export function removeJob(parts: Parts) {
 		finish: async (outcome, tx) => {
 			if (outcome.kind === "failed" || !outcome.result.done) return;
 			const { session } = outcome.args;
+			tx.deleteWhere(rows.advice, (row) => eq(row.session, session));
 			for (const { run, factory, name } of await rows.runsOf(tx, session)) {
 				forgetRun(parts, tx, run);
 				await unlink(parts, tx, { factory, name }, session);

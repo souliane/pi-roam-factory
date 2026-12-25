@@ -112,6 +112,44 @@ describe("finished pieces of work", () => {
 		assert.equal(git(github.origin, "show", "factory/landing-2:README.md"), "# One and two");
 	});
 
+	describe("that add a line at the end of the same list", () => {
+		/** What comes of two such pieces, where the default branch says that a list keeps the lines of both. */
+		async function listed(test: TestContext, attributes: string, bring = "") {
+			const lists = [{ "CHANGELOG.md": "- One\n" }, { "CHANGELOG.md": "- Two\n" }].map((each) =>
+				bring === "" ? each : { ...each, ".gitattributes": bring },
+			);
+			const shop = await three(test, lists);
+			commit(shop.work, attributes === "" ? { "other.txt": "1" } : { ".gitattributes": attributes });
+			git(shop.work, "push", "--quiet", "origin", "HEAD:main");
+			return shop;
+		}
+
+		it("fit where the repository says so, and both lines are there", async (t) => {
+			const { github, join, send } = await listed(t, "CHANGELOG.md merge=union\n");
+			const { fits, conflicts } = await join();
+			assert.deepEqual([fits.length, conflicts], [2, []]);
+			await send(
+				"factory/landing-1",
+				fits.map((each) => each.commit),
+			);
+			assert.equal(git(github.origin, "show", "factory/landing-1:CHANGELOG.md"), "- One\n- Two");
+		});
+
+		it("don't where only a piece itself says so, or git can't be told", async (t) => {
+			const own = await listed(t, "", "CHANGELOG.md merge=union\n");
+			const [conflict] = (await own.join()).conflicts;
+			assert.deepEqual(conflict?.files, ["CHANGELOG.md"], "a piece doesn't choose how it is joined");
+
+			const { github, place, pieces } = await listed(t, "CHANGELOG.md merge=union\n");
+			const old: typeof github.run = async (program) =>
+				program.args.some((each) => each.startsWith("--attr-source"))
+					? { code: 129, stdout: "", stderr: "unknown option: --attr-source=abc\nusage: git [-v | --version]" }
+					: github.run(program);
+			const joined = await joinPieces(old, place, { base: "main", open: null }, pieces);
+			assert.deepEqual([joined?.fits.length, joined?.conflicts.length], [1, 1]);
+		});
+	});
+
 	it("say nothing where git is too old for it", async (t) => {
 		const { github, work, place, pieces } = await three(t, [{ "a.py": "a" }]);
 		pushBranch(work, "main", "# A new shop\n");

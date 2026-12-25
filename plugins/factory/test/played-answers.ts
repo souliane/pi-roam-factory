@@ -106,6 +106,9 @@ export class PlayedAnswers implements Engine {
 
 	/** How long a card waits before it is shown. */
 	waitsBeforeCards = 0;
+	/** What a change touches that a person looks at. */
+	touched: readonly string[] = [];
+	readonly rulesTouched: Engine["rulesTouched"] = async () => this.touched;
 	readonly askedFrom: Engine["askedFrom"] = ({ since }) => since + this.waitsBeforeCards;
 
 	/** What GitHub says of an issue or a pull request. */

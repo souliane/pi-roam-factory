@@ -5,6 +5,7 @@ import type { Context } from "@earendil-works/pi-roam/v1";
 import type { ServerRuntime } from "@earendil-works/pi-roam/v1/server";
 import type { MachineHost, MachineKeep } from "@earendil-works/pi-roam/v1/server/environments";
 import { machineFor } from "../shared/programs.ts";
+import { rulesTouched } from "./engine/advice.ts";
 import { check } from "./engine/check.ts";
 import { glance } from "./engine/glance.ts";
 import { setUp } from "./engine/provision.ts";
@@ -41,6 +42,8 @@ export type Engine = {
 	readonly skillsFor: typeof skillsFor;
 	/** Gets a session's folder ready. */
 	readonly setUp: typeof setUp;
+	/** What of a change in a folder a person looks at. */
+	readonly rulesTouched: typeof rulesTouched;
 	/** When a person is asked. */
 	readonly askedFrom: typeof askedFrom;
 };
@@ -57,6 +60,7 @@ export const ENGINE: Engine = {
 	readSkillSet,
 	skillsFor,
 	setUp,
+	rulesTouched,
 	askedFrom,
 };
 

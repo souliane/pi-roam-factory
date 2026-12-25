@@ -33,7 +33,7 @@ export async function readMarks(
 	return marksIn(Buffer.from(blob.at("content").text, "base64"));
 }
 
-function marksIn(bytes: Buffer): Marks {
+export function marksIn(bytes: Buffer): Marks {
 	if (!isUtf8(bytes)) return unusable("it isn't text in UTF-8");
 	const patterns = bytes
 		.toString("utf8")

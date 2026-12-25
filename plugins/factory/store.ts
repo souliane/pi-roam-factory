@@ -4,6 +4,8 @@
 // else writes its tables.
 
 import type { FacetHost, Implementation, PiRoamPrincipal } from "@earendil-works/pi-roam/v1";
+import { adviseJob } from "./advice-job.ts";
+import { adviceMembers, answers } from "./advice-store.ts";
 import { chatMembers } from "./chat-server.ts";
 import { archiveJob, removeJob } from "./end-jobs.ts";
 import { lookForReview } from "./look-for-review.ts";
@@ -26,6 +28,7 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 	host.serve(FactoryStore, (_params, self) => {
 		const parts = openParts(self);
 		Object.assign(parts.jobs, {
+			advise: adviseJob(parts),
 			archive: archiveJob(parts),
 			check: checkJob(parts),
 			find: findJob(parts),
@@ -45,6 +48,7 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 			...repositoryChanges(parts),
 			...ticketChanges(parts),
 			...sessionMembers(parts),
+			...adviceMembers(parts),
 			...chatMembers(parts),
 			...turnMembers(parts),
 		};
@@ -72,7 +76,8 @@ function sessionMembers(
 		look: (asked, ctx) => lookForReview(parts, asked, ctx),
 		lookedAt: ({ session, looks }, ctx) => lookedAt(parts, session, looks, ctx),
 		heldBack: (texts, ctx) => heldBack(parts, texts, ctx),
-		started: ({ session }, ctx) => tx(async (own) => (await rows.runsOf(own, session)).length > 0, ctx),
+		started: ({ session }, ctx) =>
+			tx(async (own) => (await rows.runsOf(own, session)).length > 0 || (await answers(parts, own, session)), ctx),
 		report: ({ session, report }, ctx) =>
 			tx(async (own) => {
 				const under = (await rows.runsOf(own, session)).find(({ status }) => status === "working");

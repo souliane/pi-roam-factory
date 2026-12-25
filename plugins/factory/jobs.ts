@@ -61,6 +61,14 @@ export const Work = factoryPlugin.job("work", {
 	persist: { resume: "rerun" },
 });
 
+/** Has another agent answer one question of an agent at work. */
+export const Advise = factoryPlugin.job("advise", {
+	version: 1,
+	args: obj({ id: str() }),
+	result: obj({}),
+	persist: { resume: "rerun" },
+});
+
 /** Deletes the pictures of a piece of work that left the Board. */
 export const ForgetPictures = factoryPlugin.job("forget-pictures", {
 	version: 1,

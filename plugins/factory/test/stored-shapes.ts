@@ -1,6 +1,7 @@
 // This plugin's stored shapes (`shared/test/shapes.ts`); `npm run shapes` records new ones.
 
 import { record, recordedIn, shapesOf } from "../../shared/test/shapes.ts";
+import * as advice from "../advice.ts";
 import * as contract from "../contract.ts";
 import * as items from "../item-tables.ts";
 import * as jobs from "../jobs.ts";
@@ -22,6 +23,7 @@ const FILE = new URL("./stored-shapes.json", import.meta.url);
 
 export const shapes = () =>
 	shapesOf([
+		advice,
 		contract,
 		question,
 		oldQuestion,

@@ -20,6 +20,7 @@ import { ServerRuntime } from "@earendil-works/pi-roam/v1/server";
 import { MachineConnections } from "@earendil-works/pi-roam/v1/server/environments";
 import { all } from "../shared/all.ts";
 import { Pulse } from "../shared/pulse.ts";
+import { AdviceRows } from "./advice.ts";
 import type { FactoryId } from "./contract.ts";
 import { EngineInUse, type Reach } from "./engine-call.ts";
 import { Items } from "./item-tables.ts";
@@ -38,6 +39,7 @@ export type HandleOf<J> = J extends JobDefinition<infer A, infer R, infer S> ? J
 
 /** The store's jobs, by what they do. */
 export type Handles = {
+	advise: HandleOf<typeof jobs.Advise>;
 	tick: HandleOf<typeof jobs.Tick>;
 	check: HandleOf<typeof jobs.Check>;
 	find: HandleOf<typeof jobs.Find>;
@@ -97,6 +99,7 @@ type Opened = ReturnType<typeof openTables>;
 
 function openTables(self: StoreSelf<PiRoamPrincipal>) {
 	return {
+		advice: self.table(AdviceRows),
 		factories: self.table(tables.Factories),
 		loops: self.table(tables.Loops),
 		repositories: self.table(tables.Repositories),

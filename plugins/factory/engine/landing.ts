@@ -4,7 +4,7 @@
 
 import { git } from "./gh.ts";
 import { type Ask, GITHUB, type Outbox, openOutbox, type Place } from "./outbox.ts";
-import type { RunProgram } from "./run.ts";
+import type { Ran, RunProgram } from "./run.ts";
 import { LANDING_PREFIX } from "./things.ts";
 import { Trouble } from "./trouble.ts";
 
@@ -94,7 +94,12 @@ type Step =
 	| { readonly kind: "empty" };
 
 /** What `commit` changed against the one before it, once more on `tip`. */
-async function setOnto(run: RunProgram, { ask, folder }: Outbox, tip: string, commit: string): Promise<Step | null> {
+async function setOnto(
+	run: RunProgram,
+	{ ask, folder, base }: Outbox,
+	tip: string,
+	commit: string,
+): Promise<Step | null> {
 	const [parent, treeOfTip, tree] = await Promise.all(
 		[`${commit}^`, `${tip}^{tree}`, `${commit}^{tree}`].map((each) => ask("rev-parse", each)),
 	);
@@ -104,17 +109,7 @@ async function setOnto(run: RunProgram, { ask, folder }: Outbox, tip: string, co
 	const raw = await ask("cat-file", "commit", commit);
 	// A merge starts from what both have in common: so `tip` is written as one that goes on from the same as `commit`.
 	const here = await write(run, folder, onto(raw, treeOfTip, parent));
-	const args = [
-		`--git-dir=${folder}`,
-		"merge-tree",
-		"--write-tree",
-		"--name-only",
-		"--no-messages",
-		"-z",
-		here,
-		commit,
-	];
-	const { code, stdout, stderr } = await run({ program: "git", args, timeoutMs: JOIN_MS });
+	const { code, stdout, stderr } = await merge(run, { folder, base }, here, commit);
 	const [merged = "", ...files] = stdout.split("\0").filter(Boolean);
 	if (code === 1 && merged !== "") return { kind: "conflict", files };
 	if (code === 129 || /usage: git merge-tree/.test(stderr)) return null;
@@ -122,6 +117,23 @@ async function setOnto(run: RunProgram, { ask, folder }: Outbox, tip: string, co
 		throw new Trouble(`git could not set ${commit.slice(0, 7)} onto the rest: ${stderr.trim().slice(-300)}`);
 	if (merged === treeOfTip) return { kind: "empty" };
 	return { kind: "set", commit: await write(run, folder, onto(raw, merged, tip)) };
+}
+
+/**
+ * What the repository says in its .gitattributes on `base` holds, such as that a list keeps the lines of both sides: a folder
+ * without files doesn't read that by itself. A git before 2.41 can't be told, and goes without.
+ */
+async function merge(
+	run: RunProgram,
+	{ folder, base }: Pick<Outbox, "folder" | "base">,
+	here: string,
+	commit: string,
+): Promise<Ran> {
+	const merging = ["merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", here, commit];
+	const start = (...by: readonly string[]) =>
+		run({ program: "git", args: [`--git-dir=${folder}`, ...by, ...merging], timeoutMs: JOIN_MS });
+	const merged = await start(`--attr-source=${base}`);
+	return /unknown option: --attr-source/.test(merged.stderr) ? start() : merged;
 }
 
 /** The same commit, with other files and on another one: its author, its time and its words stay. */

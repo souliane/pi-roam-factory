@@ -7,6 +7,7 @@
 
 import {
 	type Ctx,
+	type KindName,
 	NO_WORKSPACE,
 	type PiRoamPrincipal,
 	parentPath,
@@ -19,13 +20,14 @@ import { fenced } from "../shared/fence/close.ts";
 import { none } from "../shared/none.ts";
 import { giveName, makeSession, type NewSession, tell } from "../shared/session.ts";
 import { type Ended, followed, type WatchDesk } from "../shared/session-watch.ts";
+import { QuestionKind } from "./advice.ts";
 import { briefOf } from "./brief.ts";
 import { judges } from "./engine/shapes.ts";
 import type { GivenSkill } from "./engine/skills-for.ts";
 import { STRANGER_REVIEW } from "./instructions.generated.ts";
 import { factoryPlugin } from "./plugin.ts";
 import { CodeKind, ReviewKind, SecondReviewKind, ShipKind } from "./reports.ts";
-import { byOutsider } from "./session-facts.ts";
+import { asksFirst, byOutsider } from "./session-facts.ts";
 import type { StepInEffect } from "./steps.ts";
 import { StrangerReviewKind } from "./stranger-review.ts";
 import type { FactoryLine, SessionLine } from "./tables.ts";
@@ -77,10 +79,12 @@ export async function runSession(
 	const machine = asked.factory.location?.machine ?? none<MachineId>();
 	await fenced({ workspace, session, person, machine, isAlone: asked.isPublic }, ctx);
 	await giveReport(asked, session, ctx);
+	const isAskedFirst = !asked.isPublic && asksFirst(asked.row);
+	if (isAskedFirst) await give(asked, session, { kind: QuestionKind.name, name: "Question", key: "question" }, ctx);
 	const { repository, instruction, ticket, row } = asked;
 	if (skills !== null) {
 		const told = isStrangers(asked) ? STRANGER_REVIEW : instruction;
-		await tell(session, briefOf(told, { repository, ticket, ...row }, skills), row.run, FACTORY, ctx);
+		await tell(session, briefOf(told, { repository, ticket, isAskedFirst, ...row }, skills), row.run, FACTORY, ctx);
 	}
 	return followed(host, desk, { session, run: row.run, minutes: asked.step.minutes, from: FACTORY }, ctx);
 }
@@ -101,13 +105,20 @@ function isStrangers({ row }: Asked): boolean {
 
 /** Puts the thing that takes the agent's report into the session, once. */
 async function giveReport(asked: Asked, session: SessionId, ctx: Ctx<PiRoamPrincipal>): Promise<void> {
-	const { row, factory } = asked;
+	const { row } = asked;
 	const own = { code: CodeKind, review: ReviewKind, second: SecondReviewKind, ship: ShipKind }[row.task];
 	const kind = isStrangers(asked) ? StrangerReviewKind : own;
+	await give(asked, session, { kind: kind.name, name: "Report", key: "report" }, ctx);
+}
+
+async function give(
+	{ row, factory: { person } }: Asked,
+	session: SessionId,
+	{ kind, name, key }: { readonly kind: KindName; readonly name: string; readonly key: string },
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<void> {
 	const workspace: WorkspaceId = session;
-	const by = { kind: "person", person: factory.person } as const;
-	await (await ctx.get(Things, {})).make(
-		{ kind: kind.name, workspace, name: "Report", input: {}, by, key: `report ${row.run}` },
-		ctx,
-	);
+	const by = { kind: "person", person } as const;
+	const made = { kind, workspace, name, input: {}, by, key: `${key} ${row.run}` };
+	await (await ctx.get(Things, {})).make(made, ctx);
 }

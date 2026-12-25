@@ -378,6 +378,7 @@ describe("the tools of a session", () => {
 	});
 
 	it("take back a question of its own that became needless", async () => {
+		world.engine.isPublic = true; // There a person is asked at once.
 		const code =
 			'const { request } = await tools.souliane__inbox__questions__ask({ question: "Which database?" }); ' +
 			'return await tools.souliane__inbox__questions__withdraw({ request, why: "Found it in the settings." });';

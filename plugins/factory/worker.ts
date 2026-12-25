@@ -21,6 +21,9 @@ import {
 	thingTools,
 } from "@earendil-works/pi-roam/v1/worker/harness";
 import { onlyThese, onlyTools } from "../shared/fence/tools.ts";
+import { AdviceKind, QuestionKind } from "./advice.ts";
+import { ASK_FIRST } from "./advice-names.ts";
+import { advicePart, questionPart } from "./advice-worker.ts";
 import { chatTools } from "./chat-tools.ts";
 import { FactoryKind } from "./contract.ts";
 import { closeChats } from "./hand-over-worker.ts";
@@ -81,15 +84,21 @@ export default defineFacet((host, self) => {
 		tools: [handInTool(STRANGER_REPORT, REVIEW, StrangersReport, ref.handIn), lookTool(ref)],
 	}));
 	whileHeld(self, CodeKind, (ref) => ({
-		hooks: [timeLimitHook, namesHook(() => ref.names?.value ?? {}), onlyTools(PULL_REQUEST, NOTHING_TO_DO)],
+		hooks: [
+			timeLimitHook,
+			namesHook(() => ref.names?.value ?? {}),
+			onlyTools(PULL_REQUEST, NOTHING_TO_DO, ASK_FIRST),
+		],
 		description: "Hands in what came of the work this session was started for.",
 		tools: [pullRequestTool(ref), nothingToDoTool(ref)],
 	}));
 	whileHeld(self, ShipKind, (ref) => ({
-		hooks: [timeLimitHook, namesHook(() => ref.names?.value ?? {}), onlyTools(ANSWERS)],
+		hooks: [timeLimitHook, namesHook(() => ref.names?.value ?? {}), onlyTools(ANSWERS, ASK_FIRST)],
 		description: "Hands in what this session, which repairs a pull request, has to say about it.",
 		tools: [answersTool(ref)],
 	}));
+	whileHeld(self, QuestionKind, questionPart);
+	whileHeld(self, AdviceKind, advicePart);
 	mentionStatus(self);
 	thingTools(self, FactoryKind, {
 		description:
