@@ -86,6 +86,7 @@ for real](safety.md#what-nobody-has-tried-yet).
 - Has GitHub bring a pull request of its own up to date that lacks nothing but the newest commits of its target
 - Merges nothing more while the default branch is red, and has an agent repair it, without a question
 - Says so when GitHub demands somebody else's approval, and leaves the merge to them
+- Merges no pull request of its own that changes nothing any more: a card asks whether to close it
 - Removes worktree and branch after the merge, and keeps for some days what holds unsaved work
 
 ## Keeping things apart

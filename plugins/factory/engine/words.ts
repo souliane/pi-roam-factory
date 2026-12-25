@@ -17,6 +17,7 @@ import {
 	verdictOf,
 	whatItsChecksHold,
 } from "./case.ts";
+import { itIsOursAndChangesNothing } from "./case-empty.ts";
 import {
 	hadAllItsConflicts,
 	hadAllItsRepairs,
@@ -110,6 +111,7 @@ export function strangersComments(pull: Pull): string {
 /** `about` is how things stood when it happened; `refusal`: what GitHub or git said. */
 export function whyStuck(about: Case, refusal: string): string {
 	if (refusal !== "") return refusal;
+	if (itIsOursAndChangesNothing(about)) return "It changes nothing any more. A card asks whether to close it.";
 	const nothing = nothingToDo(about);
 	if (nothing !== null) return `The agent found nothing to do: ${nothing}`;
 	if (about.run?.ended === "stopped") return "A person stopped its session.";

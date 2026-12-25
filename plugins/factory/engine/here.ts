@@ -39,6 +39,7 @@ export function asItWouldBe({ unsent, branch }: Item, thing: Issue | Pull, repos
 		isOwnBranch: true,
 		base: unsent.base,
 		...NOTHING_SAID,
+		isEmpty: false,
 		needsApproval: false,
 		closes: thing.number === null ? [] : [thing.number],
 		threads: found,

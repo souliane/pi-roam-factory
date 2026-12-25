@@ -249,6 +249,10 @@ export async function rewriteText(
 	await sendRest(run, "PATCH", `repos/${repository.name}/pulls/${number}`, { body });
 }
 
+export async function closePull(run: RunProgram, { name }: Repository, number: number): Promise<void> {
+	await sendRest(run, "PATCH", `repos/${name}/pulls/${number}`, { state: "closed" });
+}
+
 /** GitHub refuses when the head is no longer this one. */
 export async function merge(
 	run: RunProgram,

@@ -9,7 +9,7 @@ import { cleanUp } from "./cleanup.ts";
 import { Decision, type MergeToDo, privateFor, type Unposted } from "./decide.ts";
 import { refusalOf, TASKS } from "./flow.ts";
 import { gitMustBeNewEnough } from "./gh.ts";
-import { gotWhatIsNew, merge, openPull, readChangedFiles, readPullNow } from "./github.ts";
+import { closePull, gotWhatIsNew, merge, openPull, readChangedFiles, readPullNow } from "./github.ts";
 import { keyOf } from "./identity.ts";
 import { signedOut } from "./kept-here.ts";
 import { joinPieces } from "./landing.ts";
@@ -116,6 +116,7 @@ class Tick {
 		await this.#openPulls();
 		await this.#postReviews();
 		await this.#mergeAll();
+		await this.#closeWhatIsEmpty();
 		await this.#prepareFolders();
 		await this.#cleanUp();
 
@@ -230,6 +231,13 @@ class Tick {
 		if (missing === null) return;
 		const { number, url } = review.pull;
 		this.#decision.warnings.push({ text: `#${number}: the pictures of its review are missing: ${missing}`, url });
+	}
+
+	/** GitHub shows it open a moment longer, and it would begin anew. */
+	async #closeWhatIsEmpty(): Promise<void> {
+		const { closings } = this.#decision;
+		for (const { number } of closings) if (number !== null) await closePull(this.#run, this.#seen.repository, number);
+		if (closings.length > 0) await this.#wait();
 	}
 
 	async #mergeAll(): Promise<void> {

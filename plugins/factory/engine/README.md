@@ -118,6 +118,9 @@ stateDiagram-v2
   reviewing --> found: its author lost write access / the head moved / it passed once and is looked at twice / tries are left
   second_look --> found: its author lost write access / the head moved / tries are left
   fixing --> found: its author lost write access / the wish was met / the head moved / everything is repaired or answered
+  found --> stuck: it is ours and changes nothing / a text must not go onto GitHub
+  findings --> stuck: it is ours and changes nothing / a text must not go onto GitHub
+  ready --> stuck: it is ours and changes nothing / a text must not go onto GitHub
   found --> ready: it was read here
   found --> asked: an outsider wrote it and its checks are fine / it is an update and its checks are fine
   found --> second_look: it passed once and an agent may look again
@@ -151,17 +154,15 @@ stateDiagram-v2
   merging --> ready: seen open / tries are left
   merging --> aside: GitHub isn't ready for it yet / GitHub or git refused
   aside --> findings: it is ours and a person wrote on it / it is time to try again and it needs work / it is ours and needs work / a weakness is known
-  stuck --> findings: it is ours and a person wrote on it / it is ours and needs work / a weakness is known
+  stuck --> findings: it is ours and a person wrote on it / it is wanted all the same / it is ours and needs work / a weakness is known
   aside --> stuck: it was tried again often enough and a card may come
+  stuck --> closed: it is ours and changes nothing
   stuck --> ready: it passed and the owner knows
   aside --> ready: it passed and the owner knows
   stuck --> declined: a person says no
   aside --> declined: a person says no
   found --> aside: GitHub or git refused
   ready --> aside: GitHub or git refused
-  found --> stuck: a text must not go onto GitHub
-  findings --> stuck: a text must not go onto GitHub
-  ready --> stuck: a text must not go onto GitHub
   merging --> stuck: a text must not go onto GitHub
 ```
 
@@ -174,6 +175,8 @@ stateDiagram-v2
 | found, findings, ready, asked-to-merge, merging, aside, stuck | seen open | the head moved | found | count from zero |
 | declined | seen open | someone trusted moved the head | found | count from zero |
 | reviewing, second-look, fixing | seen open | its author lost write access | found | count from zero |
+| found, findings, ready | Reviewing is due | it is ours and changes nothing | stuck | ask a person |
+| found, findings, ready | Shipping is due | it is ours and changes nothing | stuck | ask a person |
 | found | Reviewing is due | it was read here | ready | say that it was read |
 | found | Shipping is due | it was read here | ready | say that it was read |
 | found | Reviewing is due | an outsider wrote it and its checks are fine | asked | ask a person |
@@ -226,6 +229,8 @@ stateDiagram-v2
 | aside | seen open | it is time to try again and it needs work | findings | count a second try |
 | aside | seen open | it is time to try again | found | count a second try |
 | aside | seen open | it was tried again often enough and a card may come | stuck | ask a person |
+| stuck | a person says yes | it is ours and changes nothing | closed | close the pull request |
+| stuck | sent back with a wish | it is wanted all the same | findings | count from zero |
 | stuck, aside | a person says yes | it is ours and needs work | findings | count from zero |
 | stuck, aside | a person says yes | it passed and the owner knows | ready |  |
 | stuck, aside | a person says yes | a weakness is known | findings | count from zero |

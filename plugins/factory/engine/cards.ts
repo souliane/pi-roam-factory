@@ -2,6 +2,7 @@
 
 import { isAsidesCard, namedOnItsCard } from "./after.ts";
 import { type Case, itPassedAndTheOwnerKnows, nothingToDo, pullOf } from "./case.ts";
+import { itIsOursAndChangesNothing } from "./case-empty.ts";
 import { itsRepairsAreOver } from "./case-repairs.ts";
 import { hidesSomething, textForAgents } from "./facts.ts";
 import { CARDS, type Event } from "./flow.ts";
@@ -15,6 +16,7 @@ import { nameOf, strangersComments } from "./words.ts";
 export const YES: Record<Card, string> = { outsider: "Yes, go ahead", merge: "Merge", stuck: "Try again" };
 const REPAIR_IT = "Let an agent repair it";
 const SEND_IT = "Send it";
+const CLOSE_IT = "Close it";
 const NO: Record<Card, string> = { outsider: "No", merge: "Not now", stuck: "Leave it" };
 /** A yes says yes, with words or without. All else that comes with words is what the person wants done. */
 export function readAnswer(card: Card, answer: string, words = "", isByOutsider = false): Event {
@@ -23,6 +25,12 @@ export function readAnswer(card: Card, answer: string, words = "", isByOutsider 
 	if (words !== "" && card === "merge") return "sent back with a wish";
 	// On a stranger's work a button decides: words alone never start an agent on it.
 	return words !== "" && answer === "" && card === "stuck" && !isByOutsider ? "a person says yes" : "a person says no";
+}
+
+/** Words are what is to be in it after all. */
+export function readClosing(answer: string, words: string): Event {
+	if (answer.trim().toLowerCase() === CLOSE_IT.toLowerCase()) return "a person says yes";
+	return answer === "" && words !== "" ? "sent back with a wish" : "a person says no";
 }
 
 /** What only a person may send goes by its button alone. Words are what is to be changed first, and all else has it read anew. */
@@ -91,9 +99,15 @@ function cut(text: string): string {
 type Question = { readonly text: string; readonly choices: readonly string[] };
 
 function askHowItGoesOn(about: Case, name: string, repository: string): Question {
-	const { kind, note, secret, told } = about.item;
 	if (isAsidesCard(about.item)) return askAboutAllAside(about, name, repository);
 
+	if (itIsOursAndChangesNothing(about)) return askToClose(pullOf(about), name, repository);
+
+	return askAboutThisOne(about, name, repository);
+}
+
+function askAboutThisOne(about: Case, name: string, repository: string): Question {
+	const { kind, note, secret, told } = about.item;
 	const asks = about.item.unsent?.asks;
 	if (asks) {
 		const text = `${name} in ${repository} was read here and passed. Only a person may send it to GitHub: ${asks}.`;
@@ -117,6 +131,13 @@ function askHowItGoesOn(about: Case, name: string, repository: string): Question
 	const start = `The review of ${name} found something that isn't on GitHub, since it may be a weakness.`;
 	const all = [secret, told].filter((each) => each !== null).join("\n\n");
 	return { text: `${start} ${next}\n\n${all}`, choices: [ours ? REPAIR_IT : TOLD_THE_AUTHOR, NO.stuck] };
+}
+
+function askToClose({ answers }: Pull, name: string, repository: string): Question {
+	const last = answers.at(-1);
+	const why = last === undefined ? [] : [`The last answer on it: ${shortened(visibleText(last.text).trim())}`];
+	const what = `${name} in ${repository} changes nothing any more. Close it? What it was opened for stays open.`;
+	return { text: [what, ...why].join("\n\n"), choices: [CLOSE_IT, NO.stuck] };
 }
 
 /** One card for all that stepped aside: each was tried again by itself, so only a person can know what else to do. */

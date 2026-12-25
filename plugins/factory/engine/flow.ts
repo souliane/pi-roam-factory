@@ -12,6 +12,7 @@ import * as is from "./case.ts";
 import * as here from "./case-here.ts";
 import * as repairs from "./case-repairs.ts";
 import { pull, here as unsent, work } from "./flow.generated.ts";
+import { EMPTY_ASKED, EMPTY_FOUND } from "./flow-empty.ts";
 import { HERE } from "./flow-here.ts";
 import { BY, type Event, type Row } from "./row.ts";
 import type { Card, Item, State, Step, Task } from "./shapes.ts";
@@ -178,6 +179,9 @@ export const PULL: readonly Row[] = [
 		to: "found",
 		and: ["count from zero"],
 	},
+
+	// Nobody reads, repairs or merges what changes nothing
+	...EMPTY_FOUND,
 
 	// It was read before it was sent, so nobody reads it again
 	{ from: ["found"], when: "Reviewing is due", only: here.itWasReadHere, to: "ready", and: ["say that it was read"] },
@@ -401,6 +405,7 @@ export const PULL: readonly Row[] = [
 	},
 
 	// How it goes on when it is stuck. The card of what stepped aside is one for all, so its answer is, too.
+	...EMPTY_ASKED,
 	{
 		from: ["stuck", "aside"],
 		when: "a person says yes",

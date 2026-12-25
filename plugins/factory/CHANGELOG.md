@@ -25,6 +25,8 @@
   such as a missing test or a thing built twice, the review says once, and it holds nothing up. Each round costs another
   agent, another review and all of GitHub's checks. Name what else has to block in your `AGENTS.md`, under "What
   blocks".
+- A pull request of the factory's that changes nothing any more, such as when its repair took all of it back, is neither
+  reviewed nor merged. One card asks whether to close it, and a yes closes it.
 - A weakness that a review finds in a private repository is repaired like any other finding, and no card asks first. So
   it stands on the pull request now, where whoever reads can read the code, too; if you make the repository public one
   day, that gets public with it. A card still tells you alone that a key got out, since only a person can replace it, of

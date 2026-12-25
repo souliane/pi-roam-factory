@@ -33,6 +33,7 @@ const PULL: Omit<Pull, "number" | "title" | "url"> = {
 	runningChecks: [],
 	cancelledRuns: [],
 	mergeState: "clean",
+	isEmpty: false,
 	needsApproval: false,
 	changesRequested: false,
 	closes: [],

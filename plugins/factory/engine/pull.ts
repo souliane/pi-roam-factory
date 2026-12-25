@@ -66,6 +66,8 @@ export async function pullIn(
 		base: node.at("baseRefName").text,
 		...checksIn(node.at("commits", "nodes"), head),
 		mergeState: node.at("mergeable").oneOf(MERGEABLE) ?? node.at("mergeStateStatus").oneOf(MERGE_STATES),
+		// Until GitHub has compared it, no file is listed.
+		isEmpty: node.at("changedFiles").number === 0 && node.at("mergeable").text === "MERGEABLE",
 		needsApproval: node.at("reviewDecision").maybe?.text === "REVIEW_REQUIRED",
 		changesRequested: opinions.some(wantsChanges),
 		closes: closedIssues(node.at("closingIssuesReferences", "nodes"), repository.name),
