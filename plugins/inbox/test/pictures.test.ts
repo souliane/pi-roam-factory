@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { it } from "node:test";
+import { setTimeout as pause } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import { Things } from "@earendil-works/pi-roam/v1/server";
@@ -77,21 +78,22 @@ it("copies a text of a question's card, on a phone and a desktop, light and dark
 				if (PICTURES !== undefined) await browser.screenshot(join(PICTURES, `question-${size}-${scheme}.png`));
 			}
 
+		await browser.call("Page.addScriptToEvaluateOnNewDocument", { source: NOTING });
 		await browser.size(PHONE);
 		await page.open(`/w/${home}/${session}`);
 		await browser.wait(`document.querySelectorAll('${ROW}').length === 3`);
+		await standsStill(browser, COMMAND);
 		await allow(browser, "granted");
 		await tap(browser, COMMAND);
-		await saidCopied(browser);
+		await saysCopied(browser, "a tap", COMMAND);
 		assert.equal(await browser.evaluate(CLIPBOARD), COMMAND);
 		if (PICTURES !== undefined) await browser.screenshot(join(PICTURES, "question-copied.png"));
 		await browser.wait(`${buttonOf(COMMAND)}.innerText.trim() === "Copy"`);
 
 		// By keyboard: the focused button, and Enter.
-		await noteWhatItSays(browser, "acme/shop");
 		await browser.evaluate(`${buttonOf("acme/shop")}.focus()`);
 		await browser.enter();
-		await saidCopied(browser);
+		await saysCopied(browser, "the keyboard", "acme/shop");
 		assert.equal(await browser.evaluate(CLIPBOARD), "acme/shop");
 
 		// The transcript has a "Copy" of its own beside these; a name's spaces are read as one.
@@ -136,24 +138,58 @@ async function allow(browser: Browser, setting: "granted" | "denied"): Promise<v
 		await browser.call("Browser.setPermission", { permission, setting, browserContextId: browser.context });
 }
 
-/** The button says "Copied" for two seconds only, which a slow machine can miss: the page itself notes it. */
-async function noteWhatItSays(browser: Browser, text: string): Promise<void> {
-	await browser.evaluate(
-		`(() => { const button = ${buttonOf(text)}; window.saidByCopy = []; ` +
-			"new MutationObserver(() => window.saidByCopy.push(button.innerText.trim()))" +
-			".observe(button, { attributes: true, childList: true, characterData: true, subtree: true }); })()",
+/**
+ * Has the page note by itself what happens at the rows' buttons, from before its first element on: a button says "Copied" for
+ * two seconds only, which a slow machine can miss, and one that never says it leaves no trace of why.
+ */
+const NOTING = `(() => {
+	window.noted = [];
+	const textOf = (each) => each.closest?.("li")?.querySelector("code")?.textContent ?? each.nodeName;
+	for (const type of ["pointerdown", "keydown", "click"])
+		addEventListener(type, ({ target }) => noted.push([type, textOf(target)]), true);
+	const write = navigator.clipboard.writeText.bind(navigator.clipboard);
+	navigator.clipboard.writeText = (text) => {
+		noted.push(["written", text]);
+		const answer = write(text);
+		answer.then(() => noted.push(["taken", text]), (error) => noted.push(["refused", String(error)]));
+		return answer;
+	};
+	new MutationObserver((changes) => {
+		for (const { type, target, removedNodes } of changes)
+			if (type === "attributes") noted.push([target.innerText.trim(), textOf(target)]);
+			else if ([...removedNodes].some((each) => each.querySelector?.("[data-copy-state]"))) noted.push(["taken away", ""]);
+	}).observe(document, { subtree: true, childList: true, attributeFilter: ["data-copy-state"] });
+})()`;
+
+/** Waits until the button of `text` said "Copied" after `how`; one that doesn't is told with all that the page noted. */
+async function saysCopied(browser: Browser, how: string, text: string): Promise<void> {
+	const said = `noted.some(([what, of]) => what === "Copied" && of === ${JSON.stringify(text)})`;
+	for (const end = Date.now() + 30_000; Date.now() < end; await pause(50)) if (await browser.evaluate(said)) return;
+	const seen = await browser.evaluate(
+		`(async () => ({ noted, refusal: document.querySelector("[data-error-line]")?.textContent, ` +
+			"hasFocus: document.hasFocus(), isShown: document.visibilityState, at: document.activeElement?.outerHTML.slice(0, 200), " +
+			'mayWrite: (await navigator.permissions.query({ name: "clipboard-write" })).state }))()',
 	);
+	assert.fail(`The button never said “Copied” after ${how}: ${JSON.stringify(seen, null, 1)}`);
 }
 
-function saidCopied(browser: Browser): Promise<void> {
-	return browser.wait('window.saidByCopy.includes("Copied")');
+/**
+ * Waits until the button of `text` was at one place for 60 pictures of the page. A chat shows its card at the very bottom
+ * first and moves it up a moment later: a tap in between lands where the button was.
+ */
+async function standsStill(browser: Browser, text: string): Promise<void> {
+	await browser.evaluate(
+		"new Promise((done) => { let last; let same = 0; const look = () => { " +
+			`const { top } = ${buttonOf(text)}.getBoundingClientRect(); ` +
+			"same = top === last ? same + 1 : 0; last = top; " +
+			"if (same === 60) done(); else requestAnimationFrame(look); }; look(); })",
+	);
 }
 
 /** A tap on the button of `text`'s row. */
 async function tap(browser: Browser, text: string): Promise<void> {
 	await browser.evaluate(`${buttonOf(text)}.scrollIntoView({ block: "center" })`);
 	await browser.evaluate(`${buttonOf(text)}.setAttribute("data-tapped", "")`);
-	await noteWhatItSays(browser, text);
 	await browser.click("[data-tapped]");
 	await browser.evaluate(`document.querySelector("[data-tapped]").removeAttribute("data-tapped")`);
 }
