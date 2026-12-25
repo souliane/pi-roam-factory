@@ -407,6 +407,9 @@ export type Look = {
 	readonly after: string;
 };
 
+/** `isLess`: less is checked than before. `why`: what still catches the same mistake, or what nothing catches any more. */
+export type Check = { readonly isLess: boolean; readonly why: string };
+
 /** What a review session reported about one commit. */
 export type Verdict = {
 	readonly head: string;
@@ -421,6 +424,8 @@ export type Verdict = {
 	readonly noProof: string | null;
 	/** Why each thing in `Item.weakened` is right, in its order. */
 	readonly reasons: readonly string[];
+	/** The same from a second look, whose one question is whether less is checked afterwards; empty: it wasn't asked. */
+	readonly checks: readonly Check[];
 	readonly seen: readonly Look[];
 	/** Why nothing that people see changed. */
 	readonly notSeen: string | null;

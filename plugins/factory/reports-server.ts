@@ -36,8 +36,9 @@ export function serveReports(host: FacetHost<PiRoamPrincipal>): void {
 			const store = self.get(FactoryStore, {});
 			return {
 				names: () => namesIn(self, store, sessionOf(workspace)),
-				handIn: (report, ctx) => {
-					const missing = missingInSecond(report);
+				handIn: async (report, ctx) => {
+					const facts = await store.factsOf({ session: sessionOf(workspace) }, ctx);
+					const missing = missingInSecond(report, facts === null ? [] : judgedIn({ facts }).weakened);
 					if (missing !== undefined) throw incomplete(missing);
 					return handedIn<"second">(store, sessionOf(workspace), report, ctx);
 				},

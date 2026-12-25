@@ -13,6 +13,7 @@ export type Lack = {
 		| "what was asked for"
 		| "something asked for"
 		| "a reason for a weaker check"
+		| "whether less is checked"
 		| "what a test holds"
 		| "a look at the pages"
 		| "a check of the pages"
@@ -48,8 +49,8 @@ export function lackOf(report: HandedIn["review"], change: Judged): Lack | null 
 	return more ?? (change.nothingWasRun ? null : (lackOfProof(report) ?? lackOfLooks(report, change)));
 }
 
-/** Whether its verdict fits what it found; the whole of what a second look has to say. */
-export function lackOfVerdict({
+/** Whether its verdict fits what it found. */
+function lackOfVerdict({
 	verdict,
 	findings,
 	tells,
@@ -65,6 +66,13 @@ export function lackOfVerdict({
 		);
 	if (verdict === "changes") return blocks ? null : lack("a finding that blocks");
 	return blocks ? lack("the verdict changes") : null;
+}
+
+/** The whole of what a second look has to say. `weakened`: the ids of what it has to settle. */
+export function lackOfSecond(report: HandedIn["second"], weakened: readonly number[]): Lack | null {
+	const said = new Set((report.checks ?? []).filter(({ why }) => why.trim() !== "").map(({ id }) => id));
+	const bare = weakened.filter((id) => !said.has(id)).map(String);
+	return lackOfVerdict(report) ?? (bare.length === 0 ? null : lack("whether less is checked", bare));
 }
 
 function lack(what: Lack["what"], about: Lack["about"] = []): Lack {

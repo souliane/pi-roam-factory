@@ -159,12 +159,18 @@ export const ReviewKind = factoryPlugin.thing("review", {
 
 const { verdict, summary, findings } = FOUND;
 
-/** What a second look found: it goes for mistakes with security and money alone. */
-export const SecondReport = obj({ verdict, summary, findings });
+/** What a second look found: mistakes with security and money, and whether the change has less checked than before. */
+export const SecondReport = obj({
+	verdict,
+	summary,
+	findings,
+	/** For each thing in the facts' `weakened`. `why`: what still catches the same mistake, or what nothing catches any more. */
+	checks: opt(arr(obj({ id: int(), less: bool(), why: str({ min: 1, max: 2000 }) }), { max: 200 })),
+});
 
 /** In the session of a second look: hands in its verdict. */
 export const SecondReviewKind = factoryPlugin.thing("second-review", {
-	version: 1,
+	version: 2,
 	input: obj({}),
 	state: NAMES,
 	methods: { handIn: method(SecondReport) },

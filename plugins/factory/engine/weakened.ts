@@ -36,6 +36,10 @@ const ABOUT_CHECKS =
 	/ruff|flake8|lint|mypy|pyright|\bty\b|pytest|cover|fail[_-]under|threshold|max-warnings|ignore|exclude|omit|strict|disable|jest|vitest|biome|"test[^"]*"|\btests?\b|"check[^"]*"/i;
 /** Here and below a folder counts by its own name, too: a link in its place leads to files that nobody would ask about. */
 const WORKFLOW = /^\.github($|\/(workflows|actions)(\/|$))/i;
+/** Whatever else stands there GitHub or its programs act on by themselves. */
+const GITHUB = /^\.github(\/|$)/i;
+/** What got out once can't be fetched back. */
+const SECRETS = /(^|\/)\.gitleaks\.toml$/i;
 /** Files that agents are told to go by, with the folders of their skills, prompts and tools: Pi's, and those of others. */
 const RULES_FOR_AGENTS =
 	/(^|\/)(AGENTS|CLAUDE|GEMINI|CONTRIBUTING)(\.\w+)?\.md$|(^|\/)\.(agents|pi|mcp\.json)(\/|$)|(^|\/)\.(cursor|claude|github\/copilot)[^/]*(\/|$)|^\.github\/(CODEOWNERS|copilot-instructions\.md)$|(^|\/)CODEOWNERS$/i;
@@ -56,10 +60,36 @@ export function whatIsWeakened(files: readonly ChangedFile[], isUpdate: boolean)
 	return [...all.slice(0, MOST), `${all.length - MOST} more such places: look through the whole change for them.`];
 }
 
+/**
+ * What an agent may say about by itself, in place of a person: tests, silenced checks, their settings, and the texts agents
+ * go by. All else decides who is asked and what runs by itself, or nobody could read it.
+ */
+const FOR_AN_AGENT = [
+	/^It (?:silences a check|skips or singles out a test) at /,
+	/^\S+ has \d+ fewer tests?\.$/,
+	/^It (?:deletes the tests in \S+|moves the tests in \S+ to \S+, where they may not run)\.$/,
+	/^It (?:changes|deletes) the settings of the checks in \S+\.$/,
+	/^It (?:changes|adds|deletes) the rules in (?:[^\s./][^\s/]*\/)*(?:AGENTS|CLAUDE|GEMINI|CONTRIBUTING)(?:\.\w+)?\.md\.$/,
+];
+const DOUBT = " A second agent: ";
+
+/** `weakened`: the sentences of `whatIsWeakened`. One that an agent had its say on is a person's from then on. */
+export function mayBeSettled(weakened: readonly string[]): boolean {
+	return weakened.every((each) => !each.includes(DOUBT) && FOR_AN_AGENT.some((kind) => kind.test(each)));
+}
+
+/** `sentence` with why an agent wouldn't settle it. */
+export function doubted(sentence: string, why: string): string {
+	return `${sentence}${DOUBT}${why}`;
+}
+
 function inFile(file: ChangedFile): readonly string[] {
-	if (TEST_FILE.test(file.name) && file.status === "removed") return [`It deletes the tests in ${file.name}.`];
 	const added = linesOf(file.patch, "+");
 	const removed = linesOf(file.patch, "-");
+	// What it guards comes first: a folder of that name may hold a workflow or a skill.
+	const [isGuarded] = GUARDED.filter(([kind]) => placeIn(kind, file) !== undefined);
+	if (TEST_FILE.test(file.name) && file.status === "removed" && isGuarded === undefined)
+		return [`It deletes the tests in ${file.name}.`];
 	return [
 		...aboutTheFile(file),
 		...aboutItsTests(file, added, removed),
@@ -96,6 +126,8 @@ const GUARDED: readonly (readonly [RegExp, string, string])[] = [
 	[MARKS, "", ", which names what a second agent has to look at"],
 	[SETUP, "", ", which gets the folder ready that its tests run in"],
 	[RULES_FOR_AGENTS, "the rules in ", ""],
+	[GITHUB, "", ", which GitHub goes by"],
+	[SECRETS, "the search for secrets in ", ""],
 ];
 
 function aboutTheRules(file: ChangedFile, changed: readonly Line[]): readonly string[] {

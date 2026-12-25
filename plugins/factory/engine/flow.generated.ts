@@ -430,7 +430,7 @@ export const pull: readonly FlowRow[] = [
 		from: ["reviewing"],
 		when: "the session ended",
 		to: "found",
-		only: "it passed once and is sensitive",
+		only: "it passed once and is looked at twice",
 		and: ["post the review"],
 	},
 	{
@@ -825,7 +825,7 @@ export const here: readonly FlowRow[] = [
 		from: ["reviewing"],
 		when: "the session ended",
 		to: "built",
-		only: "it passed once and is sensitive",
+		only: "it passed once and is looked at twice",
 		and: ["keep the review here"],
 	},
 	{

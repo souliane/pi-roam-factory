@@ -108,7 +108,7 @@ describe("a review of what isn't public yet", () => {
 
 			const run = { key: "k", task: "review", head: "h", ended: "finished", report } as unknown as Run;
 			const about = { head: "h", weakened: [], visible: [] };
-			const read = verdictIn(run, about, false, true);
+			const read = verdictIn(run, about, { isReadFirst: true });
 			const [finding] = read.fault === undefined ? read.value.findings : [];
 			assert.match(finding?.text ?? "", /: The name of a customer\.$/);
 			assert.deepEqual([finding?.blocking, finding?.file, finding?.line], [true, found.file, found.line]);
@@ -117,7 +117,10 @@ describe("a review of what isn't public yet", () => {
 	it("counts for nothing in the engine either when it says none of it", () => {
 		const run = { key: "k", task: "review", head: "h", ended: "finished", report: pass } as unknown as Run;
 		const about = { head: "h", weakened: [], visible: [] };
-		assert.match(verdictIn(run, about, false, true).fault ?? "", /doesn't say what the change would tell the world/);
-		assert.equal(verdictIn(run, about, false).fault, undefined);
+		assert.match(
+			verdictIn(run, about, { isReadFirst: true }).fault ?? "",
+			/doesn't say what the change would tell the world/,
+		);
+		assert.equal(verdictIn(run, about).fault, undefined);
 	});
 });

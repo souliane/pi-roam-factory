@@ -7,7 +7,7 @@ exports[`the page > shows at a press what can happen at a step, in the table's w
   "The session ended, and only its own setup fails → Findings",
   "The session ended, and a person stopped it → Stuck (ask a person)",
   "The session ended, and the review found a weakness → Stuck (post the review, ask a person)",
-  "The session ended, and it passed once and is sensitive → Found (post the review)",
+  "The session ended, and it passed once and is looked at twice → Found (post the review)",
   "The session ended, and the review tells of others work → Stuck (post the review, ask a person)",
   "The session ended, and the review passed → Ready (post the review)",
   "The session ended, and the review found something → Findings (post the review)",

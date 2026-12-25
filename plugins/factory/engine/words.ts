@@ -34,7 +34,6 @@ import { isPull, type Pull, strangersThreads, type Thread, trustedComments } fro
 const PLAIN_NOTES: Partial<Record<State, string>> = {
 	building: "An agent builds it.",
 	reviewing: "An agent reviews it.",
-	"second-look": "It passed. A second agent looks for mistakes with security and money alone.",
 	fixing: "An agent repairs it.",
 	merging: "It is being merged.",
 	merged: "Merged.",
@@ -48,6 +47,12 @@ export function nameOf({ number, title }: Case["item"]): string {
 
 const WAITS_FOR_A_LOOP: readonly State[] = ["found", "built", "findings", "ready"];
 
+function whatIsLookedAtTwice({ sensitive }: Item): string {
+	return sensitive.length > 0
+		? "It passed. A second agent looks for mistakes with security and money alone."
+		: "It passed. A second agent looks whether less is checked after it.";
+}
+
 /** One sentence for the board. */
 export function noteOf(about: Case): string {
 	const { state } = about.item;
@@ -57,6 +62,8 @@ export function noteOf(about: Case): string {
 			return whatIsAsked(about);
 		case "found":
 			return whatFoundWaitsFor(about);
+		case "second-look":
+			return whatIsLookedAtTwice(about.item);
 		case "built":
 			return `Handed in. It is read here before anything of it goes to GitHub. ${whatItWaitsFor("review", about)}`;
 		case "proposed":

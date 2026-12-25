@@ -1,6 +1,6 @@
 // What a step leaves on a piece of work: what is known of its commit, of its repairs, and of being tried again.
 
-import { type Case, itPassedOnceAndIsSensitive, pullOf, verdictOf } from "./case.ts";
+import { type Case, itPassedOnceAndIsLookedAtTwice, pullOf, verdictOf } from "./case.ts";
 import {
 	aWordIsNew,
 	itsRepairsAreOver,
@@ -177,7 +177,7 @@ function whatItWaitsFor({ to }: Row, before: Case, moved: Case, said: string): s
 /** What could not be posted has passed nothing: it is reviewed again. */
 export function passedHeadAfter(event: Event, about: Case): string | null {
 	if (isARefusal(event)) return about.item.state === "found" ? null : about.item.passedHead;
-	return itPassedOnceAndIsSensitive(about) ? about.item.head : about.item.passedHead;
+	return itPassedOnceAndIsLookedAtTwice(about) ? about.item.head : about.item.passedHead;
 }
 
 /** What is known of its newest repair. */

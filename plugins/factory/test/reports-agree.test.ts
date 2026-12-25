@@ -36,7 +36,7 @@ describe("a report", () => {
 		const report = { ...bare, weakened: [{ id: 1, reason: "It is generated." }] };
 		assert.equal(checkValue(ReviewReport, report), undefined);
 		const about = issue({ head: "h", weakened: ["It silences a check at a.py:3"] });
-		const read = verdictIn(run("review", report), about, false);
+		const read = verdictIn(run("review", report), about);
 		assert.ok("value" in read, JSON.stringify(read));
 		assert.deepEqual(read.value.reasons, ["It is generated."]);
 
@@ -46,7 +46,7 @@ describe("a report", () => {
 			findings: [{ text: "It says too much.", blocking: true, private: true }],
 		};
 		assert.equal(checkValue(ReviewReport, told), undefined);
-		const secret = verdictIn(run("review", told), issue({ head: "h" }), false);
+		const secret = verdictIn(run("review", told), issue({ head: "h" }));
 		assert.ok("value" in secret && secret.value.findings[0]!.isPrivate);
 	});
 
@@ -55,7 +55,7 @@ describe("a report", () => {
 		const findings = [{ ...finding, again: "12-1111111-1" }, finding];
 		const report = { verdict: "changes", summary: "One thing.", findings, asked: [] };
 		assert.equal(checkValue(ReviewReport, report), undefined);
-		const read = verdictIn(run("review", report), issue({ head: "h" }), false);
+		const read = verdictIn(run("review", report), issue({ head: "h" }));
 		assert.ok("value" in read, JSON.stringify(read));
 		assert.deepEqual(
 			read.value.findings.map(({ again }) => again),

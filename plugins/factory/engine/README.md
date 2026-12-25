@@ -115,7 +115,7 @@ stateDiagram-v2
   aside --> found: git hub brought it up / the head moved / others repaired what it lacked / it is time to try again / a person says yes / it is not ours and the owner was told
   stuck --> found: git hub brought it up / the head moved / others repaired what it lacked / a person says yes / it is not ours and the owner was told
   declined --> found: someone trusted moved the head
-  reviewing --> found: its author lost write access / the head moved / it passed once and is sensitive / tries are left
+  reviewing --> found: its author lost write access / the head moved / it passed once and is looked at twice / tries are left
   second_look --> found: its author lost write access / the head moved / tries are left
   fixing --> found: its author lost write access / the wish was met / the head moved / everything is repaired or answered
   found --> ready: it was read here
@@ -189,7 +189,7 @@ stateDiagram-v2
 | reviewing, second-look | the session ended | only its own setup fails | findings |  |
 | reviewing, second-look | the session ended | a person stopped it | stuck | ask a person |
 | reviewing, second-look | the session ended | the review found a weakness | stuck | post the review, ask a person |
-| reviewing | the session ended | it passed once and is sensitive | found | post the review |
+| reviewing | the session ended | it passed once and is looked at twice | found | post the review |
 | reviewing, second-look | the session ended | the review tells of others work | stuck | post the review, ask a person |
 | reviewing, second-look | the session ended | the review passed | ready | post the review |
 | reviewing, second-look | the session ended | the review found something | findings | post the review |
@@ -255,7 +255,7 @@ stateDiagram-v2
   built --> reviewing: its checks allow a review and an agent may start
   reviewing --> stuck: a person stopped it
   second_look --> stuck: a person stopped it
-  reviewing --> built: it passed once and is sensitive / tries are left
+  reviewing --> built: it passed once and is looked at twice / tries are left
   reviewing --> proposed: it is new and the review passed
   second_look --> proposed: it is new and the review passed
   reviewing --> findings: the review found something
@@ -301,7 +301,7 @@ stateDiagram-v2
 | built | Reviewing is due | it passed once and an agent may look again | second-look | start a session |
 | built | Reviewing is due | its checks allow a review and an agent may start | reviewing | start a session |
 | reviewing, second-look | the session ended | a person stopped it | stuck | ask a person |
-| reviewing | the session ended | it passed once and is sensitive | built | keep the review here |
+| reviewing | the session ended | it passed once and is looked at twice | built | keep the review here |
 | reviewing, second-look | the session ended | it is new and the review passed | proposed | keep the review here, send exactly this commit, open the pull request |
 | reviewing, second-look | the session ended | the review passed | found | keep the review here, send exactly this commit |
 | reviewing, second-look | the session ended | the review found something | findings | keep the review here |

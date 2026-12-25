@@ -261,7 +261,7 @@ describe("what weakens a check", () => {
 describe("a change that weakens its own checks", () => {
 	const SKIPS = { filename: "test/cart.test.js", status: "modified", patch: "@@ -1 +1 @@\n+it.skip('a')" };
 
-	it("passes only with a reason for each, is asked for before the merge, and the card names them", async (t) => {
+	it("passes only with a reason for each, is looked at twice, and the card names them where a check is lost", async (t) => {
 		const shop = new Shop(t);
 		shop.settings = { ...shop.settings, merge: "by-itself" };
 		shop.addPull();
@@ -274,12 +274,18 @@ describe("a change that weakens its own checks", () => {
 
 		assert.deepEqual(kinds(await shop.finish("review", 12, PASS)), ["start"]);
 		await shop.finish("review", 12, { ...PASS, weakened: [{ id: 1, reason: "It tests a page that is gone." }] });
-		assert.equal(shop.item(12).state, "ready");
+		assert.equal(shop.item(12).state, "found");
 		assert.match(String(shop.writes[0]?.body), /it\.skip\('a'\) Reason: It tests a page that is gone\./);
 
+		await shop.tick("review");
+		const checks = [{ id: 1, less: true, why: "Nothing opens it any more." }];
+		await shop.finish("review", 12, { verdict: "pass", summary: "One is lost.", findings: [], checks });
 		const [ask] = (await shop.tick("ship")).actions;
 		assert.ok(ask?.type === "ask");
-		assert.match(ask.text, /touches its own checks[\s\S]*it\.skip\('a'\)$/);
+		assert.match(
+			ask.text,
+			/touches its own checks[\s\S]*it\.skip\('a'\) A second agent: Nothing opens it any more\.$/,
+		);
 	});
 
 	it("is one that brings a skill for the agents, too: never merged without a yes", async (t) => {

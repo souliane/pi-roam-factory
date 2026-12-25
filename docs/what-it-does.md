@@ -66,8 +66,10 @@ for real](safety.md#what-nobody-has-tried-yet).
 - Stops after three repairs in a row that no review let pass, tries again later, and then asks; after six in all it asks
   at once
 - Merges exactly the reviewed commit, after a yes or by itself
-- Asks before the merge when there are no checks, or when the change weakens some or touches what agents are told,
-  whatever the rule
+- Asks before the merge, whatever the rule, when there are no checks, or when the change touches a workflow, `.factory`,
+  or the agents' tools and skills. Where it touches tests, the settings of checks or the rules in `AGENTS.md`, a second
+  agent first says in a private repository whether less is checked afterwards; the card comes where that is so, or where
+  it isn't sure
 - Takes checks for done only once every workflow of the commit is, so one that waits for a person's release on GitHub
   holds the merge
 - Reviews and merges updates by Dependabot that change nothing but packages like its own, in a public repository after

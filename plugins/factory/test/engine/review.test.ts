@@ -22,6 +22,7 @@ const PASS: Verdict = {
 	reasons: [],
 	seen: [],
 	notSeen: null,
+	checks: [],
 	browserTests: [],
 };
 const CHANGES: Verdict = {
@@ -54,6 +55,7 @@ const CHANGES: Verdict = {
 	reasons: [],
 	seen: [],
 	notSeen: null,
+	checks: [],
 	browserTests: [],
 };
 

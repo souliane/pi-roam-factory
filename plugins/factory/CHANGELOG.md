@@ -10,6 +10,12 @@
 
 ### Changed
 
+- With "By itself", a change that touches its own checks no longer asks you each time in a private repository. A second
+  agent looks whether less is checked afterwards, and has to name what still catches the same mistake; you find it under
+  "Steps". The card comes where it finds less, or isn't sure, with its reason, and where a rule in `AGENTS.md` or
+  `CONTRIBUTING.md` says more than how to build, test, write or find something there. A change of anything in
+  `.github/`, of `.factory`, of `CODEOWNERS`, of `.gitleaks.toml` or of the agents' tools and skills still always asks
+  you, and so does each of these in a public repository.
 - A card comes to your Inbox up to twenty minutes after its reason, and never when that went away meanwhile, as many do:
   with a new commit, or with what is new on the default branch. On the Board you can answer from the beginning. The card
   still comes at once about a stranger's text, a red default branch and its repair, a weakness, and a missing sign-in to

@@ -26,9 +26,15 @@ The factory's model, your repositories, the folder, sets of skills, private word
 
 Also with "By itself" a card asks you before the merge when a pull request
 
-- has no checks at all, or makes the checks themselves weaker;
-- changes what agents are told or given in that repository (`AGENTS.md`, `CONTRIBUTING.md`, `.agents/`, `.pi/`,
-  `.mcp.json`), or its folder `.factory`;
+- has no checks at all;
+- changes a workflow or anything else in `.github/`, its folder `.factory`, who has to approve (`CODEOWNERS`), what the
+  search for secrets passes over (`.gitleaks.toml`), or the tools and skills that agents get there (`.agents/`, `.pi/`,
+  `.mcp.json`);
+- leaves less checked than before: with fewer tests, a silenced check, other settings of the checks, or other rules for
+  agents in `AGENTS.md` or `CONTRIBUTING.md`. In a private repository a second agent says whether that is so, and has to
+  name what still catches the same mistake; you find it under "Steps". Of the rules it settles only what tells how to
+  build, test, write or find something in this repository; anything else there is yours. The card comes where it finds
+  less, or isn't sure. In a public repository it always comes;
 - has an open comment on a line by somebody without write access;
 - has a review that told you something in private.
 

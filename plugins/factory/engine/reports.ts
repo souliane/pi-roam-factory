@@ -1,7 +1,7 @@
 // What a session handed in through its tool, and what it means. The plugin reads it from its store and checks its shape.
 
 import { faultInWords, type NewFault } from "./page-faults.ts";
-import { type Lack, lackOf, lackOfVerdict } from "./pass.ts";
+import { type Lack, lackOf, lackOfSecond } from "./pass.ts";
 import { tellsAWeakness } from "./privacy.ts";
 import { type Finding, type Item, judges, type Look, type Run, type Verdict } from "./shapes.ts";
 
@@ -39,7 +39,10 @@ export type HandedIn = {
 		/** The new text of the pull request, with a pass; `null` or left out: the old one still holds. */
 		readonly description?: string | null;
 	};
-	readonly second: Pick<HandedIn["review"], "verdict" | "summary" | "findings">;
+	readonly second: Pick<HandedIn["review"], "verdict" | "summary" | "findings"> & {
+		/** For each thing the change makes weaker about its own checks, by its `id` in the facts. */
+		readonly checks?: readonly { readonly id: number; readonly less: boolean; readonly why: string }[];
+	};
 	readonly code:
 		| { readonly kind: "nothing to do"; readonly reason: string }
 		| ({ readonly kind: "pull request" } & PullWords);
@@ -67,21 +70,22 @@ export type Reported<T> = { readonly value: T; readonly fault?: undefined } | { 
 
 type Reviewed = Pick<Item, "head" | "weakened" | "visible">;
 
-/**
- * The verdict of a review of exactly `head`. `nothingWasRun`: the change is an outsider's, so nobody ran it. `isReadFirst`:
- * nothing of it is public yet, so it has to say what it would tell the world.
- */
-export function verdictIn(run: Run, about: Reviewed, nothingWasRun: boolean, isReadFirst = false): Reported<Verdict> {
+type How = {
+	/** The change is an outsider's, so nobody ran it. */
+	readonly nothingWasRun: boolean;
+	/** Nothing of it is public yet, so it has to say what it would tell the world. */
+	readonly isReadFirst: boolean;
+	/** A second look says in a person's place whether less is checked afterwards. */
+	readonly settlesChecks: boolean;
+};
+
+/** The verdict of a review of exactly `head`. */
+export function verdictIn(run: Run, about: Reviewed, how: Partial<How> = {}): Reported<Verdict> {
+	const { nothingWasRun = false, isReadFirst = false, settlesChecks = false } = how;
 	if (!judged(run) || run.ended !== "finished" || run.report === null) return { fault: run.unreadable ?? "" };
 	if (run.head === null || run.head !== about.head) return { fault: "The review was about another commit." };
 	const { weakened, visible } = about;
-	if (run.task === "second") {
-		// It has one thing to say: whether there is a mistake.
-		const lack = lackOfVerdict(run.report);
-		return lack === null
-			? { value: verdictOf(run.head, { ...run.report, asked: [] }, []) }
-			: { fault: faultOf(lack) };
-	}
+	if (run.task === "second") return secondIn(run.head, run.report, settlesChecks ? weakened : []);
 	const ids = weakened.map((_, i) => i + 1);
 	const lack = lackOf(run.report, {
 		nothingWasRun,
@@ -94,9 +98,25 @@ export function verdictIn(run: Run, about: Reviewed, nothingWasRun: boolean, isR
 	return lack === null ? { value: verdictOf(run.head, run.report, weakened) } : { fault: faultOf(lack, weakened) };
 }
 
+/** `weakened`: what it says about in a person's place. */
+function secondIn(
+	head: string,
+	{ checks = [], ...said }: HandedIn["second"],
+	weakened: readonly string[],
+): Reported<Verdict> {
+	const ids = weakened.map((_, i) => i + 1);
+	const lack = lackOfSecond({ checks, ...said }, ids);
+	if (lack !== null) return { fault: faultOf(lack, weakened) };
+	const its = ids.flatMap((id) => checks.filter((each) => each.id === id).slice(0, 1));
+	const settled = its.map(({ less, why }) => ({ isLess: less, why: why.trim() }));
+	return { value: { ...verdictOf(head, { ...said, asked: [] }, []), checks: settled } };
+}
+
 function faultOf({ what, about }: Lack, weakened: readonly string[] = []): string {
 	return LACKING[what](
-		what === "a reason for a weaker check" ? about.map((id) => weakened[Number(id) - 1] ?? id) : about,
+		what === "a reason for a weaker check" || what === "whether less is checked"
+			? about.map((id) => weakened[Number(id) - 1] ?? id)
+			: about,
 	);
 }
 
@@ -125,6 +145,7 @@ function verdictOf(head: string, report: HandedIn["review"], weakened: readonly 
 		seen: (report.seen ?? []).map(({ before, checked: _, ...look }) => ({ ...look, before: before ?? null })),
 		notSeen: report.not_seen || null,
 		browserTests: report.browser_tests ?? [],
+		checks: [],
 	};
 }
 
@@ -183,6 +204,8 @@ const LACKING: Readonly<Record<Lack["what"], (about: Lack["about"]) => string>> 
 	"what it tells the world": () => "The review doesn't say what the change would tell the world.",
 	"what was asked for": () => "The review passed it without saying what was asked for.",
 	"something asked for": (about) => `The review passed it though this isn't done: ${about.join("; ")}.`,
+	"whether less is checked": (about) =>
+		`The second look doesn't say whether less is checked by this: ${about.join(" ")}`,
 	"a reason for a weaker check": (about) => `The review passed it without a reason for this: ${about.join(" ")}`,
 	"what a test holds": (about) => `The review doesn't say what these tests hold: ${about.join("; ")}.`,
 	"a finding only a person can settle": (about) =>

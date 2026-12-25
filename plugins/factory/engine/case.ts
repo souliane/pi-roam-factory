@@ -23,6 +23,7 @@ import {
 	strangersThreads,
 } from "./things.ts";
 import { DAY, MINUTE } from "./time.ts";
+import { mayBeSettled } from "./weakened.ts";
 
 export const MOST_OUTSIDER_CARDS = 3;
 const BROUGHT_UP_WITHIN = 10 * MINUTE;
@@ -79,11 +80,17 @@ export function issueOf({ item, thing }: Case): Issue {
 	return thing;
 }
 
+function howItWasRead(about: Case): Parameters<typeof verdictIn>[2] {
+	const { item, thing } = about;
+	const settlesChecks = item.state === "second-look" && anAgentMaySettleItsChecks(about);
+	return { nothingWasRun: thing?.trusted !== true, isReadFirst: item.unsent !== null, settlesChecks };
+}
+
 /** Only what a finished review of exactly this head reported. */
 export function verdictOf(about: Case): Verdict | null {
 	const { run, item, thing } = about;
 	if (run === null || !judges(run.task) || thing === null) return null;
-	const read = verdictIn(run, item, !thing.trusted, item.unsent !== null);
+	const read = verdictIn(run, item, howItWasRead(about));
 	return read.fault === undefined ? read.value : null;
 }
 
@@ -103,7 +110,7 @@ export function faultOfReport(about: Case): string {
 	const { run, item, thing } = about;
 	if (run === null || thing === null) return "";
 	if (pullTextOf(about) !== null && !about.isPushed) return "It pushed no branch.";
-	if (judges(run.task)) return verdictIn(run, item, !thing.trusted, item.unsent !== null).fault ?? "";
+	if (judges(run.task)) return verdictIn(run, item, howItWasRead(about)).fault ?? "";
 	return run.unreadable ?? "";
 }
 
@@ -277,9 +284,24 @@ export function theReviewPassed(about: Case): boolean {
 	return verdict !== null && isPass(verdict);
 }
 
-/** It touches files that a person marked, and only its first reviewer has seen it. A stranger's change is never merged by us. */
-export function itPassedOnceAndIsSensitive(about: Case): boolean {
-	return theReviewPassed(about) && about.item.sensitive.length > 0 && pullOf(about).trusted;
+/**
+ * An agent may say in a person's place whether less is checked after it: in a private repository whose work is merged
+ * without asking, and where it changes neither who is asked nor what runs by itself.
+ */
+export function anAgentMaySettleItsChecks({ item, thing, settings, isPublic }: Case): boolean {
+	const isOurOwn = thing !== null && isPull(thing) && thing.ours && !thing.isUpdate;
+	const isItsPlace = isOurOwn && !isPublic && settings.merge === "by-itself";
+	// A rule that the factory itself learnt holds for all agents from then on: that takes a person's yes.
+	return isItsPlace && item.rule === null && item.weakened.length > 0 && mayBeSettled(item.weakened);
+}
+
+/**
+ * It touches files that a person marked, or its own checks, and only its first reviewer has seen it. A stranger's change is
+ * never merged by us.
+ */
+export function itPassedOnceAndIsLookedAtTwice(about: Case): boolean {
+	const isDue = about.item.sensitive.length > 0 || anAgentMaySettleItsChecks(about);
+	return theReviewPassed(about) && isDue && pullOf(about).trusted;
 }
 
 /** Exactly this commit passed its review, and that stands on GitHub. */

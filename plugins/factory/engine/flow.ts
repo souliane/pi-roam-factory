@@ -234,7 +234,7 @@ export const PULL: readonly Row[] = [
 	{
 		from: ["reviewing"],
 		when: "the session ended",
-		only: is.itPassedOnceAndIsSensitive,
+		only: is.itPassedOnceAndIsLookedAtTwice,
 		to: "found",
 		and: ["post the review"],
 	},

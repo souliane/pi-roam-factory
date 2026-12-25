@@ -192,10 +192,13 @@ function bodyOf(review: ReviewToPost, mark: ReviewMark, inText: readonly Finding
 	return [cut(parts.filter((part) => part !== "").join("\n\n")), marks.join("\n")].join("\n\n");
 }
 
-function whatWasDone({ isSecondLook }: ReviewToPost, commit: string): string {
-	return isSecondLook
-		? `A second look of the factory at ${commit}, for security and money alone`
-		: `The factory reviewed ${commit}`;
+function whatWasDone({ isSecondLook, item, verdict: { checks } }: ReviewToPost, commit: string): string {
+	if (!isSecondLook) return `The factory reviewed ${commit}`;
+	const its = [
+		...(item.sensitive.length > 0 ? ["security and money"] : []),
+		...(checks.length > 0 ? ["whether less is checked after it"] : []),
+	];
+	return `A second look of the factory at ${commit}, for ${its.join(" and ")} alone`;
 }
 
 function cut(text: string): string {

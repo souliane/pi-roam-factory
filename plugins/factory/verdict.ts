@@ -2,7 +2,7 @@
 // what is missing, so the agent goes on.
 
 import { forbidden, invalid } from "@earendil-works/pi-roam/v1";
-import { type Judged, type Lack, lackOf, lackOfVerdict } from "./engine/pass.ts";
+import { type Judged, type Lack, lackOf, lackOfSecond } from "./engine/pass.ts";
 import type { ReviewReport } from "./reports.ts";
 
 const MISSING: Readonly<Record<Lack["what"], (about: Lack["about"]) => string>> = {
@@ -16,6 +16,8 @@ const MISSING: Readonly<Record<Lack["what"], (about: Lack["about"]) => string>> 
 		`not everything asked for is done (${about.join("; ")}): the verdict is \`changes\`.`,
 	"a reason for a weaker check": (about) =>
 		`the change weakens its own checks; say in \`weakened\` why that is right for each: ${about.join(", ")}.`,
+	"whether less is checked": (about) =>
+		`say in \`checks\` for each \`id\` of the facts' \`weakened\` whether less is checked afterwards, and why: ${about.join(", ")}.`,
 	"what a test holds": (about) =>
 		`these tests pass without the change, too: say in \`guards\` what each holds (${about.join("; ")}).`,
 	"the end of the change": () =>
@@ -43,9 +45,9 @@ export function missingIn(report: ReviewReport, change: Judged): string | undefi
 	return lack === null ? undefined : MISSING[lack.what](lack.about);
 }
 
-/** The same for a second look, which only has to say whether there is a mistake. */
-export function missingInSecond(report: Parameters<typeof lackOfVerdict>[0]): string | undefined {
-	const lack = lackOfVerdict(report);
+/** The same for a second look. `weakened`: the ids of what it has to say about. */
+export function missingInSecond(...given: Parameters<typeof lackOfSecond>): string | undefined {
+	const lack = lackOfSecond(...given);
 	return lack === null ? undefined : MISSING[lack.what](lack.about);
 }
 
