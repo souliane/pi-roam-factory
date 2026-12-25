@@ -36,9 +36,9 @@ review of the morning's news. Ready-made ones come along, off until you switch t
 
 ## Try it
 
-You need a [Pi Roam](https://pi.dev/roam) of your own with npm on its machine, a machine its agents work on, and a GitHub
-repository with tests.
-It is made for Linux and macOS; so far it was tried on Linux only.
+You need a [Pi Roam](https://pi.dev/roam) of your own with npm on its machine, a machine its agents work on with the
+[GitHub CLI](https://cli.github.com) signed in, and a GitHub repository with tests. It is made for Linux and macOS; so
+far it was tried on Linux only.
 
 In a terminal on the machine Pi Roam runs on:
 

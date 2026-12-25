@@ -20,6 +20,8 @@
 - **[gitleaks](https://github.com/gitleaks/gitleaks/releases) 8.19 or newer** on that machine, if you can; your system's
   package may be too old here, too. It looks for secrets before each push; without it only the best-known ones are
   found, and a warning says so.
+- **A browser** on that machine, if your changes have pages to look at: the one your repository's tests bring, a Chrome
+  or Chromium that a terminal finds, or Playwright's own. Without one a review shows no pictures, and says so.
 - **One or more GitHub repositories** you may write to, each with a workflow that runs its tests. Any language will do.
   [What helps the agents there](your-repository.md).
 
@@ -31,9 +33,10 @@ In a terminal on the machine Pi Roam runs on:
 pi-roam plugin install git:github.com/souliane/pi-roam-factory
 ```
 
-It shows what it found and asks first. If it lists "requires souliane.loops (missing)" or "requires souliane.inbox
-(missing)", that is as it should be: both come along with it. Or press **Add plugin** on the Plugins page, and paste the
-part from `git:` on.
+It shows what it found and asks first; without a terminal to ask in, it needs `--yes` at the end. After that it can work
+for some minutes without a word. If it lists "requires souliane.loops (missing)" or "requires souliane.inbox (missing)",
+that is as it should be: both come along with it. Or press **Add plugin** on the Plugins page, and paste the part from
+`git:` on.
 
 Take it from GitHub only: it isn't on npm, and a package with its name there isn't ours.
 
@@ -41,8 +44,9 @@ The line above takes the newest state of `main`, and so does each update you ask
 state was reviewed and has passed its checks. There is no version to wait for: a new number comes only now and then, for
 something big.
 
-**Which commit runs** says `pi-roam plugin sources`, by its first characters, such as `11c6656`. The number on the
-Plugins page stays the same from one commit to the next.
+**Which commit runs** stands on the Plugins page, in each plugin's view under "Source", by its first characters, such as
+`11c6656`. In a terminal `pi-roam plugin sources` says it. The number on the Plugins page stays the same from one commit
+to the next.
 
 **To stay with one commit,** put `@` and its whole hash of 40 characters behind the address; GitHub lists them
 [here](https://github.com/souliane/pi-roam-factory/commits/main). A tag from the
@@ -61,8 +65,9 @@ server](../plugins/dictate/README.md#what-it-needs).
    **Switch app…**, then **Factory**. Or put `?app=souliane.factory.app` after your Pi's address, for example
    <http://127.0.0.1:8799/?app=souliane.factory.app>.
 3. Press **Make a factory**.
-4. Choose the machine and one folder for the clones. It needn't be there yet: the field begins with `~/`, so type
-   `factory` behind it and choose **Create ~/factory**. What isn't cloned there yet is cloned when work begins.
+4. Choose the machine and one folder for the clones. It needn't be there yet: type `~/factory` into the empty field and
+   choose **Create ~/factory**. After **Browse…** the field begins with `~/` already. What isn't cloned there yet is
+   cloned when work begins.
 5. Name your repositories, one or more, as on GitHub: `acme/shop`.
 6. Choose the model the agents think with. If your Pi has a default model for new sessions, that one is taken and you
    aren't asked. You can choose another one later in the settings.
