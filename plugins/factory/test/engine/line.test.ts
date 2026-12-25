@@ -112,6 +112,26 @@ describe("finished work in a private repository", () => {
 		assert.deepEqual([shop.item(8).state, shop.pulls.size], ["ready", 1]);
 	});
 
+	it("waits as it is while the one before it is repaired or reviewed, since that one's commit will change", async (t) => {
+		const shop = new OurShop(t);
+		await shop.passes(7, "Add a gift card");
+		await shop.passes(8, "Round the total");
+		shop.conflicting = [8];
+		shop.setChecks(shop.newest, "FAILURE");
+		await shop.tick("ship");
+		assert.deepEqual([shop.item(12).state, shop.item(8).state], ["fixing", "ready"]);
+		shop.push(shop.newest);
+		shop.setChecks(shop.newest, "PENDING");
+		await shop.finish("ship", 12);
+		await shop.tick("review");
+		await shop.tick("ship");
+		assert.deepEqual([shop.item(12).state, shop.item(8).state], ["reviewing", "ready"]);
+
+		await shop.finish("review", 12, PASS);
+		await shop.tick("ship");
+		assert.deepEqual([shop.item(12).state, shop.item(8).state], ["ready", "findings"], "now it stays as it is");
+	});
+
 	it("leaves out what doesn't fit, and the others go", async (t) => {
 		const shop = new OurShop(t);
 		await threeWait(shop);
