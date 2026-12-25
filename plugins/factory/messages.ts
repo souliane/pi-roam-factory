@@ -29,6 +29,7 @@ export const messages = factoryPlugin.messages({
 		noLoop: "There is no such loop.",
 		notStuck: "It isn't waiting for another try: read it first.",
 		cardAsks: "It was tried again often enough: a card asks about it, or will in a moment. A person answers that.",
+		notAsked: "Nothing is asked about it any more.",
 		cardForMore: "The card about it asks about other work as well, so a person answers it.",
 		notOpen: "There is no open work of that name any more.",
 		notAtWork: "No agent works on it now.",

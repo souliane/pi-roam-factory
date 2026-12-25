@@ -2,7 +2,6 @@
 // links. What waits for a person has the way to answer it right there.
 
 import { Button, Chip, Text } from "@earendil-works/elanor-react";
-import type { RequestId } from "@earendil-works/pi-roam/v1";
 import { useMessages } from "@earendil-works/pi-roam/v1/web";
 import { memo } from "react";
 import { inWords } from "../shared/when.ts";
@@ -21,7 +20,7 @@ import { TurnMark } from "./turn-parts.tsx";
 import { WayLine } from "./way-line.tsx";
 
 /** Opens the question about a line. */
-export type Answer = (request: RequestId) => void;
+export type Answer = (item: Pick<WorkItem, "repository" | "key" | "request">) => void;
 
 /** What the reader can do on a line; `undefined`: may not. */
 type Pressed = { readonly answer: Answer | undefined; readonly maySwitch: MaySwitch | undefined };
@@ -101,15 +100,20 @@ function Stuck() {
 	);
 }
 
+/** Where a card asks, or will in a moment. */
+const ASKED: ReadonlySet<WorkItem["state"]> = new Set(["asked", "asked-to-merge", "stuck"]);
+
 /** What waits for a person: the factory's question here, an agent's in its session. */
 function Answers({ item, name, answer }: { readonly item: WorkItem; readonly name: string; readonly answer: Answer }) {
 	const { t } = useMessages(messages);
 	const { request, waits } = item;
+	const isAsked = waits === null && ASKED.has(item.state);
 	return (
 		<>
 			{/* While a session waits, a card that is still there only stayed for words: it isn't this line's question. */}
-			{request === null || waits !== null || laneOf(item) !== "you" ? null : (
-				<Button aria-label={t("answerOf", name)} onClick={() => answer(request)}>
+			{request === null && isAsked ? <Text className={styles.quiet}>{t("asksSoon")}</Text> : null}
+			{(request === null && !isAsked) || waits !== null || laneOf(item) !== "you" ? null : (
+				<Button aria-label={t("answerOf", name)} onClick={() => answer(item)}>
 					{t("answer")}
 				</Button>
 			)}

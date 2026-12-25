@@ -16,6 +16,7 @@ import { newestSkillSet, readSkillSet } from "./engine/skill-set.ts";
 import { skillsFor } from "./engine/skills-for.ts";
 import { tick } from "./engine/tick.ts";
 import type { Trouble } from "./engine/trouble.ts";
+import { askedFrom } from "./engine/when-asked.ts";
 import type { EngineFailure } from "./engine-kept.ts";
 import { factoryPlugin } from "./plugin.ts";
 import { programsOn } from "./programs.ts";
@@ -40,6 +41,8 @@ export type Engine = {
 	readonly skillsFor: typeof skillsFor;
 	/** Gets a session's folder ready. */
 	readonly setUp: typeof setUp;
+	/** When a person is asked. */
+	readonly askedFrom: typeof askedFrom;
 };
 
 /** The shipped engine. */
@@ -54,6 +57,7 @@ export const ENGINE: Engine = {
 	readSkillSet,
 	skillsFor,
 	setUp,
+	askedFrom,
 };
 
 /** The engine in use: the shipped one, unless another plugin brings one (the tests' plays GitHub, or whole answers). */

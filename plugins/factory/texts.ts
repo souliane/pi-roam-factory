@@ -126,6 +126,7 @@ export const pageTexts = {
 	waitsSetup: "The setup of its repository fails: see the question in the Inbox.",
 	answer: "Answer",
 	answerOf: (name: string) => `Answer: ${name}`,
+	asksSoon: "The card in your Inbox comes in 20 minutes at most, if that is still so then.",
 	sessionAsks: "The agent asks you something in its session.",
 	answerInSession: "Answer in the session",
 	answerInSessionOf: (name: string) => `Answer in the session: ${name}`,

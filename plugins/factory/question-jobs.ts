@@ -1,11 +1,23 @@
 // The questions' two jobs: one follows a question from its card to its answer, one takes a card back.
 
-import { type Ctx, type PiRoamPrincipal, reportError, sleep, type Tx, uuidv7 } from "@earendil-works/pi-roam/v1";
+import {
+	type Context,
+	type Ctx,
+	epochNow,
+	type PiRoamPrincipal,
+	type RequestId,
+	reportError,
+	sleep,
+	type Tx,
+	uuidv7,
+} from "@earendil-works/pi-roam/v1";
 import { Question, Withdraw } from "./jobs.ts";
 import { answered } from "./question-answer.ts";
+import { SIGN_IN } from "./question-keys.ts";
 import { answerOf, raise, type Said, type ToAsk, withdraw } from "./question-run.ts";
+import { refused } from "./refused.ts";
 import { putQuestion } from "./store-acts.ts";
-import type { Parts } from "./store-parts.ts";
+import type { At, Parts } from "./store-parts.ts";
 import { isAnswered } from "./tables.ts";
 import { NO_REQUEST } from "./ticks.ts";
 
@@ -50,21 +62,43 @@ export function questionJob(parts: Parts) {
  * nobody answered.
  */
 async function askedOnce(parts: Parts, id: string, ctx: Ctx<PiRoamPrincipal>): Promise<string | null> {
-	const { rows, reach, tx } = parts;
-	const now = await tx((own) => toAsk(parts, own, id), ctx);
+	const now = await whenItIsTime(parts, id, ctx);
 	if (now === undefined) return "";
+	const request = await shown(parts, now, ctx);
+	return request === undefined ? "" : choiceOf(parts, id, await answerOf(request, now.row.choices, ctx), ctx);
+}
+
+/** Its card, also where it is up already; `undefined`: it isn't asked any more, and its card is gone. */
+async function shown(
+	{ rows, reach, tx }: Parts,
+	now: ToAsk,
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<RequestId | undefined> {
 	const request = await raise(now, ctx);
-	const { factory, name, key } = now.row;
+	const { factory, name, key, question } = now.row;
 	const still = await tx(async (own) => {
-		if ((await own.get(rows.questions, { question: id })) === undefined) return false;
-		own.update(rows.questions, { question: id }, { request });
+		const row = await own.get(rows.questions, { question });
+		if (row === undefined || isAnswered(row)) return false;
+		own.update(rows.questions, { question }, { request });
 		own.update(rows.items, { factory, name, key }, { request });
 		return true;
 	}, ctx);
-	if (still) return choiceOf(parts, id, await answerOf(request, now.row.choices, ctx), ctx);
-	// Taken back before its card was known: the card goes too.
+	if (still) return request;
+	// Taken back before its card was known, or answered on the Board or in a chat: the card goes too.
 	await withdraw(reach.host(), now.factory.person, request, ctx);
-	return "";
+	return undefined;
+}
+
+/** Somebody at the Board doesn't wait for the card about work `key`: it comes now, the one that would have come later. */
+export async function askNow(parts: Parts, { key, ...at }: At & { readonly key: string }, ctx: Context) {
+	const now = await parts.tx(async (own) => {
+		const open = (await parts.rows.questionsAt(own, at)).find((each) => each.key === key && !isAnswered(each));
+		return open && toAsk(parts, own, open.question);
+	}, ctx);
+	const bringUp = (own: Ctx<PiRoamPrincipal>) => (now === undefined ? undefined : shown(parts, now, own));
+	const request = await parts.reach.host().root(async (own: Ctx<PiRoamPrincipal>) => bringUp(own), ctx);
+	if (request === undefined) throw refused("notAsked");
+	return { request };
 }
 
 /**
@@ -85,11 +119,44 @@ async function choiceOf(
 	return said.answer;
 }
 
-/** Question `id` with its factory; `undefined`: one of them is gone. */
-async function toAsk({ rows }: Parts, tx: Tx, question: string): Promise<ToAsk | undefined> {
+/** Question `id` once its card may be shown; `undefined`: it isn't asked any more, and nobody saw it. */
+async function whenItIsTime(parts: Parts, id: string, ctx: Ctx<PiRoamPrincipal>): Promise<ToAsk | undefined> {
+	while (true) {
+		const now = await parts.tx((own) => toAsk(parts, own, id), ctx);
+		if (now === undefined || now.from <= epochNow()) return now;
+		// Not longer: somebody may have it shown now, and answer.
+		await sleep(Math.min(now.from - epochNow(), AGAIN_MS), ctx);
+	}
+}
+
+/** Question `id` with its factory, and from when on it is asked; `undefined`: one of them is gone, or it is answered. */
+async function toAsk(
+	{ rows, reach }: Parts,
+	tx: Tx,
+	question: string,
+): Promise<(ToAsk & { readonly from: number }) | undefined> {
 	const row = await tx.get(rows.questions, { question });
 	const factory = row === undefined ? undefined : await tx.get(rows.factories, { factory: row.factory });
-	return row === undefined || factory === undefined ? undefined : { row, factory };
+	if (row === undefined || factory === undefined || isAnswered(row)) return undefined;
+	const since = putAt(question);
+	// Ids never go back in time, the machine's clock may: then nobody knows how long it has waited.
+	const isLost = since > epochNow() + AGAIN_MS;
+	// It is on its card already, or nothing goes on without it.
+	if (row.request !== NO_REQUEST || row.key === SIGN_IN || isLost) return { row, factory, from: 0 };
+	const items = await rows.itemsAt(tx, row);
+	const from = reach.engine().askedFrom({
+		card: row.card === "check" ? "stuck" : row.card,
+		item: items.find(({ key }) => key === row.key)?.item,
+		items: items.map(({ item }) => item),
+		steps: await rows.stepsOf(tx, row),
+		since,
+	});
+	return { row, factory, from };
+}
+
+/** A question's id says when it was made: it is a UUID of version 7. */
+function putAt(question: string): number {
+	return Number.parseInt(question.replaceAll("-", "").slice(0, 12), 16);
 }
 
 /** The job that takes one card back. */

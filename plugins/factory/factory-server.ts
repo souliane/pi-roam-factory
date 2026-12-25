@@ -208,6 +208,7 @@ function ticketMembers(held: Held) {
 			return store.createTicket({ factory, ticket, by: await nameOf(caller, ctx) }, ctx);
 		},
 		closeTicket: (args, ctx) => store.closeTicket({ factory, ...args }, ctx),
+		askNow: (args, ctx) => store.askNow({ factory, ...args }, ctx),
 		setTurn: (args, ctx) => store.setTurn({ factory, ...args }, ctx),
 		setTicketTurn: (args, ctx) => store.setTicketTurn({ factory, ...args }, ctx),
 	} satisfies Partial<Members>;

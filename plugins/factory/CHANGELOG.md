@@ -10,6 +10,10 @@
 
 ### Changed
 
+- A card comes to your Inbox up to twenty minutes after its reason, and never when that went away meanwhile, as many do:
+  with a new commit, or with what is new on the default branch. On the Board you can answer from the beginning. The card
+  still comes at once about a stranger's text, a red default branch and its repair, a weakness, and a missing sign-in to
+  GitHub.
 - A shell command of an agent that builds, reviews or repairs ends after 15 minutes, or after the time it asks for, 45
   minutes at most. One that never ended held a place until somebody looked at the machine, and tests without a limit ran
   for up to four hours. If your tests take longer in one command, say in `AGENTS.md` how to run them in parts.

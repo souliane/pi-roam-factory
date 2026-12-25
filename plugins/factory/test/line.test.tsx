@@ -101,3 +101,20 @@ it("says since when a line is where it is, if no step of it is known", async () 
 	await on.page.screen.findByText("It came to this step 8 hours ago.");
 	assert.ok(on.page.screen.queryByText("What happened so far") === null);
 });
+
+it("has the button from the beginning, and says that the card comes later: a press brings it up", async () => {
+	const asked = { request: "r1" as never };
+	on = await shown(
+		state({ board: [item(12, "asked-to-merge"), item(13, "asked-to-merge", asked), item(14, "ready")] }),
+	);
+	const { screen } = on.page;
+	await screen.findByRole("button", { name: "Answer: acme/shop #13" });
+	assert.equal((await screen.findAllByText(/^The card in your Inbox comes in 20 minutes at most/)).length, 1);
+	assert.ok(screen.queryByRole("button", { name: "Answer: acme/shop #14" }) === null);
+	await press("Answer: acme/shop #12");
+
+	await waitFor(() =>
+		assert.deepEqual(on!.sent(), [["askNow", { repository: "acme/shop", key: item(12, "ready").key }]]),
+	);
+	await screen.findByRole("dialog");
+});
