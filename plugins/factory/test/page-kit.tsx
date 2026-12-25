@@ -55,7 +55,7 @@ import type { StepSettings } from "../steps.ts";
 import { FactoryView } from "../view-route.ts";
 import factoryWeb from "../web.tsx";
 import { PLAIN_METHODS } from "./members.ts";
-import { CATALOG, loops, repository, run, SETTINGS } from "./sample.ts";
+import { CATALOG, loops, REQUEST, repository, run, SETTINGS } from "./sample.ts";
 
 const pi = ids.workspace("pi");
 export const PLACE = ids.workspace("place");
@@ -145,6 +145,7 @@ const ANSWERS: Readonly<Record<string, object>> = {
 	picture: { mime: "image/png", content: new Uint8Array() },
 	addLoop: { loop: "l-new" },
 	createTicket: { ticket: "t9", repositories: [] },
+	askNow: { request: REQUEST },
 };
 
 function Page() {
@@ -265,6 +266,7 @@ export async function shown(now: State, options: Options = {}): Promise<Shown> {
 					work: (args, ctx) => answer("work", args, ctx) as never,
 					picture: (args, ctx) => answer("picture", args, ctx) as never,
 					createTicket: (args, ctx) => answer("createTicket", args, ctx) as never,
+					askNow: (args, ctx) => answer("askNow", args, ctx) as never,
 					changeSettings: (args, ctx) => answer("changeSettings", args, ctx) as never,
 				})),
 				standIn(

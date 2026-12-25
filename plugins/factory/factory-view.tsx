@@ -159,7 +159,7 @@ function Parts({ workspace, thing, data, held, route }: Shown) {
 						items={board.rows}
 						label={settings.label}
 						loops={loops}
-						mayAnswer={configure !== undefined}
+						mayAnswer={configure}
 						maySwitch={maySwitch}
 						runs={runs}
 						tickets={tickets.rows}

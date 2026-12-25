@@ -7,10 +7,11 @@ You have [a factory](install.md), and it is at work. If you chose **Off**, pick 
    machine the first agent may [wait for ten minutes](settings.md#how-many-agents-work-at-once), or until there is room
    for it; its line on the Board says why. You can open the session behind any line, read along, and write to the agent.
    **More**, then **Steps** shows what happened to it so far.
-3. When the checks are green and the review found nothing that blocks, a card in your Inbox asks whether to merge. Read
-   the pull request, then answer: with a button, or by writing what you want changed first. For a longer answer take
-   **Answer** on its line of the Board: a card in the Inbox can go while you type, such as when somebody pushes, and
-   your words with it.
+3. When the checks are green and the review found nothing that blocks, its line on the Board stands under "Waiting for
+   you". Read the pull request, then press **Answer** there, or wait for the card in your Inbox, which comes [up to
+   twenty minutes later](work.md#when-a-card-comes). Answer with a button, or by writing what you want changed first. A
+   longer answer is safer on the Board: a card in the Inbox can go while you type, such as when somebody pushes, and your
+   words with it.
 
    ![The card that asks whether to merge](pictures/question-desktop-light.png)
 

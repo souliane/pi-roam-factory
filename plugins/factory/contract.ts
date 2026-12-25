@@ -340,7 +340,7 @@ export type FactorySummary = Static<typeof FactorySummary.schema>;
 
 /** The factory: its repositories, the loops that work on them, its tickets and its board. A new one has every loop off. */
 export const FactoryKind = factoryPlugin.thing("factory", {
-	version: 16,
+	version: 17,
 	make: { atLeast: editor, for: "people" },
 	input: NewFactory,
 	summary: FactorySummary,
@@ -384,6 +384,11 @@ export const FactoryKind = factoryPlugin.thing("factory", {
 		tryAgain: method(WorkAsked),
 		/** Stops the agent that works on it now. */
 		stop: method(WorkAsked),
+		/** Brings the card about it up now, where it would come later. */
+		askNow: method(
+			obj({ repository: RepositoryName, key: str({ min: 1, max: 300 }) }),
+			obj({ request: str<RequestId>() }),
+		),
 		/** Says whose turn it is: a line's with all open work on its branch, or a ticket's in every repository. */
 		setTurn: method(obj({ repository: RepositoryName, key: str({ min: 1, max: 300 }), turn: Turn })),
 		setTicketTurn: method(obj({ ticket: TicketId, turn: Turn })),
@@ -450,6 +455,7 @@ export const FactoryKind = factoryPlugin.thing("factory", {
 			for: "people",
 			gives: [
 				"switch",
+				"askNow",
 				"addRepository",
 				"removeRepository",
 				"changeRepository",

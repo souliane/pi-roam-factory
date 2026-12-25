@@ -28,6 +28,15 @@ worked on side by side, so a change that has to wait for another repository isn'
 A good wish says what should be different, and how one sees that it is done. An example helps more than a long
 explanation.
 
+## When a card comes
+
+On the Board you can answer as soon as something waits for you: **Answer** on its line brings the question up. The card
+in your Inbox, and with it a message to your phone, comes up to twenty minutes later, and only if its reason still holds
+then: many go away by themselves before, with a new commit or with what is new on the default branch.
+
+The card comes at once about a stranger's text, a red default branch and its repair, a weakness, and a missing sign-in
+to GitHub. What an agent itself wants to know comes at once, too.
+
 ## Your own words on a card
 
 Every card has a field below its buttons. What you send there alone is a yes, with what you want said in it: an agent

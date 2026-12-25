@@ -7,16 +7,19 @@ import { isDone } from "./endings.ts";
 import { MOST_SECOND_TRIES } from "./engine/case-repairs.ts";
 import type { ItemLine } from "./item-tables.ts";
 import type { FactoryStore } from "./own.server.ts";
+import { askNow } from "./question-jobs.ts";
 import { refused } from "./refused.ts";
 import { tellSoon } from "./store-acts.ts";
 import type { At, Parts } from "./store-parts.ts";
 import type { Turn } from "./turn.ts";
 
-type Members = Pick<Implementation<typeof FactoryStore>, "setTurn" | "setTicketTurn">;
+type Members = Pick<Implementation<typeof FactoryStore>, "askNow" | "setTurn" | "setTicketTurn">;
 
 export function turnMembers(parts: Parts): Members {
 	const { rows, tx } = parts;
 	return {
+		askNow: ({ factory, repository, key }, ctx) =>
+			askNow(parts, { factory, name: repository.toLowerCase(), key }, ctx),
 		setTurn: ({ factory, repository, key, turn }, ctx) =>
 			tx(async (own) => {
 				const all = await rows.itemsAt(own, { factory, name: repository.toLowerCase() });

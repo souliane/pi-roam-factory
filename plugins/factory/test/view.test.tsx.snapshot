@@ -2,9 +2,9 @@ exports[`the Board > puts every state in its lane, with a sentence of its own, a
 {
   "before": {
     "you": [
-      "acme/shop #2 1 minute agoChange 2Someone without write access wrote this: may an agent work on it?You are asked first · step 3 of 5GitHubMore",
-      "acme/shop #11 10 minutes agoChange 11Reviewed and ready: may it be merged?Merge? · step 4 of 5GitHubMore",
-      "acme/shop #15 Stuck14 minutes agoChange 153 sessions ended without a verdict.Stuck · step 3 of 5GitHubMore"
+      "acme/shop #2 1 minute agoChange 2Someone without write access wrote this: may an agent work on it?You are asked first · step 3 of 5The card in your Inbox comes in 20 minutes at most, if that is still so then.AnswerGitHubMore",
+      "acme/shop #11 10 minutes agoChange 11Reviewed and ready: may it be merged?Merge? · step 4 of 5The card in your Inbox comes in 20 minutes at most, if that is still so then.AnswerGitHubMore",
+      "acme/shop #15 Stuck14 minutes agoChange 153 sessions ended without a verdict.Stuck · step 3 of 5The card in your Inbox comes in 20 minutes at most, if that is still so then.AnswerGitHubMore"
     ],
     "working": [
       "acme/shop #3 2 minutes agoChange 3An agent builds it.GitHubMore",

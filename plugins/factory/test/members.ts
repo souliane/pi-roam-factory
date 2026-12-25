@@ -25,6 +25,7 @@ const ANSWERS = {
 	checkRepository: "nothing",
 	findRepositories: "nothing",
 	closeTicket: "nothing",
+	askNow: "something",
 	setTurn: "nothing",
 	setTicketTurn: "nothing",
 	addRepository: "nothing",

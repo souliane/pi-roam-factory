@@ -104,6 +104,10 @@ export class PlayedAnswers implements Engine {
 		return { isPublic: this.isPublic, warnings: this.warnings, machine: this.machine };
 	};
 
+	/** How long a card waits before it is shown. */
+	waitsBeforeCards = 0;
+	readonly askedFrom: Engine["askedFrom"] = ({ since }) => since + this.waitsBeforeCards;
+
 	/** What GitHub says of an issue or a pull request. */
 	github: OnGitHub | undefined;
 
