@@ -24,8 +24,8 @@ Only then can it be merged, and by default you are asked first.
 | **Reviewing** | an open pull request whose newest commit hasn't been reviewed and fails no check | a fresh agent checks that list, runs the new tests without the change to see them fail, and tries to break it |
 | **Shipping** | a pull request of the factory's own that has a failing check, a conflict or open findings, or is ready | an agent repairs the cause, and the new commit is reviewed again; when everything is fine, it is merged by your rule |
 
-In a public repository the review comes first: nothing an agent built is on GitHub before another one has reviewed it on
-your machine, and the factory sends it, not the agent. [What that holds, and what it
+The review comes first: what an agent built for an issue is on GitHub only after another one has reviewed it on your
+machine, and the factory sends it, not the agent. [What that holds in a public repository, and what it
 doesn't](docs/safety.md#what-gets-into-a-public-repository).
 
 One ticket can go to many repositories: each gets an agent, a branch and a pull request of its own, and you follow them

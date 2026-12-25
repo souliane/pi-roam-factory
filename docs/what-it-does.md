@@ -31,8 +31,10 @@ for real](safety.md#what-nobody-has-tried-yet).
 
 - Reviews each new commit of an open pull request in a fresh session, also while its checks still run; one with a red
   check is repaired first, and a stranger's pull request and an update by Dependabot wait for green checks
-- In a public repository reviews and repairs its own work on your machine, before any of it is on GitHub, and sends
-  exactly what passed
+- Reviews and repairs its own work on your machine, before any of it is on GitHub, and sends exactly what passed
+- Has one of its pull requests open at a time in a private repository. What is finished meanwhile goes out together in the
+  next one, up to five pieces of work, a commit each
+- Repairs what doesn't fit onto the pull request before it while that one is still checked
 - Refuses a pass whose report leaves out something asked for, or a test that failed without the change
 - Sends a pull request back only for a real mistake, and for what the repository names under "What blocks"; says
   everything else once

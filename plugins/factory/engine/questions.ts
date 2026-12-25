@@ -20,6 +20,7 @@ query($owner: String!, $name: String!) {
   viewer { login name databaseId }
   repository(owner: $owner, name: $name) {
     nameWithOwner url isPrivate viewerPermission viewerDefaultMergeMethod
+    mergeCommitAllowed rebaseMergeAllowed
     defaultBranchRef {
       name
       target {

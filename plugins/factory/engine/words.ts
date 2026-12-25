@@ -71,7 +71,7 @@ export function noteOf(about: Case): string {
 				? "Its pull request is open."
 				: "It passed its review here, and is sent to GitHub now.";
 		case "ready":
-			return `${whatReadyWaitsFor(about)}${strangersComments(pullOf(about))}`;
+			return whatPassedWaitsFor(about);
 		case "asked-to-merge":
 			return `Reviewed and ready: may it be merged?${strangersComments(pullOf(about))}`;
 		case "findings":
@@ -84,6 +84,14 @@ export function noteOf(about: Case): string {
 		default:
 			return PLAIN_NOTES[state] ?? about.item.note;
 	}
+}
+
+function whatPassedWaitsFor(about: Case): string {
+	if (about.item.unsent === null) return `${whatReadyWaitsFor(about)}${strangersComments(pullOf(about))}`;
+	const { goesBefore } = about;
+	return goesBefore === null
+		? `It passed its review here. ${waitsFor("ship", about)}`
+		: `It passed its review here. One pull request is open at a time: ${nameOf(goesBefore)} goes before it.`;
 }
 
 const MOST_NAMES = 3;

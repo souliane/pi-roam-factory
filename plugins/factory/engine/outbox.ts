@@ -17,6 +17,7 @@ export type Place = {
 export type Ask = (...args: readonly string[]) => Promise<string>;
 
 export type Outbox = {
+	readonly folder: string;
 	readonly ask: Ask;
 	/** The newest commit of the base, as GitHub has it now. */
 	readonly base: string;
@@ -35,10 +36,12 @@ export async function openOutbox(run: RunProgram, { clone, address }: Place, bas
 	// Said by name, since a person's settings may keep git from taking a bare repository for one.
 	const ask: Ask = (...args) => inClone(`--git-dir=${folder}`, ...args);
 	await ask("config", `remote.${GITHUB}.url`, address);
+	// A private repository answers nobody who isn't signed in, and gh is. A person's own ways of signing in come first.
+	await ask("config", "credential.https://github.com.helper", "!gh auth git-credential");
 	for (const way of [[], ["--push"]]) mustLeadTo(await ask("remote", "get-url", ...way, GITHUB), address);
 	const known = `refs/heads/${base}`;
 	await ask("fetch", "--quiet", "--no-tags", GITHUB, `+${known}:${known}`);
-	return { ask, base: await ask("rev-parse", known) };
+	return { folder, ask, base: await ask("rev-parse", known) };
 }
 
 /** A person's own settings may turn an address, such as to go there by SSH: then it is still the same repository. */

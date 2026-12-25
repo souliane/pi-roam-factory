@@ -65,8 +65,10 @@ export type Case = {
 	readonly ownPull: "open" | "merged" | "closed" | "none";
 	/** Its branch is on GitHub. Only looked at when a coding session ended. */
 	readonly isPushed: boolean;
-	/** The work whose newest commit was read here before it was sent, if this commit is that one. */
-	readonly readHere: Item | null;
+	/** The work that was read here before it was sent, if this commit is what was sent: one, or all that went out together. */
+	readonly readHere: readonly Item[];
+	/** Another pull request of the factory's that is on its way to a merge; `null`: none. */
+	readonly goesBefore: Item | null;
 };
 
 export type Question = (about: Case) => boolean;
@@ -84,7 +86,11 @@ export function issueOf({ item, thing }: Case): Issue {
 function howItWasRead(about: Case): Parameters<typeof verdictIn>[2] {
 	const { item, thing } = about;
 	const settlesChecks = item.state === "second-look" && anAgentMaySettleItsChecks(about);
-	return { nothingWasRun: thing?.trusted !== true, isReadFirst: item.unsent !== null, settlesChecks };
+	return {
+		nothingWasRun: thing?.trusted !== true,
+		isReadFirst: about.isPublic && item.unsent !== null,
+		settlesChecks,
+	};
 }
 
 /** Only what a finished review of exactly this head reported. */

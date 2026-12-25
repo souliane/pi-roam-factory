@@ -75,6 +75,7 @@ function caseOf(about: About, state: WorkState, pull: Partial<Pull>, freeAgents:
 		mainNow: "",
 		alsoAside: [],
 		isFirst: false,
+		goesBefore: null,
 		mayAskAboutAside: true,
 		freeAgents,
 		noFolder: "",
@@ -82,7 +83,7 @@ function caseOf(about: About, state: WorkState, pull: Partial<Pull>, freeAgents:
 		run: null,
 		ownPull: "none",
 		isPushed: false,
-		readHere: null,
+		readHere: [],
 	};
 }
 
@@ -110,6 +111,7 @@ export function mergeCard(about: About): Ask {
 		mayWrite: true,
 		isPublic: true,
 		mergeMethod: "squash",
+		mergeEach: "merge",
 		newest: { head: HEAD, checks: "green", redChecks: [] },
 	};
 	return cardFor(caseOf(about, "asked-to-merge", {}, 0), repository);

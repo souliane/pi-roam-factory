@@ -235,7 +235,7 @@ stateDiagram-v2
 | found, reviewing, second-look, findings, fixing, ready, merging | GitHub or git refused |  | aside |  |
 | found, reviewing, second-look, findings, fixing, ready, merging | a text must not go onto GitHub |  | stuck | ask a person |
 
-### What isn't on GitHub yet, in a public repository
+### What isn't on GitHub yet
 
 ```mermaid
 stateDiagram-v2
@@ -245,6 +245,7 @@ stateDiagram-v2
   second_look --> found: its author lost write access / somebody pushed meanwhile / the review passed
   findings --> found: its author lost write access / somebody pushed meanwhile
   fixing --> found: its author lost write access / somebody pushed meanwhile
+  ready --> found: its author lost write access / somebody pushed meanwhile
   proposed --> found: its author lost write access / somebody pushed meanwhile
   found --> found: its author lost write access / somebody pushed meanwhile
   aside --> found: its author lost write access / somebody pushed meanwhile
@@ -256,8 +257,12 @@ stateDiagram-v2
   reviewing --> stuck: a person stopped it
   second_look --> stuck: a person stopped it
   reviewing --> built: it passed once and is looked at twice / tries are left
-  reviewing --> proposed: it is new and the review passed
-  second_look --> proposed: it is new and the review passed
+  reviewing --> proposed: it is new and passed and everybody can read it
+  second_look --> proposed: it is new and passed and everybody can read it
+  reviewing --> ready: it is new and the review passed
+  second_look --> ready: it is new and the review passed
+  ready --> proposed: it is exactly what was read
+  ready --> findings: it conflicts with what goes before it / a text must not go onto GitHub
   reviewing --> findings: the review found something
   second_look --> findings: the review found something
   second_look --> built: tries are left
@@ -272,10 +277,13 @@ stateDiagram-v2
   proposed --> findings: a text must not go onto GitHub
   found --> findings: a text must not go onto GitHub
   built --> stuck: it can never be sent
+  ready --> stuck: it can never be sent
   proposed --> stuck: it can never be sent / only a person may send it
   found --> stuck: it can never be sent / only a person may send it
+  ready --> built: it isn't what was read
   proposed --> built: it isn't what was read
   found --> built: it isn't what was read
+  ready --> aside: GitHub or git refused
   proposed --> aside: GitHub or git refused
   found --> aside: GitHub or git refused
   aside --> built: its commit is still to be made and it is time / it is time to try again / its commit is still to be made / a person says yes
@@ -290,10 +298,10 @@ stateDiagram-v2
 
 | From | When | Only if | To | And |
 |:--|:--|:--|:--|:--|
-| built, reviewing, second-look, findings, fixing, proposed, found, aside, stuck | merged on GitHub |  | merged |  |
-| built, reviewing, second-look, findings, fixing, proposed, found, aside, stuck | closed or taken back |  | closed |  |
-| built, reviewing, second-look, findings, fixing, proposed, found, aside, stuck | seen open | its author lost write access | found | forget what isn't on GitHub, count from zero |
-| built, reviewing, second-look, findings, fixing, proposed, found, aside, stuck | somebody pushed meanwhile |  | found | forget what isn't on GitHub, count from zero |
+| built, reviewing, second-look, findings, fixing, ready, proposed, found, aside, stuck | merged on GitHub |  | merged |  |
+| built, reviewing, second-look, findings, fixing, ready, proposed, found, aside, stuck | closed or taken back |  | closed |  |
+| built, reviewing, second-look, findings, fixing, ready, proposed, found, aside, stuck | seen open | its author lost write access | found | forget what isn't on GitHub, count from zero |
+| built, reviewing, second-look, findings, fixing, ready, proposed, found, aside, stuck | somebody pushed meanwhile |  | found | forget what isn't on GitHub, count from zero |
 | built | its commit is made | nothing was committed and tries are left | found | forget what isn't on GitHub, count a try |
 | built | its commit is made | its repair brought nothing and tries are left | findings | count a try |
 | built | its commit is made | it brought nothing | aside | count a try |
@@ -302,7 +310,10 @@ stateDiagram-v2
 | built | Reviewing is due | its checks allow a review and an agent may start | reviewing | start a session |
 | reviewing, second-look | the session ended | a person stopped it | stuck | ask a person |
 | reviewing | the session ended | it passed once and is looked at twice | built | keep the review here |
-| reviewing, second-look | the session ended | it is new and the review passed | proposed | keep the review here, send exactly this commit, open the pull request |
+| reviewing, second-look | the session ended | it is new and passed and everybody can read it | proposed | keep the review here, send exactly this commit, open the pull request |
+| reviewing, second-look | the session ended | it is new and the review passed | ready | keep the review here |
+| ready | Shipping is due | it is exactly what was read | proposed | send exactly this commit, open the pull request |
+| ready | it conflicts with what goes before it |  | findings |  |
 | reviewing, second-look | the session ended | the review passed | found | keep the review here, send exactly this commit |
 | reviewing, second-look | the session ended | the review found something | findings | keep the review here |
 | reviewing, second-look | the session ended | tries are left | built | count a try |
@@ -314,11 +325,11 @@ stateDiagram-v2
 | fixing | the session ended | its repair is read here first | built | make the one commit, count a round |
 | fixing | the session ended | tries are left | findings | count a try |
 | fixing | the session ended |  | aside | count a try |
-| built, proposed, found | a text must not go onto GitHub |  | findings |  |
-| built, proposed, found | it can never be sent |  | stuck | ask a person |
-| proposed, found | it isn't what was read |  | built |  |
+| built, ready, proposed, found | a text must not go onto GitHub |  | findings |  |
+| built, ready, proposed, found | it can never be sent |  | stuck | ask a person |
+| ready, proposed, found | it isn't what was read |  | built |  |
 | proposed, found | only a person may send it |  | stuck | ask a person |
-| built, reviewing, second-look, findings, fixing, proposed, found | GitHub or git refused |  | aside |  |
+| built, reviewing, second-look, findings, fixing, ready, proposed, found | GitHub or git refused |  | aside |  |
 | aside | seen open | its commit is still to be made and it is time | built | make the one commit, count a second try |
 | aside | seen open | it is time to try again and it needs work | findings | count a second try |
 | aside | seen open | it is time to try again | built | count a second try |

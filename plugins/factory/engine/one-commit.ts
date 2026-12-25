@@ -1,6 +1,7 @@
 // What a session built, as the one commit that is reviewed and then sent: its messages, and what it added and took out again,
 // stay on this machine. Everything here can be done twice. A stop in between is found and only the rest is done.
 
+import { lineRef } from "./landing.ts";
 import { type Ask, asking, GITHUB, type Outbox, openOutbox, type Place } from "./outbox.ts";
 import { finderOf } from "./privacy.ts";
 import { FOUND, lookScript } from "./push-guard.ts";
@@ -43,7 +44,7 @@ export async function makeCommit(
 	if (before !== null && !(await holds(ask, tip, before))) return { kind: "behind" };
 
 	// The newest of the base that the session has: one that solved a conflict merged it.
-	const common = await ask("merge-base", tip, newest);
+	const common = await whatItIsBuiltOn(ask, { branch, tip }, await ask("merge-base", tip, newest));
 	const hasNewBase = before === null || !(await holds(ask, before, common));
 	const parents = [...(before === null ? [] : [before]), ...(hasNewBase ? [common] : [])];
 	const files = await ask("rev-parse", `${tip}^{tree}`);
@@ -66,7 +67,18 @@ export async function makeCommit(
 	return { kind: "made", commit: stdout.trim() };
 }
 
-export type Sending = Built & { readonly commit: string };
+/** One that was repaired to fit onto others in the line brings its own part alone, once it has them. */
+async function whatItIsBuiltOn(ask: Ask, { branch, tip }: Pick<Built, "branch"> & { tip: string }, common: string) {
+	const others = await ask("for-each-ref", "--format=%(objectname)", lineRef(branch));
+	const hasThem = others !== "" && (await holds(ask, tip, others));
+	return hasThem && !(await holds(ask, common, others)) ? others : common;
+}
+
+export type Sending = Built & {
+	readonly commit: string;
+	/** All commits it brings, where there are more than itself: each was read. */
+	readonly commits?: readonly string[];
+};
 
 export type Rules = {
 	/** Words that may not get out: the private list, and what the machine knows by itself. */
@@ -186,7 +198,8 @@ export async function sendCommit(
 	const isThere = (await headOnGitHub(outbox.ask, what.branch)) === what.commit;
 	const held = isThere ? null : await bring(run, outbox, what, rules);
 	if (held !== null) return held;
-	await settle(run, place, what);
+	// A row of commits has a branch of its own, which no session worked on.
+	if (what.commits === undefined) await settle(run, place, what);
 	return { kind: "sent" };
 }
 
@@ -213,9 +226,13 @@ async function bring(
 }
 
 /** GitHub gets every commit it lacks below the one that is sent, and nobody read those. */
-async function mustBringOnlyItself({ ask, base }: Outbox, { before, commit }: Sending): Promise<void> {
-	const news = await ask("rev-list", "--max-count=2", commit, "--not", base, ...(before === null ? [] : [before]));
-	if (news !== commit)
+async function mustBringOnlyItself(
+	{ ask, base }: Outbox,
+	{ before, commit, commits = [commit] }: Sending,
+): Promise<void> {
+	const most = `--max-count=${commits.length + 1}`;
+	const news = await ask("rev-list", most, commit, "--not", base, ...(before === null ? [] : [before]));
+	if (news.split("\n").toSorted().join() !== commits.toSorted().join())
 		throw new Trouble(`${commit.slice(0, 7)} would bring other commits along that nobody reviewed.`, {
 			isOurs: true,
 		});

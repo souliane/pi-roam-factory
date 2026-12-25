@@ -22,7 +22,7 @@ type Facts = {
 	/** Nothing of the change is public yet: this review comes first. */
 	readonly read_first?: true;
 	/** It publishes nothing itself: the factory sends its commit once it was read here. */
-	readonly sent_by_factory?: true;
+	readonly sent_by_factory?: true | "private";
 	/** The file with what the red checks printed. */
 	readonly check_logs?: string;
 	/** Whether the factory may repair the pull request a review is of. */

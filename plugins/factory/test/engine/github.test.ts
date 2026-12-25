@@ -39,6 +39,7 @@ const ACME: Repository = {
 	mayWrite: true,
 	isPublic: true,
 	mergeMethod: "squash",
+	mergeEach: "merge",
 	newest: { head: "a".repeat(40), checks: "green", redChecks: [] },
 };
 

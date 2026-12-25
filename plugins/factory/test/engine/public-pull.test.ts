@@ -1,9 +1,10 @@
 // A public repository's pull request that came of what was read here: what goes over to it, and how it is repaired.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { OurShop } from "./our-shop.ts";
 import { by, HEAD_1, HEAD_2, OUTSIDER } from "./played-github.ts";
 import { FOUND, PASSED, PublicShop } from "./public-shop.ts";
-import { startOf } from "./shop.ts";
+import { CHANGES, startOf } from "./shop.ts";
 
 describe("what its review found goes over to its pull request", () => {
 	/** #7 with a deleted test, reviewed with a reason for that and something for the owner alone. */
@@ -159,12 +160,15 @@ it("somebody else's pull request keeps its way, with one sentence for a review",
 	assert.doesNotMatch(shop.public, /empty cart/);
 });
 
-it("a private repository keeps its way: pushed first, and reviewed on GitHub", async (t) => {
-	const shop = new PublicShop(t);
-	shop.repository.isPrivate = true;
-	shop.branches.add("factory/7-add-a-gift-card");
-	await shop.build();
+it("a pull request that is open in a private repository goes on there: repairs are pushed and reviewed on GitHub", async (t) => {
+	const shop = new OurShop(t);
+	const pull = shop.addPull();
+	await shop.tick("review");
+	await shop.finish("review", 12, CHANGES);
+	const { facts } = startOf(await shop.tick("ship"));
+	assert.equal(facts.sent_by_factory, undefined);
+	shop.push(pull);
+	await shop.finish("ship", 12, { answers: [] });
 
-	assert.deepEqual([shop.item(7).state, shop.item(7).unsent, shop.sent], ["proposed", null, []]);
-	assert.equal(shop.pulls.size, 1);
+	assert.deepEqual([shop.item(12).state, shop.item(12).unsent, shop.sent], ["found", null, []]);
 });

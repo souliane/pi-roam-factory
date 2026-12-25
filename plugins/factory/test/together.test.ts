@@ -45,6 +45,9 @@ beforeEach(async () => {
 	github = new PlayedGitHub();
 	github.repository.isPrivate = true;
 	work = openOrigin(github);
+	// What the factory sends to its address arrives in the played one.
+	const way = `[url "${github.folder}/acme/"]\n\tinsteadOf = https://github.com/acme/\n`;
+	writeFileSync(join(github.folder, "gitconfig"), way);
 	world.play(shipped);
 });
 afterEach(async (t) => {
@@ -54,12 +57,10 @@ afterEach(async (t) => {
 	github?.remove();
 });
 
-/** From here on everybody can read acme/shop, and what the factory sends to its address arrives in the played one. */
+/** From here on everybody can read acme/shop. */
 function goesPublic(): void {
 	github.repository.isPrivate = false;
 	github.rest["user/repos?affiliation=owner,collaborator,organization_member&per_page=100"] = [[]];
-	const way = `[url "${github.folder}/acme/"]\n\tinsteadOf = https://github.com/acme/\n`;
-	writeFileSync(join(github.folder, "gitconfig"), way);
 }
 
 /** A wait that timed out says little: what the loops and the agents said last says why. */
@@ -81,7 +82,7 @@ it("takes a labelled issue to a merged pull request whose checks take longer tha
 		input: {
 			command:
 				"printf 'gift card\\n' > gift.txt && git add . && " +
-				"git -c user.name=Dana -c user.email=dana@acme.example commit -qm 'Add a gift card' && git push -q origin HEAD",
+				"git -c user.name=Dana -c user.email=dana@acme.example commit -qm 'Add a gift card'",
 		},
 	};
 	const words = {
@@ -92,17 +93,8 @@ it("takes a labelled issue to a merged pull request whose checks take longer tha
 	factory = await world.factory([build, { tool: "souliane__factory__code__pull_request", input: words }, "Pushed."]);
 	const made = factory;
 	await world.only(made, "code");
-	const proposed = await world.board(made, "the pull request", (rows) =>
-		rows.some(({ state }) => state === "proposed"),
-	);
-	const [number, pull] = [...github.pulls][0]!;
-	assert.deepEqual([pull.title, pull.headRefName, pull.ended], [words.title, BRANCH, null]);
-	assert.match(pull.body, /Closes #7/);
-	const { building } = proposed.find(({ state }) => state === "proposed")!;
-	const head = git(github.origin, "rev-parse", BRANCH);
-	git(github.origin, "update-ref", `refs/pull/${number}/head`, head);
-	pull.headRefOid = head;
-	github.setChecks(pull, "PENDING");
+	const [built] = await world.board(made, "that it waits for its review", (rows) => rows[0]?.state === "built");
+	assert.equal(github.pulls.size, 0, "nothing is on GitHub yet");
 
 	const report = {
 		verdict: "pass",
@@ -114,11 +106,23 @@ it("takes a labelled issue to a merged pull request whose checks take longer tha
 	const model = await world.model([{ tool: "souliane__factory__review__report", input: report }, "Reviewed."]);
 	await world.with(made, (held, ctx) => held.changeSettings!({ model }, ctx));
 	await world.only(made, "review");
-	const lines = await world.board(made, "the review", (rows) =>
+	await world.board(made, "that it passed", (rows) => rows[0]?.state === "ready");
+	await world.only(made, "ship");
+	await world.board(made, "the pull request", (rows) => rows.some(({ state }) => state === "proposed"));
+	const [number, pull] = [...github.pulls][0]!;
+	assert.deepEqual([pull.title, pull.headRefName, pull.ended], [words.title, BRANCH, null]);
+	assert.match(pull.body, /Closes #7/);
+	pull.headRefOid = git(github.origin, "rev-parse", BRANCH);
+	git(github.origin, "update-ref", `refs/pull/${number}/head`, pull.headRefOid);
+	github.setChecks(pull, "PENDING");
+	await world.only(made, "review");
+	await world.ran(made, "review");
+	const lines = await world.board(made, "that it was read", (rows) =>
 		rows.some((row) => row.number === number && row.state === "ready"),
 	);
 	const line = lines.find((row) => row.number === number)!;
-	assert.notEqual(line.review, building, "a session that wrote none of it");
+	const { review } = lines.find((row) => row.number === 7)!;
+	assert.notEqual(review, built!.building, "a session that wrote none of it");
 	assert.equal(pull.own.nodes.length, 1);
 	assert.equal(line.note, "The review passed. Not merged yet: its checks still run.");
 
@@ -168,8 +172,7 @@ for (const isPublic of [false, true])
 		github.addIssue();
 		const build =
 			"printf 'gift card\\n' > gift.txt && git add . && " +
-			"git -c user.name=Dana -c user.email=dana@acme.example commit -qm 'Peter wants it by Monday'" +
-			(isPublic ? "" : " && git push -q origin HEAD");
+			"git -c user.name=Dana -c user.email=dana@acme.example commit -qm 'Peter wants it by Monday'";
 		const words = {
 			title: "Add a gift card",
 			text: "A gift card, as asked for in #7.",
@@ -200,11 +203,97 @@ for (const isPublic of [false, true])
 		await world.settle(card!.request, (card!.input as { choices: string[] }).choices[0]);
 		await world.board(made, "the merge", (rows) => rows.some((row) => row.number === 12 && row.state === "merged"));
 		assert.equal(pullOf(12).ended, "merged");
-		if (!isPublic) return;
 		assert.deepEqual(early, [], "GitHub hears nothing before the review has passed");
 		assert.deepEqual(messages, [words.title]);
 		assert.doesNotMatch(JSON.stringify([...github.writes, ...github.reviews.values()]), /Peter|Adds the gift card/);
 	});
+
+it("brings all of an issue whose agent pushed some of it by itself, and committed the rest later", async () => {
+	github.addIssue();
+	const commit = (file: string) =>
+		`echo ${file} > ${file} && git add . && git -c user.name=Dana -c user.email=dana@acme.example commit -qm wip`;
+	const command = `${commit("a.txt")} && ${commit("b.txt")} && git push -q origin HEAD && ${commit("c.txt")}`;
+	const words = { title: "Add a gift card", text: "As asked for.", others: "Not looked: one more item." };
+	const made = await world.factory([
+		{ tool: "bash", input: { command } },
+		{ tool: "souliane__factory__code__pull_request", input: words },
+		"Done.",
+	]);
+	factory = made;
+	await world.only(made, "code");
+	await world.board(made, "that it is built", ([row]) => row?.state === "built");
+	const report = {
+		verdict: "pass",
+		summary: "Adds it.",
+		findings: [],
+		asked: [{ what: "An item", done: true, how: "its files are there" }],
+		no_proof: "Only texts were added.",
+	};
+	const model = await world.model([{ tool: "souliane__factory__review__report", input: report }, "Reviewed."]);
+	await world.with(made, (held, ctx) => held.changeSettings!({ model }, ctx));
+	await world.only(made, "review");
+	await world.board(made, "that it passed", ([row]) => row?.state === "ready");
+	// Meanwhile somebody merged something else.
+	pushBranch(work, "main", "# A new shop\n");
+	await world.only(made, "ship");
+	await world.board(made, "that it is out", ([row]) => row?.state === "proposed");
+	assert.equal(pullOf(12).headRefName, BRANCH);
+	const files = git(github.origin, "ls-tree", "--name-only", BRANCH).split("\n");
+	assert.deepEqual(files, ["README.md", "a.txt", "b.txt", "c.txt"]);
+});
+
+it("takes two finished issues of a private repository to GitHub in one pull request, a commit each", async () => {
+	github.addIssue();
+	github.addIssue({ number: 8, title: "Round the total" });
+	const command =
+		'git branch --show-current > "$(git branch --show-current | tr / -).txt" && git add . && ' +
+		"git -c user.name=Dana -c user.email=dana@acme.example commit -qm wip";
+	const words = { title: "Add one more kind of item", text: "As asked for.", others: "Not looked: one more item." };
+	const made = await world.factory([
+		{ tool: "bash", input: { command } },
+		{ tool: "souliane__factory__code__pull_request", input: words },
+		"Done.",
+	]);
+	factory = made;
+	await world.only(made, "code");
+	await world.board(made, "both built", (rows) => rows.filter(({ state }) => state === "built").length === 2);
+	const report = {
+		verdict: "pass",
+		summary: "Adds it.",
+		findings: [],
+		asked: [{ what: "An item", done: true, how: "its file is there" }],
+		no_proof: "Only a text was added.",
+	};
+	const model = await world.model([{ tool: "souliane__factory__review__report", input: report }, "Reviewed."]);
+	await world.with(made, (held, ctx) => held.changeSettings!({ model }, ctx));
+	await world.only(made, "review");
+	await world.board(made, "both read", (rows) => rows.filter(({ state }) => state === "ready").length === 2);
+	assert.equal(github.pulls.size, 0);
+
+	await world.only(made, "ship");
+	await world.board(made, "both out", (rows) => rows.filter(({ state }) => state === "proposed").length === 2);
+	const [[number, pull] = [0, pullOf(12)], ...others] = [...github.pulls];
+	assert.deepEqual([others, pull.title], [[], `${words.title} (and 1 more)`]);
+	const brought = git(github.origin, "log", "--format=%s", "--name-only", `main..${pull.headRefName}`);
+	assert.deepEqual(brought.split("\n").filter(Boolean).toSorted(), [
+		words.title,
+		words.title,
+		"factory-7-add-a-gift-card.txt",
+		"factory-8-round-the-total.txt",
+	]);
+	const folders = git(github.clone, "worktree", "list", "--porcelain");
+	assert.doesNotMatch(folders, /work-factory/, "their own folders are done with");
+
+	pull.headRefOid = git(github.origin, "rev-parse", pull.headRefName);
+	git(github.origin, "update-ref", `refs/pull/${number}/head`, pull.headRefOid);
+	github.setChecks(pull, "SUCCESS");
+	await world.ran(made, "ship");
+	const [card] = await world.cards(1);
+	await world.settle(card!.request, (card!.input as { choices: string[] }).choices[0]);
+	await world.board(made, "the merge", (rows) => rows.filter(({ state }) => state === "merged").length === 3);
+	const merge = github.writes.find(({ path }) => String(path).endsWith("/merge"));
+	assert.deepEqual([merge?.merge_method, merge?.sha], ["merge", pull.headRefOid]);
+});
 
 const LOOK = { tool: "souliane__factory__stranger_review__look", input: {} } as const;
 const verdict = (report: JsonObject): Step => ({ tool: "souliane__factory__stranger_review__report", input: report });

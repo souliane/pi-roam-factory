@@ -6,6 +6,8 @@ import { isAnswer, isReview } from "./marks.ts";
 export const BRANCH_PREFIX = "factory/";
 export const TICKET_BRANCH_PREFIX = "factory/ticket-";
 export const REPAIR_BRANCH_PREFIX = "factory/red-";
+/** Several finished pieces of work in one pull request. */
+export const LANDING_PREFIX = "factory/landing-";
 
 export type Checks = "green" | "red" | "running" | "none";
 export type MergeState = "clean" | "conflict" | "behind" | "blocked" | "unknown";
@@ -22,6 +24,8 @@ export type Repository = {
 	readonly mayWrite: boolean;
 	readonly isPublic: boolean;
 	readonly mergeMethod: string;
+	/** How several commits are merged so that each stays one. */
+	readonly mergeEach: string;
 	/** The newest commit of the default branch. */
 	readonly newest: Pick<Pull, "head" | "checks" | "redChecks" | "endsUnseen">;
 };

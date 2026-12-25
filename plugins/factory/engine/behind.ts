@@ -7,7 +7,7 @@ import { asIssue, branchFor } from "./identity.ts";
 import { earlierThan, lessonsOf } from "./lessons.ts";
 import { type Private, tellsAWeakness } from "./privacy.ts";
 import type { Item, PullToOpen, Seen, Ticket, TickInput } from "./shapes.ts";
-import { isPull, type Repository } from "./things.ts";
+import { type Issue, isPull, type Pull, type Repository } from "./things.ts";
 
 export function ticketOf(branch: string | null, tickets: readonly Ticket[], { name }: Repository): Ticket | null {
 	return tickets.find((each) => branchFor(asIssue(each, name)) === branch) ?? null;
@@ -57,6 +57,14 @@ export function pullToOpen(
 export function isBehind(branch: string | null, closes: readonly number[]): (item: Item) => boolean {
 	return ({ kind, branch: its, number }) =>
 		kind !== "pull" && ((branch !== null && its === branch) || (number !== null && closes.includes(number)));
+}
+
+/** The work that was read here and brought exactly this commit: the pull request's own repair, or what it was opened for. */
+export function whoseCommitItIs(item: Item, thing: Issue | Pull | null, items: readonly Item[]): readonly Item[] {
+	if (item.kind !== "pull" || thing === null || !isPull(thing)) return [];
+	if (item.sent === thing.head) return [item];
+	const isIts = isBehind(item.branch, []);
+	return items.filter((each) => isIts(each) && each.sent === thing.head);
 }
 
 /** What may not be posted in this repository. */

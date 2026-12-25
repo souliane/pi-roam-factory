@@ -9,9 +9,12 @@ A pull request from a branch of the repository gets repaired and merged like the
 label. Updates by Dependabot are reviewed and merged without one. In a public repository a card asks you before an agent
 tries one, since that runs the new packages. Every other pull request is only reviewed.
 
-In a public repository the pull request comes later than you may expect: the work is [reviewed on your machine
-first](safety.md#what-gets-into-a-public-repository), and repaired there. Until then the Board says "Built, not on
-GitHub". The text of your issue is public from the start, so write nothing private into it.
+The pull request comes later than you may expect: the work is reviewed on your machine first, and repaired there. Until
+then the Board says "Built, not on GitHub". In a private repository one of the factory's pull requests is open at a
+time: the others wait, and up to five go out together in the next one, a commit each. If you are asked before a merge,
+one yes is for all in it. One you gave "Do this first" goes out at once. In a public one [nothing private is to get
+out](safety.md#what-gets-into-a-public-repository), but the text of your issue is public from the start, so write
+nothing private into it.
 
 ## A ticket for many repositories
 

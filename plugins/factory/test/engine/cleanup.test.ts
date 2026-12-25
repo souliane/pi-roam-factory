@@ -369,6 +369,7 @@ describe("what may be taken away", () => {
 		mayWrite: true,
 		isPublic: false,
 		mergeMethod: "squash",
+		mergeEach: "merge",
 		newest: { head: "0", checks: "green", redChecks: [] },
 	};
 	const WORK: Item = {
@@ -416,11 +417,11 @@ describe("what may be taken away", () => {
 
 	const nothingLeft = { left: null, failed: false };
 
-	it("is all of our own merged pull request, and an issue has no review", async () => {
+	it("is all of our own merged pull request, and of an issue the same", async () => {
 		const branch = `${BRANCH} at c1 on GitHub`;
 		assert.deepEqual(await asked({}), { removed: ["review", "work", branch], ...nothingLeft });
 		assert.deepEqual(await asked({ kind: "issue", number: 7 }), {
-			removed: ["work", branch],
+			removed: ["review", "work", branch],
 			...nothingLeft,
 		});
 	});
@@ -443,7 +444,10 @@ describe("what may be taken away", () => {
 			failed: false,
 		});
 		// Of an issue it is a newer pull request on the same branch: that one's branch, and nothing to wait for.
-		assert.deepEqual(await asked({ kind: "issue", number: 7 }, open), { removed: ["work"], ...nothingLeft });
+		assert.deepEqual(await asked({ kind: "issue", number: 7 }, open), {
+			removed: ["review", "work"],
+			...nothingLeft,
+		});
 	});
 
 	it("is never the branch on GitHub of what wasn't merged, isn't ours, or somebody else proposed", async () => {
@@ -452,7 +456,7 @@ describe("what may be taken away", () => {
 		assert.deepEqual(await asked({}, { ...PULL, user: { login: "kim" } }), local);
 		const inOurFolder = { hasFolderFor: async () => true };
 		assert.deepEqual(await asked({ branch: "fix-login" }, PULL, inOurFolder), local);
-		assert.deepEqual(await asked({ kind: "issue", number: 7 }, null), { removed: ["work"], ...nothingLeft });
+		assert.deepEqual(await asked({ kind: "issue", number: 7 }, null), local);
 	});
 
 	it("is not the folder with work that is nowhere else, which is named", async () => {

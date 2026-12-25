@@ -125,6 +125,8 @@ export class PlayedGitHub {
 		isPrivate: false,
 		viewerPermission: "ADMIN",
 		viewerDefaultMergeMethod: "SQUASH",
+		mergeCommitAllowed: true,
+		rebaseMergeAllowed: true,
 		defaultBranchRef: { name: "main", target: commitWith("a".repeat(40), "SUCCESS") } as {
 			name: string;
 			target: PlayedCommit;

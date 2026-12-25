@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { describe, it, type TestContext } from "node:test";
 import { saysSomething } from "../../engine/own-words.ts";
 import type { Card, TickOutput } from "../../engine/shapes.ts";
+import { OurShop } from "./our-shop.ts";
 import { openOrigin } from "./played-git.ts";
 import { by, HEAD_2, nodes, OUTSIDER, OWNER } from "./played-github.ts";
 import { CHANGES, kinds, PASS, placeOf, Shop, startOf } from "./shop.ts";
@@ -289,7 +290,7 @@ describe("words on the card that asks to merge", () => {
 
 describe("words on the card of stuck work", () => {
 	async function stuck(test: TestContext) {
-		const shop = new Shop(test);
+		const shop = new OurShop(test);
 		shop.addIssue();
 		await shop.tick("code");
 		await shop.finish("code", 7, null, { ended: "stopped" });
@@ -325,7 +326,6 @@ describe("words on the card of stuck work", () => {
 		await say(shop, 7, "stuck", "Use the old form.");
 		await shop.finish("code", 7, null, { ended: "stopped" });
 		await say(shop, 7, "stuck", WORDS);
-		shop.branches.add("factory/7-add-a-gift-card");
 		await shop.finish("code", 7, { kind: "pull request", title: "Gift card", text: "Adds it." });
 
 		const review = startOf(await shop.tick("review"));

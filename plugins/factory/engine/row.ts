@@ -22,7 +22,8 @@ export type Event =
 	| "only a person may send it"
 	| "it can never be sent"
 	| "a person lets it go"
-	| "it isn't what was read";
+	| "it isn't what was read"
+	| "it conflicts with what goes before it";
 
 export type Deed =
 	| "start a session"
@@ -66,6 +67,7 @@ export const BY: Partial<Record<Event, Step["by"]>> = {
 	"a text must not go onto GitHub": "factory",
 	"it isn't what was read": "factory",
 	"it can never be sent": "factory",
+	"it conflicts with what goes before it": "factory",
 };
 
 /** Whether a person makes it happen, by an answer to a card. */

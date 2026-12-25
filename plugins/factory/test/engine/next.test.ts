@@ -122,3 +122,12 @@ describe("what isn't on GitHub yet", () => {
 			assert.deepEqual([...goesOn("code", { items, steps: [] }, 1).loops], loops);
 		});
 });
+
+it("what waits in the line goes out once the one before it is merged", () => {
+	const unsent = { commit: "c1" } as Item["unsent"];
+	assert.deepEqual(outcome([{ ...item("ready", "issue"), unsent }], [step("merged", "merged on GitHub")]), [
+		["ship"],
+		0,
+	]);
+	assert.deepEqual(outcome([{ ...item("found", "issue"), unsent }], [step("merged", "merged on GitHub")]), [[], 0]);
+});

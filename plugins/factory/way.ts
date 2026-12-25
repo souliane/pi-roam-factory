@@ -7,7 +7,7 @@ import { STATES } from "./engine/shapes.ts";
 
 export const WAYS = ["work", "here", "pull"] as const;
 
-/** An issue or a ticket (`work`), what of a public repository isn't on GitHub yet (`here`), or a pull request. */
+/** An issue or a ticket (`work`), what isn't on GitHub yet (`here`), or a pull request. */
 export type Way = (typeof WAYS)[number];
 
 const TABLES: Readonly<Record<Way, readonly FlowRow[]>> = { work, here, pull };
@@ -15,7 +15,7 @@ const TABLES: Readonly<Record<Way, readonly FlowRow[]>> = { work, here, pull };
 /** The steps when nothing is in the way, in their order. */
 const STRAIGHT: Readonly<Record<Way, readonly WorkState[]>> = {
 	work: ["found", "building", "proposed"],
-	here: ["built", "reviewing", "second-look", "proposed"],
+	here: ["built", "reviewing", "second-look", "ready", "proposed"],
 	pull: ["found", "reviewing", "second-look", "ready", "asked-to-merge", "merging", "merged"],
 };
 

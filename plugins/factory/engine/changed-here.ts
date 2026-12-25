@@ -13,8 +13,9 @@ export async function changedHere(
 	run: RunProgram,
 	folder: string,
 	{ base, head }: { readonly base: string; readonly head: string },
+	builtOn: string | null = null,
 ): Promise<readonly ChangedFile[]> {
-	const since = (await git(run, folder, "merge-base", `refs/remotes/origin/${base}`, head)).trim();
+	const since = builtOn ?? (await git(run, folder, "merge-base", `refs/remotes/origin/${base}`, head)).trim();
 	const plain = ["--no-color", "--no-ext-diff", "--no-textconv", "--find-renames", since, head, "--"];
 	const names = namesIn(await git(run, folder, "diff", "--name-status", "-z", ...plain));
 	const patches = (await git(run, folder, "diff", "--patch", ...plain)).split(/^(?=diff --git )/m).filter(Boolean);
@@ -22,6 +23,17 @@ export async function changedHere(
 		const lines = linesIn(patches[at] ?? "");
 		return { name, status, previousName, changes: changesIn(lines), patch: lines };
 	});
+}
+
+/** What the one commit `head` stands on, where that is other work in the line and not in `base` yet; else `null`. */
+export async function otherWorkBelow(
+	run: RunProgram,
+	folder: string,
+	{ base, head }: { readonly base: string; readonly head: string },
+): Promise<string | null> {
+	const below = (await git(run, folder, "rev-parse", `${head}^`)).trim();
+	const missing = await git(run, folder, "rev-list", "--max-count=1", below, "--not", `refs/remotes/origin/${base}`);
+	return missing.trim() === "" ? null : below;
 }
 
 type Named = Pick<ChangedFile, "name" | "status" | "previousName">;

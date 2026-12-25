@@ -7,6 +7,7 @@ import { refusalOf } from "./flow.ts";
 import { openPull, rewriteText } from "./github.ts";
 import { asItWouldBe, handedIn, sumOf, withCommit, withMore } from "./here.ts";
 import { type KnownHere, knownHere } from "./known-here.ts";
+import type { Joined, joinPieces, Landing, Piece } from "./landing.ts";
 import type * as oneCommit from "./one-commit.ts";
 import type { No, Rules } from "./one-commit.ts";
 import { passagesFor, passagesOfSaid, placesOf, tellsAWeakness, whyNotToPost } from "./privacy.ts";
@@ -19,7 +20,11 @@ import { nameOf } from "./words.ts";
 import type { Clone } from "./worktree.ts";
 
 /** How a commit is made and sent; a test plays it. */
-export type Hands = Pick<typeof oneCommit, "makeCommit" | "whyNotToSend" | "sendCommit">;
+export type Hands = Pick<typeof oneCommit, "makeCommit" | "whyNotToSend" | "sendCommit"> & {
+	readonly joinPieces: typeof joinPieces;
+};
+
+const SENDING: readonly Item["state"][] = ["proposed", "found"];
 
 type Desk = {
 	readonly run: RunProgram;
@@ -64,7 +69,7 @@ export class Sender {
 		this.#take({ ...item, unsent: words });
 		const unsent = await this.#asGitHubIs(item, words);
 		const made = await this.#commitOf(item, unsent);
-		if (made.kind === "behind") return this.#step("somebody pushed meanwhile", item);
+		if (made.kind === "behind") return this.step("somebody pushed meanwhile", item);
 		// An answer alone has the commit that GitHub has, and so has what an agent pushed before the factory kept it here.
 		const commit = made.kind === "made" ? made.commit : unsent.before;
 		this.#take(withCommit(item, unsent, commit, thing));
@@ -86,16 +91,72 @@ export class Sender {
 		const no = isNew ? await hands.whyNotToSend(run, this.#place(), what, await this.#rulesFor(item)) : null;
 		const why = await this.#whyNoText(unsent, thing);
 		if (no?.kind === "refused")
-			this.#heldBack(item, { ...no, why: await this.#withItsPlace(no.why, { ...unsent, commit }) });
-		else if (no?.kind === "never") this.#heldBack(item, no);
-		else if (why === null) this.#step("its commit is made", item);
-		else this.#heldBack(item, { kind: "refused", why });
+			this.heldBack(item, { ...no, why: await this.#withItsPlace(no.why, { ...unsent, commit }) });
+		else if (no?.kind === "never") this.heldBack(item, no);
+		else if (why === null) this.step("its commit is made", item);
+		else this.heldBack(item, { kind: "refused", why });
+	}
+
+	/** Whether exactly what was read is there, and nothing private in it. What the machine knows may have grown since. */
+	async mayGoOut(item: Item): Promise<boolean> {
+		const { unsent, key, branch } = item;
+		const thing = this.#desk.things.get(key);
+		if (unsent === null || unsent.commit === null || thing === undefined) return false;
+		const { commit, base, before } = unsent;
+		return this.stoppedByAny([item], async () => {
+			if (unsent.read !== sumOf(item, unsent)) return this.step("it isn't what was read", item);
+			const why = await this.#whyNoText(unsent, thing);
+			const what = { branch: branch ?? "", base, before, commit };
+			const { run, hands } = this.#desk;
+			const no = await hands.whyNotToSend(run, this.#place(), what, await this.#rulesFor(item));
+			if (why !== null) this.heldBack(item, { kind: "refused", why });
+			// What GitHub acts on by itself is asked about before the merge of a private repository.
+			else if (no !== null && no.kind !== "asks") this.heldBack(item, no);
+		});
+	}
+
+	/** `open`: the branch of the one that goes before them. */
+	async join(pieces: readonly Piece[], open: string | null): Promise<Joined | null> {
+		const { run, hands, seen } = this.#desk;
+		const { defaultBranch: base } = seen.repository;
+		return hands.joinPieces(run, this.#place(), { base, open }, pieces);
+	}
+
+	/** Opens one pull request with what `items` brought, a commit each. */
+	async openTogether(items: readonly Item[], commits: readonly string[], pull: Landing): Promise<boolean> {
+		const { run, hands, seen } = this.#desk;
+		const { defaultBranch: base } = seen.repository;
+		return this.stoppedByAny(items, async () => {
+			const what = { branch: pull.branch, base, before: null, commit: commits.at(-1) ?? "", commits };
+			const all = await Promise.all(items.map((item) => this.#rulesFor(item)));
+			const rules = { words: [], passages: all.flatMap(({ passages }) => passages), isAllowed: true };
+			const sent = await hands.sendCommit(run, this.#place(), what, rules);
+			if (sent.kind !== "sent")
+				throw new Trouble(sent.kind === "moved" ? `Somebody else pushed to ${pull.branch}.` : sent.why);
+			await this.#openPull({ title: pull.title, body: pull.text, branch: pull.branch });
+		});
+	}
+
+	async #openPull(pull: Parameters<typeof openPull>[2]): Promise<void> {
+		try {
+			await openPull(this.#desk.run, this.#desk.seen.repository, pull);
+		} catch (error) {
+			if (!says(error, "already exists")) throw error;
+		}
+	}
+
+	/** Its folder and its branch here, once GitHub has it under another one. */
+	async forget(item: Item): Promise<void> {
+		const { clone } = this.#desk;
+		if (await clone.isTidy(item)) await clone.removeWork(item, { pull: null, evenIfUnsaved: true });
+		else
+			clone.notes.push(`${nameOf(item)}: ${clone.folderOf(item, "code")} holds what nobody committed, so it stays.`);
 	}
 
 	/** An agent takes it out; where that isn't for an agent to decide, a card says so at once. */
-	#heldBack(item: Item, { kind, why }: Exclude<No, { readonly kind: "asks" }>): void {
-		this.#note(item, why);
-		this.#step(kind === "refused" ? "a text must not go onto GitHub" : "it can never be sent", item, why);
+	heldBack(item: Item, { kind, why }: Exclude<No, { readonly kind: "asks" }>): void {
+		this.note(item, why);
+		this.step(kind === "refused" ? "a text must not go onto GitHub" : "it can never be sent", item, why);
 	}
 
 	#commitOf({ branch }: Item, { base, before, title, at }: Unsent) {
@@ -140,6 +201,8 @@ export class Sender {
 
 	/** What nothing may hold that goes out: the person's list, and what the machine knows by itself. */
 	async #words(): Promise<readonly string[]> {
+		// Whoever can read a private repository may know what else there is.
+		if (!this.#desk.seen.repository.isPublic) return [];
 		return [...this.#desk.given.settings.privateWords, ...(await this.known()).refused];
 	}
 
@@ -158,17 +221,18 @@ export class Sender {
 			const item = decision.items.get(key);
 			const thing = things.get(key);
 			const unsent = item?.unsent;
-			if (item && unsent && thing) await this.#stoppedBy(item, () => this.#send(item, unsent, thing));
+			if (item && unsent && thing && SENDING.includes(item.state))
+				await this.#stoppedBy(item, () => this.#send(item, unsent, thing));
 		}
 		return decision.toSend.length > 0;
 	}
 
 	async #send(item: Item, unsent: Unsent, thing: Issue | Pull): Promise<void> {
 		const { commit } = unsent;
-		if (commit === null || unsent.read !== sumOf(item, unsent)) return this.#step("it isn't what was read", item);
+		if (commit === null || unsent.read !== sumOf(item, unsent)) return this.step("it isn't what was read", item);
 		// What the machine knows may have grown since.
 		const why = await this.#whyNoText(unsent, thing);
-		if (why !== null) return this.#heldBack(item, { kind: "refused", why });
+		if (why !== null) return this.heldBack(item, { kind: "refused", why });
 		if (commit !== unsent.before && !(await this.#isSent(item, unsent, commit))) return;
 		await this.#sayTheRest(item, unsent, thing);
 		this.#take({ ...item, unsent: null, sent: commit });
@@ -179,13 +243,15 @@ export class Sender {
 	async #isSent(item: Item, unsent: Unsent, commit: string): Promise<boolean> {
 		const { run, hands } = this.#desk;
 		const what = { branch: item.branch ?? "", base: unsent.base, before: unsent.before, commit };
-		const rules = { ...(await this.#rulesFor(item)), isAllowed: unsent.allowed === commit };
+		// What GitHub acts on by itself is asked about before the merge of a private repository.
+		const isAllowed = unsent.allowed === commit || !this.#desk.seen.repository.isPublic;
+		const rules = { ...(await this.#rulesFor(item)), isAllowed };
 		const sent = await hands.sendCommit(run, this.#place(), what, rules);
-		if (sent.kind === "moved") this.#step("somebody pushed meanwhile", item);
-		else if (sent.kind === "refused" || sent.kind === "never") this.#heldBack(item, sent);
+		if (sent.kind === "moved") this.step("somebody pushed meanwhile", item);
+		else if (sent.kind === "refused" || sent.kind === "never") this.heldBack(item, sent);
 		else if (sent.kind === "asks") {
 			this.#take({ ...item, unsent: { ...unsent, asks: sent.why } });
-			this.#step("only a person may send it", item, sent.why);
+			this.step("only a person may send it", item, sent.why);
 		}
 		return sent.kind === "sent";
 	}
@@ -195,19 +261,14 @@ export class Sender {
 		const { run, seen } = this.#desk;
 		const { title, text, answers } = unsent;
 		if (!isPull(thing)) {
-			try {
-				await openPull(run, seen.repository, { title, body: text, branch: item.branch ?? "" });
-			} catch (error) {
-				if (!says(error, "already exists")) throw error;
-			}
-			return;
+			return this.#openPull({ title, body: text, branch: item.branch ?? "" });
 		}
 		if (thing.openedByFactory && text !== thing.body) await rewriteText(run, seen.repository, thing.number, text);
 		await postAnswers(run, seen.repository.name, thing, answers, item.newestWord);
 	}
 
 	/** For the agent that repairs it. */
-	#note({ key }: Item, why: string): void {
+	note({ key }: Item, why: string): void {
 		const item = this.#desk.decision.items.get(key);
 		if (item?.unsent) this.#take({ ...item, unsent: { ...item.unsent, found: withMore(item.unsent.found, why) } });
 	}
@@ -216,22 +277,33 @@ export class Sender {
 		this.#desk.decision.items.set(item.key, item);
 	}
 
-	#step(event: Parameters<Decision["step"]>[0], { key }: Item, said = ""): void {
+	step(event: Parameters<Decision["step"]>[0], { key }: Item, said = ""): void {
 		const { decision, things } = this.#desk;
 		const item = decision.items.get(key);
 		const thing = things.get(key);
 		if (item && thing) decision.step(event, decision.caseOf(item, thing), said);
 	}
 
-	/** A failure that may pass ends the tick, and nothing of it is stored. Any other is this item's alone. */
-	async #stoppedBy(item: Item, act: () => Promise<void>): Promise<void> {
+	#stoppedBy(item: Item, act: () => Promise<void>): Promise<boolean> {
+		return this.stoppedByAny([item], act);
+	}
+
+	/**
+	 * A failure that may pass ends the tick, and nothing of it is stored. Any other is these items' alone. Answers whether all
+	 * of them are where they were or further.
+	 */
+	async stoppedByAny(items: readonly Item[], act: () => Promise<void>): Promise<boolean> {
+		const stood = items.map(({ key }) => this.#desk.decision.items.get(key)?.state);
 		try {
 			await act();
 		} catch (error) {
 			if (!(error instanceof Trouble) || error.retry) throw error;
-			if (error.isOurs) return this.#heldBack(item, { kind: "refused", why: error.message });
-			this.#step(refusalOf(error), item, error.message);
+			for (const item of items) {
+				if (error.isOurs) this.heldBack(item, { kind: "refused", why: error.message });
+				else this.step(refusalOf(error), item, error.message);
+			}
 		}
+		return items.every(({ key }, at) => this.#desk.decision.items.get(key)?.state === stood[at]);
 	}
 }
 

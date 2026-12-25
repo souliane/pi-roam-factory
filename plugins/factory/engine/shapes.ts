@@ -148,7 +148,7 @@ export type Item = {
 	readonly sentBack: "waiting" | "given" | "met" | "unchanged" | null;
 	/** Its card to merge was taken back, but may still be open for a person's words. */
 	readonly cardStays?: boolean;
-	/** What was handed in and isn't on GitHub yet, in a public repository: it is read here first. `null`: nothing. */
+	/** What was handed in and isn't on GitHub yet: it is read here first. `null`: nothing. */
 	readonly unsent: Unsent | null;
 	/** Its newest commit that was read here and then sent. `null`: none was. */
 	readonly sent: string | null;

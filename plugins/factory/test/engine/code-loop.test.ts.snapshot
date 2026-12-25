@@ -14,7 +14,8 @@ exports[`a ticket > is built like an issue, and its title stays out of the branc
         "author": null,
         "outsider": false,
         "base": "main",
-        "branch": "factory/ticket-k3"
+        "branch": "factory/ticket-k3",
+        "sent_by_factory": "private"
       },
       "branch": "factory/ticket-k3",
       "head": null,
@@ -166,7 +167,8 @@ exports[`the code loop > starts a session for an issue with the label 1`] = `
         "author": "dana",
         "outsider": false,
         "base": "main",
-        "branch": "factory/7-add-a-gift-card"
+        "branch": "factory/7-add-a-gift-card",
+        "sent_by_factory": "private"
       },
       "branch": "factory/7-add-a-gift-card",
       "head": null,

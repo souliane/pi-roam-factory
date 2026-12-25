@@ -89,13 +89,13 @@ you write in an issue, and what a chat or a loop of your own writes on GitHub, n
   is shown as an error, never as "nothing to do".
 - **Say in public what is private.** Pull requests, reviews and answers are posted by code, which first looks for
   secrets, your private words, what a ticket says and what you wrote on a card: more than seven of its words in a row,
-  or a ticket's title or a whole text from six words on. In a private repository, where agents push themselves, a git
-  hook looks for secrets and such passages, but lets an agent use what a ticket or a card's text gives in quotation
-  marks. For a public one there is [more](#what-gets-into-a-public-repository), and the list of your private words never
-  gets to the machine where its agents work. In a public repository the factory posts no weakness that a review finds.
-  Its repair is public once it is sent, and who reads it closely can tell, so release it soon. In a private one a
-  weakness stands on the pull request like any other finding, since whoever reads there can read the code, too, but
-  never that a key got out. If you make such a repository public one day, all this gets public with it.
+  or a ticket's title or a whole text from six words on. In a private repository, where agents push their repairs
+  themselves, a git hook looks for secrets and such passages, but lets an agent use what a ticket or a card's text gives
+  in quotation marks. For a public one there is [more](#what-gets-into-a-public-repository), and the list of your
+  private words never gets to the machine where its agents work. In a public repository the factory posts no weakness
+  that a review finds. Its repair is public once it is sent, and who reads it closely can tell, so release it soon. In a
+  private one a weakness stands on the pull request like any other finding, since whoever reads there can read the code,
+  too, but never that a key got out. If you make such a repository public one day, all this gets public with it.
 - **Try for ever, or twice at once.** After two tries, or after three repairs in a row that no review let pass, work
   steps aside. It is tried again twice by itself, hours apart, and then a card asks. A new comment of yours on a line
   gets a repair at once, [but for one gap](planned.md). After six repairs in all the card comes in any case, whoever

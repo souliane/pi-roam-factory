@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import { finderOf, passagesFor, tellsAWeakness, whatIsPrivateIn, whyNotToPost } from "../../engine/privacy.ts";
 import type { TickOutput } from "../../engine/shapes.ts";
 import { printedIn, repairTicket } from "../../setup-card.ts";
+import { OurShop } from "./our-shop.ts";
 import { by, COLLEAGUE, HEAD_2, OWNER } from "./played-github.ts";
 import { CHANGES, kinds, PASS, Shop } from "./shop.ts";
 
@@ -193,33 +194,30 @@ describe("what a session hands in", () => {
 		["a passage of a ticket", "Our biggest client still needs the old release, so it is right."],
 	] as const)
 		it(`is no pull request with ${what} in it`, async (t) => {
-			const shop = new Shop(t);
+			const shop = new OurShop(t);
 			shop.tickets = [TICKET];
 			await shop.tick("code");
-			shop.branches.add("factory/ticket-k3");
 
-			const said = await shop.finish("code", "ticket:k3", { kind: "pull request", title: "Bump", text });
-			assert.deepEqual(kinds(said), ["ask"]);
-			assert.deepEqual(whyItStopped(said), OUR_OWN_CHECK);
-			assert.deepEqual(shop.writes, []);
+			await shop.finish("code", "ticket:k3", { kind: "pull request", title: "Bump", text });
+			assert.equal(shop.item("ticket:k3").state, "findings", "an agent says it in other words");
 			assert.match(
-				shop.item("ticket:k3").note,
-				new RegExp(`isn't opened: the text holds .*${what.split(" ").at(-1)}`),
+				JSON.stringify(shop.item("ticket:k3").unsent?.found),
+				new RegExp(`holds .*${what.split(" ").at(-1)}`),
 			);
+			assert.deepEqual([shop.writes, shop.sent], [[], []]);
 		});
 
 	it("may name a weakness that the issue on GitHub names", async (t) => {
-		const shop = new Shop(t);
+		const shop = new OurShop(t);
 		shop.addIssue({ body: "The search has an SQL injection." });
 		await shop.tick("code");
-		shop.branches.add("factory/7-add-a-gift-card");
 		await shop.finish("code", 7, {
 			kind: "pull request",
 			title: "Quote the search",
 			text: "Closes the SQL injection.",
 		});
 
-		assert.equal(shop.item(7).state, "proposed");
+		assert.equal(shop.item(7).state, "built");
 	});
 
 	it("is no answer with something private in it", async (t) => {

@@ -15,7 +15,7 @@ import {
 	triesAfter,
 	unsentAfter,
 } from "./after.ts";
-import { isBehind, privateFor, pullToOpen, ticketOf, wishBehind } from "./behind.ts";
+import { isBehind, privateFor, pullToOpen, ticketOf, whoseCommitItIs, wishBehind } from "./behind.ts";
 import { cardFor, takingBack } from "./cards.ts";
 import { type Case, MOST_OUTSIDER_CARDS, pullOf, pullTextOf, verdictOf, whatWasShownChanged } from "./case.ts";
 import { whatItsReviewLeft } from "./case-here.ts";
@@ -27,6 +27,7 @@ import { asItWouldBe } from "./here.ts";
 import { keyOf } from "./identity.ts";
 import { asSeen, hasItsAuthorLeft, newItem } from "./item.ts";
 import { learntAfter } from "./lessons.ts";
+import { onTheirWay } from "./line.ts";
 import { whatIsPrivateIn } from "./privacy.ts";
 import { isHeldByMain, isTheRepairOfMain, repairsMain } from "./red-main.ts";
 import { isAnAnswer, isShownByGitHub } from "./row.ts";
@@ -209,7 +210,8 @@ export class Decision {
 			run: this.#runOf(known),
 			ownPull: this.#ownPullOf(known),
 			isPushed: this.#seen.pushed.has(known.key),
-			readHere: this.#readHere(known, thing),
+			readHere: whoseCommitItIs(known, thing, [...this.items.values()]),
+			goesBefore: this.onTheirWay().find(({ key }) => key !== known.key) ?? null,
 			...this.#roomFor(known),
 		};
 	}
@@ -220,11 +222,10 @@ export class Decision {
 		return thing !== null && isPull(thing) && thing.base !== defaultBranch ? "" : newest.head;
 	}
 
-	/** The work that brought exactly this commit: the pull request's own repair, or the issue or ticket it is for. */
-	#readHere(item: Item, thing: Issue | Pull | null): Item | null {
-		if (item.kind !== "pull" || thing === null || !isPull(thing)) return null;
-		const isIts = isBehind(item.branch, []);
-		return [item, ...[...this.items.values()].filter(isIts)].find(({ sent }) => sent === thing.head) ?? null;
+	/** What is on its way to a merge now. */
+	onTheirWay(): readonly Item[] {
+		const { pulls, repository } = this.#seen;
+		return onTheirWay({ given: this.#given, pulls, repository, items: this.items });
 	}
 
 	#goOn(item: Item, thing: Issue | Pull): void {
@@ -265,6 +266,8 @@ export class Decision {
 	/** What this tick is about to post or merge changes GitHub, so whatever depends on it waits for the next one. */
 	#mayGoFurther({ item, thing, isOnHold }: Case): boolean {
 		if (isOnHold) return false;
+		// All of them go together, as one step (`send-line.ts`).
+		if (item.state === "ready" && item.unsent !== null) return false;
 		if (thing !== null && isPull(thing) && (thing.draft || thing.leftAlone !== null)) return false;
 		const waitsForItsReview = this.reviews.some((review) => review.item.key === item.key);
 		const waitsForAMerge = item.state === "ready" && this.merges.length > 0;
@@ -342,7 +345,7 @@ export class Decision {
 			...asideAfter({ to, and, event, said }, about),
 			setupFails: setupFailsAfter(to, about),
 			unsent: unsentAfter(to, and, about),
-			...(and.includes("say that it was read") && about.readHere !== null ? whatItsReviewLeft(about.readHere) : {}),
+			...(and.includes("say that it was read") ? whatItsReviewLeft(about.readHere) : {}),
 			// A session gets a folder, and that stays until the clean-up.
 			leftovers: TASKS[to] ? "Its folder and its branch are still to be removed." : item.leftovers,
 		};
