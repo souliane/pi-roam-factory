@@ -20,6 +20,7 @@ import {
 import type { Static } from "@earendil-works/pi-roam/v1";
 import { type RequestFormProps, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useId, useState } from "react";
+import { useTakesPresses } from "../shared/just-appeared.ts";
 import { ANSWER_MAX, type ChoiceQuestion } from "./contract.ts";
 import { CopyList } from "./copy-list.tsx";
 import { LinkList } from "./link-list.tsx";
@@ -58,11 +59,12 @@ export function ChoiceForm(props: Props) {
 function Answering(props: Props) {
 	const { t } = useMessages(messages);
 	const { request, compact, status, mine, canAnswer, refreshing } = props;
+	const takesPresses = useTakesPresses(request);
 	if (!compact && !refreshing && status === "resolved" && mine)
 		return <Answered label={t("answerLabel")} text={mine.text} />;
 	if (status === "closed") return <ClosedByAgent request={request} />;
 	// While it refreshes only the person's own draft stays; its actions wait for a fresh read.
-	return canAnswer || refreshing ? <AnswerForm {...props} /> : null;
+	return canAnswer || refreshing ? <AnswerForm {...props} canAnswer={canAnswer && takesPresses} /> : null;
 }
 
 /** What is picked or typed, of which one stands: a pick clears the box, typing clears the pick. */
