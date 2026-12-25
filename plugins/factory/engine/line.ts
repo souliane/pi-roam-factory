@@ -16,7 +16,7 @@ const SHOWN_WITHIN = 10 * MINUTE;
 const MOVES: readonly State[] = ["found", "reviewing", "second-look", "findings", "fixing", "ready", "merging"];
 
 type Known = {
-	readonly given: Pick<TickInput, "now" | "onHold">;
+	readonly given: Pick<TickInput, "now" | "onHold" | "asking">;
 	readonly pulls: readonly Pull[];
 	readonly repository: Repository;
 	readonly items: ReadonlyMap<string, Item>;
@@ -24,6 +24,8 @@ type Known = {
 
 /** What of the factory's is on its way to a merge. One that waits for a person holds nobody up. */
 export function onTheirWay({ given, pulls, repository, items }: Known): readonly Item[] {
+	// On hold, or its agent asked a person something: nobody knows how long that takes.
+	const waits = new Set([...given.onHold, ...(given.asking ?? [])]);
 	const isYoung = ({ since }: Item, ms: number) => Date.parse(given.now) - Date.parse(since) < ms;
 	const own = pulls.filter(({ openedByFactory, base }) => openedByFactory && base === repository.defaultBranch);
 	const open = own
@@ -32,7 +34,7 @@ export function onTheirWay({ given, pulls, repository, items }: Known): readonly
 			const key = `${repository.name}#${pull.number}`;
 			return items.get(key) ?? newItem(key, pull, given.now);
 		})
-		.filter((item) => MOVES.includes(item.state) && !given.onHold.includes(item.key) && isYoung(item, STANDS_AFTER));
+		.filter((item) => MOVES.includes(item.state) && !waits.has(item.key) && isYoung(item, STANDS_AFTER));
 	const isShown = ({ branch }: Item) => own.some((pull) => pull.branch === branch);
 	const sent = [...items.values()].filter(
 		(item) => item.state === "proposed" && !isShown(item) && isYoung(item, SHOWN_WITHIN),

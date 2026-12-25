@@ -61,6 +61,12 @@ describe("finished work in a private repository", () => {
 		"is on hold": (shop) => {
 			shop.onHold = ["acme/shop#12"];
 		},
+		"has an agent that asked a person something": async (shop) => {
+			shop.setChecks(shop.newest, "FAILURE");
+			const { task } = startOf(await shop.tick("ship"));
+			assert.deepEqual([task, shop.item(12).state, shop.item(8).state], ["ship", "fixing", "ready"]);
+			shop.room = { asking: ["acme/shop#12"] };
+		},
 		"is a draft": (shop) => {
 			shop.newest.isDraft = true;
 		},
@@ -123,6 +129,18 @@ describe("finished work in a private repository", () => {
 		const { actions } = await shop.tick("ship");
 		assert.deepEqual([shop.item(8).state, shop.pulls.size], ["stuck", 0]);
 		assert.match(JSON.stringify(actions), /It changes nothing any more/);
+	});
+
+	it("stays here where its commit holds only a part of its work, and the others go", async (t) => {
+		const shop = new OurShop(t);
+		await threeWait(shop);
+		const { commit } = shop.item(8).unsent!;
+		shop.parts = [8];
+		await shop.tick("ship");
+		assert.deepEqual(statesOf(shop), ["proposed", "aside", "proposed"]);
+		assert.match(shop.item(8).note, /^Its commit holds only a part of its work, so it isn't sent\./);
+		assert.equal(shop.item(8).unsent?.commit, commit, "nothing of it is lost");
+		assert.doesNotMatch(shop.newest.body, /Closes #8/);
 	});
 
 	it("goes alone where a person has to look at it", async (t) => {

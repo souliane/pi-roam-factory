@@ -247,7 +247,9 @@ it("takes two finished issues of a private repository to GitHub in one pull requ
 	github.addIssue({ number: 8, title: "Round the total" });
 	const command =
 		'git branch --show-current > "$(git branch --show-current | tr / -).txt" && git add . && ' +
-		"git -c user.name=Dana -c user.email=dana@acme.example commit -qm wip";
+		"git -c user.name=Dana -c user.email=dana@acme.example commit -qm wip && " +
+		// One of them leaves something that it didn't commit.
+		"case $(git branch --show-current) in */8-*) echo half > half.txt ;; esac";
 	const words = { title: "Add one more kind of item", text: "As asked for.", others: "Not looked: one more item." };
 	const made = await world.factory([
 		{ tool: "bash", input: { command } },
@@ -282,7 +284,9 @@ it("takes two finished issues of a private repository to GitHub in one pull requ
 		"factory-8-round-the-total.txt",
 	]);
 	const folders = git(github.clone, "worktree", "list", "--porcelain");
-	assert.doesNotMatch(folders, /work-factory/, "their own folders are done with");
+	assert.doesNotMatch(folders, /work-factory-7/, "its own folder is done with");
+	const [, left = ""] = /^worktree (.*work-factory-8.*)$/m.exec(folders) ?? [];
+	assert.equal(readFileSync(join(left, "half.txt"), "utf8"), "half\n", "what nobody committed stays");
 
 	pull.headRefOid = git(github.origin, "rev-parse", pull.headRefName);
 	git(github.origin, "update-ref", `refs/pull/${number}/head`, pull.headRefOid);
