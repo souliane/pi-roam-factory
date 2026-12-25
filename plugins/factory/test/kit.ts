@@ -2,6 +2,7 @@
 // with an engine a test plays (`played-answers.ts`), and what a person sees and does there.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { setTimeout as pause } from "node:timers/promises";
 import {
 	ArchivedList,
 	ArchivedPlace,
@@ -221,7 +222,21 @@ export class World extends PiWorld {
 	}
 
 	override transcript(session: SessionId, what: string, done: (entries: readonly EntryRecord[]) => boolean) {
-		return this.#in(session, () => super.transcript(session, what, done));
+		return this.#in(session, () => this.#whileListed(session, super.transcript(session, what, done)));
+	}
+
+	/** What `reading` finds. Of a session that leaves the lists just then nothing comes any more, and no error either. */
+	async #whileListed<T>(session: SessionId, reading: Promise<T>): Promise<T> {
+		const over = new AbortController();
+		const left = async (): Promise<never> => {
+			while ((await this.stateOf(session)) !== "archived") await pause(250, undefined, { signal: over.signal });
+			throw new Error("It left the lists while it was read.");
+		};
+		try {
+			return await Promise.race([reading, left()]);
+		} finally {
+			over.abort();
+		}
 	}
 
 	/** Does `act` in `session`, and once more where it left the lists just then. */
