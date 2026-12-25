@@ -4,8 +4,8 @@ Thank you for looking. For a small fix, open a pull request. For anything bigger
 builds something that doesn't fit.
 
 One person reads what comes in, so an answer can take some days. What stands on `main` is what people install, so each
-merge has to work for them. A change of yours that was taken over is there from then on, and the next version's changelog
-names you if you like.
+merge has to work for them. A change of yours that was taken over is there from then on, and the changelog names you if
+you like.
 
 Factory reviews pull requests here, too, and writes one sentence under yours: nothing to change, or something to change.
 What it found doesn't stand there. That is no silent no: the person who reads your pull request tells you, with their
@@ -83,9 +83,9 @@ GitHub runs the same commands for every pull request.
   every key of `factory.json` is counted in `scripts/quality/settings.txt`, read from the drawn pages and the schema. A
   longer list needs a line in the commit for each new one: `Setting: <its name there>: <why, and which one went>`.
 - **Nothing unwired:** no text that nobody says, and no script that nobody starts. What is for later comes later.
-- **Lines:** a commit that grows the product by more than 300 lines, tests aside, says in a line `Grows: <what people get
-  for it>`. The whole has a ceiling, `scripts/quality/most-lines.txt`, looked at with each version; it follows the product
-  down by itself.
+- **Lines:** a commit that grows the product by more than 300 lines, tests aside, says in a line
+  `Grows: <what people get for it>`. The whole has a ceiling, `scripts/quality/most-lines.txt`, raised only with a
+  reason; it follows the product down by itself.
 - **Commits:** [Conventional Commits](https://www.conventionalcommits.org), such as `fix(engine): say why it waits`.
 
 The gate asks at every move of `main`, by a merge, a commit or a reset: it has to be green, and what is weaker needs its
@@ -96,7 +96,8 @@ or, for a limit, a setting or a deleted test, a line in the commit message: `Wea
 
 ## The version
 
-The version stands in the `package.json` at the top, and `npm run check` holds the plugins to it.
+The version stands in the `package.json` at the top, and `npm run check` holds the plugins to it. No pull request raises
+it: people install from `main`, and a new number is [rare](docs/plugins.md#what-people-get-and-when).
 
 ## Before you open a pull request
 

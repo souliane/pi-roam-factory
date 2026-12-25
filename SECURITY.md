@@ -7,7 +7,7 @@ Please don't open an issue for it, and don't show it in a pull request.
 
 What helps:
 
-- the version, or the commit;
+- the commit: `pi-roam plugin sources` says which one runs;
 - what somebody could do with it, and what they need for it (an issue in a public repository, say);
 - the steps, on a repository made for the purpose. Leave out real tokens and other people's data.
 

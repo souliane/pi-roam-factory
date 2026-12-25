@@ -41,13 +41,17 @@ running Pi's own copy is the one a plugin gets.
 
 [`CONTRIBUTING.md`](../CONTRIBUTING.md) has the set-up, the commands and the limits.
 
-## Releasing
+## What people get, and when
 
-1. Raise the version in the `package.json` at the top, in every plugin's `plugin.json` and `package.json`, and in the
-   lock file: `npm run check` holds them together. README and `docs/install.md` name none. In each `CHANGELOG.md`
-   `[Unreleased]` becomes its heading, which the Plugins page shows as what is new. It names whoever's change was taken
-   over and who wants to be named.
-2. Stored data and the shapes of kinds and requests only ever change by a new number with a migration, and that counts
-   for each merge into `main`, not for each version: people have it installed from then on. A Pi can't go back to a plugin
-   version older than such a change.
-3. Tag the commit on `main`, and make a release of it.
+`main` is what people install, so it is always fit for that: each change comes by a pull request that was reviewed and
+has green checks, and what is new stands in the changelogs under `[Unreleased]` with the change itself.
+
+Stored data and the shapes of kinds and requests only ever change by a new number with a migration, and that counts for
+each merge into `main`: people have it installed from then on. A Pi can't go back to a commit from before such a change.
+
+A version is rare: only for something big, or a state that has proved stable. Then:
+
+1. Raise it in the `package.json` at the top, in every plugin's `plugin.json` and `package.json`, and in the lock file:
+   `npm run check` holds them together. README and `docs/install.md` name none as the newest. In each `CHANGELOG.md`
+   `[Unreleased]` becomes its heading. It names whoever's change was taken over and who wants to be named.
+2. Tag the commit on `main`, and make a release of it.

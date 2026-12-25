@@ -38,9 +38,15 @@ part from `git:` on.
 Take it from GitHub only: it isn't on npm, and a package with its name there isn't ours.
 
 The line above takes the newest state of `main`, and so does each update you ask for; nothing updates by itself. That
-state was reviewed and has passed its checks, but may be newer than the last version. To stay with a certain version, put
-`@` and its tag from the [releases](https://github.com/souliane/pi-roam-factory/releases) behind the address. Repairs come
-only with a newer one.
+state was reviewed and has passed its checks. There is no version to wait for: a new number comes only now and then, for
+something big.
+
+**Which commit runs** says `pi-roam plugin sources`, by its first characters, such as `11c6656`. The number on the
+Plugins page stays the same from one commit to the next.
+
+**To stay with one commit,** put `@` and its whole hash of 40 characters behind the address; GitHub lists them
+[here](https://github.com/souliane/pi-roam-factory/commits/main). A tag from the
+[releases](https://github.com/souliane/pi-roam-factory/releases) works as well. Repairs come only with a newer one.
 
 The [other plugins of this repository](plugins.md) come with it. Factory needs two of them: Inbox, whose cards its
 agents ask you with, and Loops. The status line stands in the title bar of every page, and the to-do list below the
@@ -84,9 +90,13 @@ pi-roam plugin update git:github.com/souliane/pi-roam-factory
 pi-roam restart
 ```
 
-If you installed a certain version, it stays that one: remove the source on the Plugins page and install the other tag.
-What the plugin stored stays either way.
+**What is new** stands on the Plugins page, in each plugin's view under "What's new": all since an earlier number, so
+some of it you may have already. Exactly what came since your commit shows GitHub: put it in place of `11c6656` in
+<https://github.com/souliane/pi-roam-factory/compare/11c6656...main>.
 
-An older version can't always open what a newer one stored. If you want to be able to go back, stop Pi Roam before the
-update (`pi-roam stop`) and copy its data folder, which `pi-roam paths` names. What was written after the update is lost
-when you go back.
+If you installed a certain commit or tag, it stays that one: remove the source on the Plugins page and install the
+other. What the plugin stored stays either way.
+
+An older state of Factory can't always open what a newer one stored. If you want to be able to go back, stop Pi Roam
+before the update (`pi-roam stop`) and copy its data folder, which `pi-roam paths` names. What was written after the
+update is lost when you go back.

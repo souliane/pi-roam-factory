@@ -50,6 +50,6 @@ suite takes it over for half an hour.
 4. A browser test only when your change is about what it shows, and only that file, with `PI_ROAM_BROWSER_TESTS=1` and
    `CHROMIUM_BIN`. If there is no Chromium, say so.
 
-Never `npm test`, `npm run coverage`, `npm run browser` or `npm run mutation`: a pull request's checks and the run before
-a version do that. A red check on your pull request names the file; repeat that one alone. Say in what you hand in which
+Never `npm test`, `npm run coverage`, `npm run browser` or `npm run mutation`: a pull request's checks do that, and a
+run each week. A red check on your pull request names the file; repeat that one alone. Say in what you hand in which
 files you ran, and what you didn't.
