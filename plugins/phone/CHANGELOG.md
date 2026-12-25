@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- When a message to your phone can't go out, the status line says so on every page, and why. It goes once a message or a
+  test has gone through.
+
 ## [0.0.6]
 
 Nothing changed here: all plugins of this repository carry the same number.

@@ -16,6 +16,7 @@ import { waitFor } from "@testing-library/dom";
 import { CHANGED, listed, rowsIn } from "../../shared/test/few-settings.ts";
 import { MyPhone, PhoneServerKind } from "../contract.ts";
 import { MyPhoneSection } from "../settings.tsx";
+import { PHONE_PART } from "../status-part.tsx";
 import web from "../web.tsx";
 
 const pi = ids.workspace("pi");
@@ -32,6 +33,22 @@ function Page() {
 	return <PageView current page={usePageView()} />;
 }
 
+const { component: Phone } = PHONE_PART;
+
+/** The status line as the plugin Status draws it, in short. */
+function InStatus() {
+	return (
+		<Phone now={0}>
+			{({ figures, details }) => (
+				<div data-line="">
+					{figures.map(({ key, tone, words }) => `${key} ${tone}: ${words}`).join()}
+					{details?.(() => undefined)}
+				</div>
+			)}
+		</Phone>
+	);
+}
+
 type Sender = { readonly address: string; readonly hasToken: boolean };
 type Mine = { readonly topic: string; readonly hasServer: boolean; readonly failure: string };
 type Set = { readonly sender?: Partial<Sender>; readonly mine?: Partial<Mine> };
@@ -41,7 +58,7 @@ const sent = () =>
 		.filter(({ contract }) => contract === PhoneServerKind.name || contract === MyPhone.name)
 		.map(({ method, args }) => [method, args]);
 
-async function open(what: "server" | "mine", { sender, mine }: Set = {}) {
+async function open(what: "server" | "mine" | "status", { sender, mine }: Set = {}) {
 	const phone: StandIn = {
 		serve: (host, calls) =>
 			host.serve(
@@ -84,8 +101,8 @@ async function open(what: "server" | "mine", { sender, mine }: Set = {}) {
 		},
 		context,
 	);
-	page.render(what === "server" ? <Page /> : <MyPhoneSection />);
-	const there = what === "server" ? "[data-phone-server]" : "[data-my-phone]";
+	page.render({ server: <Page />, mine: <MyPhoneSection />, status: <InStatus /> }[what]);
+	const there = { server: "[data-phone-server]", mine: "[data-my-phone]", status: "[data-line]" }[what];
 	await waitFor(() => assert.ok(document.querySelector(there) !== null));
 	return page;
 }
@@ -144,6 +161,25 @@ describe("a person's own phone", () => {
 				["setTopic", { topic: "" }],
 			]),
 		);
+	});
+});
+
+describe("the status line", () => {
+	it("says on every page that the phone gets no messages, why, and where to try", async () => {
+		await open("status", { mine: { failure: "The ntfy server can't be reached." } });
+		await waitFor(() =>
+			assert.match(
+				document.querySelector("[data-line]")!.textContent!,
+				/^phone wrong: Your phone gets no messages.*The ntfy server can't be reached\..*a test in your own settings, under Phone/,
+			),
+		);
+	});
+
+	it("says nothing while all is well", async () => {
+		const { screen } = await open("status");
+		await new Promise((done) => setTimeout(done, 200));
+		assert.equal(document.querySelector("[data-line]")!.textContent, "");
+		assert.ok(screen.queryByText(/phone/i) === null);
 	});
 });
 

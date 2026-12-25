@@ -36,8 +36,9 @@ For this, a page tells Pi's server that you are there, at most once a minute, an
 view or goes out of it. The server keeps the time in memory only, and nobody can read it. After a start, Pi waits ten
 minutes before it takes anybody for gone.
 
-A message that didn't go out counts as none: it is tried again ten minutes later, and your settings say why it didn't.
-If Pi stops in just the wrong moment, one message may come twice.
+A message that didn't go out counts as none: it is tried again ten minutes later. Until one goes through, or a test does,
+the status line says on every page that your phone gets no messages, and why; so do your settings. If Pi stops in just
+the wrong moment, one message may come twice.
 
 ## What leaves Pi
 
