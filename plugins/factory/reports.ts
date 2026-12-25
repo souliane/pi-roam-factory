@@ -137,6 +137,8 @@ const REVIEWED = {
 	seen: opt(CheckedLooks),
 	/** Asked for where the facts hold `read_first`. */
 	tells: opt(Tells),
+	/** People's comments that may be met, by the facts, and are: with what shows it. */
+	met: opt(arr(obj({ thread: str({ min: 1, max: 300 }), place: str({ min: 1, max: 1000 }) }), { max: 100 })),
 	/** Why the factory's script could not run in the pages. */
 	not_checked: opt(str({ min: 1, max: 2000 })),
 	description: opt(Description),
@@ -152,7 +154,7 @@ export type ReviewReport = Static<typeof ReviewReport>;
 
 /** In a review session: hands in its verdict. A later one replaces it until the session's run ended. */
 export const ReviewKind = factoryPlugin.thing("review", {
-	version: 7,
+	version: 8,
 	input: obj({}),
 	state: NAMES,
 	methods: { handIn: method(ReviewReport) },

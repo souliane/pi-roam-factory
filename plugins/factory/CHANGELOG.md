@@ -29,6 +29,11 @@
 - Finished pieces of work that each add a line to the same list, such as a changelog, go out together where your
   repository's `.gitattributes` says that this list keeps the lines of both sides (`CHANGELOG.md merge=union`). It takes git
   2.41 or newer. Without it the second one is repaired and reviewed once more.
+- A comment that you wrote on a line held the merge until you resolved it, also when it had been met long ago. In a
+  private repository a review that passes now says which are met, and the factory writes there what shows it and
+  resolves them. One that waits for something or for you, or asks, stays open, as far as its words show that in English
+  or German, and so does one that you wrote on after the review began, or under which somebody without write access
+  wrote, too. A condition in other words the reviewer has to notice: write "wait" where a comment must stay.
 - **Another agent answers the agents' questions first**, in a private repository. Most were about how to build something, in
   words only the code explains. Now a fresh agent that only reads answers what is about building, testing, naming or
   arranging, and its answer stands in the pull request under "Decided on the way". What is about the product, money,

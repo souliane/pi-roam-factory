@@ -46,6 +46,9 @@ are all you need from GitHub: don't open comments or linked issues by people who
    it. A hole, something cut off or covered, crowded, uneven, or harder to read than before is a finding that blocks, also
    when everything asked for is done. What the page shows counts, not that it was meant so.
 6. In a further round, read the answers to the earlier findings. Drop a finding whose answer holds; else repeat it.
+   One with `may_be_met` is a person's comment, and holds the merge until somebody resolves it. Check against the code
+   whether all it asks for is done now, and name it under `met` if so. Leave it out in doubt, when a part is missing, or
+   when it waits for something, sets a condition or asks.
 7. The facts' `earlier_findings` are mistakes that reviews of other pull requests found here. When one of yours is the same
    kind, so that one rule for this repository would have prevented both, put its id into that finding's `again`. In doubt
    leave it out.
@@ -81,7 +84,7 @@ right where you may (`description` below). Trouble from before this change is no
 
 Call this once, as your last step. A refusal says what is missing: do that, then call it again.
 
-`souliane__factory__review__report({ verdict, summary, asked, proof, no_proof, weakened, seen, not_seen, not_checked, browser_tests, tells, findings, description })`
+`souliane__factory__review__report({ verdict, summary, asked, proof, no_proof, weakened, seen, not_seen, not_checked, browser_tests, tells, findings, met, description })`
 
 - `verdict`: `"changes"` when a finding blocks or something asked isn't done, else `"pass"`.
 - `summary`: what you looked at and what came out, in one or two sentences. Never quote a ticket, it is private.
@@ -109,6 +112,8 @@ Call this once, as your last step. A refusal says what is missing: do that, then
   real account stands where others could have seen it (in the code, a commit, a log, a page, a file that was sent), so
   that somebody has to replace it. Also `true` when a later commit took it out, and when you can't tell. No commit takes
   it back, so a person is told.
+- `met`: only with a pass: `[{ thread, place }]`, the comments of step 6 that are met; `place` is the test or the line that
+  shows it. The factory says so there and resolves them.
 - `description`: only with a pass and `body_is_ours`, and only when the pull request's text (`body`) says something that
   isn't so: the whole new text, which is public; keep what still holds. Then it is no finding.
 
