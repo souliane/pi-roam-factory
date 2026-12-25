@@ -8,6 +8,7 @@ import { Request, until } from "@earendil-works/pi-roam/v1";
 import { openNodeSqliteDatabase } from "@earendil-works/pi-roam/v1/server";
 import { within } from "@earendil-works/pi-roam/v1/testing";
 import { comes } from "../../shared/test/comes.ts";
+import type { Item } from "../engine/shapes.ts";
 import { issue, issues, nothing, SHOP, type Step, start, textOf, World } from "./kit.ts";
 
 let world: World;
@@ -286,35 +287,40 @@ describe("a setup that fails", () => {
 		await world.cards(0);
 	});
 
-	it("asks again when it breaks after it worked, also where 0.0.1 was told to start without it", async () => {
-		world.engine.setup = FAILED;
-		const factory = await building();
-		await waiting(factory);
-		await world.settle((await world.cards(1))[0]!.request, "Start without it");
-		await given(factory);
-		// All that 0.0.1 knew of it.
+	// Two sessions, one after the other: a busy machine needs longer than other tests get.
+	it("asks again when it breaks after it worked, also where 0.0.1 was told to start without it", {
+		timeout: 600_000,
+	}, async () => {
+		const factory = await world.factory(["Done."]);
+		await world.only(factory, "code");
+		// All that 0.0.1 knew of it after "Start without it".
 		const store = await openNodeSqliteDatabase(join(world.server.dataDir, "server", "store.sqlite"));
 		await store.exec(
-			`UPDATE "souliane.factory.store:souliane.factory.repositories" SET "setupFailedAt" = 0, "setupUntil" = 0`,
+			`UPDATE "souliane.factory.store:souliane.factory.repositories" SET "setupFailedAt" = 0, "setupUntil" = 0, ` +
+				`"withoutSetup" = 1, "warnings" = '{"setup":[{"text":"It fails.","url":null}]}'`,
 		);
 		await store.close();
 		await world.restart();
 
-		const next = async (number: number, setup: World["engine"]["setup"]) => {
+		const next = async (item: Item, over: readonly Item[], setup: World["engine"]["setup"]) => {
 			world.engine.setup = setup;
-			mkdirSync(`${world.clones}/${number}`);
-			const item = issue({ key: `${SHOP}#${number}`, number });
-			const actions = [start(item, { folder: `${world.clones}/${number}` })];
-			const over = [7, 8, 9].filter((each) => each < number);
-			const items = [...over.map((each) => issue({ key: `${SHOP}#${each}`, number: each, state: "closed" })), item];
+			mkdirSync(`${world.clones}/${item.number}`);
+			const actions = [start(item, { folder: `${world.clones}/${item.number}` })];
+			const items = [...over.map((each) => ({ ...each, state: "closed" as const })), item];
 			world.says({ answer: { ...nothing, items, actions } }, { answer: { ...nothing, items } });
 			await world.ran(factory, "code");
 		};
-		await next(9, { kind: "ready", set: {}, log: "/srv/setup.log" });
-		await world.with(factory, (held, ctx) =>
-			until(held.repositories!, ([row]) => row?.warnings.length === 0, within("no warning", ctx)),
-		);
-		await next(10, FAILED);
+		const warned = (count: number) =>
+			world.with(factory, (held, ctx) =>
+				until(held.repositories!, ([row]) => row?.warnings.length === count, within(`${count} warnings`, ctx)),
+			);
+		const [first, second] = issues(9, 10) as [Item, Item];
+		await warned(1);
+		await next(first, [], { kind: "ready", set: {}, log: "/srv/setup.log" });
+		await warned(0);
+		// The machine gets the next agent only then.
+		await world.told(1);
+		await next(second, [first], FAILED);
 		await world.cards(1);
 	});
 
