@@ -34,6 +34,8 @@ export type Deed =
 	| "count a round"
 	| "count from zero"
 	| "count a second try"
+	| "go on after others repaired it"
+	| "take up a new word"
 	| "bring it up to date"
 	| "take the wish as done"
 	| "make the one commit"

@@ -151,6 +151,7 @@ async function commentsIn(comments: readonly Answer[], people: People): Promise<
 			author: loginIn(comment.at("author")) ?? "ghost",
 			trusted: await people.wrote(comment),
 			text: comment.at("body").text,
+			at: comment.at("createdAt").text,
 		});
 	return read;
 }
@@ -171,6 +172,7 @@ function remarksOn(
 	return [...ofFactory, ...ofPeople].map((review) => ({
 		author: loginIn(review.at("author")) ?? "ghost",
 		text: review.at("body").text,
+		at: review.at("submittedAt").text,
 		answered: answers.some((answer) => answer.at("createdAt").text > review.at("submittedAt").text),
 	}));
 }

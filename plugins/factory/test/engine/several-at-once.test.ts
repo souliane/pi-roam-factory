@@ -157,9 +157,9 @@ describe("a pull request while others are merged", () => {
 		);
 	});
 
-	it("still steps aside when a check of its own fails after each of three passes", async (t) => {
+	it("still steps aside when a check of its own fails after each of six passes", async (t) => {
 		const { shop, pull } = await reviewed(t);
-		for (const digit of [3, 4, 5]) {
+		for (const digit of [3, 4, 5, 6, 7, 8]) {
 			shop.setChecks(pull, "FAILURE");
 			await repair(shop, pull, digit);
 			await review(shop);
@@ -167,6 +167,6 @@ describe("a pull request while others are merged", () => {
 		shop.setChecks(pull, "FAILURE");
 
 		assert.deepEqual(kinds(await shop.tick("ship")), []);
-		assert.match(shop.item(12).whyAside ?? "", /^After 3 rounds of repairs it still isn't ready: its checks fail\.$/);
+		assert.match(shop.item(12).whyAside ?? "", /^After 6 repairs in all it still isn't ready: its checks fail\.$/);
 	});
 });

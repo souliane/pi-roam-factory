@@ -12,6 +12,21 @@
 
 - A session you have open stays in the list of chats when Pi starts again: its page has ten minutes to be back, where it
   had ten seconds. So the finished ones from before a start stay that much longer.
+- A comment of yours on a line starts a repair at once, also below an agent's answer, where the work had stepped aside,
+  or where a card asks about that. It could lie for six hours before. If no repair answers it, a card brings it back to
+  you. One that you write while an agent is still at work on that thread is seen by the next review only. What you write
+  below a finding while its review is at work isn't closed with that finding.
+- When the repair of a red default branch steps aside, a card asks you at once: "The repair of main is stuck". What its
+  agent wrote last on the pull request stands there, too, if it wrote anything. All other merges wait for it, and it
+  could lie for up to six hours, twice, without a word.
+- A review that passed begins the count of repairs in a row anew, so a pull request no longer steps aside for a check
+  that turned red long after its reviews had passed. After six repairs in all a card asks you, whatever came of them and
+  whatever was written or pushed meanwhile. Its answer begins that count anew, and so does a chat's `try_again`.
+- A pull request that stepped aside for want of a repair is reviewed again at once when somebody answered or closed what
+  was left and its checks are green. It lay for up to six hours all the same. One whose agents ended without changing
+  anything still waits for its next try.
+- An agent's answer on a line is posted also where the same few words, such as "Done.", stand there already as an answer
+  to an earlier comment. It got lost, and the comment counted as unanswered.
 
 ## [0.0.6]
 

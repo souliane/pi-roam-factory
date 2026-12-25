@@ -72,8 +72,12 @@ export type Item = {
 	readonly branch: string | null;
 	/** Sessions in a row that brought nothing. */
 	readonly tries: number;
-	/** Repairs that were followed by another review. */
+	/** Repairs in a row that were followed by another review, since one passed. */
 	readonly rounds: number;
+	/** All that were started, whatever came of them, since somebody answered a card or put it first in Pi. */
+	readonly repairs: number;
+	/** When a person wrote the newest word on a line that a repair was handed; empty: none. */
+	readonly newestWord: string;
 	/** The fingerprint of what a person was asked about before an agent starts, kept after a yes: an outsider's text, or the repair of the default branch. */
 	readonly shown: string | null;
 	/** When a person was last asked about an outsider's text or an update, until they said yes. */
@@ -86,6 +90,10 @@ export type Item = {
 	readonly note: string;
 	/** Why it stepped aside last, for people and for whoever tries it again. `null`: it never did. */
 	readonly whyAside: string | null;
+	/** It stepped aside because its repairs weren't enough, and for nothing else: others can still repair or answer what is left. */
+	readonly lacksRepair: boolean;
+	/** The commit it went on at once with, since others had done so: only once for each. */
+	readonly resumedAt: string | null;
 	/** How often it was tried again by itself since a person last had a say in it. */
 	readonly secondTries: number;
 	/** The newest commit of the default branch when it stepped aside; `null`: it isn't aside, and no card asks about that. */

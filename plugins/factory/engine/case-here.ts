@@ -1,7 +1,8 @@
 // The questions about work that isn't on GitHub yet. In a public repository all of the factory's own is read here first,
 // by an agent that wrote none of it: what was pushed once stays public, also when it is taken back.
 
-import { type Case, itIsTimeToTryAgain, pullTextOf, theReviewPassed, triesAreLeft } from "./case.ts";
+import { type Case, pullTextOf, theReviewPassed, triesAreLeft } from "./case.ts";
+import { itIsTimeToTryAgain } from "./case-repairs.ts";
 import type { Item } from "./shapes.ts";
 import { isPull, needsWork } from "./things.ts";
 

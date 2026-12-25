@@ -6,23 +6,27 @@ import {
 	anUpdateIsToBeAllowed,
 	type Case,
 	faultOfReport,
-	hadAllItsConflicts,
 	hindrancesOf,
 	isBeingBroughtUp,
 	itsChecksAllowAReview,
 	itWaitsForItsTarget,
-	MOST_CONFLICT_REPAIRS,
-	MOST_ROUNDS,
-	MOST_SECOND_TRIES,
 	nothingToDo,
-	onlyItsChecksTurnedRedMeanwhile,
 	pullOf,
-	roundsSoFar,
 	theReviewFoundAWeakness,
 	theReviewTellsOfOthersWork,
 	verdictOf,
 	whatItsChecksHold,
 } from "./case.ts";
+import {
+	hadAllItsConflicts,
+	hadAllItsRepairs,
+	MOST_CONFLICT_REPAIRS,
+	MOST_REPAIRS,
+	MOST_ROUNDS,
+	MOST_SECOND_TRIES,
+	onlyItsChecksTurnedRedMeanwhile,
+	roundsSoFar,
+} from "./case-repairs.ts";
 import { isAnswer, isReview } from "./marks.ts";
 import type { Item, Loop, State } from "./shapes.ts";
 import { isPull, type Pull, strangersThreads, type Thread, trustedComments } from "./things.ts";
@@ -107,13 +111,15 @@ export function whyStuck(about: Case, refusal: string): string {
 }
 
 /** With when it is tried again: nobody has to do anything about it. */
-export function whatAsideWaitsFor({ whyAside, secondTries }: Item): string {
+export function whatAsideWaitsFor({ whyAside, secondTries, lacksRepair }: Item, isAskedAbout: boolean): string {
+	if (isAskedAbout) return `${whyAside ?? ""} A card asks about it.`;
 	if (secondTries >= MOST_SECOND_TRIES) return `${whyAside ?? ""} It was tried again twice, so a card asks about it.`;
 	const when =
 		secondTries === 0
 			? "Tried again by itself once the default branch moves on, or after six hours."
 			: "Tried once more by itself after six hours.";
-	return `${whyAside ?? ""} ${when}`;
+	const sooner = lacksRepair ? " It goes on at once when nothing is left to repair and its checks are green." : "";
+	return `${whyAside ?? ""} ${when}${sooner}`;
 }
 
 const CHECKS_TURNED_RED =
@@ -130,12 +136,14 @@ function whatRepairsDidNotSolve(about: Case): string {
 	const hindrances = hindrancesOf(about);
 	const why = hindrances.length === 0 ? "" : `: ${hindrances.join(", ")}`;
 	const again = aReviewFoundMore(pullOf(about)) ? ", and the review wants the same again" : "";
-	if (roundsSoFar(about) < MOST_ROUNDS && about.item.setupFails !== null)
+	if (!hadAllItsRepairs(about) && about.item.setupFails !== null)
 		return "Its setup failed once more before its review, and its repair changed nothing. It works on the branch it goes to.";
 	if (hadAllItsConflicts(about))
 		return `It conflicted with ${pullOf(about).base} again after ${MOST_CONFLICT_REPAIRS} repairs of nothing else.`;
-	if (roundsSoFar(about) < MOST_ROUNDS) return `Its repair left the commit as it was${again}${why}.`;
-	return `After ${MOST_ROUNDS} rounds of repairs it still isn't ready${why}.`;
+	if (!hadAllItsRepairs(about)) return `Its repair left the commit as it was${again}${why}.`;
+	const all =
+		roundsSoFar(about) >= MOST_ROUNDS ? `${MOST_ROUNDS} rounds of repairs` : `${MOST_REPAIRS} repairs in all`;
+	return `After ${all} it still isn't ready${why}.`;
 }
 
 const BROUGHT_NOTHING: Partial<Record<State, string>> = {

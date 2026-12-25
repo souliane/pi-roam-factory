@@ -4,7 +4,7 @@
 import type { Implementation, Tx } from "@earendil-works/pi-roam/v1";
 import type { FactoryId } from "./contract.ts";
 import { isDone } from "./endings.ts";
-import { MOST_SECOND_TRIES } from "./engine/case.ts";
+import { MOST_SECOND_TRIES } from "./engine/case-repairs.ts";
 import type { ItemLine } from "./item-tables.ts";
 import type { FactoryStore } from "./own.server.ts";
 import { refused } from "./refused.ts";

@@ -112,8 +112,8 @@ stateDiagram-v2
   ready --> found: git hub brought it up / the head moved
   asked_to_merge --> found: git hub brought it up / the head moved
   merging --> found: git hub brought it up / the head moved
-  aside --> found: git hub brought it up / the head moved / it is time to try again / a person says yes / it is not ours and the owner was told
-  stuck --> found: git hub brought it up / the head moved / a person says yes / it is not ours and the owner was told
+  aside --> found: git hub brought it up / the head moved / others repaired what it lacked / it is time to try again / a person says yes / it is not ours and the owner was told
+  stuck --> found: git hub brought it up / the head moved / others repaired what it lacked / a person says yes / it is not ours and the owner was told
   declined --> found: someone trusted moved the head
   reviewing --> found: its author lost write access / the head moved / it passed once and is sensitive / tries are left
   second_look --> found: its author lost write access / the head moved / tries are left
@@ -150,9 +150,9 @@ stateDiagram-v2
   asked_to_merge --> findings: it is ours to change
   merging --> ready: seen open / tries are left
   merging --> aside: GitHub isn't ready for it yet / GitHub or git refused
-  aside --> findings: it is time to try again and it needs work / it is ours and needs work / a weakness is known
+  aside --> findings: it is ours and a person wrote on it / it is time to try again and it needs work / it is ours and needs work / a weakness is known
+  stuck --> findings: it is ours and a person wrote on it / it is ours and needs work / a weakness is known
   aside --> stuck: it was tried again often enough and a card may come
-  stuck --> findings: it is ours and needs work / a weakness is known
   stuck --> ready: it passed and the owner knows
   aside --> ready: it passed and the owner knows
   stuck --> declined: a person says no
@@ -221,6 +221,8 @@ stateDiagram-v2
 | merging | seen open |  | ready |  |
 | merging | GitHub isn't ready for it yet | tries are left | ready | count a try |
 | merging | GitHub isn't ready for it yet |  | aside | count a try |
+| aside, stuck | seen open | it is ours and a person wrote on it | findings | take up a new word |
+| aside, stuck | seen open | others repaired what it lacked | found | go on after others repaired it |
 | aside | seen open | it is time to try again and it needs work | findings | count a second try |
 | aside | seen open | it is time to try again | found | count a second try |
 | aside | seen open | it was tried again often enough and a card may come | stuck | ask a person |
@@ -390,7 +392,10 @@ stateDiagram-v2
   yes there only brings the new text. By itself a card about the same piece of work comes once a day at most.
 - **Names of its own:** each session's folder has a name, 20 ports and a database (`own-names.ts`). What still runs under
   them ends when the folder goes.
-- **Tries and rounds:** two sessions without a result (a setting), or three rounds of repairs, and a person is asked.
+- **Tries and rounds:** after two sessions without a result (a setting), or three repairs in a row that no review let
+  pass, the work steps aside. It is tried again twice by itself, and then a person is asked. After six repairs in all a
+  card comes at once, and so it does when the repair of a red default branch steps aside, or when the repairs in a row
+  left a person's comment on a line without an answer.
 
 ## Add a rule
 

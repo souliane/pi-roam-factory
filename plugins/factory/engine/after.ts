@@ -1,22 +1,22 @@
 // What a step leaves on a piece of work: what is known of its commit, of its repairs, and of being tried again.
 
+import { type Case, itPassedOnceAndIsSensitive, pullOf, verdictOf } from "./case.ts";
 import {
-	type Case,
-	itPassedOnceAndIsSensitive,
+	aWordIsNew,
+	itsRepairsAreOver,
+	lacksRepairAfter,
 	MOST_CONFLICT_REPAIRS,
 	MOST_ROUNDS,
 	MOST_SECOND_TRIES,
 	onlyItsConflictIsToRepair,
-	pullOf,
 	roundsSoFar,
-	verdictOf,
-} from "./case.ts";
+} from "./case-repairs.ts";
 import { type Deed, type Event, isARefusal, type Row, TASKS } from "./flow.ts";
 import { foundIn, sumOf } from "./here.ts";
 import { withoutTheWord } from "./privacy.ts";
 import { isAnAnswer } from "./row.ts";
 import { DONE, type Item, judges, type State } from "./shapes.ts";
-import { fingerprintOf, type Issue, isPull, type Pull } from "./things.ts";
+import { fingerprintOf, type Issue, isPull, newestWordOf, type Pull } from "./things.ts";
 import { noteOf, whatAsideWaitsFor, whyStuck } from "./words.ts";
 
 /** What is left gets the next card. */
@@ -26,7 +26,15 @@ type Taken = { readonly to: State; readonly and: readonly Deed[]; readonly event
 
 type Left = Pick<
 	Item,
-	"conflictRepairs" | "whyAside" | "secondTries" | "asideAt" | "conflictAt" | "broughtUpFrom" | "alsoAsked"
+	| "lacksRepair"
+	| "resumedAt"
+	| "conflictRepairs"
+	| "whyAside"
+	| "secondTries"
+	| "asideAt"
+	| "conflictAt"
+	| "broughtUpFrom"
+	| "alsoAsked"
 >;
 
 /** It is asked about because it had stepped aside, and all else that had stands on its card, too. */
@@ -43,11 +51,17 @@ export function namedOnItsCard({ item, alsoAside }: Pick<Case, "item" | "alsoAsi
 
 /**
  * What else of `items` stepped aside for good, and whether one card may ask about all of that now. The repair of a red
- * default branch has a card of its own, which waits for no other: nothing is merged until then.
+ * default branch has a card of its own, which waits for no other: nothing is merged until then. `alone`: the keys of the
+ * pull requests that have such a card.
  */
-export function asideBeside({ key, kind }: Item, items: readonly Item[]): Pick<Case, "alsoAside" | "mayAskAboutAside"> {
-	if (kind === "main") return { alsoAside: [], mayAskAboutAside: true };
-	const others = items.filter((each) => each.key !== key && each.kind !== "main");
+export function asideBeside(
+	item: Item,
+	items: readonly Item[],
+	alone: ReadonlySet<string>,
+): Pick<Case, "alsoAside" | "mayAskAboutAside"> {
+	const isAlone = ({ kind, key }: Item) => kind === "main" || alone.has(key);
+	if (isAlone(item)) return { alsoAside: [], mayAskAboutAside: true };
+	const others = items.filter((each) => each.key !== item.key && !isAlone(each));
 	const tried = others.filter(({ secondTries }) => secondTries >= MOST_SECOND_TRIES);
 	return {
 		alsoAside: tried.filter(({ state }) => state === "aside").slice(0, MOST_ON_A_CARD),
@@ -64,6 +78,8 @@ export function asideAfter({ to, and, event, said }: Taken, about: Case): Left {
 		// Over its whole life, or since a person had a say: else it would be tried for ever.
 		secondTries: isAnAnswer(event) ? 0 : again,
 		asideAt: to === "aside" ? mainNow : null,
+		lacksRepair: lacksRepairAfter(to, isARefusal(event), about),
+		resumedAt: and.includes("go on after others repaired it") ? item.head : item.resumedAt,
 		conflictAt: conflictAfter(to, and, about),
 		conflictRepairs: conflictRepairsAfter(to, and, event, about),
 		broughtUpFrom: broughtUpAfter(and, event, about),
@@ -72,7 +88,7 @@ export function asideAfter({ to, and, event, said }: Taken, about: Case): Left {
 }
 
 function isAFreshStart(and: readonly Deed[]): boolean {
-	return and.includes("count from zero") || and.includes("count a second try");
+	return (["count from zero", "count a second try", "take up a new word"] as const).some((deed) => and.includes(deed));
 }
 
 /** Not after a review: that begins while the checks still run, and would let its target move on for ever. */
@@ -108,13 +124,42 @@ export function triesAfter(and: readonly Deed[], { item, settings }: Case): numb
 	return item.tries + (and.includes("count a try") ? 1 : 0);
 }
 
-export function roundsAfter(to: State, and: readonly Deed[], about: Case): number {
-	const { rounds, conflictAt } = about.item;
-	if (and.includes("count from zero")) return 0;
-	if (and.includes("count a second try")) return Math.min(rounds, MOST_ROUNDS - 1);
-	if (to === "fixing") return roundsSoFar(about);
+export function roundsAfter(taken: Omit<Taken, "said">, about: Case): Pick<Item, "rounds" | "repairs" | "newestWord"> {
+	const { rounds, repairs, conflictAt, sentBack } = about.item;
+	const { and, event } = taken;
+	const newestWord = newestWordAfter(taken.to, about);
+	const isSetBack = isAnAnswer(event) || (about.isFirst && and.includes("count a second try"));
+	// Each that starts, whatever comes of it: one that brings nothing costs an agent, too. Mere conflicts have their own limit.
+	const isStarted = taken.to === "fixing" && !onlyItsConflictIsToRepair(about);
 	// What a person sent it back for is none. Whether a repair for nothing but a conflict was one shows when the next begins.
-	return rounds + (and.includes("count a round") && conflictAt === null && about.item.sentBack !== "given" ? 1 : 0);
+	const more = and.includes("count a round") && conflictAt === null && sentBack !== "given" ? 1 : 0;
+	return {
+		rounds: inARow({ ...taken, hasNewWord: newestWord !== about.item.newestWord }, about) ?? rounds + more,
+		// Only what is done in Pi sets it back: whoever writes or pushes on GitHub may be an agent.
+		repairs: (isSetBack ? 0 : repairs) + (isStarted ? 1 : 0),
+		newestWord,
+	};
+}
+
+/** `null`: as many as there were. */
+function inARow(
+	{ to, and, event, hasNewWord }: Omit<Taken, "said"> & { readonly hasNewWord: boolean },
+	about: Case,
+): number | null {
+	const { state, rounds } = about.item;
+	if (and.includes("count from zero") || hasNewWord) return 0;
+	if (and.includes("count a second try") || and.includes("go on after others repaired it"))
+		return Math.min(rounds, MOST_ROUNDS - 1);
+	if (to === "fixing") return roundsSoFar(about);
+	// Only what is posted has passed: until then GitHub may still refuse it.
+	return state === "ready" && !isARefusal(event) ? 0 : null;
+}
+
+/** Once a repair begins that is handed it, or once it brought back what lay aside. */
+function newestWordAfter(to: State, { item, thing }: Case): string {
+	const isBack = to === "findings" && (item.state === "aside" || item.state === "stuck");
+	const isTaken = (to === "fixing" || isBack) && thing !== null && isPull(thing);
+	return isTaken && aWordIsNew(item, thing) ? newestWordOf(thing) : item.newestWord;
 }
 
 /** Why it can't go on stays its note, also while a card asks about it. */
@@ -123,7 +168,7 @@ export function noteAfter(row: Row, before: Case, moved: Case, said: string): st
 }
 
 function whatItWaitsFor({ to }: Row, before: Case, moved: Case, said: string): string {
-	if (to === "aside") return whatAsideWaitsFor(moved.item);
+	if (to === "aside") return whatAsideWaitsFor(moved.item, itsRepairsAreOver(moved));
 	if (to === "declined" && before.item.state === "proposed") return whyStuck(before, said);
 	if (to !== "stuck") return noteOf(moved);
 	return before.item.state === "aside" ? (before.item.whyAside ?? "") : whyStuck(before, said);
@@ -140,7 +185,8 @@ export function repairAfter(to: State, and: readonly Deed[], about: Case): Pick<
 	const { state, head, repairedHead, redAtRepair } = about.item;
 	if (to === "fixing") return { repairedHead: head, redAtRepair: pullOf(about).checks === "red" };
 	// A repair that brought nothing is tried again, so its commit isn't done with.
-	const isUndone = isAFreshStart(and) || (state === "fixing" && to === "findings");
+	const isElsewhere = and.includes("go on after others repaired it");
+	const isUndone = isAFreshStart(and) || isElsewhere || (state === "fixing" && to === "findings");
 	return { repairedHead: isUndone ? null : repairedHead, redAtRepair };
 }
 

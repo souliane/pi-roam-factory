@@ -63,7 +63,8 @@ for real](safety.md#what-nobody-has-tried-yet).
 - Repairs what a review found without waiting for the checks; one that turns red during the review goes into the same
   repair
 - Keeps the text of its own pull requests right, when a repair changes what they do or a review finds it wrong
-- Stops after three rounds of repair and asks
+- Stops after three repairs in a row that no review let pass, tries again later, and then asks; after six in all it asks
+  at once
 - Merges exactly the reviewed commit, after a yes or by itself
 - Asks before the merge when there are no checks, or when the change weakens some or touches what agents are told,
   whatever the rule
@@ -103,7 +104,8 @@ for real](safety.md#what-nobody-has-tried-yet).
   repair of a red default branch before all, then repairs, then reviews, then new work
 - Waits while the machine is short of memory, disk or processors, and says so
 - Never has two agents at one piece of work or on one branch
-- Waits when the model can't be reached, and goes on by itself without counting a try
+- Waits when the model can't be reached, and goes on by itself; only an outage of more than about three hours counts as
+  a failed try
 - Starts nothing while no model is chosen, says so, and goes on by itself once there is one
 - Goes on after a restart without starting anything twice
 - Takes each session out of the list of chats as soon as its agent is done, so that only those at work or asking you

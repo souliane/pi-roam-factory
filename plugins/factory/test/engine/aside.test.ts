@@ -7,6 +7,7 @@ import { by, OUTSIDER } from "./played-github.ts";
 import { CHANGES, kinds, PASS, Shop } from "./shop.ts";
 
 const SIX_HOURS = 6 * 60;
+const NO_REPAIR = new Set<string>();
 
 /** #7 with an agent that brought nothing, twice. */
 async function aside(test: TestContext, numbers: readonly number[] = [7]): Promise<Shop> {
@@ -115,10 +116,22 @@ describe("work that didn't come out", () => {
 		await lookAfter(shop, SIX_HOURS);
 		assert.deepEqual([shop.item(7).state, shop.item(7).secondTries], ["building", 2]);
 		const main = { ...shop.item(8), key: "red-main", kind: "main" as const, number: null, state: "aside" as const };
-		const about = asideBeside(main, shop.items);
+		const about = asideBeside(main, shop.items, NO_REPAIR);
 
 		assert.deepEqual(about, { alsoAside: [], mayAskAboutAside: true });
-		assert.deepEqual(asideBeside(shop.item(8), [...shop.items, { ...main, secondTries: 2 }]).alsoAside, []);
+		assert.deepEqual(
+			asideBeside(shop.item(8), [...shop.items, { ...main, secondTries: 2 }], NO_REPAIR).alsoAside,
+			[],
+		);
+	});
+
+	it("waits for another's card also on a branch called like a repair of main that isn't the factory's", async (t) => {
+		const shop = await aside(t, [7, 8]);
+		const asked = { ...shop.item(7), state: "stuck" as const, alsoAsked: [] };
+		const theirs = { ...shop.item(8), kind: "pull" as const, branch: "factory/red-1234567" };
+
+		assert.equal(asideBeside(theirs, [asked, theirs], NO_REPAIR).mayAskAboutAside, false);
+		assert.equal(asideBeside(theirs, [asked, theirs], new Set([theirs.key])).mayAskAboutAside, true);
 	});
 
 	it("is merged a moment later where GitHub puts it off once, though its review was a second try", async (t) => {

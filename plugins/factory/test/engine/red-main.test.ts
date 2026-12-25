@@ -1,6 +1,8 @@
 // The default branch after a merge: when its checks fail, an agent repairs it without a question, and nothing new is merged.
 import assert from "node:assert/strict";
 import { describe, it, type TestContext } from "node:test";
+import { isTheRepairOfMain } from "../../engine/red-main.ts";
+import type { Pull, Repository } from "../../engine/things.ts";
 import { kinds, PASS, Shop } from "./shop.ts";
 
 const RED = "red-bbbbbbb";
@@ -92,5 +94,79 @@ describe("a red default branch", () => {
 		shop.setMain("FAILURE");
 
 		assert.deepEqual(kinds(await shop.tick("ship")), ["withdraw"]);
+	});
+});
+
+describe("the repair of a red default branch that doesn't come out", () => {
+	const SAID = "Nothing to change here: the check fails on every commit.";
+
+	/** The repair's pull request #14, whose one check stays red; its agent says why and changes nothing. */
+	async function untilItStepsAside(test: TestContext): Promise<Shop> {
+		const shop = await afterAMerge(test);
+		shop.setMain("FAILURE");
+		await shop.tick("code");
+		shop.branches.add("factory/red-bbbbbbb");
+		await shop.finish("code", RED, { kind: "pull request", title: "Round the total", text: "It was cut." });
+		shop.setChecks(shop.pulls.get(14)!, "FAILURE");
+		await shop.tick("ship");
+		for (const _ of [1, 2]) await shop.finish("ship", 14, { answers: [{ thread: null, text: SAID }] });
+		assert.equal(shop.item(14).state, "aside");
+		return shop;
+	}
+
+	it("asks a person at the next look, in the agent's own words, and once", async (t) => {
+		const shop = await untilItStepsAside(t);
+		const { actions } = await shop.tick("ship");
+		const card = actions.find(({ type }) => type === "ask");
+
+		assert.ok(card?.type === "ask", JSON.stringify(shop.item(14)));
+		assert.match(
+			card.text,
+			/^The repair of main in acme\/shop is stuck: #14 “Round the total”\. Nothing else is merged there until main is green/,
+		);
+		assert.ok(card.text.includes(SAID), card.text);
+		assert.deepEqual([card.card, card.choices], ["stuck", ["Try again", "Leave it"]]);
+
+		shop.setMain("FAILURE", "c".repeat(40));
+		for (const loop of ["code", "review", "ship"] as const) assert.deepEqual(kinds(await shop.tick(loop)), []);
+	});
+
+	it("goes on with an agent after “Try again”", async (t) => {
+		const shop = await untilItStepsAside(t);
+		await shop.tick("ship");
+		await shop.answer("ship", 14, "stuck", "Try again");
+		await shop.tick("review");
+
+		assert.ok(!["stuck", "aside"].includes(shop.item(14).state), shop.item(14).state);
+	});
+
+	it("asks once more, and once, when that agent brings nothing either", async (t) => {
+		const shop = await untilItStepsAside(t);
+		await shop.tick("ship");
+		await shop.answer("ship", 14, "stuck", "Try again");
+		const cards: string[] = [];
+		for (let look = 0; look < 6; look++) {
+			const { state } = shop.item(14);
+			const { actions } =
+				state === "fixing"
+					? await shop.finish("ship", 14, { answers: [{ thread: null, text: SAID }] })
+					: await shop.tick("ship");
+			cards.push(...actions.flatMap((action) => (action.type === "ask" ? [action.card] : [])));
+		}
+
+		assert.deepEqual([cards, shop.item(14).state], [["stuck"], "stuck"]);
+	});
+
+	it("waits as all others do once main is green, and where the branch is somebody's fork", async (t) => {
+		const green = await untilItStepsAside(t);
+		green.setMain("SUCCESS", "c".repeat(40));
+		assert.deepEqual(kinds(await green.tick("ship")), ["start"], "main has moved on");
+
+		const pull = { ours: false, base: "main", branch: "factory/red-bbbbbbb" } as Pull;
+		const red = { defaultBranch: "main", newest: { checks: "red" } } as Repository;
+		assert.deepEqual(
+			[isTheRepairOfMain(pull, [], red), isTheRepairOfMain({ ...pull, ours: true }, [], red)],
+			[false, true],
+		);
 	});
 });

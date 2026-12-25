@@ -10,6 +10,7 @@
 
 import * as is from "./case.ts";
 import * as here from "./case-here.ts";
+import * as repairs from "./case-repairs.ts";
 import { pull, here as unsent, work } from "./flow.generated.ts";
 import { HERE } from "./flow-here.ts";
 import { BY, type Event, type Row } from "./row.ts";
@@ -134,14 +135,14 @@ export const WORK: readonly Row[] = [
 	{
 		from: ["aside"],
 		when: "seen open",
-		only: is.itIsTimeToTryAgain,
+		only: repairs.itIsTimeToTryAgain,
 		to: "found",
 		and: ["count a second try"],
 	},
 	{
 		from: ["aside"],
 		when: "seen open",
-		only: is.itWasTriedAgainOftenEnoughAndACardMayCome,
+		only: repairs.itWasTriedAgainOftenEnoughAndACardMayCome,
 		to: "stuck",
 		and: ["ask a person"],
 	},
@@ -272,8 +273,8 @@ export const PULL: readonly Row[] = [
 		to: "findings",
 		and: ["bring it up to date"],
 	},
-	{ from: ["findings"], when: "Shipping is due", only: is.itIsOursAndHadAllItsRounds, to: "aside" },
-	{ from: ["findings"], when: "Shipping is due", only: is.itIsOursAndWasSentBackAtTheSameCommit, to: "aside" },
+	{ from: ["findings"], when: "Shipping is due", only: repairs.itIsOursAndHadAllItsRounds, to: "aside" },
+	{ from: ["findings"], when: "Shipping is due", only: repairs.itIsOursAndWasSentBackAtTheSameCommit, to: "aside" },
 	{
 		from: ["findings"],
 		when: "Shipping is due",
@@ -313,7 +314,7 @@ export const PULL: readonly Row[] = [
 		and: ["count a round"],
 	},
 	{ from: ["fixing"], when: "the session ended", only: is.aPersonStoppedIt, to: "stuck", and: ["ask a person"] },
-	{ from: ["fixing"], when: "the session ended", only: is.onlyItsChecksTurnedRedMeanwhile, to: "aside" },
+	{ from: ["fixing"], when: "the session ended", only: repairs.onlyItsChecksTurnedRedMeanwhile, to: "aside" },
 	{ from: ["fixing"], when: "the session ended", only: is.triesAreLeft, to: "findings", and: ["count a try"] },
 	{ from: ["fixing"], when: "the session ended", only: is.always, to: "aside", and: ["count a try"] },
 
@@ -364,23 +365,37 @@ export const PULL: readonly Row[] = [
 
 	// What stepped aside is tried again by itself, and only then a person is asked
 	{
+		from: ["aside", "stuck"],
+		when: "seen open",
+		only: repairs.itIsOursAndAPersonWroteOnIt,
+		to: "findings",
+		and: ["take up a new word"],
+	},
+	{
+		from: ["aside", "stuck"],
+		when: "seen open",
+		only: repairs.othersRepairedWhatItLacked,
+		to: "found",
+		and: ["go on after others repaired it"],
+	},
+	{
 		from: ["aside"],
 		when: "seen open",
-		only: is.itIsTimeToTryAgainAndItNeedsWork,
+		only: repairs.itIsTimeToTryAgainAndItNeedsWork,
 		to: "findings",
 		and: ["count a second try"],
 	},
 	{
 		from: ["aside"],
 		when: "seen open",
-		only: is.itIsTimeToTryAgain,
+		only: repairs.itIsTimeToTryAgain,
 		to: "found",
 		and: ["count a second try"],
 	},
 	{
 		from: ["aside"],
 		when: "seen open",
-		only: is.itWasTriedAgainOftenEnoughAndACardMayCome,
+		only: repairs.itWasTriedAgainOftenEnoughAndACardMayCome,
 		to: "stuck",
 		and: ["ask a person"],
 	},

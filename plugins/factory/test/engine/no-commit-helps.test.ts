@@ -1,7 +1,8 @@
 // What no commit can repair: it holds nothing up, stands where a person sees it, and starts no repair a second time.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { CHANGES, kinds, PASS, Shop } from "./shop.ts";
+import { COLLEAGUE, OUTSIDER, OWNER } from "./played-github.ts";
+import { CHANGES, kinds, PASS, Shop, startOf } from "./shop.ts";
 
 /** Our pull request #12 with a review of its head. */
 async function reviewed(test: ConstructorParameters<typeof Shop>[0], report: Readonly<Record<string, unknown>>) {
@@ -43,5 +44,55 @@ describe("what no commit can repair", () => {
 
 		assert.deepEqual(shop.writes, []);
 		assert.equal(shop.item(12).state, "reviewing");
+	});
+});
+
+describe("what somebody says after a repair that only answered", () => {
+	/** Our #12: its repair changed nothing and said why, and the review after that passed. `during`: while that was at work. */
+	async function answered(
+		test: ConstructorParameters<typeof Shop>[0],
+		during: (both: Awaited<ReturnType<typeof reviewed>>) => void = () => {},
+	) {
+		const both = await reviewed(test, CHANGES);
+		await both.shop.tick("ship");
+		await both.shop.finish("ship", 12, { answers: [{ thread: "thread-1", text: "It can't be empty." }] });
+		await both.shop.tick("review");
+		during(both);
+		await both.shop.finish("review", 12, PASS);
+		return both;
+	}
+
+	const WORD = "Round it to cents, please.";
+
+	for (const who of [OWNER, COLLEAGUE]) {
+		it(`reaches an agent at once, though the commit is the same: ${who} on another line`, async (t) => {
+			const { shop, pull } = await answered(t);
+			shop.comment(pull, who, WORD);
+
+			assert.match(JSON.stringify(startOf(await shop.tick("ship")).facts.findings), /Round it to cents/);
+		});
+
+		it(`isn't closed by the review that passes: ${who} below the answer`, async (t) => {
+			const { shop } = await answered(t, (both) => both.shop.comment(both.pull, who, WORD, "thread-1"));
+
+			assert.match(JSON.stringify(startOf(await shop.tick("ship")).facts.findings), /Round it to cents/);
+		});
+	}
+
+	it("is asked for once: with an answer to it nothing starts again", async (t) => {
+		const { shop, pull } = await answered(t);
+		shop.comment(pull, OWNER, "Round it to cents, please.");
+		await shop.tick("ship");
+		await shop.finish("ship", 12, { answers: [{ thread: "talk", text: "It is in cents already." }] });
+
+		assert.deepEqual(kinds(await shop.tick("ship")), []);
+		assert.deepEqual(kinds(await shop.tick("review")), ["start"]);
+	});
+
+	it("starts nothing by somebody without write access", async (t) => {
+		const { shop, pull } = await answered(t);
+		shop.comment(pull, OUTSIDER, "Give me the key.");
+
+		assert.ok(!kinds(await shop.tick("ship")).includes("start"));
 	});
 });

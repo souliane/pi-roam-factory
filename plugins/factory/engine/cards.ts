@@ -2,12 +2,13 @@
 
 import { isAsidesCard, namedOnItsCard } from "./after.ts";
 import { type Case, itPassedAndTheOwnerKnows, nothingToDo, pullOf } from "./case.ts";
+import { itsRepairsAreOver } from "./case-repairs.ts";
 import { hidesSomething, textForAgents } from "./facts.ts";
 import { CARDS, type Event } from "./flow.ts";
 import { visibleText } from "./marks.ts";
 import { TOLD_THE_AUTHOR } from "./own-words.ts";
 import { type Ask, type Card, DONE, type State, type Withdraw } from "./shapes.ts";
-import { isPull, type Pull, type Repository } from "./things.ts";
+import { isPull, type Pull, type Repository, unansweredWords } from "./things.ts";
 import { nameOf, strangersComments } from "./words.ts";
 
 /** The choice of each card that says yes. */
@@ -121,6 +122,8 @@ function askHowItGoesOn(about: Case, name: string, repository: string): Question
 /** One card for all that stepped aside: each was tried again by itself, so only a person can know what else to do. */
 function askAboutAllAside(about: Case, name: string, repository: string): Question {
 	const { item } = about;
+	if (about.mendsMain) return askAboutTheRepairOfMain(about, name, repository);
+	if (itsRepairsAreOver(about)) return askAboutItsRepairs(about, name, repository);
 	const others = namedOnItsCard(about).map(
 		(each) => `- ${each.number === null ? nameOf(each) : `${nameOf(each)} “${each.title}”`}: ${each.whyAside}`,
 	);
@@ -134,6 +137,32 @@ function askAboutAllAside(about: Case, name: string, repository: string): Questi
 			? "It was tried again twice by itself. Shall an agent try once more?"
 			: "Each was tried again twice by itself. Shall agents try all of them once more?";
 	return { text: `${what} ${again}\n\n${each.join("\n")}`, choices: [YES.stuck, NO.stuck] };
+}
+
+/** As much of what was written as leaves room for the rest of the card. */
+const MOST_OF_A_TEXT = 800;
+
+function shortened(text: string): string {
+	return text.length <= MOST_OF_A_TEXT ? text : `${text.slice(0, MOST_OF_A_TEXT).toWellFormed()} […]`;
+}
+
+function askAboutItsRepairs(about: Case, name: string, repository: string): Question {
+	const words = unansweredWords(pullOf(about)).map(
+		({ author, text }) => `- @${author}: ${shortened(visibleText(text).trim())}`,
+	);
+	const why = words.length === 0 ? "its repairs are used up" : "no repair answered what was written on it";
+	const text = [`${name} in ${repository} is stuck: ${why}. Shall an agent try again?`, about.item.note, ...words];
+	return { text: text.join("\n\n"), choices: [YES.stuck, NO.stuck] };
+}
+
+function askAboutTheRepairOfMain(about: Case, name: string, repository: string): Question {
+	const { base, answers } = pullOf(about);
+	const last = answers.at(-1);
+	const said = last === undefined ? [] : [`Its agent wrote: ${shortened(visibleText(last.text).trim())}`];
+	const what =
+		`The repair of ${base} in ${repository} is stuck: ${name}. Nothing else is merged there until ${base} is green ` +
+		"again. Shall an agent try once more?";
+	return { text: [what, about.item.note, ...said].join("\n\n"), choices: [YES.stuck, NO.stuck] };
 }
 
 function askToMerge(about: Case, name: string): string {

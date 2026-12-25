@@ -71,6 +71,7 @@ function caseOf(about: About, state: WorkState, pull: Partial<Pull>, freeAgents:
 		itsAuthorLeft: false,
 		isPublic: true,
 		isHeldByMain: false,
+		mendsMain: false,
 		mainNow: "",
 		alsoAside: [],
 		isFirst: false,
@@ -91,7 +92,7 @@ export function noteFor(about: About, state: WorkState, pull: Partial<Pull> = {}
 	if (state === "stuck") return whyStuck(caseOf(about, about.kind === "pull" ? "reviewing" : "building", pull, 0), "");
 	if (state === "aside") {
 		const { item } = caseOf(about, state, pull, 0);
-		return whatAsideWaitsFor({ ...item, whyAside: noteFor(about, "stuck") });
+		return whatAsideWaitsFor({ ...item, whyAside: noteFor(about, "stuck") }, false);
 	}
 	return noteOf(caseOf(about, state, pull, freeAgents));
 }
