@@ -34,6 +34,8 @@ for real](safety.md#what-nobody-has-tried-yet).
 - In a public repository reviews and repairs its own work on your machine, before any of it is on GitHub, and sends
   exactly what passed
 - Refuses a pass whose report leaves out something asked for, or a test that failed without the change
+- Sends a pull request back only for a real mistake, and for what the repository names under "What blocks"; says
+  everything else once
 - Finds by code what a change weakens about its own checks, and refuses a pass without a reason for each
 - Has a further agent look for mistakes with security and money alone, when a change that passed touches files you
   marked
