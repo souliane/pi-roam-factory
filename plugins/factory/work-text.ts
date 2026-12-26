@@ -30,7 +30,7 @@ export function workText(
 	return [
 		item === undefined
 			? "The factory doesn't work on it: it isn't on the Board."
-			: `**${titleForChats(item)}** (${item.state}): ${why}`,
+			: `**${titleForChats(item)}** (${item.waits === null ? item.state : "waits"}): ${why}`,
 		...(item?.leftovers ? [withoutIds(item.leftovers)] : []),
 		...(item?.key ? [`Its key: \`${item.key}\`.`] : []),
 		...(steps.length > 0 ? [`**Its steps**\n${steps.map(stepText).join("\n")}`] : []),

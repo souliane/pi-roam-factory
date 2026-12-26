@@ -23,6 +23,15 @@ const PULL: OnGitHub = {
 };
 
 describe("a piece of work for a chat", () => {
+	it("says that it waits, and not that an agent is at it", () => {
+		const waiting = item(12, "building", { title: "Gift card", waits: "place" });
+		const why = "Waits for a free agent.";
+		assert.match(
+			workText(waiting, { ...NOTHING, why }, null),
+			/^\*\*Gift card\*\* \(waits\): Waits for a free agent\./,
+		);
+	});
+
 	it("tells why it is where it is, its steps in order, and what an agent left", () => {
 		const step = (minute: number, over: Partial<TakenStep>): TakenStep => ({
 			at: Date.UTC(2026, 11, 22, 10, minute) as EpochMs,

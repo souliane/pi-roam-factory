@@ -87,6 +87,7 @@
 
 ### Fixed
 
+- An agent in a chat that asks about a piece of work read "building" also while that waited. Now it reads "waits".
 - The notice that no model is chosen stayed after you had chosen one, when the work that waited for it had been taken back
   meanwhile. Nothing was held up by it. Now it goes within two minutes.
 - A check that failed or was cancelled, and passed when it ran again on the same commit, such as after the text of a pull
