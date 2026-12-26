@@ -1,10 +1,10 @@
 // What a commit must say, and what a change that weakens a check has to explain.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { describe, it } from "node:test";
+import { describe, it, type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 import { changedFiles, subjectFault, withoutReason } from "../commit.ts";
 
@@ -131,6 +131,59 @@ it("a change may not grow the product past its ceiling", (t) => {
 
 	assert.equal(said(10), "");
 	assert.match(said(9) ?? "", /^The product has 10 lines now, and .* allows 9\. Take something out/);
+});
+
+describe("the reason in the text of a pull request", () => {
+	/** The step of the workflow, as GitHub runs it, where the text of the pull request is `text`. */
+	const judged = (t: TestContext, text: string) => {
+		const folder = mkdtempSync(join(tmpdir(), "factory-words-"));
+		t.after(() => rmSync(folder, { recursive: true, force: true }));
+		const env = {
+			...process.env,
+			GIT_DIR: join(folder, ".git"),
+			GIT_WORK_TREE: folder,
+			GIT_CONFIG_GLOBAL: "/dev/null",
+			GIT_CONFIG_NOSYSTEM: "1",
+			PATH: `${folder}/bin:${process.env.PATH}`,
+			TEXT: text,
+			BASE: "main",
+			NUMBER: "12",
+		};
+		const git = (...args: readonly string[]) => {
+			const who = ["-c", "user.name=Dana", "-c", "user.email=dana@acme.example"];
+			assert.equal(spawnSync("git", [...who, ...args], { cwd: folder, env }).status, 0, args.join(" "));
+		};
+		mkdirSync(join(folder, "bin"));
+		writeFileSync(join(folder, "bin", "gh"), '#!/bin/sh\n[ "$3" = 12 ] && printf "%s" "$TEXT"\n', { mode: 0o755 });
+		writeFileSync(join(folder, "a.test.ts"), 'it("adds up", () => {});\n');
+		git("init", "--quiet", "--initial-branch=main");
+		git("add", "a.test.ts");
+		git("commit", "--quiet", "-m", "feat: the first");
+		git("checkout", "--quiet", "-b", "next");
+		git("rm", "--quiet", "a.test.ts");
+		git("commit", "--quiet", "-m", "feat: less");
+		const root = fileURLToPath(new URL("../../../", import.meta.url));
+		const steps = readFileSync(join(root, ".github/workflows/test.yml"), "utf8");
+		const [, script = ""] = /name: What is weaker says why\n[\s\S]*?run: \|\n((?: {10}.*\n)+)/.exec(steps) ?? [];
+		assert.notEqual(script, "", "the step is there");
+		const { status, stderr } = spawnSync("bash", ["-e", "-c", script], { cwd: root, env, encoding: "utf8" });
+		return { status, stderr, made: readdirSync(folder).toSorted() };
+	};
+
+	it("is enough, and without one it is red as before", (t) => {
+		assert.equal(judged(t, "It does less.\r\n\r\nWeakens: a.test.ts: what it tested is gone\r\n").status, 0);
+		const { status, stderr } = judged(t, "It does less.");
+		assert.equal(status, 1);
+		assert.match(stderr, /It deletes the tests in a\.test\.ts\./);
+	});
+
+	it("is read and never run, whatever stands in it", (t) => {
+		const { status, made } = judged(
+			t,
+			'$(touch "$GIT_WORK_TREE/ran") `touch ran`"; touch ran; "\nWeakens: a.test.ts: it is gone now',
+		);
+		assert.deepEqual([status, made], [0, [".git", "bin"]]);
+	});
 });
 
 describe("a change that weakens a check", () => {
