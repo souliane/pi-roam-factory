@@ -176,8 +176,8 @@ Tests hold all of this, but they play GitHub and the model. So watch it the firs
 - **The phone, over whole days:** how few messages it really sends to somebody who comes and goes.
 - **What asks before a merge:** a moved workflow and a link inside `.factory` did. A moved hook, moved settings of a
   check, and a link in the place of a whole folder weren't tried.
-- **Smaller things:** "Do this first" and "On hold" for a whole ticket, a card with more to say than fits on it, a setup
-  that fails among what waits for you, and the sample in Dictation's settings.
+- **Smaller things:** "Do this first" and "On hold" for a whole ticket, a card with more to say than fits on it, and a
+  setup that fails among what waits for you.
 
 Sets of skills were tried with a real agent in two small repositories: it had read what was required before it worked,
 and followed it. When one that a step always reads was missing, only that work waited, and the page said which.

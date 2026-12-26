@@ -1,15 +1,10 @@
 [files]
-# One reads German aloud and cuts words in the middle; the others hold fingerprints, and axe-core as it is.
+# They hold fingerprints, and axe-core as it is.
 extend-exclude = [
-  "plugins/dictate/test/speakable.test.ts",
   "plugins/*/test/stored-shapes.json",
   "plugins/factory/engine/page-script.generated.ts",
 ]
 
 [default.extend-words]
 chage = "chage" # a program: when an account ends
-negativ = "negativ" # the beginning of a word in a pattern
 xdescribe = "xdescribe"
-
-[default]
-extend-ignore-re = ["Three\\. Fo\\b"] # an answer cut short

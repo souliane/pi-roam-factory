@@ -74,7 +74,7 @@ GitHub runs the same commands for every pull request.
   outside, a page reaches nothing of the server, nothing goes in circles. And `.dependency-cruiser.borders.mjs`: no
   other plugin knows Factory, and one uses another by its `contract*.ts` alone.
 - **Tests:** 93 % of lines, branches and functions, and every changed line. None without an assertion. A few
-  skip themselves where a browser, a speech server or Pi Roam's daemon is missing, as on GitHub; no other may. Each run
+  skip themselves where a browser or Pi Roam's daemon is missing, as on GitHub; no other may. Each run
   ends with the files and reasons of what it skipped.
 - **Errors:** none is thrown away without a word.
 - **As Pi's developers write it:** a union has a `kind` and is never told apart with `in`; values are compared field by

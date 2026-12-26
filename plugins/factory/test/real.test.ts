@@ -55,8 +55,6 @@ it("starts with every loop off, and is switched on by a press", { skip: BROWSER_
 			await browser.click("[data-test-press]");
 		};
 		await press("Start app");
-		// Dictate's line above it comes once it knows that no speech server answers, and moves the row away from a press.
-		await browser.wait(`document.body.textContent.includes("show once a speech server answers")`);
 		await browser.click("[data-start-app]");
 		await browser.click(`[data-pick-option="${FactoryApp}"]`);
 		await browser.wait(`document.querySelector("[data-start-app]")?.textContent.includes("Factory")`);

@@ -1,9 +1,3 @@
-dictate: preferences | Reading button
-dictate: preferences | Voice
-dictate: preferences | Language
-dictate: preferences | Speed
-dictate: preferences | Play a sample
-dictate: preferences | Detail level
 factory: factory.json | format
 factory: factory.json | version
 factory: factory.json | settings.model.provider
