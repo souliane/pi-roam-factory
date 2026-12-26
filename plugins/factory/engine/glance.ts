@@ -107,6 +107,9 @@ function allOfAPull(pull: Answer): readonly unknown[] {
 
 /** What the checks of a commit came to; `null`: nothing yet, and that one runs is nothing to act on. */
 function cameTo(commit: Answer): string | null {
-	const state = commit.at("statusCheckRollup").maybe?.at("state").text ?? null;
-	return state === "PENDING" || state === "EXPECTED" ? null : state;
+	const sum = commit.at("statusCheckRollup").maybe;
+	const state = sum?.at("state").text ?? null;
+	if (sum === null || state === "PENDING" || state === "EXPECTED") return null;
+	// Once red it stays red for GitHub, also when a check runs again and passes: only their number tells of that.
+	return state === "SUCCESS" ? state : `${state} of ${sum.at("contexts", "totalCount").number}`;
 }

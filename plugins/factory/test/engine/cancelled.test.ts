@@ -1,7 +1,7 @@
 // Checks that were cancelled run once more by themselves before anybody repairs.
 import assert from "node:assert/strict";
 import { describe, it, type TestContext } from "node:test";
-import { checkNamed, type PlayedCheck, suites } from "./played-checks.ts";
+import { checkNamed, contextsOf, type PlayedCheck, suites } from "./played-checks.ts";
 import { by, COLLEAGUE, HEAD_1, type PlayedPull } from "./played-github.ts";
 import { kinds, Shop } from "./shop.ts";
 
@@ -17,7 +17,7 @@ function red(
 	state = "FAILURE",
 ) {
 	const shop = new Shop(test);
-	const rollup = { state, contexts: { nodes: [...checks] } };
+	const rollup = { state, contexts: contextsOf(...checks) };
 	const commits = { nodes: [{ commit: { oid: HEAD_1, statusCheckRollup: rollup, checkSuites: suites() } }] };
 	shop.addPull({ commits, ...change });
 	shop.rest[RUN] = { status: "completed", run_attempt: 1, ...run };

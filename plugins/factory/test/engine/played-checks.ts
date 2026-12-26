@@ -5,11 +5,15 @@ export type PlayedCheck =
 			__typename: "CheckRun";
 			name: string;
 			conclusion: string | null;
+			startedAt: string | null;
+			completedAt: string | null;
 			detailsUrl: string | null;
 			/** `null`: another service's check, which is no run of GitHub's. */
-			checkSuite: { workflowRun: { databaseId: number } | null };
+			checkSuite: { workflowRun: PlayedRun | null };
 	  }
 	| { __typename: "StatusContext"; context: string; state: string; targetUrl: string | null };
+
+type PlayedRun = { databaseId: number; createdAt: string; event: string; workflow: { databaseId: number } };
 
 export type PlayedSuite = { status: string; workflowRun: { databaseId: number } | null };
 
@@ -30,15 +34,56 @@ export function commitWith(oid: string, state: string | null): PlayedCommit {
 	const conclusion = state === "SUCCESS" || state === "FAILURE" ? state : null;
 	return {
 		oid,
-		statusCheckRollup: state === null ? null : { state, contexts: { nodes: [checkNamed("test", conclusion)] } },
+		statusCheckRollup: state === null ? null : { state, contexts: contextsOf(checkNamed("test", conclusion)) },
 		checkSuites: suites(),
 	};
 }
 
-/** `run`: that of GitHub it belongs to. */
-export function checkNamed(name: string, conclusion: string | null, run: number | null = null): PlayedCheck {
-	const checkSuite = { workflowRun: run === null ? null : { databaseId: run } };
-	return { __typename: "CheckRun", name, conclusion, detailsUrl: "https://ci.example/1", checkSuite };
+export function contextsOf(...nodes: PlayedCheck[]): Rollup["contexts"] {
+	return { pageInfo: { hasNextPage: false }, nodes };
 }
 
-type Rollup = { state: string; contexts: { nodes: PlayedCheck[] } };
+/** `began`, `ended`: minutes after ten; `null`: GitHub says nothing. `made`: when its run was. */
+const MORE = {
+	event: "pull_request",
+	workflow: 1,
+	page: 1,
+	began: 0 as number | null,
+	ended: undefined as number | null | undefined,
+	made: undefined as number | undefined,
+};
+
+const at = (minutes: number) => new Date(Date.UTC(2026, 11, 22, 10, minutes)).toISOString();
+
+/** `run`: that of GitHub it belongs to. */
+export function checkNamed(
+	name: string,
+	conclusion: string | null,
+	run: number | null = null,
+	more: Partial<typeof MORE> = {},
+): PlayedCheck {
+	const {
+		event,
+		workflow,
+		page,
+		began,
+		ended = conclusion === null ? null : (began ?? 0) + 1,
+		made = began ?? 0,
+	} = {
+		...MORE,
+		...more,
+	};
+	const workflowRun =
+		run === null ? null : { databaseId: run, createdAt: at(made), event, workflow: { databaseId: workflow } };
+	return {
+		__typename: "CheckRun",
+		name,
+		conclusion,
+		startedAt: began === null ? null : at(began),
+		completedAt: ended === null ? null : at(ended),
+		detailsUrl: `https://ci.example/${page}`,
+		checkSuite: { workflowRun },
+	};
+}
+
+type Rollup = { state: string; contexts: { pageInfo: { hasNextPage: boolean }; nodes: PlayedCheck[] } };

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it, type TestContext } from "node:test";
 import type { Start, TickOutput } from "../../engine/shapes.ts";
-import { checkNamed, type PlayedCheck, type PlayedSuite, QUEUED, suites } from "./played-checks.ts";
+import { checkNamed, contextsOf, type PlayedCheck, type PlayedSuite, QUEUED, suites } from "./played-checks.ts";
 import { by, HEAD_1, HEAD_2, OUTSIDER, OWNER, type PlayedPull } from "./played-github.ts";
 import { nameForASecondLook } from "./samples.ts";
 import { CHANGES, kinds, PASS, Shop } from "./shop.ts";
@@ -28,7 +28,7 @@ async function inReview(test: TestContext) {
 }
 
 function withChecks(pull: PlayedPull, state: string, ...checks: PlayedCheck[]): void {
-	const statusCheckRollup = { state, contexts: { nodes: checks } };
+	const statusCheckRollup = { state, contexts: contextsOf(...checks) };
 	pull.commits = { nodes: [{ commit: { oid: pull.headRefOid, statusCheckRollup, checkSuites: suites() } }] };
 }
 

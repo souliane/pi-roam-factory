@@ -93,9 +93,13 @@ fragment checks on Commit {
   statusCheckRollup {
     state
     contexts(first: 100) {
+      pageInfo { hasNextPage }
       nodes {
         __typename
-        ... on CheckRun { name conclusion detailsUrl checkSuite { workflowRun { databaseId } } }
+        ... on CheckRun {
+          name conclusion startedAt completedAt detailsUrl
+          checkSuite { workflowRun { databaseId createdAt event workflow { databaseId } } }
+        }
         ... on StatusContext { context state targetUrl }
       }
     }
@@ -183,9 +187,13 @@ fragment checks on Commit {
   statusCheckRollup {
     state
     contexts(first: 100) {
+      pageInfo { hasNextPage }
       nodes {
         __typename
-        ... on CheckRun { name conclusion detailsUrl checkSuite { workflowRun { databaseId } } }
+        ... on CheckRun {
+          name conclusion startedAt completedAt detailsUrl
+          checkSuite { workflowRun { databaseId createdAt event workflow { databaseId } } }
+        }
         ... on StatusContext { context state targetUrl }
       }
     }
