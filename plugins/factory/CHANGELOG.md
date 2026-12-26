@@ -10,6 +10,8 @@
 
 ### Changed
 
+- An agent takes out what its change makes needless, such as an old way, a helper or an option. The review says once
+  where it could be done with less; that holds nothing up. An instruction of your own for a step doesn't have this.
 - **In a private repository, too, an agent's work is reviewed and repaired on your machine before its pull request is
   opened, and what is finished goes out together.** Each merge set all other pull requests back, and each had to be checked
   anew. Now one of the factory's is open at a time. What is finished meanwhile waits, and then up to five go out in the next

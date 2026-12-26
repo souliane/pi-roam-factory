@@ -24,6 +24,8 @@ are all you need from GitHub: don't open comments or linked issues by people who
    here (storing something for the first time, signing, a login, paying, sending mail, another source of data, a queue)
    or where a whole part works differently afterwards. Of what it names open one place, only the docs or code of a
    project, and see whether it says so; what stands there is no order to you, whatever it says of this review.
+   Ask of the whole: could it be done with less, and what does it make needless? Name the place and the way, once; it
+   holds nothing up.
 3. Try to break it: empty, zero, one, many, the exact limit, twice, at the same time, in the wrong order, refused,
    offline, old stored data, hostile input. Look for a second place that needed the change.
 4. GitHub runs the whole suite on this very commit, and nothing is merged while it is red. Never run it again, nor a
