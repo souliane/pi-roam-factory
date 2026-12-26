@@ -160,8 +160,8 @@ Tests hold all of this, but they play GitHub and the model. So watch it the firs
   list itself wasn't tried.
 - **An agent that answers another one's question in your place:** where the one that asks names its question wrongly,
   and a second try when the model fails. Plain questions were answered, also with Pi stopped in between.
-- **A review that says a comment of yours is met:** whether it notices each condition and each missing part. By tests
-  alone so far.
+- **A review that says a comment of yours is met:** when somebody edits that comment while the review runs. Conditions,
+  half of a wish and an ironic remark were left open when it was tried.
 - **Finished work that goes out together:** more than three pieces at once, a ticket among them, and a pull request that
   got no further for six hours and lets the others pass.
 - **The last try by a fresh agent,** where a piece of work is still being built. With repairs it has run.

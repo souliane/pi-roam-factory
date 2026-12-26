@@ -6,13 +6,13 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { type JsonObject, until } from "@earendil-works/pi-roam/v1";
+import { type JsonObject, type SessionId, until } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { openNodeSqliteDatabase } from "@earendil-works/pi-roam/v1/server";
 import { within } from "@earendil-works/pi-roam/v1/testing";
 import { failureIn } from "../../shared/session-watch.ts";
 import type { FactoryId, Pause } from "../contract.ts";
-import { issue, issues, nothing, resultsOf, SHOP, type Step, start, World } from "./kit.ts";
+import { issue, issues, nothing, resultsOf, SHOP, type Step, start, textOf, World } from "./kit.ts";
 
 let world: World;
 beforeEach(async () => {
@@ -398,5 +398,58 @@ describe("a session whose run fails", () => {
 			world.asked().flatMap(({ input }) => input.runs),
 			[],
 		);
+	});
+});
+
+/** The issue as its agent was given it. */
+const BODY = "Sell gift cards.";
+const seven = issue();
+
+/** What the engine says while the agent at #7 works, and its issue says `body`. */
+const saying = (body: string) => ({
+	answer: {
+		...nothing,
+		items: [seven],
+		whileAsked: [{ key: seven.key, issues: [{ number: 7, body }] }],
+	},
+});
+
+/** A factory whose agent asked a person, and its session. */
+async function asked(): Promise<{ readonly factory: FactoryId; readonly session: SessionId }> {
+	const ask = 'const { request } = await tools.souliane__inbox__questions__ask({ question: "In dollars, too?" });';
+	const back =
+		"const { questions } = await tools.souliane__inbox__questions__open({}); return await " +
+		'tools.souliane__inbox__questions__withdraw({ request: questions[0].request, why: "It stands in the issue." });';
+	// There a person is asked at once.
+	world.engine.isPublic = true;
+	const factory = await world.factory([
+		{ tool: "codemode", input: { code: `${ask} return request;` } },
+		"I wait.",
+		{ tool: "codemode", input: { code: back } },
+		"I go on.",
+	]);
+	await world.knows(factory, true);
+	const begin = start(seven, { folder: world.clones });
+	const facts = { ...begin.facts, body: BODY };
+	world.says({ answer: { ...nothing, items: [seven], actions: [{ ...begin, facts }] } }, saying(BODY));
+	await world.only(factory, "code");
+	await world.cards(1);
+	const [line] = await world.board(factory, "that it waits", ([row]) => row?.waits === "answer");
+	return { factory, session: line!.building! };
+}
+
+describe("an agent that waits for an answer", () => {
+	it("hears once that its issue was changed, takes its question back and goes on", async () => {
+		const { factory, session } = await asked();
+		await world.ran(factory, "code");
+		await world.cards(1);
+		world.says(saying("Sell gift cards, in dollars, too."));
+		await world.ran(factory, "code");
+		await world.cards(0);
+		const entries = await world.transcript(session, "the way on", (now) => resultsOf(now).length === 2);
+		const heard = entries.map(textOf).filter((text) => text.includes("was changed while you wait"));
+		assert.equal(heard.length, 1);
+		assert.match(heard[0]!, /The text of #7 was changed[\s\S]*"body": "Sell gift cards, in dollars, too\."/);
+		assert.equal((await world.told(1)).length, 1);
 	});
 });

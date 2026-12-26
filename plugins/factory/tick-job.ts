@@ -21,6 +21,7 @@ import { askEngine, cloneOf, type Engine, engineSettings } from "./engine-call.t
 import { type EngineFailure, shownWarning, tickAnswer } from "./engine-kept.ts";
 import { engineRun } from "./engine-run.ts";
 import { repairOver } from "./folder-setup.ts";
+import { tellOfEdits } from "./hear-job.ts";
 import type { ItemLine } from "./item-tables.ts";
 import { Tick } from "./jobs.ts";
 import { namesHere } from "./names-here.ts";
@@ -212,6 +213,7 @@ async function answered(parts: Parts, tx: Tx, ending: Ending, answer: TickOutput
 	for (const row of after.starts) tx.put(rows.sessions, row);
 	for (const row of after.asks) putQuestion(parts, tx, row);
 	for (const run of told.sessions) tx.update(rows.sessions, { run }, { status: "told", facts: "", report: "" });
+	tellOfEdits(parts, tx, later, answer.whileAsked);
 	for (const question of told.questions) tx.delete(rows.questions, { question });
 	const warnings = { ...repository.warnings, [loop.loop]: answer.warnings.map(shownWarning) };
 	tx.update(rows.repositories, at, { warnings });

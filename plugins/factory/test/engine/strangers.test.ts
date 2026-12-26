@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { describe, it, type TestContext } from "node:test";
 import type { TickInput, TickOutput } from "../../engine/shapes.ts";
 import { by, COLLEAGUE, nodes, OUTSIDER, OWNER, type PlayedIssue, type PlayedPull } from "./played-github.ts";
+import { edited } from "./played-threads.ts";
 import { CHANGES, PASS, Shop } from "./shop.ts";
 
 const YES = "Yes, go ahead";
@@ -104,7 +105,7 @@ describe("before a yes nothing happens for", () => {
 
 describe("a yes to a stranger's issue", () => {
 	const changes: readonly (readonly [string, (issue: PlayedIssue) => void])[] = [
-		["its text", (issue) => Object.assign(issue, { body: ORDER, lastEditedAt: LATER })],
+		["its text", (issue) => Object.assign(issue, { body: ORDER, ...edited(OUTSIDER, LATER) })],
 		["its text, without a trace of the time", (issue) => Object.assign(issue, { body: ORDER })],
 		["its title alone", (issue) => Object.assign(issue, { title: ORDER })],
 	];

@@ -10,7 +10,7 @@ import { commitWith, type PlayedCommit } from "./played-checks.ts";
 import { git } from "./played-git.ts";
 import { glanceAnswer } from "./played-glance.ts";
 import { asGhGivesIt } from "./played-log.ts";
-import { answerIn, commentOn, dated } from "./played-threads.ts";
+import { answerIn, commentOn, dated, type Edited } from "./played-threads.ts";
 
 export const HEAD_1 = "1".repeat(40);
 export const HEAD_2 = "2".repeat(40);
@@ -24,15 +24,15 @@ type Account = { __typename: string; login: string };
 type Nodes<T> = { pageInfo: { hasNextPage: boolean }; nodes: T[] };
 export type Written = { author: Account | null; authorAssociation: string; body: string; createdAt?: string };
 
-export type PlayedIssue = Written & {
-	number: number;
-	title: string;
-	url: string;
-	labels: string[];
-	open: boolean;
-	lastEditedAt: string | null;
-	timelineItems: { nodes: { createdAt: string }[] };
-};
+export type PlayedIssue = Written &
+	Edited & {
+		number: number;
+		title: string;
+		url: string;
+		labels: string[];
+		open: boolean;
+		timelineItems: { nodes: { createdAt: string }[] };
+	};
 
 export type PlayedReview = Written & { state: string; commit: { oid: string } | null; submittedAt: string };
 

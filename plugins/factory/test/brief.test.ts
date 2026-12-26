@@ -9,7 +9,7 @@ import { SENT_BACK } from "../engine/facts.ts";
 import { INSTRUCTIONS } from "../instructions.generated.ts";
 import { instructionsModule } from "../instructions.ts";
 import { CodeKind, ReviewKind, SecondReviewKind, ShipKind } from "../reports.ts";
-import { byOutsider } from "../session-facts.ts";
+import { byOutsider, issueTextsIn, withIssueTexts } from "../session-facts.ts";
 
 const work = {
 	task: "code",
@@ -145,5 +145,25 @@ describe("the shipped instructions", () => {
 		]);
 		const named = Object.values(INSTRUCTIONS).flatMap((text) => text.match(/souliane__\w+/g) ?? []);
 		assert.deepEqual(new Set(named), there);
+	});
+});
+
+describe("the issues an agent was given", () => {
+	it("are its own one, or those that its pull request closes", () => {
+		const own = { facts: JSON.stringify({ number: 7, body: "a" }) };
+		const now = [{ number: 7, body: "b" }];
+		assert.deepEqual(issueTextsIn(own), [{ number: 7, body: "a" }]);
+		assert.deepEqual(issueTextsIn({ facts: withIssueTexts(own, now) }), now);
+		const closes = {
+			facts: JSON.stringify({
+				number: 12,
+				title: "P",
+				body: "p",
+				issues: [{ number: 5 }, { number: 7, body: "a" }],
+			}),
+		};
+		assert.deepEqual(issueTextsIn(closes), [{ number: 7, body: "a" }]);
+		const then = withIssueTexts(closes, now);
+		assert.deepEqual([issueTextsIn({ facts: then }), JSON.parse(then).title], [now, "P"]);
 	});
 });

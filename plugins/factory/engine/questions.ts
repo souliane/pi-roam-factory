@@ -45,6 +45,7 @@ query($owner: String!, $name: String!, $label: String!, $after: String) {
       nodes {
         number title url body lastEditedAt authorAssociation
         author { __typename login }
+        editor { __typename login }
         timelineItems(itemTypes: REOPENED_EVENT, last: 1) { nodes { ... on ReopenedEvent { createdAt } } }
       }
     }

@@ -68,6 +68,8 @@ for real](safety.md#what-nobody-has-tried-yet).
 - Takes words on the card that asks to merge as what to change first: it repairs, reviews again and asks again
 - Hands what you wrote to the agents that build, review and repair, above the text of the issue, and never posts it
 - Shows what you wrote in the steps of the piece of work
+- Tells an agent that waits for your answer when the text of its issue was changed, since the answer may stand there;
+  not of a changed title alone, nor of a comment on the issue
 
 ## Its agents' questions
 
