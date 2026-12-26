@@ -1,6 +1,7 @@
 // One piece of work with everything a decision about it may look at, and the questions the table in flow.ts asks.
 // The name of a question is its text in the table.
 
+import { whatHolds } from "./hindrances.ts";
 import { builtIn, type PullWords, repliesIn, verdictIn } from "./reports.ts";
 import {
 	type Finding,
@@ -13,16 +14,7 @@ import {
 	type Settings,
 	type Verdict,
 } from "./shapes.ts";
-import {
-	fingerprintOf,
-	type Issue,
-	isPull,
-	needsWork,
-	openThreads,
-	type Pull,
-	problemsOf,
-	strangersThreads,
-} from "./things.ts";
+import { fingerprintOf, type Issue, isPull, needsWork, type Pull, problemsOf, strangersThreads } from "./things.ts";
 import { DAY, MINUTE } from "./time.ts";
 import { mayBeSettled } from "./weakened.ts";
 
@@ -132,30 +124,9 @@ export function faultOfReport(about: Case): string {
 	return run.unreadable ?? "";
 }
 
-/** What its checks keep a merge waiting for; `null`: nothing. */
-export function whatItsChecksHold({ checks }: Pull): string | null {
-	if (checks === "running") return "its checks still run";
-	return checks === "red" ? "its checks fail" : null;
-}
-
 /** Why the pull request can't be merged now, in plain words. */
 export function hindrancesOf(about: Case): readonly string[] {
-	const pull = pullOf(about);
-	const checks = whatItsChecksHold(pull);
-	const reasons: readonly (readonly [string, boolean])[] = [
-		["the factory leaves it alone", pull.leftAlone !== null],
-		["it is a draft", pull.draft],
-		["it changes nothing any more", pull.isEmpty],
-		[`the checks of ${pull.base} fail`, about.isHeldByMain],
-		[checks ?? "", checks !== null],
-		[`it conflicts with ${pull.base}`, pull.mergeState === "conflict"],
-		[`it is behind ${pull.base}`, pull.mergeState === "behind"],
-		["comments on it are still open", openThreads(pull).length > strangersThreads(pull).length],
-		["somebody asked for changes", pull.changesRequested || pull.remarks.length > 0],
-		["the repository demands an approval by somebody else", pull.needsApproval],
-		["a rule of the repository holds it back", pull.mergeState === "blocked" && !pull.needsApproval],
-	];
-	return reasons.filter(([, holds]) => holds).map(([reason]) => reason);
+	return whatHolds(pullOf(about), about.isHeldByMain).map(({ reason }) => reason);
 }
 
 export function always(): boolean {

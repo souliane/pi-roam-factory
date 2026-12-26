@@ -24,6 +24,7 @@ const PASS: Verdict = {
 	notSeen: null,
 	checks: [],
 	browserTests: [],
+	met: [],
 };
 const CHANGES: Verdict = {
 	head: HEAD_1,
@@ -57,6 +58,7 @@ const CHANGES: Verdict = {
 	notSeen: null,
 	checks: [],
 	browserTests: [],
+	met: [],
 };
 
 let github: PlayedGitHub;

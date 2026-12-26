@@ -2,6 +2,7 @@
 
 import { anAgentMaySettleItsChecks, type Case, issueOf, onlyItsSetupIsToRepair, pullOf } from "./case.ts";
 import { isTheLastTry } from "./case-repairs.ts";
+import { mayBeMet } from "./comments-met.ts";
 import type { Earlier, Lesson } from "./lessons.ts";
 import { visibleText } from "./marks.ts";
 import { judges, type Start, type Task, type Ticket } from "./shapes.ts";
@@ -53,10 +54,18 @@ export function factsFor(task: Task, about: Case, base: string, wish: Wish): Sta
 			.filter((thread) => trustedComments(thread).length > 0)
 			// A repair is asked for an answer to each, and one that has its answer would get the same again each time.
 			.filter((thread) => judges(task) || threadNeedsWork(thread))
-			.map(ofThread),
+			.map((thread) => ({
+				...ofThread(thread),
+				...(mayBeSettledBy(task, about, thread) ? { may_be_met: true } : {}),
+			})),
 	};
 	const told = about.item.secret === null ? {} : { private_findings: about.item.secret };
 	return { ...facts, ...said, ...told, ...(task === "ship" ? ofRepair(about, wish) : ofReview(task, about, wish)) };
+}
+
+/** In a public repository GitHub gets no word of a reviewer, and what isn't ours is for its author to settle. */
+function mayBeSettledBy(task: Task, about: Case, thread: Thread): boolean {
+	return task === "review" && !about.isPublic && pullOf(about).ours && mayBeMet(thread);
 }
 
 function whatWasSaid(task: Task, about: Case, { said }: Wish): Start["facts"] {

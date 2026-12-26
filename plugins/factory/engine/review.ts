@@ -1,11 +1,20 @@
 // Posts a review on GitHub, once, and closes the open findings of the earlier ones.
 
+import { isAsItWasRead, mayBeMet } from "./comments-met.ts";
 import { askGraphql, askRestPages, sendRest } from "./gh.ts";
 import { readChangedLines } from "./github.ts";
-import { FINDINGS_IN_TEXT, findingMark, isFinding, type ReviewMark, reviewMark, withoutMarks } from "./marks.ts";
+import {
+	ANSWER,
+	FINDINGS_IN_TEXT,
+	findingMark,
+	isFinding,
+	type ReviewMark,
+	reviewMark,
+	withoutMarks,
+} from "./marks.ts";
 import { looksInWords, picturesIn, postPictures } from "./pictures.ts";
 import { type Private, tellsAWeakness, whatIsPrivateIn } from "./privacy.ts";
-import { RESOLVE_THREAD } from "./questions.ts";
+import { REPLY, RESOLVE_THREAD } from "./questions.ts";
 import type { RunProgram } from "./run.ts";
 import { type Finding, isPass, privateFindings, type ReviewToPost } from "./shapes.ts";
 import { isFromATicket, openThreads, type Pull, type Repository, waitsForAnAnswer } from "./things.ts";
@@ -43,6 +52,7 @@ export async function postReview(
 	}
 
 	await closeEarlierFindings(run, review);
+	await closeWhatIsMet(run, review, priv);
 	if (folder === null || verdict.seen.length === 0 || !mayBeShown(review)) return null;
 	return whyNot(showPictures(run, repository, review, folder));
 }
@@ -88,6 +98,19 @@ async function closeEarlierFindings(run: RunProgram, { pull, begun }: ReviewToPo
 		const isEarlier = thread.byFactory && !isFinding(thread.comments[0]?.text ?? "", begun);
 		// What somebody wrote below it since is still to be answered.
 		if (isEarlier && !waitsForAnAnswer(thread)) await askGraphql(run, RESOLVE_THREAD, { thread: thread.id });
+	}
+}
+
+/** Each with what shows it, so that whoever wrote it can see why it was closed. */
+async function closeWhatIsMet(run: RunProgram, { pull, verdict, begun }: ReviewToPost, priv: Private): Promise<void> {
+	if (!(isPass(verdict) && pull.ours)) return;
+	for (const { thread: id, place } of verdict.met) {
+		const thread = pull.threads.find((each) => each.id === id);
+		if (thread === undefined || !mayBeMet(thread) || !isAsItWasRead(thread, begun)) continue;
+		const shown = whatIsPrivateIn(place, priv) === null ? `: ${withoutMarks(place)}` : ".";
+		const body = `Met on ${verdict.head.slice(0, 7)}${shown}\n\n${ANSWER}`;
+		await askGraphql(run, REPLY, { thread: id, body });
+		await askGraphql(run, RESOLVE_THREAD, { thread: id });
 	}
 }
 

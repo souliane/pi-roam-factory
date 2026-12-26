@@ -15,7 +15,6 @@ import {
 	theReviewFoundAWeakness,
 	theReviewTellsOfOthersWork,
 	verdictOf,
-	whatItsChecksHold,
 } from "./case.ts";
 import { itIsOursAndChangesNothing } from "./case-empty.ts";
 import {
@@ -29,6 +28,7 @@ import {
 	roundsSoFar,
 	wasTriedOftenEnough,
 } from "./case-repairs.ts";
+import { whatItsChecksHold } from "./hindrances.ts";
 import { isAnswer, isReview } from "./marks.ts";
 import type { Item, Loop, State } from "./shapes.ts";
 import { isPull, type Pull, strangersThreads, type Thread, trustedComments } from "./things.ts";

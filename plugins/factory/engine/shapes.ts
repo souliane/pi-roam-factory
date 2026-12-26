@@ -432,7 +432,12 @@ export type Verdict = {
 	/** Why nothing that people see changed. */
 	readonly notSeen: string | null;
 	readonly browserTests: readonly { readonly test: string; readonly passed: boolean }[];
+	/** The people's comments that it found met. */
+	readonly met: readonly Met[];
 };
+
+/** `place`: what shows it, such as a test or a line. */
+export type Met = { readonly thread: string; readonly place: string };
 
 export function isPass({ verdict }: Pick<Verdict, "verdict">): boolean {
 	return verdict === "pass";

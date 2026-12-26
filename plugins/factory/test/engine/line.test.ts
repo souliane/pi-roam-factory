@@ -2,8 +2,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { OurShop } from "./our-shop.ts";
+import { COLLEAGUE, HEAD_2, OUTSIDER, OWNER, said } from "./played-github.ts";
 import { BUILT } from "./public-shop.ts";
 import { CHANGES, kinds, PASS, startOf } from "./shop.ts";
+
+const ANSWERED = "It waits for them.\n\n<!-- factory:answer -->";
 
 const statesOf = (shop: OurShop) => [7, 8, 9].map((number) => shop.item(number).state);
 
@@ -67,6 +70,27 @@ describe("finished work in a private repository", () => {
 			assert.deepEqual([task, shop.item(12).state, shop.item(8).state], ["ship", "fixing", "ready"]);
 			shop.room = { asking: ["acme/shop#12"] };
 		},
+		"passed, but for a comment that its writer has to resolve": async (shop) => {
+			await shop.tick("ship");
+			assert.deepEqual([shop.item(12).state, shop.item(8).state], ["ready", "ready"], "until then it waits");
+			shop.comment(shop.newest, OWNER, "Merge this once the prices are in.");
+			shop.comment(shop.newest, OWNER, ANSWERED);
+		},
+		"is through its review, and on which a person asked for changes": async (shop) => {
+			await shop.tick("ship");
+			// Of an older commit: a repair has done it, and they haven't said so.
+			shop.newest.latestOpinionatedReviews.nodes.push(said(COLLEAGUE, "CHANGES_REQUESTED", { head: HEAD_2 }));
+		},
+		"is held back by a rule though its checks are green": async (shop) => {
+			await shop.tick("ship");
+			shop.setChecks(shop.newest, "SUCCESS");
+			shop.newest.mergeStateStatus = "BLOCKED";
+		},
+		"waits for a review while Reviewing is switched off": (shop) => {
+			shop.push(shop.newest, "3".repeat(40));
+			shop.setChecks(shop.newest, "PENDING");
+			shop.loopsOn = ["code", "ship"];
+		},
 		"is a draft": (shop) => {
 			shop.newest.isDraft = true;
 		},
@@ -90,6 +114,37 @@ describe("finished work in a private repository", () => {
 			assert.deepEqual([shop.item(8).state, shop.pulls.size], ["proposed", 2]);
 		});
 
+	it("is merged as ever once the comment is resolved, though another one went out by then, each once", async (t) => {
+		const shop = new OurShop(t);
+		shop.settings = { ...shop.settings, merge: "by-itself" };
+		await shop.passes(7, "Add a gift card");
+		await shop.passes(8, "Round the total");
+		const first = shop.newest;
+		await shop.tick("ship");
+		shop.comment(first, OWNER, "Merge this once the prices are in.");
+		shop.comment(first, OWNER, ANSWERED);
+		shop.setChecks(first, "SUCCESS");
+		await shop.tick("ship");
+		assert.deepEqual([shop.pulls.size, first.ended], [2, null], "the next one is out");
+		first.reviewThreads.nodes[0]!.isResolved = true;
+		shop.setChecks(shop.newest, "SUCCESS");
+		await shop.tick("ship");
+		await shop.tick("ship");
+		const merges = shop.writes.map(({ path }) => String(path)).filter((path) => path.endsWith("/merge"));
+		assert.deepEqual(merges, ["repos/acme/shop/pulls/12/merge", "repos/acme/shop/pulls/13/merge"]);
+		assert.deepEqual([shop.item(7).state, shop.item(8).state], ["merged", "merged"]);
+	});
+
+	it("waits for one just opened that a rule holds back, since its checks haven't begun", async (t) => {
+		const shop = new OurShop(t);
+		await shop.passes(7, "Add a gift card");
+		shop.newest.mergeStateStatus = "BLOCKED";
+		shop.setChecks(shop.newest, null);
+		await shop.passes(8, "Round the total");
+		await shop.tick("ship");
+		assert.deepEqual([shop.item(12).state, shop.item(8).state, shop.pulls.size], ["ready", "ready", 1]);
+	});
+
 	it("goes back at once to be made to fit, while the one before it is checked", async (t) => {
 		const shop = new OurShop(t);
 		await shop.passes(7, "Add a gift card");
@@ -110,6 +165,18 @@ describe("finished work in a private repository", () => {
 		await shop.tick("review");
 		await shop.finish("review", 8, PASS);
 		assert.deepEqual([shop.item(8).state, shop.pulls.size], ["ready", 1]);
+	});
+
+	it("waits for one with a comment that an agent still has to answer, and with a stranger's", async (t) => {
+		const shop = new OurShop(t);
+		await shop.passes(7, "Add a gift card");
+		await shop.passes(8, "Round the total");
+		shop.comment(shop.newest, OUTSIDER, "It is wrong for me, too.", "theirs");
+		await shop.tick("ship");
+		assert.deepEqual([shop.item(12).state, shop.item(8).state], ["ready", "ready"]);
+		shop.comment(shop.newest, OWNER, "Name it “total”.");
+		await shop.tick("ship");
+		assert.deepEqual([shop.item(12).state, shop.item(8).state], ["fixing", "ready"]);
 	});
 
 	it("waits as it is while the one before it is repaired or reviewed, since that one's commit will change", async (t) => {

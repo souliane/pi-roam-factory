@@ -35,6 +35,8 @@ export type HandedIn = {
 		readonly page_faults?: readonly NewFault[];
 		readonly not_checked?: string;
 		readonly browser_tests?: Verdict["browserTests"];
+		/** Of the facts' `findings` that may be met, those that are. */
+		readonly met?: Verdict["met"];
 		/** What the change would tell the world: from a review that comes before it is public. */
 		readonly tells?: Tells;
 		/** The new text of the pull request, with a pass; `null` or left out: the old one still holds. */
@@ -146,6 +148,7 @@ function verdictOf(head: string, report: HandedIn["review"], weakened: readonly 
 		seen: (report.seen ?? []).map(({ before, checked: _, ...look }) => ({ ...look, before: before ?? null })),
 		notSeen: report.not_seen || null,
 		browserTests: report.browser_tests ?? [],
+		met: report.met ?? [],
 		checks: [],
 	};
 }

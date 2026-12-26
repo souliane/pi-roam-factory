@@ -47,6 +47,10 @@ for real](safety.md#what-nobody-has-tried-yet).
 - Posts the review on GitHub once, with its findings at their lines, and closes the findings of the one before; in a
   public repository one sentence, and shows the findings on the Board, under Steps, to those who may answer its cards
 - Throws a verdict away when a newer commit came during the review
+- Resolves a person's comment on a line of its own pull request, in a private repository, once it was answered and a
+  review that passed found it met, and says there what shows it. Leaves open one that waits for something or for you, or
+  asks, as far as its words show that in English or German; one that was written on since; and one under which somebody
+  without write access wrote, too. A condition in other words is the reviewer's to notice
 - Repairs a weakness in safety in a private repository like any other finding, and says so on the pull request
 - In a public repository, and in a stranger's change, tells a weakness to a person on a card and keeps it out of the
   posted review; in its own work for a public repository has it repaired before anything is there, and shows it under

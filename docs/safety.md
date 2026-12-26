@@ -158,8 +158,10 @@ Tests hold all of this, but they play GitHub and the model. So watch it the firs
   out of the keyboard's reach, hasn't yet.
 - **The second look at files you marked:** it has run a few times and found one real mistake. The card for a change of the
   list itself wasn't tried.
-- **An agent that answers another one's question in your place:** whether each question that is yours really comes to
-  you, and a stop of Pi while one is being answered. By tests alone so far.
+- **An agent that answers another one's question in your place:** where the one that asks names its question wrongly,
+  and a second try when the model fails. Plain questions were answered, also with Pi stopped in between.
+- **A review that says a comment of yours is met:** whether it notices each condition and each missing part. By tests
+  alone so far.
 - **Finished work that goes out together:** more than three pieces at once, a ticket among them, and a pull request that
   got no further for six hours and lets the others pass.
 - **The last try by a fresh agent,** where a piece of work is still being built. With repairs it has run.
