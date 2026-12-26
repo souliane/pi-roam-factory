@@ -1,7 +1,7 @@
 // Whether a machine has room for one more session: its free memory and disk, and how short it is of memory and processors,
 // as Linux tells it (`/proc/pressure`). The load average says nothing here: it counts programs that give way to others.
 // An agent mostly waits for its model, so processors that others keep busy hold a session up for some minutes only
-// (`Patience`). And it takes a while to show in these figures, so a machine gets one agent after the other (`holdUps`).
+// (`Patience`). And a machine gets one agent after the other, so that not all begin at the same time (`holdUps`).
 // It reads long before its tests take their memory, and its packages reach the disk after it began: so what has to be free
 // grows with the agents at work.
 
@@ -28,14 +28,14 @@ const PROCESSORS_SHORT = 60;
 /** How long processors alone hold a session up, on a machine where none of ours works. */
 const PATIENCE_MS = 10 * 60_000;
 
-/** How long an agent works before it shows in these figures: they are averages over the last minute. */
-export const SHOWS_MS = 2 * 60_000;
+/** How long after one agent the next may begin. What is set aside for each keeps memory and disk free, not this pause. */
+export const PAUSE_MS = 30_000;
 
 /** How many work at once on a machine that doesn't say how much memory is free, so that nobody knows what it carries. */
 const UNTOLD_AGENTS = 2;
 
 /** Why a machine gets no agent right after another one. */
-export const NEW_AGENT = `the agent before has yet to work for ${SHOWS_MS / 60_000} minutes`;
+export const NEW_AGENT = "the agent before has just begun";
 const UNTOLD = `it doesn't say how much memory is free, so ${UNTOLD_AGENTS} agents work there at most`;
 
 /** Why a machine is too full for another session; `text` is in words, with the figure. */
@@ -192,7 +192,7 @@ export function unfilled(agents: readonly Agent[], now: EpochMs): number {
 /** Why a machine that has the room gets no further agent now all the same. */
 function tooSoon({ room, agents }: Waiting, now: EpochMs): string | undefined {
 	if (room.kind === "untold" && agents.length >= UNTOLD_AGENTS) return UNTOLD;
-	return agents.some(({ since }) => epochPlus(since, SHOWS_MS) > now) ? NEW_AGENT : undefined;
+	return agents.some(({ since }) => epochPlus(since, PAUSE_MS) > now) ? NEW_AGENT : undefined;
 }
 
 /** What of ours a new folder has to leave room for: the folders that are still to be filled; `isAlone`: nothing is there. */

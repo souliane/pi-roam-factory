@@ -8,11 +8,11 @@ import {
 	type Full,
 	foldersFor,
 	holdUps,
+	PAUSE_MS,
 	Patience,
 	type Room,
 	roomIn,
 	roomOf,
-	SHOWS_MS,
 	type Waiting,
 } from "../room.ts";
 
@@ -60,36 +60,36 @@ it("processors hold a session up for ten minutes at most, memory and disk as lon
 	assert.deepEqual(held("processors", 72), ["processors"], "nobody waited meanwhile");
 });
 
-const NOW = epochOf(100 * SHOWS_MS);
-const SHOWN = epochOf(NOW - SHOWS_MS);
-const NEW = epochOf(NOW - SHOWS_MS + 1);
+const NOW = epochOf(60 * 60_000);
+const EARLIER = epochOf(NOW - PAUSE_MS);
+const NEW = epochOf(NOW - PAUSE_MS + 1);
 const made = (since: EpochMs): Agent => ({ since, isMade: true });
 const ready = (since: EpochMs): Agent => ({ since, isMade: false });
 const free: Room = { kind: "free" };
 const untold: Room = { kind: "untold" };
 const short: Room = { kind: "full", of: "processors", text: "short of processors 80 % of the time" };
-const YOUNG = "the agent before has yet to work for 2 minutes";
+const YOUNG = "the agent before has just begun";
 const whyOf = (waiting: Waiting, patience = new Patience(), at = NOW) =>
 	holdUps(new Map([["shop", waiting]]), patience, at).get("shop");
 
-it("a machine gets its next agent once every one at work there shows in its figures", () => {
+it("a machine gets its next agent half a minute after the one before", () => {
 	assert.equal(whyOf({ room: free, agents: [] }), undefined, "an empty one");
-	assert.equal(whyOf({ room: free, agents: [made(SHOWN)] }), undefined, "exactly two minutes old");
-	assert.equal(whyOf({ room: free, agents: [made(SHOWN), made(NEW)] }), YOUNG);
+	assert.equal(whyOf({ room: free, agents: [made(EARLIER)] }), undefined, "exactly half a minute old");
+	assert.equal(whyOf({ room: free, agents: [made(EARLIER), made(NEW)] }), YOUNG);
 	assert.equal(whyOf({ room: free, agents: [ready(NEW)] }), YOUNG, "its setup has only just begun");
-	assert.equal(whyOf({ room: free, agents: [ready(SHOWN)] }), undefined, "a long setup holds up nobody");
+	assert.equal(whyOf({ room: free, agents: [ready(EARLIER)] }), undefined, "a long setup holds up nobody");
 	assert.equal(whyOf({ room: free, agents: [made(NO_TIME)] }), undefined, "made before the update");
 });
 
 it("a machine that doesn't say how much memory is free gets two agents", () => {
 	assert.equal(whyOf({ room: untold, agents: [] }), undefined);
-	assert.equal(whyOf({ room: untold, agents: [made(SHOWN)] }), undefined);
+	assert.equal(whyOf({ room: untold, agents: [made(EARLIER)] }), undefined);
 	assert.equal(whyOf({ room: untold, agents: [made(NEW)] }), YOUNG, "one after the other, too");
 	assert.equal(
-		whyOf({ room: untold, agents: [made(SHOWN), made(SHOWN)] }),
+		whyOf({ room: untold, agents: [made(EARLIER), made(EARLIER)] }),
 		"it doesn't say how much memory is free, so 2 agents work there at most",
 	);
-	assert.equal(whyOf({ room: free, agents: [made(SHOWN), made(SHOWN)] }), undefined);
+	assert.equal(whyOf({ room: free, agents: [made(EARLIER), made(EARLIER)] }), undefined);
 });
 
 it("processors that our own agents keep busy hold the next one up however long, a full machine says so first", () => {
@@ -115,7 +115,7 @@ const settled = (count: number): Agent[] => Array.from({ length: count }, () => 
 /** How many agents that only read, and so leave the figures as they are, start on a machine that says `room`. */
 function starting(room: Room): number {
 	let agents: Agent[] = [];
-	while (agents.length < 10 && whyOf({ room, agents }) === undefined) agents = [...agents, made(SHOWN)];
+	while (agents.length < 10 && whyOf({ room, agents }) === undefined) agents = [...agents, made(EARLIER)];
 	return agents.length;
 }
 
@@ -126,6 +126,13 @@ it("what has to be free grows with the agents at work, by a share of memory for 
 	);
 	assert.equal(whyOf({ room: machine(1.5), agents: [] }), undefined, "an empty one needs the machine's rest alone");
 	assert.equal(starting(machine(9)), 4, "room for four: the rest and four shares");
+});
+
+it("agents that begin half a minute apart get no more memory than one that has long been there", () => {
+	const room = machine(9);
+	const begun = (count: number) => Array.from({ length: count }, (_, at) => made(epochOf(NOW - (at + 1) * PAUSE_MS)));
+	assert.equal(whyOf({ room, agents: begun(3) }), undefined);
+	assert.equal(whyOf({ room, agents: begun(4) }), "9.0 GB of memory free, one more agent needs 11.0 GB");
 });
 
 it("a share is 2 GB at most, however much memory a machine has for each processor", () => {

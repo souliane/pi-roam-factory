@@ -9,7 +9,7 @@ import { setTimeout as pause } from "node:timers/promises";
 import { comes } from "../../shared/test/comes.ts";
 import type { FactoryId } from "../contract.ts";
 import type { SetUp } from "../engine/provision.ts";
-import { roomIn, SHOWS_MS } from "../room.ts";
+import { PAUSE_MS, roomIn } from "../room.ts";
 import { type BoardLine, issue, issues, nothing, SHOP, start, World } from "./kit.ts";
 
 /** What each agent's program holds beside what Node takes for itself. */
@@ -91,7 +91,7 @@ function filled(factory: FactoryId, made: number, why: RegExp): Promise<readonly
 	return world.board(factory, `${made} at work, the others say ${why}`, isSo);
 }
 
-const YOUNG = /^the agent before has yet to work for 2 minutes$/;
+const YOUNG = /^the agent before has just begun$/;
 
 it("fills an empty machine one by one, and no further than its free memory reaches for the shares", async () => {
 	world.engine.machineRoom = measured;
@@ -99,15 +99,15 @@ it("fills an empty machine one by one, and no further than its free memory reach
 
 	await filled(factory, 1, YOUNG);
 	await holding(1);
-	// Nothing but the two minutes holds the second one back now: the store looks every 5 seconds at least.
+	// Nothing but the pause holds the second one back now: the store looks every 5 seconds at least.
 	await pause(6000);
 	assert.equal(await world.made(), 1);
 
-	world.pass(SHOWS_MS);
+	world.pass(PAUSE_MS);
 	await filled(factory, 2, YOUNG);
 	await holding(2);
 
-	world.pass(SHOWS_MS);
+	world.pass(PAUSE_MS);
 	await filled(factory, 2, /^1\.\d GB of memory free, one more agent needs 1\.6 GB$/);
 	assert.equal(await world.made(), 2);
 
@@ -123,10 +123,10 @@ it("has two agents at work on a machine that says nothing about its memory, and 
 
 	await filled(factory, 1, YOUNG);
 	await holding(1);
-	world.pass(SHOWS_MS);
+	world.pass(PAUSE_MS);
 	await filled(factory, 2, YOUNG);
 	await holding(2);
-	world.pass(SHOWS_MS);
+	world.pass(PAUSE_MS);
 
 	await filled(factory, 2, /^it doesn't say how much memory is free, so 2 agents work there at most$/);
 	assert.equal(await world.made(), 2);

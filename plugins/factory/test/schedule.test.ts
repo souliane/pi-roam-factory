@@ -211,7 +211,7 @@ describe("the sessions that find a place", () => {
 		);
 		assert.deepEqual(
 			later.map(({ row: each, waits, busy }) => [each.run, waits, busy]),
-			["r2", "r3"].map((run) => [run, "busy", "the agent before has yet to work for 2 minutes"]),
+			["r2", "r3"].map((run) => [run, "busy", "the agent before has just begun"]),
 		);
 	});
 

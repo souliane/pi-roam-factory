@@ -44,10 +44,11 @@ There is no setting for it. Factory starts as many as the machine they work on c
 repositories. An agent that waits for your answer takes no place.
 
 It looks at the free memory and disk, and at how long programs wait for memory and processors. It starts one agent after
-the other: the next one two minutes after the one before began, so that it shows in those figures. A repository's long
-setup holds up nobody. Processors that only others keep busy hold the first one up for ten minutes at most. On a machine
-that doesn't say how much memory is free, such as a Mac, two work at once. A line of the Board that waits says why, with
-the figure.
+the other, the next one half a minute after the one before began. That one hardly shows in those figures by then, so
+what it may still need of memory and disk is counted from its start, as below; the processors show it after about a
+minute. A repository's long setup holds up nobody. Processors that only others keep busy hold the first one up for ten
+minutes at most. On a machine that doesn't say how much memory is free, such as a Mac, two work at once. A line of the
+Board that waits says why, with the figure.
 
 What has to be free grows with the agents at work, since an agent reads for a while before its tests take their memory:
 
