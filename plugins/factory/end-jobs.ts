@@ -20,6 +20,7 @@ import { isAtRest } from "../shared/session-watch.ts";
 import { agentDoneIn, isAtWork, isDone, isDue } from "./endings.ts";
 import { wordsOf } from "./engine-call.ts";
 import { Archive, Remove } from "./jobs.ts";
+import { endWaits } from "./model-wait.ts";
 import { wantsAnotherCheck } from "./schedule.ts";
 import { checkAgain, NONE, sayOn } from "./store-acts.ts";
 import type { At, Parts } from "./store-parts.ts";
@@ -202,11 +203,15 @@ export async function recheck(parts: Parts, tx: Tx): Promise<void> {
 		if (placed.has(row.factory) && wantsAnotherCheck(row, epochNow())) checkAgain(parts, tx, row);
 }
 
-/** Starts the deletion of the sessions whose days are over, and a tick where finished work left something on the machine. */
+/**
+ * Starts the deletion of the sessions whose days are over, and a tick where finished work left something on the machine, and
+ * ends the wait for a model that nobody waits for any more.
+ */
 export async function cleanUp(parts: Parts, tx: Tx): Promise<void> {
 	const now = epochNow();
 	await removeDue(parts, tx, now);
 	await tellOfLeftovers(parts, tx, now);
+	await endWaits(parts, tx, now);
 }
 
 /** The row of a run goes, and with it why it could not start. */

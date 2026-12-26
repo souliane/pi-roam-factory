@@ -61,12 +61,12 @@ function choosePisDefault(model: ModelChoice): Promise<unknown> {
 	});
 }
 
-/** The engine wants an issue built, and proposes a merge once it was. */
+/** The engine wants an issue built. It is at work until its session has ended, however often a loop looks meanwhile. */
 function wantsWork() {
 	const item = issue();
 	return [
 		{ answer: { ...nothing, items: [item], actions: [start(item, { folder: world.clones })] } },
-		{ answer: { ...nothing, items: [{ ...item, state: "proposed" as const }] } },
+		{ answer: { ...nothing, items: [item] } },
 	];
 }
 
@@ -81,12 +81,18 @@ async function firstEnd(): Promise<readonly string[]> {
 	return ended();
 }
 
+/** Until the factory no longer says that something holds it up. */
+function goesOn(factory: FactoryId): Promise<unknown> {
+	return world.with(factory, (held, ctx) =>
+		until(held.pause!, (now) => now === null, within("the end of the pause", ctx)),
+	);
+}
+
 describe("a Pi without a default model", () => {
 	it("gets a factory that works from its making, with the model chosen there", async () => {
 		const model = await world.model(["Done."]);
 		await assert.rejects(make(input()), FIRST);
-		const [begin] = wantsWork();
-		world.says(begin!, { answer: { ...begin!.answer, actions: [] } });
+		world.says(...wantsWork());
 		const factory = await make({ ...input(), model });
 		await world.board(factory, "its session", ([row]) => row !== undefined && row.building !== null);
 		assert.deepEqual(await firstEnd(), ["finished"]);
@@ -125,16 +131,38 @@ describe("a Pi without a default model", () => {
 			"no try is told",
 		);
 
+		// One look more changes nothing: it still waits.
+		await world.ran(factory, "code");
+		assert.equal(await world.made(), 0);
+
 		await choosePisDefault(good!);
-		await world.board(factory, "the proposal", ([row]) => row?.state === "proposed");
-		assert.equal(await world.with(factory, (held, ctx) => until(held.pause!, () => true, ctx)), null);
+		assert.deepEqual(await firstEnd(), ["finished"]);
+		await goesOn(factory);
+	});
+
+	it("says no longer that it has none, once there is one, also where the work that waited was taken back", async () => {
+		const factory = await world.factory(["Done."]);
+		const good = await world.with(factory, async (held, ctx) => (await until(held.settings!, () => true, ctx)).model);
+		world.says({ answer: nothing });
+		await world.only(factory, "code");
+		await world.ran(factory, "code");
+		await world.with(factory, (held, ctx) => held.changeSettings!({ model: null }, ctx));
+		world.says(...wantsWork());
+		await world.with(factory, (held, ctx) => held.runNow!({ loop: "code" }, ctx));
+		await world.with(factory, (held, ctx) => until(held.pause!, (now) => now !== null, within("the pause", ctx)));
+		const item = issue({ state: "closed" });
+		world.says({ answer: { ...nothing, items: [item], actions: [{ type: "stop", key: item.key }] } });
+		await world.ran(factory, "code");
+		await choosePisDefault(good!);
+		world.pass(2 * 60_000);
+		await goesOn(factory);
+		assert.equal(await world.made(), 0);
 	});
 });
 
 it("a session whose model gives no answer goes on with another one as soon as a person chose it", async () => {
 	const factory = await world.factory([NO_ANSWER]);
-	const [begin] = wantsWork();
-	world.says(begin!, { answer: { ...begin!.answer, actions: [] } });
+	world.says(...wantsWork());
 	await world.only(factory, "code");
 	await world.with(factory, (held, ctx) => until(held.pause!, (now) => now !== null, within("the pause", ctx)));
 	const model = await world.model(["Done."]);
@@ -146,8 +174,7 @@ it("a session whose model gives no answer goes on with another one as soon as a 
 // Two outages, one after the other: twice the time the others have.
 it("a session is told of each new model, also of one after a second outage", { timeout: 240_000 }, async () => {
 	const factory = await world.factory([NO_ANSWER]);
-	const [begin] = wantsWork();
-	world.says(begin!, { answer: { ...begin!.answer, actions: [] } });
+	world.says(...wantsWork());
 	await world.only(factory, "code");
 	const pauses = (isPaused: boolean) =>
 		world.with(factory, (held, ctx) =>
@@ -170,8 +197,7 @@ it("a session is told of each new model, also of one after a second outage", { t
 it("a session that somebody gave another model by hand is taken up at once, and keeps it", async () => {
 	const model = await world.model(["Done."]);
 	const factory = await world.factory([NO_ANSWER]);
-	const [begin] = wantsWork();
-	world.says(begin!, { answer: { ...begin!.answer, actions: [] } });
+	world.says(...wantsWork());
 	await world.only(factory, "code");
 	await world.with(factory, (held, ctx) => until(held.pause!, (now) => now !== null, within("the pause", ctx)));
 	const [line] = await world.board(factory, "its session", ([row]) => row !== undefined && row.building !== null);

@@ -74,6 +74,8 @@
 
 ### Fixed
 
+- The notice that no model is chosen stayed after you had chosen one, when the work that waited for it had been taken back
+  meanwhile. Nothing was held up by it. Now it goes within two minutes.
 - A check that failed or was cancelled, and passed when it ran again on the same commit, such as after the text of a pull
   request was put right, no longer counts as red. GitHub's own sum counts it for ever, so good work wasn't merged and agents
   were sent to repair nothing. Only a later pass of the very same check takes a red one back: one that was left out or
