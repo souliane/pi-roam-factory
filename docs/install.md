@@ -55,8 +55,7 @@ to the next.
 The [other plugins of this repository](plugins.md) come with it. Factory needs two of them: Inbox, whose cards its
 agents ask you with, and Loops. The status line stands in the title bar of every page, and the to-do list below the
 message field of a session, once an agent or you made one. [Your phone](../plugins/phone/README.md) hears of what waits
-for you once an ntfy server is chosen. Dictation stays out of sight until you have a [speech
-server](../plugins/dictate/README.md#what-it-needs).
+for you once an ntfy server is chosen.
 
 ## Make a factory
 

@@ -29,7 +29,6 @@ nav = [
     { "Loops" = "plugins/loops.md" },
     { "Phone" = "plugins/phone.md" },
     { "Status line" = "plugins/status.md" },
-    { "Dictation" = "plugins/dictate.md" },
     { "To-do list" = "plugins/todo.md" },
   ] },
   { "Work on it" = [

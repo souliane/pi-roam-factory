@@ -8,6 +8,13 @@
   agents work. The factory has the text of a change handed over and looks through it where Pi Roam runs. In the clone of
   a public repository a file of the factory held your words until now; it is written anew without them at the next look.
 
+### Removed
+
+- **Dictation, the plugin with the two buttons beside Send** that wrote what you said and read answers aloud. The next
+  update takes it away. Whoever wants to keep it doesn't update: every commit before this has it, version 0.0.6 too, but
+  only together with the Factory of that time. A speech server that you set up for it runs on until you stop it, and its
+  token stays in `~/.config/sts-server/env`.
+
 ### Changed
 
 - An agent takes out what its change makes needless, such as an old way, a helper or an option. The review says once

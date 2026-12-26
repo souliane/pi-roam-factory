@@ -67,7 +67,7 @@ Before you add a public repository, read [how it stays safe, and what isn't cove
 - [What is planned](docs/planned.md), and isn't there yet
 - [Settings](docs/settings.md) and [getting a repository ready](docs/your-repository.md)
 - [The plugins beside it](docs/plugins.md), which are useful without it: loops of your own, questions with choices in your
-  Inbox, a to-do list the agent keeps, a status line, a message to your phone, dictation
+  Inbox, a to-do list the agent keeps, a status line, a message to your phone
 - [Working on it](CONTRIBUTING.md), and [reporting a weakness](SECURITY.md)
 
 Pi Roam is made by Earendil. This plugin isn't, and doesn't contain it. Licence: [MIT](LICENSE). Factory brings
