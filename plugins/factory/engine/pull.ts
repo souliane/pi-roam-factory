@@ -2,6 +2,7 @@
 
 import type { Answer } from "./answer.ts";
 import { FINDINGS_IN_TEXT, isAnswer, isFinding, isReview } from "./marks.ts";
+import { overtakenIn } from "./overtaken.ts";
 import type { People } from "./people.ts";
 import {
 	BRANCH_PREFIX,
@@ -213,6 +214,13 @@ function mayAWorkflowBeAtWork(commit: Answer): boolean {
 	return suites.at("nodes").list.some(isWorkflowAtWork);
 }
 
+/** One that took the place of a cancelled run may have no job yet. */
+function isAWorkflowAtWork(commit: Answer): boolean {
+	return (commit.at("checkSuites").maybe?.at("nodes").list ?? []).some(
+		(suite) => suite.maybe !== null && isWorkflowAtWork(suite),
+	);
+}
+
 function isWorkflowAtWork(suite: Answer): boolean {
 	if (suite.maybe === null) return true;
 	return suite.at("workflowRun").maybe !== null && suite.at("status").text !== "COMPLETED";
@@ -221,25 +229,46 @@ function isWorkflowAtWork(suite: Answer): boolean {
 function sumOfChecks(commit: Answer): ChecksOfACommit {
 	const rollup = commit.at("statusCheckRollup").maybe;
 	if (rollup === null) return { checks: "none", redChecks: [], runningChecks: [], cancelledRuns: [] };
-	const contexts = rollup.at("contexts", "nodes").list;
+	const listed = rollup.at("contexts", "nodes").list;
+	// What stands on another page could be the red one.
+	const isWhole = !rollup.at("contexts", "pageInfo", "hasNextPage").flag;
+	const overtaken = isWhole ? overtakenIn(listed) : new Set();
+	const contexts = listed.filter((context) => !overtaken.has(context));
 	const red = contexts.flatMap(redCheck);
 	const cancelled = red.flatMap(({ cancelledRun }) => (cancelledRun === null ? [] : [cancelledRun]));
 	const isOnlyCancelled = red.length > 0 && cancelled.length === red.length;
 	const running = contexts.filter(isRunning).map(nameAndPage);
 	// One that still runs may really fail, and a run asked for again can end it: some workflows allow one at a time.
-	const isUndecided = isOnlyCancelled && running.length > 0;
+	const isUndecided = isOnlyCancelled && (running.length > 0 || isAWorkflowAtWork(commit));
 	return {
-		checks: isUndecided ? "running" : rollup.at("state").oneOf(CHECKS),
+		checks: isUndecided ? "running" : sumOf(rollup.at("state").oneOf(CHECKS), contexts, overtaken.size > 0),
 		redChecks: isUndecided ? [] : red.map(({ words }) => words),
 		runningChecks: running,
 		cancelledRuns: isOnlyCancelled && !isUndecided ? [...new Set(cancelled)] : [],
 	};
 }
 
+/** GitHub's own sum, but where it counts a check that was overtaken: then the sum of the others, an end nobody knows being red. */
+function sumOf(state: Checks, contexts: readonly Answer[], hasOvertaken: boolean): Checks {
+	if (!hasOvertaken) return state;
+	const ends = contexts.filter((context) => !isRunning(context)).map(endOf);
+	if (ends.some((end) => !HOLDS_NOTHING_UP.includes(end))) return "red";
+	if (ends.length < contexts.length) return "running";
+	// Where all is left out, nothing was checked.
+	return ends.includes("SUCCESS") ? "green" : state;
+}
+
+const HOLDS_NOTHING_UP = ["SUCCESS", "NEUTRAL", "SKIPPED"];
+
+/** Empty: a job that hasn't ended. */
+function endOf(context: Answer): string {
+	const isRun = context.at("__typename").text === "CheckRun";
+	return context.at(isRun ? "conclusion" : "state").maybe?.text ?? "";
+}
+
 function isRunning(context: Answer): boolean {
 	const isRun = context.at("__typename").text === "CheckRun";
-	const end = context.at(isRun ? "conclusion" : "state").maybe?.text ?? "";
-	return isRun ? end === "" : ["PENDING", "EXPECTED"].includes(end);
+	return isRun ? endOf(context) === "" : ["PENDING", "EXPECTED"].includes(endOf(context));
 }
 
 type RedCheck = { readonly words: string; readonly cancelledRun: number | null };
@@ -247,7 +276,7 @@ type RedCheck = { readonly words: string; readonly cancelledRun: number | null }
 /** The name and the page of a check that failed; nothing for any other. */
 function redCheck(context: Answer): readonly RedCheck[] {
 	const isRun = context.at("__typename").text === "CheckRun";
-	const end = context.at(isRun ? "conclusion" : "state").maybe?.text ?? "";
+	const end = endOf(context);
 	if (!RED_CHECK.includes(end)) return [];
 	return [
 		{

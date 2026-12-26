@@ -6,7 +6,7 @@ import { glance } from "../engine/glance.ts";
 import { goesOn } from "../engine/next.ts";
 import { type Action, type CardAnswer, type Loop, loopOf, type Run, type Start } from "../engine/shapes.ts";
 import { OurShop } from "./engine/our-shop.ts";
-import { checkNamed, type PlayedCheck, suites } from "./engine/played-checks.ts";
+import { checkNamed, contextsOf, type PlayedCheck, suites } from "./engine/played-checks.ts";
 import type { PlayedPull } from "./engine/played-github.ts";
 import { CHANGES, kinds, PASS, Shop } from "./engine/shop.ts";
 import { MINUTE, PlayedStore, type Row } from "./played-store.ts";
@@ -161,7 +161,11 @@ function watched(shop: Shop) {
 /** The head of the pull request with these checks, this sum of them, and these workflows. */
 function withChecks(pull: PlayedPull, state: string, contexts: PlayedCheck[], ...workflows: string[]): void {
 	const checkSuites = suites(...workflows.map((status) => ({ status, workflowRun: { databaseId: 5 } })));
-	const commit = { oid: pull.headRefOid, statusCheckRollup: { state, contexts: { nodes: contexts } }, checkSuites };
+	const commit = {
+		oid: pull.headRefOid,
+		statusCheckRollup: { state, contexts: contextsOf(...contexts) },
+		checkSuites,
+	};
 	pull.commits = { nodes: [{ commit }] };
 }
 

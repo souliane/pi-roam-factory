@@ -5,9 +5,13 @@ fragment checks on Commit {
   statusCheckRollup {
     state
     contexts(first: 100) {
+      pageInfo { hasNextPage }
       nodes {
         __typename
-        ... on CheckRun { name conclusion detailsUrl checkSuite { workflowRun { databaseId } } }
+        ... on CheckRun {
+          name conclusion startedAt completedAt detailsUrl
+          checkSuite { workflowRun { databaseId createdAt event workflow { databaseId } } }
+        }
         ... on StatusContext { context state targetUrl }
       }
     }
@@ -105,7 +109,7 @@ query($pull: ID!) {
 /** What a glance reads of one repository: 42 lists, so ten in one question cost 4 points of GitHub's allowance. */
 const GLANCED = `
 fragment glanced on Repository {
-  defaultBranchRef { target { ... on Commit { oid statusCheckRollup { state } } } }
+  defaultBranchRef { target { ... on Commit { oid statusCheckRollup { state contexts { totalCount } } } } }
   issues(states: OPEN, labels: [$label], first: 50, orderBy: {field: UPDATED_AT, direction: DESC}) {
     totalCount
     nodes { number updatedAt }
@@ -114,7 +118,7 @@ fragment glanced on Repository {
     totalCount
     nodes {
       number updatedAt isDraft headRefOid mergeable mergeStateStatus reviewDecision
-      commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
+      commits(last: 1) { nodes { commit { statusCheckRollup { state contexts { totalCount } } } } }
       reviewThreads(first: 100) { nodes { isResolved } }
     }
   }

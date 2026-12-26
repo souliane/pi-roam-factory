@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from "node:util";
 import { type Glance, glance } from "../../engine/glance.ts";
 import type { Program } from "../../engine/run.ts";
 import type { Loop } from "../../engine/shapes.ts";
-import { checkNamed, commitWith, type PlayedCommit, QUEUED, suites } from "./played-checks.ts";
+import { checkNamed, commitWith, contextsOf, type PlayedCommit, QUEUED, suites } from "./played-checks.ts";
 import { by, HEAD_1, HEAD_2, nodes, OUTSIDER, type PlayedPull } from "./played-github.ts";
 import { Shop } from "./shop.ts";
 
@@ -124,7 +124,7 @@ describe("a tick says what a glance may not show the end of", () => {
 
 	it("cancelled checks that run once more", async (t) => {
 		const { shop, pull } = busy(t);
-		const statusCheckRollup = { state: "FAILURE", contexts: { nodes: [checkNamed("test", "CANCELLED", 5)] } };
+		const statusCheckRollup = { state: "FAILURE", contexts: contextsOf(checkNamed("test", "CANCELLED", 5)) };
 		pull.commits = { nodes: [{ commit: { oid: HEAD_1, statusCheckRollup, checkSuites: suites() } }] };
 		shop.rest["actions/runs/5"] = { status: "completed", run_attempt: 1 };
 		shop.rest["actions/runs/5/rerun-failed-jobs"] = {};

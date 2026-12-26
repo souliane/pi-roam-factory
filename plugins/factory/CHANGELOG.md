@@ -74,6 +74,10 @@
 
 ### Fixed
 
+- A check that failed or was cancelled, and passed when it ran again on the same commit, such as after the text of a pull
+  request was put right, no longer counts as red. GitHub's own sum counts it for ever, so good work wasn't merged and agents
+  were sent to repair nothing. Only a later pass of the very same check takes a red one back: one that was left out or
+  cancelled doesn't, nor does the same name in another workflow or for another event.
 - A press on "Merge" could merge a pull request you hadn't read: when a card goes, the Inbox shows the next one by itself,
   with its button at the same place. The button says which one it merges now, such as "Merge #228", and a card that has
   just appeared takes no press for two seconds on a button that acts.
