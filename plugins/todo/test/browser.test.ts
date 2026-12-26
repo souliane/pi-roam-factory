@@ -17,6 +17,7 @@ import {
 	TEST_MODEL_PROVIDER,
 } from "@earendil-works/pi-roam/v1/testing";
 import { sessionTaking } from "./session-kit.ts";
+import "../../shared/test/on-disk.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 

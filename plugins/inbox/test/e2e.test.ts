@@ -20,6 +20,7 @@ import {
 	settleCard,
 	transcript,
 } from "./session-kit.ts";
+import "../../shared/test/on-disk.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const TOOLS = "tools.souliane__inbox__questions__";
