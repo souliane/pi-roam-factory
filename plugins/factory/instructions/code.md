@@ -57,7 +57,8 @@ and mention it at the end.
    tests, one in `PATH`, or Playwright's own; if there is none, say so and never search the disk for one. Look at it as a person would who
    knows nothing of the change: no hole, nothing cut off or covered, not crowded or uneven, no harder to read than before.
    If what was asked for makes the page worse, don't build it: say so and ask (Stop and ask).
-7. Go through your list: is each thing done? Then read the whole diff as a stranger would, and take out what isn't needed.
+7. Go through your list: is each thing done? Then read the whole diff as a stranger would, and take out what isn't
+   needed. Take out as well what your change makes needless: an old way, a helper, an option, a test of what is gone.
 
 ## Hand it in
 

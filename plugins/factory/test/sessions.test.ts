@@ -12,7 +12,10 @@ import { openNodeSqliteDatabase } from "@earendil-works/pi-roam/v1/server";
 import { within } from "@earendil-works/pi-roam/v1/testing";
 import { failureIn } from "../../shared/session-watch.ts";
 import type { FactoryId, Pause } from "../contract.ts";
+import { hearJob } from "../hear-job.ts";
+import type { SessionLine } from "../tables.ts";
 import { issue, issues, nothing, resultsOf, SHOP, type Step, start, textOf, World } from "./kit.ts";
+import { sessionLine } from "./rows.ts";
 
 let world: World;
 beforeEach(async () => {
@@ -414,8 +417,10 @@ const saying = (body: string) => ({
 	},
 });
 
-/** A factory whose agent asked a person, and its session. */
-async function asked(): Promise<{ readonly factory: FactoryId; readonly session: SessionId }> {
+/** A factory whose agent asked a person, and its session; `then`: what it does while it waits. */
+async function asked(
+	then: readonly Step[] = ["I wait."],
+): Promise<{ readonly factory: FactoryId; readonly session: SessionId }> {
 	const ask = 'const { request } = await tools.souliane__inbox__questions__ask({ question: "In dollars, too?" });';
 	const back =
 		"const { questions } = await tools.souliane__inbox__questions__open({}); return await " +
@@ -424,7 +429,7 @@ async function asked(): Promise<{ readonly factory: FactoryId; readonly session:
 	world.engine.isPublic = true;
 	const factory = await world.factory([
 		{ tool: "codemode", input: { code: `${ask} return request;` } },
-		"I wait.",
+		...then,
 		{ tool: "codemode", input: { code: back } },
 		"I go on.",
 	]);
@@ -451,5 +456,43 @@ describe("an agent that waits for an answer", () => {
 		assert.equal(heard.length, 1);
 		assert.match(heard[0]!, /The text of #7 was changed[\s\S]*"body": "Sell gift cards, in dollars, too\."/);
 		assert.equal((await world.told(1)).length, 1);
+	});
+
+	it("hears it between two commands while it works on something else, not only once it is done", async () => {
+		const command = `while [ ! -e ${join(world.clones, "edited")} ]; do sleep 0.2; done`;
+		const work = Array.from({ length: 30 }, () => ({ tool: "bash", input: { command: "sleep 0.5" } }));
+		const { factory, session } = await asked([{ tool: "bash", input: { command } }, ...work]);
+		world.says(saying("Sell gift cards, in dollars, too."));
+		await world.ran(factory, "code");
+		writeFileSync(join(world.clones, "edited"), "");
+		const texts = (await world.transcript(session, "its end", (now) => now.map(textOf).includes("I go on."))).map(
+			textOf,
+		);
+		const heard = texts.findIndex((text) => text.includes("was changed while you wait"));
+		assert.ok(heard > 0 && heard < texts.indexOf("I go on."), `${heard} of ${texts.length}`);
+		assert.doesNotMatch(texts[heard]!, /end your turn/, "it has other work under way");
+		await world.cards(0);
+	});
+
+	it("is told once however often that runs, and nothing any more once it has ended or handed in its report", async () => {
+		const sent = async (row: Partial<SessionLine>, times = 1) => {
+			const requests: unknown[] = [];
+			const send = async (input: { readonly requestId: string; readonly whenBusy: string }) => {
+				requests.push([input.requestId, input.whenBusy]);
+			};
+			const parts = {
+				self: { job: (_name: unknown, job: unknown) => job },
+				rows: { runsOf: async () => [sessionLine({ status: "working", ...row })] },
+				tx: (read: (own: null) => unknown) => read(null),
+			};
+			const { run } = hearJob(parts as never) as unknown as { run: (...given: unknown[]) => Promise<unknown> };
+			for (let i = 0; i < times; i += 1)
+				await run({ id: "1", session: "s1", text: "It was changed." }, { get: async () => ({ send }) });
+			return requests;
+		};
+		// Pi takes a request once by its id.
+		assert.equal(String(await sent({}, 2)), "1,steer,1,steer");
+		assert.deepEqual(await sent({ status: "ended" }), []);
+		assert.deepEqual(await sent({ report: "{}" }), []);
 	});
 });

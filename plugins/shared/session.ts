@@ -97,7 +97,7 @@ function nameWith(run: string, title: string): string {
 	return `${title.slice(0, 150)} [${run}]`;
 }
 
-/** Gives the agent `text`; placed once per `requestId`, however often this runs. */
+/** Gives the agent `text`, between two steps where it works; placed once per `requestId`, however often this runs. */
 export async function tell(
 	session: SessionId,
 	text: string,
@@ -106,5 +106,5 @@ export async function tell(
 	ctx: Ctx<PiRoamPrincipal>,
 ): Promise<void> {
 	const author = { kind: "plugin", ...from } as const;
-	await (await ctx.get(SessionControl, { session })).send({ text, author, requestId }, ctx);
+	await (await ctx.get(SessionControl, { session })).send({ text, author, requestId, whenBusy: "steer" }, ctx);
 }
