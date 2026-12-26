@@ -11,6 +11,7 @@ import { removeSession } from "../shared/session-end.ts";
 import { followed, type WatchDesk } from "../shared/session-watch.ts";
 import { AdviceKind, type AdviceLine, settlesIt } from "./advice.ts";
 import { adviceBrief, answerFor, HAND_IT_IN } from "./advice-words.ts";
+import { mayBeTold } from "./endings.ts";
 import { Advise } from "./jobs.ts";
 import { factsOf } from "./session-facts.ts";
 import { FACTORY } from "./session-run.ts";
@@ -138,7 +139,8 @@ function deskOf(parts: Parts, run: string): WatchDesk {
 }
 
 async function isAtWork({ rows, tx }: Parts, run: string, ctx: Own): Promise<boolean> {
-	return (await tx((own) => own.get(rows.sessions, { run }), ctx))?.status === "working";
+	const row = await tx((own) => own.get(rows.sessions, { run }), ctx);
+	return row !== undefined && mayBeTold(row);
 }
 
 async function read(

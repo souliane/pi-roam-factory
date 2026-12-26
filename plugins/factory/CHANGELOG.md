@@ -33,8 +33,9 @@
   repository's `.gitattributes` says that this list keeps the lines of both sides (`CHANGELOG.md merge=union`). It takes git
   2.41 or newer. Without it the second one is repaired and reviewed once more.
 - An agent that waits for your answer hears when you change the text of its issue, and goes on by that if the answer
-  stands there. Before, only the card reached it. A changed title alone it isn't told, nor a comment on the issue. The
-  changed text of somebody without write access still asks you first.
+  stands there. Before, only the card reached it. It hears that, and what another agent answers, between two commands
+  while it works on something else, not only once it is through with that. A changed title alone it isn't told, nor a
+  comment on the issue. The changed text of somebody without write access still asks you first.
 - A comment that you wrote on a line held the merge until you resolved it, also when it had been met long ago. In a
   private repository a review that passes now says which are met, and the factory writes there what shows it and
   resolves them. One that waits for something or for you, or asks, stays open, as far as its words show that in English

@@ -96,6 +96,20 @@ describe("a question of an agent at work", () => {
 		assert.equal(await world.made(), 1, "the session that answered is gone");
 	});
 
+	it("hears the answer between two commands while it works on something else", async () => {
+		const work = Array.from({ length: 40 }, () => ({ tool: "bash", input: { command: "sleep 0.5" } }));
+		const factory = await atWork(
+			[{ tool: FIRST, input: QUESTION }, ...work, "I am through."],
+			[{ tool: ANSWER, input: ADVICE }, "Answered."],
+		);
+		const entries = await world.transcript(await sessionIn(factory), "its end", (now) =>
+			now.map(textOf).includes("I am through."),
+		);
+		const texts = entries.map(textOf);
+		const heard = texts.findIndex((text) => text.includes("The answer: In cart.py."));
+		assert.ok(heard > 0 && heard < texts.indexOf("I am through."), `${heard} of ${texts.length}`);
+	});
+
 	describe("that would bring something private into the pull request", () => {
 		const PASSAGE = "The biggest client of the shop in Graz wants the voucher before the end of March";
 		const ticket = (factory: FactoryId, text = PASSAGE) =>

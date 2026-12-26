@@ -12,6 +12,11 @@ export function isDone({ item }: Pick<ItemLine, "item">): boolean {
 	return DONE.includes(item.state);
 }
 
+/** Whether its agent may still be told something: once it has handed in its report, nobody would read what it does then. */
+export function mayBeTold({ status, report }: Pick<SessionLine, "status" | "report">): boolean {
+	return status === "working" && report === "";
+}
+
 /** Whether its agent is still at it: it waits to begin, works, asks somebody, or is to be stopped. */
 export function isAtWork({ status }: Pick<SessionLine, "status">): boolean {
 	return status !== "ended" && status !== "told";
