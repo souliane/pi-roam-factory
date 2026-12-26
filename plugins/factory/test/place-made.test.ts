@@ -39,7 +39,8 @@ it("is made with one step from the app, and opens on its factory", {
 		await browser.click("[data-things-make-step] [data-sessions-location]");
 		await browser.wait(`document.activeElement?.matches("input, textarea")`);
 		await browser.call("Input.insertText", { text: join(server.home, "clones") });
-		await browser.wait(`document.querySelector("[role=option]")?.textContent.includes("clones")`);
+		// Enter takes the marked one, and the list is there a moment before one is marked.
+		await browser.wait(`document.querySelector("[role=option][data-highlighted]")?.textContent.includes("clones")`);
 		await browser.enter();
 		await browser.wait(
 			`document.querySelector("[data-things-make-step] [data-sessions-location]")?.textContent.includes("clones")`,

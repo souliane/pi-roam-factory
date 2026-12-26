@@ -92,7 +92,8 @@ The gate asks at every move of `main`, by a merge, a commit or a reset: it has t
 reason there too.
 
 There is one way to make an exception: say why, in place. `// biome-ignore lint/<group>/<rule>: <why>` beside the line,
-or, for a limit, a setting or a deleted test, a line in the commit message: `Weakens: <file>: <why>`.
+or, for a limit, a setting or a deleted test, a line in the commit message or in the pull request's text: `Weakens:
+<file>: <why>`.
 
 ## The version
 

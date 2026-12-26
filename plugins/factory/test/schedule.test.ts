@@ -392,7 +392,13 @@ describe("the next run", () => {
 	});
 
 	it("comes within a minute where the look waits for checks whose end no glance may show", () => {
-		assert.equal(nextRun(NOW, null, true) - NOW, 45_000);
+		assert.equal(nextRun(NOW, null, { endsUnseen: true }) - NOW, 45_000);
+	});
+
+	it("comes after an hour in a quiet repository, but not later than elsewhere after a failure", () => {
+		assert.equal(nextRun(NOW, null, { isQuiet: true }) - NOW, 60 * 60_000);
+		assert.equal(nextRun(NOW, null, { isQuiet: true, endsUnseen: true }) - NOW, 45_000);
+		assert.equal(nextRun(NOW, 1, { isQuiet: true }) - NOW, 60_000);
 	});
 });
 

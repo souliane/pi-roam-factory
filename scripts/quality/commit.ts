@@ -1,6 +1,7 @@
 // What a commit or a pull request must say: `node scripts/quality/commit.ts message <file>` for the hook, `since <commit>
 // [<until>]` for CI and the gate. The subject is a Conventional Commit. And whatever makes a check weaker, found by the
 // same code the factory uses on others, gives its reason: in place, or in a line `Weakens: <file>: <why>` of the message.
+// CI also takes that line from the text of the pull request, in WORDS: a commit of the factory's own is its title alone.
 
 import { spawnSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
@@ -110,7 +111,7 @@ function faultsSince(where: string, until: string): readonly string[] {
 		before: fileAt(past),
 		after: fileAt(until),
 	});
-	const messages = git("log", "--format=%B", `${where}..${until}`);
+	const messages = `${git("log", "--format=%B", `${where}..${until}`)}\n${process.env.WORDS ?? ""}`;
 	return [
 		...moreSettings(settingsAt(past), settingsAt(until), messages),
 		...linesFaults([past, until], messages),
@@ -145,6 +146,8 @@ if (import.meta.main) {
 	const faults = await faultsOf(process.argv[2], process.argv[3], process.argv[4]);
 	for (const fault of faults) console.error(fault);
 	if (faults.some((fault) => !fault.startsWith('"')))
-		console.error("Give the reason in the commit message, one line per file: Weakens: <file>: <why>");
+		console.error(
+			"Give the reason in the commit message or the pull request's text, one line per file: Weakens: <file>: <why>",
+		);
 	process.exitCode = faults.length > 0 ? 1 : 0;
 }

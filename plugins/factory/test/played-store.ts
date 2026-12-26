@@ -7,7 +7,7 @@ import { FactoryKind, LOOPS } from "../contract.ts";
 import type { Glance } from "../engine/glance.ts";
 import type { GoesOn } from "../engine/next.ts";
 import type { Loop } from "../engine/shapes.ts";
-import { dueLoops, GLANCE_MS, Looks, loopKey, nextRun, withNews } from "../schedule.ts";
+import { dueLoops, GLANCE_MS, Looks, loopKey, nextRun, type Pace, withNews } from "../schedule.ts";
 import type { LoopRunLine } from "../tables.ts";
 
 export const SECOND = 1000;
@@ -23,9 +23,7 @@ export type World = {
 	/** What a glance shows of every repository now. */
 	readonly glance: () => Promise<ReadonlyMap<string, Glance>>;
 	/** A look begins: what GitHub shows its loop just before, and what its end leaves to be done. */
-	readonly look: (
-		row: Row,
-	) => Promise<{ readonly before: unknown; readonly goes: GoesOn; readonly endsUnseen?: boolean | undefined }>;
+	readonly look: (row: Row) => Promise<{ readonly before: unknown; readonly goes: GoesOn; readonly pace?: Pace }>;
 	/** GitHub says that little is left of its allowance. */
 	readonly isLittle?: boolean;
 };
@@ -107,13 +105,13 @@ export class PlayedStore {
 
 	async #start(row: Row): Promise<void> {
 		Object.assign(row, { running: true, wanted: "" });
-		const { before, goes, endsUnseen } = await this.#world.look(row);
+		const { before, goes, pace } = await this.#world.look(row);
 		this.#shown.set(loopKey(row), before);
-		this.in(LOOK_MS, () => this.#finish(row, goes, endsUnseen));
+		this.in(LOOK_MS, () => this.#finish(row, goes, pace));
 	}
 
-	#finish(row: Row, { loops, inMs }: GoesOn, endsUnseen: boolean | undefined): void {
-		Object.assign(row, { running: false, lastRunAt: this.now, nextRunAt: nextRun(this.now, null, endsUnseen) });
+	#finish(row: Row, { loops, inMs }: GoesOn, pace: Pace | undefined): void {
+		Object.assign(row, { running: false, lastRunAt: this.now, nextRunAt: nextRun(this.now, null, pace) });
 		for (const each of this.rows.filter((other) => other.name === row.name && loops.has(other.loop))) {
 			each.nextRunAt = epochPlus(this.now, inMs);
 			if (each.wanted === "") each.wanted = "soon";

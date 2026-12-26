@@ -17,6 +17,8 @@
 
 ### Changed
 
+- A repository in which nothing is open is looked at once an hour, no longer every 15 minutes. A new issue or pull
+  request there is seen as fast as before. So more of them fit into what GitHub allows in an hour.
 - An agent takes out what its change makes needless, such as an old way, a helper or an option. The review says once
   where it could be done with less; that holds nothing up. An instruction of your own for a step doesn't have this.
 - **In a private repository, too, an agent's work is reviewed and repaired on your machine before its pull request is

@@ -54,7 +54,7 @@ class Day {
 		const output = await this.shop.tick(loop, { runs, answers });
 		if (this.shop.pulls.size > opened) this.#runChecks();
 		for (const action of output.actions) this.#do(action);
-		return { before, goes: goesOn(loop, output, runs.length), endsUnseen: output.endsUnseen };
+		return { before, goes: goesOn(loop, output, runs.length), pace: output };
 	}
 
 	/** Checks take five minutes, and are done right after a glance, the worst moment there is. */
@@ -137,7 +137,7 @@ function watched(shop: Shop) {
 			const before = (await glance(shop.run, ON_GITHUB)).seen.get("acme/shop")![loop];
 			const output = await shop.tick(loop);
 			if (kinds(output).includes("ask")) cards.push(seconds);
-			return { before, goes: goesOn(loop, output, 0), endsUnseen: output.endsUnseen };
+			return { before, goes: goesOn(loop, output, 0), pace: output };
 		},
 	});
 	const pass = async (ms: number) => {
@@ -168,6 +168,19 @@ function withChecks(pull: PlayedPull, state: string, contexts: PlayedCheck[], ..
 	};
 	pull.commits = { nodes: [{ commit }] };
 }
+
+describe("a repository in which nothing is open", () => {
+	it("has its next issue taken on as fast as any other", async (t) => {
+		const shop = new Shop(t);
+		const { pass, until } = watched(shop);
+		await pass(20 * MINUTE);
+		const took = await until(
+			() => shop.addIssue(),
+			() => shop.started.size > 0,
+		);
+		assert.ok(took <= 30, `taken on after ${took} seconds`);
+	});
+});
 
 describe("checks that are done without a change of GitHub's sum", () => {
 	it("are seen within a minute where a workflow ends after its last check", async (t) => {
@@ -246,25 +259,29 @@ async function costOfALook(t: TestContext): Promise<Readonly<Record<Loop, Spent>
 	return { code: await cost("code"), review: await cost("review"), ship: await cost("ship") };
 }
 
-const TEN = Array.from({ length: 10 }, (_, at) => `acme/r${at}`);
+const some = (count: number) => Array.from({ length: count }, (_, at) => `acme/r${at}`);
+const TEN = some(10);
 
 /**
- * An hour of ten repositories. `isBusy`: GitHub shows something new in each at every glance, and as many sessions end as
+ * An hour of `names`. `isQuiet`: nothing is open in them. `isBusy`: GitHub shows something new in each at every glance, and as many sessions end as
  * ten agents at once can bring to an end, each of them with work that moves on.
  */
-async function hour(t: TestContext, isBusy: boolean): Promise<Spent & { readonly looks: number }> {
+async function hour(
+	t: TestContext,
+	{ names = TEN, isBusy = false, isQuiet = false }: { names?: readonly string[]; isBusy?: boolean; isQuiet?: boolean },
+): Promise<Spent & { readonly looks: number }> {
 	const cost = await costOfALook(t);
 	const github = new Shop(t);
 	const spent = { graphql: 0, rest: 0, looks: 0 };
 	let shows = 0;
 	const moved = new Set<string>();
-	const store = new PlayedStore(TEN, {
+	const store = new PlayedStore(names, {
 		glance: async () => {
 			shows += isBusy ? 1 : 0;
 			const from = github.calls.length;
-			await glance(github.run, { repositories: TEN, label: "factory" });
+			await glance(github.run, { repositories: names, label: "factory" });
 			spent.graphql += spentBy(github, from).graphql;
-			return new Map(TEN.map((name) => [name, { code: shows, review: shows, ship: shows }]));
+			return new Map(names.map((name) => [name, { code: shows, review: shows, ship: shows }]));
 		},
 		look: async ({ name, loop }) => {
 			spent.graphql += cost[loop].graphql;
@@ -272,12 +289,12 @@ async function hour(t: TestContext, isBusy: boolean): Promise<Spent & { readonly
 			spent.looks += 1;
 			const isHeard = moved.delete(`${name} ${loop}`);
 			const loops = new Set<Loop>(isHeard ? ["review"] : []);
-			return { before: shows, goes: { loops, inMs: 0 } };
+			return { before: shows, goes: { loops, inMs: 0 }, pace: { isQuiet } };
 		},
 	});
 	for (let second = 0; second < 60 * 60; second++) {
 		if (isBusy && second % 60 === 0) {
-			const name = TEN[(second / 60) % TEN.length]!;
+			const name = names[(second / 60) % names.length]!;
 			moved.add(`${name} code`);
 			store.tell(name, "code");
 		}
@@ -291,16 +308,24 @@ const HALF = 2500;
 
 describe("an hour with ten repositories", () => {
 	for (const [what, isBusy] of [
-		["quiet", false],
+		["quiet, but with open work", false],
 		["busy", true],
 	] as const)
 		it(`costs no more than half of what a sign-in has, when they are ${what}`, async (t) => {
-			const { graphql, rest, looks } = await hour(t, isBusy);
+			const { graphql, rest, looks } = await hour(t, { isBusy });
 			t.diagnostic(`${looks} looks, ${graphql} points of GraphQL, ${rest} questions by REST`);
 			assert.ok(graphql <= HALF, `${graphql} points of GraphQL`);
 			assert.ok(rest <= HALF, `${rest} questions by REST`);
 			assert.ok(looks >= TEN.length * 3 * 3, "and every loop still looks by itself");
 		});
+
+	it("costs no more than half either with eighteen in which nothing is open, and each loop still looks once", async (t) => {
+		const names = some(18);
+		const { graphql, rest, looks } = await hour(t, { names, isQuiet: true });
+		t.diagnostic(`${looks} looks, ${graphql} points of GraphQL, ${rest} questions by REST`);
+		assert.ok(graphql <= HALF && rest <= HALF, `${graphql} points of GraphQL, ${rest} questions by REST`);
+		assert.ok(looks >= names.length * 3, `${looks} looks`);
+	});
 
 	it("is one that counts what a look and a glance ask", async (t) => {
 		const cost = await costOfALook(t);
@@ -327,7 +352,7 @@ async function looksWithLittleLeft({ hasNews = false, waits = false }): Promise<
 		look: async ({ name, loop }) => {
 			looks += 1;
 			const endsUnseen = waits && name === TEN[0] && loop === "ship";
-			return { before: shows, goes: { loops: new Set<Loop>(), inMs: 0 }, endsUnseen };
+			return { before: shows, goes: { loops: new Set<Loop>(), inMs: 0 }, pace: { endsUnseen } };
 		},
 	});
 	for (let second = 0; second < 60 * 60; second++) await store.second();

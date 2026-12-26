@@ -25,6 +25,9 @@ env:
 # variable RUNNER); without one its runs wait, and cost nothing. The name and not "private": a scheduled run doesn't know.
 jobs:
   quality:
+    permissions:
+      contents: read
+      pull-requests: read
     if: ${{ github.event_name != 'schedule' || github.repository == 'souliane/pi-roam-factory' }}
     runs-on: ${{ github.repository == 'souliane/pi-roam-factory' && 'ubuntu-latest' || vars.RUNNER || 'none' }}
     timeout-minutes: 15
@@ -42,7 +45,14 @@ jobs:
         run: npx prek run --all-files --hook-stage manual gitleaks-history
       - name: What is weaker says why
         if: github.event_name == 'pull_request'
-        run: node scripts/quality/commit.ts since "$BASE"
+        # Its text as it is now, since it may be written anew after the push. Anybody may write it, so it is only ever data.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          WORDS="$(gh pr view "$NUMBER" --json body --jq .body)"
+          export WORDS
+          node scripts/quality/commit.ts since "$BASE"
       - name: Known holes, signatures, nothing newer than a week
         run: npm run packages
 
