@@ -22,6 +22,7 @@ import {
 } from "@earendil-works/pi-roam/v1/testing";
 import { type Item, TodoKind } from "../contract.ts";
 import { sessionTaking } from "./session-kit.ts";
+import "../../shared/test/on-disk.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 

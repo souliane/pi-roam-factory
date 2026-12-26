@@ -16,6 +16,7 @@ import { ids, owner, refused, TEST_MODEL_PROVIDER, testServer, thingsStore } fro
 import { QuestionStore } from "../own.server.ts";
 import { ChatAnswer, SessionQuestions } from "../own.ts";
 import { type At, answersIn, cards, saidTimes, say, sessionTaking, settleCard, transcript } from "./session-kit.ts";
+import "../../shared/test/on-disk.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const ASK = { script: 'return await tools.souliane__inbox__questions__ask({ question: "DB?" });' };

@@ -12,6 +12,7 @@ import {
 	testServer,
 } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
+import "../../shared/test/on-disk.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 

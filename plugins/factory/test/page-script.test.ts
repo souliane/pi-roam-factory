@@ -10,6 +10,7 @@ import { BROWSER_SKIP, Browser, PHONE } from "@earendil-works/pi-roam/v1/testing
 import { type Looked, newFaults } from "../engine/page-faults.ts";
 import { PAGE_SCRIPT } from "../engine/page-script.generated.ts";
 import { axeText, pageScriptModule } from "../page-script.ts";
+import "../../shared/test/on-disk.ts";
 
 describe("the script for the pages", () => {
 	it("is the one its sources make, with axe-core unchanged and its licence beside it", async () => {
