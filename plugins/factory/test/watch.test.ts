@@ -95,6 +95,39 @@ describe("checks whose end no glance may show", () => {
 	});
 });
 
+describe("a repository in which nothing is open", () => {
+	const first = async () => {
+		const factory = await world.factory([]);
+		world.says({ answer: { ...nothing, isQuiet: true } });
+		await world.only(factory, "code");
+		const { nextRunAt, lastRunAt } = await world.run(factory, "code", "its first look", ran);
+		return (nextRunAt! - lastRunAt!) / 60_000;
+	};
+
+	it("is looked at once in an hour, and at once where a glance shows news", async () => {
+		assert.equal(await first(), 60);
+		world.engine.shows = { code: 1, review: 0, ship: 0 };
+		await comes("another look", () => looks().length === 2);
+	});
+
+	it("has every loop look within a quarter of an hour again once one of them finds something open", async () => {
+		const factory = await world.factory([]);
+		world.says({ answer: { ...nothing, isQuiet: true } });
+		await world.only(factory, "code");
+		await world.run(factory, "code", "its first look", ran);
+		world.says({ answer: { ...nothing, items: [issue()] } });
+		await world.with(factory, (held, ctx) => held.switchLoop!({ loop: "review", on: true }, ctx));
+		const { lastRunAt } = await world.run(factory, "review", "a look that finds an issue", ran);
+		const { nextRunAt } = await world.run(factory, "code", "its next look", () => true);
+		assert.equal(nextRunAt! - lastRunAt!, 15 * 60_000);
+	});
+
+	it("is looked at as often as any other where GitHub doesn't let it be glanced at", async () => {
+		world.engine.isHidden = true;
+		assert.equal(await first(), 15);
+	});
+});
+
 describe("what Factory knows by itself", () => {
 	it("has the loop that takes moved work on look at once, and no loop that is off", async () => {
 		const factory = await world.factory([]);

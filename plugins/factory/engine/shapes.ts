@@ -331,6 +331,8 @@ export type TickOutput = {
 	readonly warnings: readonly Warn[];
 	/** It waits for checks whose end a glance may not show, so it has to look again soon by itself. */
 	readonly endsUnseen?: true;
+	/** Nothing is open there, and nothing goes on that a glance may not show. */
+	readonly isQuiet?: true;
 	/** By work whose agent waits for a person's answer: what its issues say now. Left out: nothing. */
 	readonly whileAsked?: readonly {
 		readonly key: string;

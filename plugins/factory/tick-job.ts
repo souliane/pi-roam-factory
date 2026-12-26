@@ -27,7 +27,7 @@ import { Tick } from "./jobs.ts";
 import { namesHere } from "./names-here.ts";
 import { foldersFor, type UnderWay } from "./room.ts";
 import { crashed } from "./rows.ts";
-import { isShippedLoop, nextRun, underWayFor } from "./schedule.ts";
+import { isShippedLoop, loopKey, nextRun, type Pace, underWayFor } from "./schedule.ts";
 import { noteScore } from "./score-note.ts";
 import { noteSignIn } from "./sign-in.ts";
 import { forgetItem, halt, haltedRow, NONE, putQuestion, retire, takeBack } from "./store-acts.ts";
@@ -217,9 +217,20 @@ async function answered(parts: Parts, tx: Tx, ending: Ending, answer: TickOutput
 	for (const question of told.questions) tx.delete(rows.questions, { question });
 	const warnings = { ...repository.warnings, [loop.loop]: answer.warnings.map(shownWarning) };
 	tx.update(rows.repositories, at, { warnings });
-	const went = { ...ranAt(loop, now, null, answer.endsUnseen), did: [...answer.log], failure: null };
-	tx.update(rows.loopRuns, { ...at, loop: loop.loop }, went);
+	await wentWell(parts, tx, ending, answer);
 	await lookAgain(parts, tx, ending, whatGoesOn(name, answer, told, after));
+}
+
+async function wentWell({ rows, shown }: Parts, tx: Tx, { at, loop, now }: Ending, answer: TickOutput): Promise<void> {
+	const isQuiet = answer.isQuiet === true && shown.has(loopKey({ ...at, loop: loop.loop }));
+	const went = { ...ranAt(loop, now, null, { ...answer, isQuiet }), did: [...answer.log], failure: null };
+	tx.update(rows.loopRuns, { ...at, loop: loop.loop }, went);
+	if (isQuiet) return;
+	// Another loop may have found it quiet before: now something is open.
+	const latest = nextRun(now, null);
+	for (const run of await rows.loopRunsOf(tx, at.factory))
+		if (run.name === at.name && run.nextRunAt > latest)
+			tx.update(rows.loopRuns, { ...at, loop: run.loop }, { nextRunAt: latest });
 }
 
 /** `goesOn`, and the coding loop hears at once of a ticket that was written while it looked. */
@@ -274,11 +285,11 @@ function stepLines(
 }
 
 /** A loop's times once it ended at `now`; `failures`: `null` when it went well. */
-function ranAt({ on }: LoopLine, now: EpochMs, failures: number | null, endsUnseen?: boolean) {
+function ranAt({ on }: LoopLine, now: EpochMs, failures: number | null, pace?: Pace) {
 	return {
 		running: false,
 		lastRunAt: now,
-		nextRunAt: on ? nextRun(now, failures, endsUnseen) : NO_TIME,
+		nextRunAt: on ? nextRun(now, failures, pace) : NO_TIME,
 		failures: failures ?? 0,
 	};
 }

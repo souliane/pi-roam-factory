@@ -107,6 +107,27 @@ function unfinished(oid: string): PlayedCommit {
 	return { ...commitWith(oid, "SUCCESS"), checkSuites: suites(QUEUED) };
 }
 
+describe("a tick says that nothing is open", () => {
+	const isQuiet = async (shop: Shop) => (await shop.tick("ship")).isQuiet;
+
+	it("where all work is over", async (t) => {
+		const { shop, pull } = busy(t);
+		assert.equal(await isQuiet(shop), undefined);
+		pull.ended = "merged";
+		assert.equal((await shop.tick("code")).isQuiet, undefined, "its issue is open");
+		shop.issues.get(7)!.open = false;
+		await shop.tick("ship");
+		assert.deepEqual([(await shop.tick("code")).isQuiet, await isQuiet(shop)], [true, true]);
+	});
+
+	it("but not while checks of the default branch go on whose end a glance may not show", async (t) => {
+		const shop = new Shop(t);
+		assert.equal(await isQuiet(shop), true);
+		shop.repository.defaultBranchRef!.target = { ...shop.repository.defaultBranchRef!.target, ...unfinished(HEAD_1) };
+		assert.equal(await isQuiet(shop), undefined);
+	});
+});
+
 describe("a tick says what a glance may not show the end of", () => {
 	it("checks that count as running though GitHub's sum is over, not those it sums as running", async (t) => {
 		const { shop, pull } = busy(t);

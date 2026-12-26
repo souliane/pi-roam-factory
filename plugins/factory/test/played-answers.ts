@@ -88,13 +88,18 @@ export class PlayedAnswers implements Engine {
 	shows: Glance = { code: 0, review: 0, ship: 0 };
 	isAllowanceLow = false;
 	glanced = 0;
+	/** GitHub shows a glance none of them. */
+	isHidden = false;
 
 	readonly glance = async (
 		_run: unknown,
 		{ repositories }: { readonly repositories: readonly string[] },
 	): Promise<Glanced> => {
 		this.glanced += 1;
-		return { isLow: this.isAllowanceLow, seen: new Map(repositories.map((name) => [name, this.shows])) };
+		return {
+			isLow: this.isAllowanceLow,
+			seen: new Map(this.isHidden ? [] : repositories.map((name) => [name, this.shows])),
+		};
 	};
 
 	readonly check = async (_run: unknown, input: CheckInput): Promise<CheckOutput> => {

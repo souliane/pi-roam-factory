@@ -133,6 +133,7 @@ class Tick {
 				...this.#clone.notes.map((text) => ({ text, url: null })),
 			],
 			...(this.#waitsUnseen() && { endsUnseen: true as const }),
+			...(this.#isQuiet() && { isQuiet: true as const }),
 			...(texts.length > 0 && { whileAsked: texts }),
 		};
 	}
@@ -141,6 +142,11 @@ class Tick {
 		const { loop, loopIsOn, first, onHold } = this.#given;
 		if (loop === "ship" && loopIsOn && !this.#seen.repository.isPublic)
 			await new Line(this.#sender, this.#decision).go(first, onHold);
+	}
+
+	#isQuiet(): boolean {
+		const isOver = [...this.#decision.items.values()].every(({ state }) => DONE.includes(state));
+		return isOver && this.#seen.repository.newest.endsUnseen !== true;
 	}
 
 	/** Whether the loop waits for checks whose end a glance may not show. */

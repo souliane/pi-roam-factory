@@ -21,6 +21,8 @@ const RARE_GLANCE_MS = 5 * MINUTE;
 
 /** A loop looks anyway, should no glance show it anything new: for what a glance doesn't show. */
 const ANYWAY_MS = 15 * MINUTE;
+/** The same in a repository in which nothing is open: many of them would use up what the busy ones need. */
+const QUIET_MS = 60 * MINUTE;
 /** And after a look that failed, at the latest. */
 const AGAIN_MS = 5 * MINUTE;
 /** And where it waits for checks whose end a glance may not show: with the look itself, within a minute. */
@@ -340,12 +342,16 @@ export function wantsAnotherCheck(
 	return !(isWell || checking) && checkedAt + pause <= now;
 }
 
+/** As the look said (`TickOutput`). `isQuiet`: only where a glance shows the repository, or news would wait as long. */
+export type Pace = Partial<Readonly<Record<"endsUnseen" | "isQuiet", boolean>>>;
+
 /**
  * When a loop looks next, at the latest, after it ended at `now`. `failures`: `null` after a good look; else how many in a
- * row trying again may help: sooner, then slower. `endsUnseen`: as the look said (`TickOutput`).
+ * row trying again may help: sooner, then slower.
  */
-export function nextRun(now: EpochMs, failures: number | null, endsUnseen?: boolean): EpochMs {
-	if (failures === null) return epochPlus(now, endsUnseen ? UNSEEN_MS : ANYWAY_MS);
+export function nextRun(now: EpochMs, failures: number | null, { endsUnseen, isQuiet }: Pace = {}): EpochMs {
+	const anyway = isQuiet ? QUIET_MS : ANYWAY_MS;
+	if (failures === null) return epochPlus(now, endsUnseen ? UNSEEN_MS : anyway);
 	return epochPlus(now, failures === 0 ? AGAIN_MS : Math.min(AGAIN_MS, pauseAfter(failures)));
 }
 
