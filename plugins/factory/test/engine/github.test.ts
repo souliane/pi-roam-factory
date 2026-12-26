@@ -28,6 +28,7 @@ import {
 	type PlayedReview,
 	said,
 } from "./played-github.ts";
+import { edited } from "./played-threads.ts";
 
 const ACME: Repository = {
 	name: "acme/shop",
@@ -263,7 +264,7 @@ describe("whose pull request it is", () => {
 describe("an issue with the label", () => {
 	it("is read whole, and one without the label isn't read", async () => {
 		github.addIssue({
-			lastEditedAt: "2026-12-22T09:00:00Z",
+			...edited("dana", "2026-12-22T09:00:00Z"),
 			timelineItems: { nodes: [{ createdAt: "2026-12-22T09:30:00Z" }] },
 		});
 		github.addIssue({ number: 8, labels: ["bug"] });
@@ -278,6 +279,7 @@ describe("an issue with the label", () => {
 				body: "Customers want to give one.",
 				author: "dana",
 				trusted: true,
+				isTheirWord: true,
 				editedAt: "2026-12-22T09:00:00Z",
 				reopenedAt: "2026-12-22T09:30:00Z",
 			},

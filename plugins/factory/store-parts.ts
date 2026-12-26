@@ -44,6 +44,7 @@ export type Handles = {
 	check: HandleOf<typeof jobs.Check>;
 	find: HandleOf<typeof jobs.Find>;
 	work: HandleOf<typeof jobs.Work>;
+	hear: HandleOf<typeof jobs.Hear>;
 	forgetPictures: HandleOf<typeof jobs.ForgetPictures>;
 	question: HandleOf<typeof jobs.Question>;
 	withdraw: HandleOf<typeof jobs.Withdraw>;

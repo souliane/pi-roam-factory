@@ -16,8 +16,8 @@ type Facts = {
 	readonly person_says?: readonly string[];
 	/** After it a person is asked. */
 	readonly last_try?: true;
-	/** The issues a pull request closes, with their texts. */
-	readonly issues?: readonly unknown[];
+	/** The issues a pull request closes; without a text one that isn't for the agent. */
+	readonly issues?: readonly (Partial<IssueText> & { readonly number: number | null })[];
 	/** What a repair is to remove. */
 	readonly problems?: readonly string[];
 	/** The factory wrote the text of the pull request. */
@@ -57,6 +57,9 @@ export type SetupFacts = Pick<Extract<SetUp, { readonly kind: "ready" }>, "log">
 	readonly works?: Works;
 };
 
+/** The text of an issue as an agent was given it. */
+export type IssueText = { readonly number: number | null; readonly body: string };
+
 type Work = Pick<SessionLine, "facts">;
 
 export function factsOf({ facts }: Work): Facts {
@@ -71,6 +74,21 @@ export function withFact(work: Work, ours: Pick<Facts, "setup" | "shown">): stri
 /** Whether someone without write access to the repository wrote what this work is about; also when nothing says who did. */
 export function byOutsider(work: Work): boolean {
 	return factsOf(work).outsider !== false;
+}
+
+/** The issues that an agent was given: its own one, or those that its pull request closes. */
+export function issueTextsIn(work: Work): readonly IssueText[] {
+	const { number = null, body = "", issues } = factsOf(work);
+	if (issues === undefined) return [{ number, body }];
+	return issues.flatMap(({ number: its, body: text }) => (text === undefined ? [] : [{ number: its, body: text }]));
+}
+
+/** The facts of `work` with its issues as they read now. */
+export function withIssueTexts(work: Work, now: readonly IssueText[]): string {
+	const facts = factsOf(work);
+	const as = (number: number | null) => now.find((each) => each.number === number);
+	const issues = facts.issues?.map((each) => ({ ...each, ...as(each.number) }));
+	return JSON.stringify({ ...facts, ...(issues === undefined ? as(facts.number ?? null) : { issues }) });
 }
 
 /**

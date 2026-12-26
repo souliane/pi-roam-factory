@@ -116,6 +116,7 @@ export async function readLabelledIssues(
 			author: loginIn(node.at("author")),
 			trusted: await people.wrote(node),
 			editedAt: node.at("lastEditedAt").maybe?.text ?? null,
+			isTheirWord: await people.leftAsItIs(node),
 			reopenedAt: node.at("timelineItems", "nodes").list[0]?.at("createdAt").text ?? null,
 		});
 	}

@@ -68,6 +68,8 @@ export type Issue = {
 	readonly author: string | null;
 	readonly trusted: boolean;
 	readonly editedAt: string | null;
+	/** Whoever changed its text last may write to the repository. Left out: nobody looked. */
+	readonly isTheirWord?: boolean;
 	readonly reopenedAt: string | null;
 };
 

@@ -24,6 +24,13 @@ export class People {
 		return this.#asksOnce(account.at("login").text);
 	}
 
+	/** Was its text left by somebody with write access, or never touched since it was written? One nobody can name has none. */
+	async leftAsItIs(text: Answer): Promise<boolean> {
+		if (text.at("lastEditedAt").maybe === null) return true;
+		const editor = text.at("editor").maybe;
+		return editor !== null && editor.at("__typename").text === "User" && this.#asksOnce(editor.at("login").text);
+	}
+
 	/** The same of a text as REST tells it. */
 	async wroteInRest(text: Answer): Promise<boolean> {
 		const account = text.at("user").maybe;

@@ -331,6 +331,11 @@ export type TickOutput = {
 	readonly warnings: readonly Warn[];
 	/** It waits for checks whose end a glance may not show, so it has to look again soon by itself. */
 	readonly endsUnseen?: true;
+	/** By work whose agent waits for a person's answer: what its issues say now. Left out: nothing. */
+	readonly whileAsked?: readonly {
+		readonly key: string;
+		readonly issues: readonly { readonly number: number | null; readonly body: string }[];
+	}[];
 };
 
 export type CheckInput = Pick<TickInput, "repository" | "folder" | "settings"> & {

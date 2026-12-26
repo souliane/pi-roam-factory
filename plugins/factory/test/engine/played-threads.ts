@@ -33,3 +33,14 @@ export function commentOn(pull: PlayedPull, comment: Written, id: string): void 
 	const createdAt = new Date(Date.UTC(2026, 11, 22, 10, 6) + written * 1000).toISOString();
 	thread.comments.nodes.push({ ...comment, createdAt });
 }
+
+/** Who changed a text last, and when. */
+export type Edited = {
+	lastEditedAt: string | null;
+	editor?: { __typename: string; login: string } | null;
+};
+
+/** As GitHub says that `login` changed a text last; `null`: it can't say who. */
+export function edited(login: string | null, lastEditedAt = "2026-12-22T10:15:00Z"): Edited {
+	return { lastEditedAt, editor: login === null ? null : { __typename: "User", login } };
+}

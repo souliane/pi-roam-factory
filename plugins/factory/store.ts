@@ -8,6 +8,7 @@ import { adviseJob } from "./advice-job.ts";
 import { adviceMembers, answers } from "./advice-store.ts";
 import { chatMembers } from "./chat-server.ts";
 import { archiveJob, removeJob } from "./end-jobs.ts";
+import { hearJob } from "./hear-job.ts";
 import { lookForReview } from "./look-for-review.ts";
 import { checkJob, findJob } from "./look-jobs.ts";
 import { FactoryStore } from "./own.server.ts";
@@ -33,6 +34,7 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 			check: checkJob(parts),
 			find: findJob(parts),
 			forgetPictures: forgetPicturesJob(parts),
+			hear: hearJob(parts),
 			question: questionJob(parts),
 			remove: removeJob(parts),
 			tick: tickJob(parts),

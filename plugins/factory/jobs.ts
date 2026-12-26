@@ -61,6 +61,14 @@ export const Work = factoryPlugin.job("work", {
 	persist: { resume: "rerun" },
 });
 
+/** Tells a session something, once. */
+export const Hear = factoryPlugin.job("hear", {
+	version: 1,
+	args: obj({ id: str(), session: SessionId, text: str() }),
+	result: obj({}),
+	persist: { resume: "rerun" },
+});
+
 /** Has another agent answer one question of an agent at work. */
 export const Advise = factoryPlugin.job("advise", {
 	version: 1,

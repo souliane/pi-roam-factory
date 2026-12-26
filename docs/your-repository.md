@@ -8,6 +8,9 @@ A workflow that runs the tests for each pull request is what everything rests on
 red one is repaired. A review doesn't wait, except for a stranger's pull request and an update by Dependabot. A pull
 request without any checks is never merged without asking you.
 
+A check that is left out counts as nothing red, for GitHub and for the factory. So don't let a word in the title or the
+text of a pull request switch one off that has to hold: the change could be merged without it.
+
 [Protect the default
 branch](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)
 and require its checks. The factory warns you of every one that isn't protected, except where GitHub offers no

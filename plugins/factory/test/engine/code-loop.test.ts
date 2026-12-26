@@ -7,6 +7,7 @@ import { newTicketLine } from "../../rows.ts";
 import { THING } from "../rows.ts";
 import { OurShop } from "./our-shop.ts";
 import { by, COLLEAGUE, nodes, OUTSIDER, OWNER } from "./played-github.ts";
+import { edited } from "./played-threads.ts";
 import { kinds, PASS, Shop, startOf } from "./shop.ts";
 
 const CLOSES_7 = () => nodes({ number: 7, repository: { nameWithOwner: "acme/shop" } });
@@ -322,7 +323,7 @@ describe("an outsider's issue", () => {
 		const shop = new Shop(t);
 		const issue = shop.addIssue(by(OUTSIDER));
 		await shop.tick("code");
-		issue.lastEditedAt = "2026-12-22T10:15:00Z";
+		Object.assign(issue, edited(OUTSIDER));
 
 		assert.deepEqual(kinds(await shop.answer("code", 7, "outsider", "Yes, go ahead")), ["ask"]);
 	});

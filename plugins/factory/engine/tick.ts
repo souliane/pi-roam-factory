@@ -43,6 +43,7 @@ import { DAY } from "./time.ts";
 import { says, Trouble } from "./trouble.ts";
 import { whatPeopleSee } from "./visible.ts";
 import { type ChangedFile, mayBeALink, whatIsWeakened } from "./weakened.ts";
+import { whileAsked } from "./while-asked.ts";
 import { nameOf } from "./words.ts";
 import { Clone } from "./worktree.ts";
 
@@ -120,6 +121,7 @@ class Tick {
 		await this.#prepareFolders();
 		await this.#cleanUp();
 
+		const texts = whileAsked(this.#given, this.#seen);
 		return {
 			items: [...decision.items.values()],
 			actions: decision.actions,
@@ -131,6 +133,7 @@ class Tick {
 				...this.#clone.notes.map((text) => ({ text, url: null })),
 			],
 			...(this.#waitsUnseen() && { endsUnseen: true as const }),
+			...(texts.length > 0 && { whileAsked: texts }),
 		};
 	}
 
