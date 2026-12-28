@@ -74,6 +74,7 @@ describe("a question", () => {
 		["a button and words", { choice: "Not now", words: "Round up." }, { answer: "Not now", words: "Round up." }],
 		["a button and a nod", { choice: "Not now", words: "ok" }, { answer: "Not now" }],
 		["a button and blanks", { choice: "Merge", words: "  " }, { answer: "Merge" }],
+		["a button that takes no words, and a nod", { choice: "Merge", words: "ok" }, { answer: "Merge" }],
 	] as const)
 		it(`answered with ${what} is told so`, async () => {
 			const card = await toMerge();
@@ -88,6 +89,16 @@ describe("a question", () => {
 			await assert.rejects(answer(card.request, { words }), /To merge, press Merge/);
 		await assert.rejects(answer(card.request, {}), /To merge, press Merge/);
 		await assert.rejects(answer(card.request, { choice: "Something else" }), /not one of the choices|offered/i);
+		assert.equal((await world.cards(1))[0]!.request, card.request);
+		assert.deepEqual(await world.picked(0), []);
+	});
+
+	it("is not merged with words that nobody would read, also from a page that still has the button", async () => {
+		const card = await toMerge();
+		await assert.rejects(
+			answer(card.request, { choice: "Merge", words: "But round the total up first." }),
+			/With words in the field, “Merge” can't be pressed: nobody would read them\. Clear the field first\./,
+		);
 		assert.equal((await world.cards(1))[0]!.request, card.request);
 		assert.deepEqual(await world.picked(0), []);
 	});

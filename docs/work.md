@@ -41,18 +41,30 @@ The card comes at once about a stranger's text, a red default branch and its rep
 alone, and a missing sign-in to GitHub. What an agent itself wants to know comes at once, too; in a private repository
 [another agent answers](what-it-does.md#its-agents-questions) what is only about how to build it.
 
+A factory with no loop on puts no new card in your Inbox. What waits is asked once a loop is on again, and **Answer** on
+the Board works meanwhile.
+
+While nobody is signed in to GitHub on the factory's machine, one card says so, with the factory and the machine by
+name. You needn't do anything with it: it goes by itself once somebody has signed in there. "I know" puts it away, and
+it doesn't come again until GitHub has answered in between or the factory was off.
+
 ## Your own words on a card
 
-Every card has a field below its buttons. What you send there alone is a yes, with what you want said in it: an agent
-begins, or tries again, and goes by it above the text of the issue. On the card that asks to merge it is what to change
-first; the pull request is repaired and reviewed, and the card comes back. The same holds for the card that asks whether
-a change of `.github/` may be sent to a public repository. Words never merge, and they never send. While the factory is
-at that pull request again, the card stays, so that you can finish what you are writing; its buttons count for nothing
-then. It goes once the pull request is no longer the factory's.
+Every card with a choice has a field below its buttons. What you send there alone is a yes, with what you want said in
+it: an agent begins, or tries again, and goes by it above the text of the issue. On the card that asks to merge it is
+what to change first; the pull request is repaired and reviewed, and the card comes back. The same holds for the card
+that asks whether a change of `.github/` may be sent to a public repository. Words never merge, and they never send.
+While the factory is at that pull request again, the card stays, so that you can finish what you are writing; its
+buttons count for nothing then. It goes once the pull request is no longer the factory's.
 
 About work by somebody without write access only a button decides, also when it is stuck: words alone start no agent on
 their text. About somebody else's pull request, by somebody with write access, of which only you were told something,
-words alone have it reviewed again. A button pressed with words in the field decides, and the words go along.
+words alone have it reviewed again.
+
+A button decides, and what stands in the field goes along to the agent that goes on by it. Where none would read it, the
+button can't be pressed while there are words in the field, and the card says why: "Merge" and "Send it", and "Try
+again" and "Start without it" on the card about a setup that fails. With "No", "Leave it" and "Close it" your words are
+kept in the history of the work, and no agent reads them.
 
 The agents get your words whole. A passage of them isn't posted on GitHub, also not in a private repository: a pull
 request says in its own words what was changed.

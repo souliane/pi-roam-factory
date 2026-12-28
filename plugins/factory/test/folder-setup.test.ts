@@ -189,15 +189,22 @@ describe("a setup that fails", () => {
 		assert.deepEqual(checked!.warnings, []);
 	});
 
-	it("is repaired by an agent with a person's own words, which go with the line of the repair", async () => {
+	it("is repaired by an agent with a person's own words, which go with the line of the repair and no other button", async () => {
 		world.engine.setup = FAILED;
 		const factory = await building();
 		await waiting(factory);
 		const [card] = await world.cards(1);
+		const press = (choice: string) =>
+			world.as(async (ctx) =>
+				(await ctx.get(Request, { request: card!.request })).answer!(
+					{ answer: { choice, words: "Use SQLite." } },
+					ctx,
+				),
+			);
+		for (const choice of ["Try again", "Start without it"])
+			await assert.rejects(press(choice), /can't be pressed: nobody would read them/);
 
-		await world.as(async (ctx) =>
-			(await ctx.get(Request, { request: card!.request })).answer!({ answer: { words: "Use SQLite." } }, ctx),
-		);
+		await press("Let an agent repair it");
 
 		const repairs = () =>
 			world.asked().some(({ input }) => input.items.some(({ wishes }) => wishes?.includes("Use SQLite.")));

@@ -63,8 +63,10 @@ for real](safety.md#what-nobody-has-tried-yet).
 
 ## Answering
 
-- Takes an answer in your own words on each of its cards, beside the buttons; a button pressed decides, and the words go
-  along; about a stranger's text only a button does
+- Takes an answer in your own words on each card with a choice, beside the buttons; about a stranger's text only a
+  button decides
+- Holds back a button while there are words in the field that nobody would read, such as "Merge", and says why
+- Asks nothing in the Inbox while no loop is on
 - Takes words on the card that asks to merge as what to change first: it repairs, reviews again and asks again
 - Hands what you wrote to the agents that build, review and repair, above the text of the issue, and never posts it
 - Shows what you wrote in the steps of the piece of work

@@ -134,6 +134,8 @@ function rowsOfOne({ loops, repositories, loopRuns, tickets, questions }: Opened
 		questionsOf: (tx: Tx, factory: FactoryId) =>
 			all(tx.rows(questions, query(tables.Questions).where(ofFactory(factory)))),
 		loopsOf: (tx: Tx, factory: FactoryId) => all(tx.rows(loops, query(tables.Loops).where(ofFactory(factory)))),
+		hasLoopOn: async (tx: Tx, factory: FactoryId) =>
+			(await all(tx.rows(loops, query(tables.Loops).where(ofFactory(factory))))).some(({ on }) => on),
 		repositoriesOf: (tx: Tx, factory: FactoryId) =>
 			all(tx.rows(repositories, query(tables.Repositories).where(ofFactory(factory)))),
 		loopRunsOf: (tx: Tx, factory: FactoryId) =>

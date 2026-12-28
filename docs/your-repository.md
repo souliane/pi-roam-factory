@@ -123,6 +123,8 @@ session's shell too:
     changed in the repository.
   - **Start without it:** all agents work without it, until it works again.
 
+  Your own words go to the agent that repairs it. The two other buttons take none.
+
   Before each try a new branch is brought to the newest default branch; one with work in it, or on GitHub, stays. What a
   failed setup changed is taken away again, so write nothing by hand into a folder while its setup runs. It is tried again
   by itself after half an hour, and the card goes once it works.

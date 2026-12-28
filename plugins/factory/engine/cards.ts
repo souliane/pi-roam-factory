@@ -7,7 +7,7 @@ import { itsRepairsAreOver } from "./case-repairs.ts";
 import { hidesSomething, textForAgents } from "./facts.ts";
 import { CARDS, type Event } from "./flow.ts";
 import { visibleText } from "./marks.ts";
-import { TOLD_THE_AUTHOR } from "./own-words.ts";
+import { SEND_IT, TOLD_THE_AUTHOR } from "./own-words.ts";
 import { type Ask, type Card, DONE, type State, type Withdraw } from "./shapes.ts";
 import { isPull, type Pull, type Repository, unansweredWords } from "./things.ts";
 import { nameOf, strangersComments, timesOf } from "./words.ts";
@@ -15,7 +15,6 @@ import { nameOf, strangersComments, timesOf } from "./words.ts";
 /** The choice of each card that says yes. */
 export const YES: Record<Card, string> = { outsider: "Yes, go ahead", merge: "Merge", stuck: "Try again" };
 const REPAIR_IT = "Let an agent repair it";
-const SEND_IT = "Send it";
 const CLOSE_IT = "Close it";
 const NO: Record<Card, string> = { outsider: "No", merge: "Not now", stuck: "Leave it" };
 /** A yes says yes, with words or without. All else that comes with words is what the person wants done. */

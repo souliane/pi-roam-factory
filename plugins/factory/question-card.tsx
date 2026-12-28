@@ -15,7 +15,7 @@ import look from "./look.module.css";
 import { messages } from "./messages.ts";
 import styles from "./pages.module.css";
 import { Pictures } from "./pictures.tsx";
-import { type FactoryQuestion, LOOK, takesWordsAlone, WORDS_MAX } from "./question.ts";
+import { type FactoryQuestion, takesNoWords, takesWordsAlone, WORDS_MAX } from "./question.ts";
 import { SessionLink } from "./session-way.tsx";
 import { webAddress } from "./web-address.ts";
 
@@ -121,8 +121,8 @@ function labelOf(choice: string, { card, choices, links }: Props["input"]): stri
 }
 
 /**
- * A button per choice and a field for own words. A button decides, and what is in the field goes along; on a stranger's
- * text nothing is sent without one. Nothing for who may not answer.
+ * A button per choice and, where there is a choice, a field for own words. A button decides, and what is in the field goes
+ * along, or it can't be pressed; on a stranger's text nothing is sent without one. Nothing for who may not answer.
  */
 function Reply(props: Props) {
 	const { request, input, refreshing, pending, answer, draft, setDraft } = props;
@@ -139,22 +139,26 @@ function Reply(props: Props) {
 		void answer(choice === "" ? { words: own } : { choice, ...(own === "" ? {} : { words: own }) });
 	};
 	const sending = pending ? sent : undefined;
+	const held = own === "" ? [] : input.choices.filter((choice) => takesNoWords(input, choice));
 	const change = (next: string) => {
 		setWords(next);
 		setDraft({ words: next });
 	};
 	return (
 		<Stack align="stretch" gap="medium">
-			<Choices canAnswer={canAnswer} input={input} onPress={send} sending={sending} />
-			<OwnWords
-				canAnswer={canAnswer}
-				input={input}
-				isEnough={own !== "" && takesWordsAlone(input)}
-				onChange={change}
-				onSend={() => send("")}
-				sending={sending}
-				words={words}
-			/>
+			<Choices canAnswer={canAnswer} held={held} input={input} onPress={send} sending={sending} />
+			{input.choices.length === 1 ? null : (
+				<OwnWords
+					canAnswer={canAnswer}
+					held={held}
+					input={input}
+					isEnough={own !== "" && takesWordsAlone(input)}
+					onChange={change}
+					onSend={() => send("")}
+					sending={sending}
+					words={words}
+				/>
+			)}
 		</Stack>
 	);
 }
@@ -162,6 +166,8 @@ function Reply(props: Props) {
 type Sending = Pick<Props, "canAnswer"> & {
 	/** What is on its way, as it was sent; `undefined`: nothing. */
 	readonly sending: string | undefined;
+	/** The choices that can't be pressed, since nobody would read the words in the field. */
+	readonly held: readonly string[];
 };
 
 /** The first choice is the likely answer. */
@@ -169,13 +175,14 @@ function Choices({
 	input,
 	canAnswer,
 	sending,
+	held,
 	onPress,
 }: Sending & Pick<Props, "input"> & { readonly onPress: (choice: string) => void }) {
 	return (
 		<Stack className={styles.choices} direction="row" gap="small" wrap="wrap">
 			{input.choices.map((choice, index) => (
 				<Button
-					disabled={!canAnswer || (sending !== undefined && sending !== choice)}
+					disabled={!canAnswer || held.includes(choice) || (sending !== undefined && sending !== choice)}
 					hierarchy={index === 0 ? "primary" : "secondary"}
 					key={choice}
 					onClick={() => onPress(choice)}
@@ -205,11 +212,11 @@ function wordsAlone(input: Props["input"]) {
 	if (!takesWordsAlone(input)) return { does: "ownWithButton", refusal: "pressAButton" } as const;
 	const refusal = "sayMore";
 	if (choices.includes(TOLD_THE_AUTHOR)) return { does: "ownReviews", refusal } as const;
-	return { does: choices.includes(LOOK) ? "ownLooks" : "ownStarts", refusal } as const;
+	return { does: "ownStarts", refusal } as const;
 }
 
 /** Below the field stands what words do that are sent without a button. */
-function OwnWords({ input, words, isEnough, canAnswer, sending, onChange, onSend }: OwnProps) {
+function OwnWords({ input, words, isEnough, canAnswer, sending, held, onChange, onSend }: OwnProps) {
 	const { t } = useMessages(messages);
 	const [refused, setRefused] = useState(false);
 	const { does, refusal } = wordsAlone(input);
@@ -236,6 +243,11 @@ function OwnWords({ input, words, isEnough, canAnswer, sending, onChange, onSend
 						value={words}
 					/>
 					<Field.Description>{t(does)}</Field.Description>
+					{held.length === 0 ? null : (
+						<Text role="status">
+							{t("wordsUnread", held.map((choice) => `“${labelOf(choice, input)}”`).join(" and "))}
+						</Text>
+					)}
 				</Field.Root>
 				{refused ? (
 					<Notice.Root live={false} semantic="warning">

@@ -2,11 +2,12 @@
 
 import { arr, bool, editor, obj, oneOf, opt, SessionId, type Static, str } from "@earendil-works/pi-roam/v1";
 import { FactoryId } from "./contract.ts";
-import { saysSomething } from "./engine/own-words.ts";
+import { SEND_IT, saysSomething } from "./engine/own-words.ts";
 import { messages } from "./messages.ts";
 import { SeenPages } from "./pictures.ts";
 import { factoryPlugin } from "./plugin.ts";
 import { refused } from "./refused.ts";
+import { REPAIR, WITHOUT } from "./setup-card.ts";
 
 /** What a question is about. `check`: nothing any more, but such cards are stored. */
 export const Card = oneOf("merge", "outsider", "check", "stuck");
@@ -37,9 +38,6 @@ const QuestionInput = obj({
 	seen: opt(SeenPages),
 });
 
-/** The one choice of the card about the missing sign-in to GitHub. */
-export const LOOK = "Look again";
-
 /** The longest text a person writes on a card. */
 export const WORDS_MAX = 4000;
 
@@ -56,6 +54,15 @@ const Answer = obj({ choice: opt(str({ min: 1, max: 2000 })), words: opt(str({ m
  */
 export function takesWordsAlone({ card, wordsDecide = false }: Static<typeof QuestionInput>): boolean {
 	return card === "merge" || (card !== "outsider" && wordsDecide);
+}
+
+/**
+ * Whether nobody would read the words that go along with `choice`, so that it isn't taken with any. “Try again” has
+ * another meaning about a setup than about stuck work, where an agent gets them.
+ */
+export function takesNoWords({ card, choices }: Static<typeof QuestionInput>, choice: string): boolean {
+	if (card === "merge") return choice === choices[0];
+	return choice === SEND_IT || (choices.includes(WITHOUT) && choice !== REPAIR);
 }
 
 /** A question the factory asks in the Inbox: one of `choices`, or own words. The first answer settles it. */
@@ -78,10 +85,18 @@ export const FactoryQuestion = factoryPlugin.request("question", {
 	describe: ({ text }) => text,
 	waiting: "Waiting for an answer",
 	validateAnswer: (input, { choice, words = "" }) => {
-		const { card, choices } = input;
-		if (choice !== undefined && !choices.includes(choice)) throw refused("notOffered");
-		if (choice !== undefined) return;
-		if (!takesWordsAlone(input)) throw refused(card === "outsider" ? "pressYesOrNo" : "pressAButton");
-		if (!saysSomething(words, choices)) throw refused(card === "merge" ? "sayOrMerge" : "sayMore");
+		const { choices } = input;
+		const isSaid = saysSomething(words, choices);
+		if (choice === undefined) return fitAlone(input, isSaid);
+		if (!choices.includes(choice)) throw refused("notOffered");
+		// A page from before may still have the button.
+		if (isSaid && takesNoWords(input, choice)) throw refused("wordsUnread", `“${choice}”`);
 	},
 });
+
+/** Refuses words without a button that don't decide; `isSaid`: they say more than a nod. */
+function fitAlone(input: Static<typeof QuestionInput>, isSaid: boolean): void {
+	const { card } = input;
+	if (!takesWordsAlone(input)) throw refused(card === "outsider" ? "pressYesOrNo" : "pressAButton");
+	if (!isSaid) throw refused(card === "merge" ? "sayOrMerge" : "sayMore");
+}

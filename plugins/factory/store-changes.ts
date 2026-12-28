@@ -8,6 +8,7 @@ import { refused } from "./refused.ts";
 import { chosenOf, loopsOn, settingsOf } from "./rows.ts";
 import { forgetScores } from "./score-note.ts";
 import { SHIPPED } from "./shipped.ts";
+import { forgetSignIn } from "./sign-in.ts";
 import {
 	checkAgain,
 	findAgain,
@@ -200,13 +201,15 @@ export function loopChanges(parts: Parts): Pick<Members, "choosePreset" | "switc
 
 /** Switches loops: `on` says which; one that is as asked already stays as it is. */
 async function switched(
-	{ rows }: Parts,
+	parts: Parts,
 	tx: Tx,
 	factory: FactoryId,
 	on: (loop: string) => boolean | undefined,
 ): Promise<null> {
+	const { rows } = parts;
 	const runs = await rows.loopRunsOf(tx, factory);
-	for (const { loop, on: before } of await rows.loopsOf(tx, factory)) {
+	const loops = await rows.loopsOf(tx, factory);
+	for (const { loop, on: before } of loops) {
 		const now = on(loop);
 		if (now === undefined || now === before) continue;
 		tx.update(rows.loops, { factory, loop }, { on: now });
@@ -214,6 +217,9 @@ async function switched(
 		for (const { name } of runs.filter((run) => run.loop === loop))
 			tx.update(rows.loopRuns, { factory, name, loop }, { nextRunAt, failures: 0 });
 	}
+	// Nothing waits for GitHub any more. Switched on again, it is asked anew, also of who had answered. A query wouldn't see
+	// yet what was written just now.
+	if (!loops.some(({ loop, on: before }) => on(loop) ?? before)) await forgetSignIn(parts, tx, factory);
 	return null;
 }
 

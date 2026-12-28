@@ -141,8 +141,12 @@ async function toAsk(
 	const since = putAt(question);
 	// Ids never go back in time, the machine's clock may: then nobody knows how long it has waited.
 	const isLost = since > epochNow() + AGAIN_MS;
-	// It is on its card already, or nothing goes on without it.
-	if (row.request !== NO_REQUEST || row.key === SIGN_IN || isLost) return { row, factory, from: 0 };
+	// It is on its card already.
+	if (row.request !== NO_REQUEST) return { row, factory, from: 0 };
+	// Later, not never: a question that isn't asked any more ends its job, as if somebody had answered.
+	if (!(await rows.hasLoopOn(tx, row.factory))) return { row, factory, from: epochNow() + LONGEST_MS };
+	// Nothing goes on without it.
+	if (row.key === SIGN_IN || isLost) return { row, factory, from: 0 };
 	const items = await rows.itemsAt(tx, row);
 	const from = reach.engine().askedFrom({
 		card: row.card === "check" ? "stuck" : row.card,

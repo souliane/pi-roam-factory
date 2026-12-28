@@ -132,10 +132,10 @@ describe("a question", () => {
 			[true, true],
 		);
 		for (const each of buttons()) await page.user.click(each);
-		await page.user.type(field, "Hm");
+		await page.user.type(field, "ok");
 		await takePresses();
 		assert.deepEqual(answers, []);
-		assert.equal((field as HTMLTextAreaElement).value, "Hm");
+		assert.equal((field as HTMLTextAreaElement).value, "ok");
 	});
 
 	it("says on its button which one it merges, and sends the choice alone", async () => {
@@ -267,6 +267,44 @@ describe("a question takes own words", () => {
 		await waitFor(() => assert.deepEqual(answers, [{ choice: "Not now", words: WORDS }]));
 	});
 
+	it("and holds back what would let nobody read them, says why, and lets it go once the field is clear", async () => {
+		const answers: unknown[] = [];
+		const { page, field } = await typed("But round it up", answers);
+		const merge = () => page.screen.getByRole("button", { name: "Merge" });
+		const why = "With words in the field, “Merge” can't be pressed: nobody would read them. Clear the field first.";
+		await page.screen.findByText(why);
+		assert.equal(merge().hasAttribute("disabled"), true);
+		assert.equal(page.screen.getByRole("button", { name: "Not now" }).hasAttribute("disabled"), false);
+
+		await page.user.clear(field);
+		await page.user.type(field, "ok");
+
+		assert.ok(page.screen.queryByText(why) === null);
+		await page.user.click(merge());
+		await waitFor(() => assert.deepEqual(answers, [{ choice: "Merge" }]));
+	});
+
+	it("and holds back both buttons of a setup that would drop them", async () => {
+		const { page } = await typed("Use SQLite", [], "stuck", [
+			"Let an agent repair it",
+			"Try again",
+			"Start without it",
+		]);
+		await page.screen.findByText(/^With words in the field, “Try again” and “Start without it” can't be pressed/);
+		assert.deepEqual(
+			buttons().map(({ disabled }) => disabled),
+			[false, true, true],
+		);
+	});
+
+	it("but not on a card with one choice, where they could change nothing", async () => {
+		const answers: unknown[] = [];
+		const { page } = await asked(question({ input: numbered("stuck", ["I know"]) }), answers);
+		assert.ok(page.screen.queryByRole("textbox", { name: LABEL }) === null);
+		await page.user.click(await page.screen.findByRole("button", { name: "I know" }));
+		await waitFor(() => assert.deepEqual(answers, [{ choice: "I know" }]));
+	});
+
 	it("and leaves a nod beside a button out", async () => {
 		const answers: unknown[] = [];
 		const { page } = await typed("ok", answers);
@@ -335,7 +373,6 @@ describe("a question takes own words", () => {
 	for (const [card, choices, says] of [
 		["stuck", ["Try again", "Leave it"], "are a yes, and an agent goes by them."],
 		["stuck", ["I told its author", "Leave it"], "have an agent review it again, by them."],
-		["stuck", ["Look again"], "only make the factory look again: no agent gets them."],
 	] as const)
 		it(`and tells what words alone do on the card with “${choices[0]}”`, async () => {
 			const { page } = await typed("", [], card, [...choices]);

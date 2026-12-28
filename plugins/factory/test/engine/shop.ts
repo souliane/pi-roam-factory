@@ -7,6 +7,7 @@ import { gzipSync } from "node:zlib";
 import type { Program, Ran } from "../../engine/run.ts";
 import type { Action, CardAnswer, Item, Loop, Run, Start, Ticket, TickInput, TickOutput } from "../../engine/shapes.ts";
 import { tick } from "../../engine/tick.ts";
+import { KNOWN_CARDS } from "./known-cards.ts";
 import { PlayedGitHub, type PlayedIssue } from "./played-github.ts";
 import { SETTINGS } from "./samples.ts";
 
@@ -101,7 +102,12 @@ export class Shop extends PlayedGitHub {
 
 		this.items = output.items;
 		this.logged.push(...output.log, ...output.steps.map(({ note }) => note));
-		for (const action of output.actions) if (action.type === "start") this.started.set(action.key, action);
+		for (const action of output.actions) {
+			if (action.type === "start") this.started.set(action.key, action);
+			if (action.type !== "ask") continue;
+			const kind = `${action.card}: ${action.choices.join(" | ")}`;
+			assert.ok(KNOWN_CARDS.includes(kind), `A new kind of card: ${kind}. See known-cards.ts.`);
+		}
 		return output;
 	}
 

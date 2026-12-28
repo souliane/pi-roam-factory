@@ -91,6 +91,14 @@
 
 ### Fixed
 
+- **No card takes words any more that nobody reads.** Whoever answered "Nobody is signed in to GitHub" in words got the
+  same card again, and the words were gone. Now one answer is enough, and there is no second card until GitHub has
+  answered in between or the factory was off. The card has no field, and "I know" in the place of "Look again": the
+  factory looks by itself, and the card goes by itself. It says so first, and names the factory and the machine.
+- "Merge" and "Send it" can't be pressed while there are words in the field, and the card says why. It was merged or
+  sent, and no agent read what you wrote, though it may have said what to change first. The same holds for "Try again"
+  and "Start without it" on the card about a setup that fails.
+- A factory with no loop on puts no new card in your Inbox. What waits is asked once a loop is on again.
 - An agent in a chat that asks about a piece of work read "building" also while that waited. Now it reads "waits".
 - The notice that no model is chosen stayed after you had chosen one, when the work that waited for it had been taken back
   meanwhile. Nothing was held up by it. Now it goes within two minutes.

@@ -3,6 +3,9 @@
 /** The choice of a stuck card about somebody else's pull request, of which the owner alone was told something. */
 export const TOLD_THE_AUTHOR = "I told its author";
 
+/** The choice of the card about what only a person may send to GitHub. */
+export const SEND_IT = "Send it";
+
 /** A nod says nothing that could be acted on. */
 const NODS = ["yes", "ok", "okay", "no"];
 

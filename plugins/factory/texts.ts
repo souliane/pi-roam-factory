@@ -316,10 +316,11 @@ export const pageTexts = {
 	ownStarts: "Sent without a button, your words are a yes, and an agent goes by them.",
 	ownChanges: "Sent without a button, your words say what to change first. Words never merge.",
 	ownReviews: "Sent without a button, your words have an agent review it again, by them.",
-	ownLooks: "Sent without a button, your words only make the factory look again: no agent gets them.",
 	ownAlong: "Your words go along with Yes or No.",
 	pressYesOrNo: "Press Yes or No; your words go along.",
 	ownWithButton: "Your words go along with the button you press.",
+	wordsUnread: (which: string) =>
+		`With words in the field, ${which} can't be pressed: nobody would read them. Clear the field first.`,
 	pressAButton: "Press a button; your words go along.",
 	sayMore: "That isn't enough to act on. Press a button, or say what you want.",
 	sayOrMerge: "That isn't enough to act on. To merge, press Merge; to have something changed first, say what.",

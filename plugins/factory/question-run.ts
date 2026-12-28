@@ -3,17 +3,22 @@
 
 import {
 	type Ctx,
+	callerKeyOf,
 	NO_WORKSPACE,
 	type PersonId,
 	type PiRoamPrincipal,
 	Request,
 	type RequestId,
+	type ThingId,
 	until,
+	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { RequestOutcomeOf, raiseAsServer, type ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
 import { asPerson } from "../shared/as-person.ts";
 import { saysSomething } from "./engine/own-words.ts";
 import { FactoryQuestion } from "./question.ts";
+import { SIGN_IN } from "./question-keys.ts";
+import { type Names, signInText } from "./sign-in-card.ts";
 import type { FactoryLine, QuestionLine } from "./tables.ts";
 
 /** A question to ask, as the store has it. */
@@ -27,7 +32,8 @@ export type Said = { readonly answer: string; readonly words: string };
 
 /** Raises the card, or finds it. */
 export async function raise({ row, factory }: ToAsk, ctx: Ctx<PiRoamPrincipal>): Promise<RequestId> {
-	const { question, repository, card, title, text, choices, links, wordsDecide, session, seen } = row;
+	const { question, repository, card, title, choices, links, wordsDecide, session, seen } = row;
+	const text = row.key === SIGN_IN ? signInText(await namesOf(factory, ctx)) : row.text;
 	const { request } = await raiseAsServer(
 		await ctx.get(Things, {}),
 		FactoryQuestion,
@@ -51,6 +57,18 @@ export async function raise({ row, factory }: ToAsk, ctx: Ctx<PiRoamPrincipal>):
 		ctx,
 	);
 	return request;
+}
+
+/** What a factory's place and its machine are called; the card comes without a name, too. */
+async function namesOf({ workspace, location }: FactoryLine, ctx: Ctx<PiRoamPrincipal>): Promise<Names> {
+	const things = await ctx.get(Things, {});
+	const callerKey = callerKeyOf({ kind: "server" });
+	const nameOf = async (thing: ThingId | WorkspaceId) => {
+		// biome-ignore lint/plugin: the card comes all the same, and says it without the name.
+		const there = await things.answerOf({ workspace, thing, callerKey }, ctx).catch(() => null);
+		return there?.name ?? "";
+	};
+	return { place: await nameOf(workspace), machine: location === null ? "" : await nameOf(location.machine) };
 }
 
 /**
