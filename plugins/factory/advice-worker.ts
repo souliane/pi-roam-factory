@@ -64,8 +64,8 @@ function answerTool(ref: Partial<Pick<Reference<typeof AdviceKind.contract>, "ha
 		description:
 			'Hands in your answer, as your last step; a second call replaces the first. `settled_by`: "how it is built ' +
 			'here" only for how something is built, tested, named or arranged here; "a written text says it", with `where` ' +
-			"that is and its `words` as they stand there, a whole sentence or line, which are looked for; " +
-			'"only a person can" for all else, and in doubt. `for_person`: then the question in one plain sentence, for ' +
+			"that is and its `words` as they stand there, a whole sentence or line of at least four words, which are looked " +
+			'for; "only a person can" for all else, and in doubt. `for_person`: then the question in one plain sentence, for ' +
 			"somebody who doesn't know the code.",
 		parameters: HandedAdvice,
 		structuredOutputSchema: obj({}),

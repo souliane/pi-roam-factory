@@ -85,8 +85,8 @@ for real](safety.md#what-nobody-has-tried-yet).
   the pull request, where the review judges it
 - Takes an answer about what the product does only where a text says it: the issue, your ticket, or `AGENTS.md`,
   `CONTRIBUTING.md`, the README or a file below `docs/`, as it stands on the branch the work goes to. The other agent hands
-  in the words, the program finds them there, and the pull request names them, those of a ticket never. The text of an
-  issue that a loop opened doesn't count
+  in the words, four at least, the program finds them there, and the pull request names them, those of a ticket never.
+  The text of an issue that a loop opened doesn't count
 - Asks you as before about everything else: a new package, more access or a key, deleting, spending money, other people,
   publishing, a merge, checking less, who is asked and what runs by itself. The program goes by what the agent says, by the
   words of the question and by whether the change touches `.github/`, `.factory` or `CODEOWNERS`; one sign is enough, and

@@ -311,7 +311,7 @@ describe("a question about what the product does", () => {
 
 	for (const [why, advice, facts] of [
 		["the words stand nowhere", { ...WRITTEN, words: "Sold ones never run out." }, { body: BODY }],
-		["the words are a piece of a sentence", { ...WRITTEN, words: "sold ones, too." }, { body: BODY }],
+		["the words are a piece of a sentence", { ...WRITTEN, words: "for sold ones, too." }, { body: BODY }],
 		["only the folder of the work has the words", { ...WRITTEN, where: "AGENTS.md" }, {}],
 		["the issue was opened by a loop", WRITTEN, { body: `${OPENED_BY_A_LOOP}\n\n${BODY}` }],
 		["only the pull request says it", WRITTEN, { body: BODY, issues: [] }],

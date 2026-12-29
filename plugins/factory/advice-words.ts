@@ -67,9 +67,10 @@ export function adviceBrief({ asked, name, facts, folder, base, isPublic }: Advi
 		"",
 		`Hand it in with \`${HAND_IN_ADVICE}\`, as your last step. \`settled_by\` says what settles it:`,
 		'- "how it is built here": `place` is the file, the document or the words of the task that show it.',
-		'- "a written text says it": `words` is a whole sentence or line, and `where` is "the issue", "the ticket" or the ' +
-			"path of `AGENTS.md`, `CONTRIBUTING.md`, the README or a file below `docs/`. A file counts as it stands on " +
-			`\`origin/${base}\`, not as it is in this folder, and an issue that a loop opened doesn't count.`,
+		'- "a written text says it": `words` is a whole sentence or line of at least four words, and `where` is ' +
+			'"the issue", "the ticket" or the path of `AGENTS.md`, `CONTRIBUTING.md`, the README or a file below ' +
+			`\`docs/\`. A file counts as it stands on \`origin/${base}\`, not as it is in this folder, and an issue ` +
+			"that a loop opened doesn't count.",
 		'- "only a person can": as soon as anything in 2 is touched. Then `for_person` is the question in one plain sentence, ' +
 			"for somebody who doesn't know the code.",
 		"",
