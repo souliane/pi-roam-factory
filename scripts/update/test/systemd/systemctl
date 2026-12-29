@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# A stand-in for `systemctl` with one service, Pi's, and the unit of the update. The folder above it is its state.
+# Pi's service is started and stopped by the files `start` and `stop` beside it. It is the user's, or the whole system's
+# where the state has a file `system`; where it has a file `stays`, a stop ends nothing.
+here=$(cd "$(dirname "$0")" && pwd)
+state=$here/..
+scope=--user
+case $1 in
+	--user | --system)
+		scope=$1
+		shift
+		;;
+esac
+
+main_of() { cat "$state/$1.pid" 2> /dev/null; }
+alive() {
+	local pid
+	pid=$(main_of "$1")
+	[ -n "$pid" ] && kill -0 "$pid" 2> /dev/null
+}
+
+# Whether the unit is of those asked: Pi's service as said above, one that a test added as `listed` says.
+of_scope() {
+	local of=--user
+	[ ! -e "$state/system" ] || of=--system
+	if [ "$1" = pi-roam.service ]; then [ "$scope" = "$of" ]; else grep -qxF -- "$scope $1" "$state/listed" 2> /dev/null; fi
+}
+
+case $1 in
+	is-active)
+		if alive "$2"; then echo active; else
+			echo inactive
+			exit 3
+		fi
+		;;
+	list-units)
+		echo "other.service loaded active running Something else"
+		for name in pi-roam.service $(cut -d' ' -f2 "$state/listed" 2> /dev/null); do
+			! of_scope "$name" || ! alive "$name" || echo "$name loaded active running A unit"
+		done
+		;;
+	show)
+		# show -p MainPID --value <unit>
+		if of_scope "$5" && alive "$5"; then main_of "$5"; else echo 0; fi
+		;;
+	start) "$here/start" ;;
+	stop) [ -e "$state/stays" ] || "$here/stop" ;;
+	reset-failed | daemon-reload) ;;
+	*)
+		echo "this stand-in doesn't know: $*" >&2
+		exit 1
+		;;
+esac

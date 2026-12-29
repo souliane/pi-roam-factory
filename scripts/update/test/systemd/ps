@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# A stand-in for `ps` where it says the control group of a process, which else would be that of the machine the test runs
+# on: what the state has in a file `cgroup`, else Pi's service while that runs, else a terminal's scope. All else is the
+# machine's `ps`.
+[[ " $* " == *" cgroup= "* ]] || exec env PATH=/usr/bin:/bin ps "$@"
+state=$(cd "$(dirname "$0")/.." && pwd)
+cat "$state/cgroup" 2> /dev/null && exit
+units=0::/user.slice/user-1000.slice/user@1000.service/app.slice
+pid=$(cat "$state/pi-roam.service.pid" 2> /dev/null)
+if [ -n "$pid" ] && kill -0 "$pid" 2> /dev/null; then
+	echo "$units/pi-roam.service"
+else
+	echo "$units/vte-spawn-1.scope"
+fi

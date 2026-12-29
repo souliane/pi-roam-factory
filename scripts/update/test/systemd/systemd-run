@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# A stand-in for `systemd-run --user`: the command runs in a session of its own, with none of the caller's environment but
+# what is named, and `ExecStopPost` runs after it however it ended.
+state=$(cd "$(dirname "$0")/.." && pwd)
+unit='' after='' named=()
+while [[ $1 == --* ]]; do
+	case $1 in
+		--unit=*) unit=${1#--unit=} ;;
+		--setenv=*) named+=("${1#--setenv=}") ;;
+		--property=ExecStopPost=*) after=${1#--property=ExecStopPost=} ;;
+		--user | --quiet | --collect | --property=TimeoutStopSec=infinity) ;;
+		*)
+			echo "this stand-in doesn't know: $1" >&2
+			exit 1
+			;;
+	esac
+	shift
+done
+pid=$(cat "$state/$unit.pid" 2> /dev/null)
+if [ -n "$pid" ] && kill -0 "$pid" 2> /dev/null; then
+	echo "Unit $unit already exists." >&2
+	exit 1
+fi
+
+# shellcheck disable=SC2016 # those names are for the shell it starts
+env -i HOME="$HOME" PATH=/usr/bin:/bin "${named[@]}" setsid bash -c '
+	after=$1 journal=$2
+	shift 2
+	"$@" >> "$journal" 2>&1
+	eval "$after" >> "$journal" 2>&1
+' _ "$after" "$state/$unit.journal" "$@" < /dev/null > /dev/null 2>&1 &
+echo $! > "$state/$unit.pid"
