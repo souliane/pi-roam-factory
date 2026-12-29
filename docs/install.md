@@ -95,8 +95,10 @@ pi-roam restart
 ```
 
 **What is new** stands on the Plugins page, in each plugin's view under "What's new": all since an earlier number, so
-some of it you may have already. Exactly what came since your commit shows GitHub: put it in place of `11c6656` in
-<https://github.com/souliane/pi-roam-factory/compare/11c6656...main>.
+some of it you may have already. The newest changes aren't there: they are written in when a version is made. Exactly
+what came since your commit shows GitHub: put it in place of `11c6656` in
+<https://github.com/souliane/pi-roam-factory/compare/11c6656...main>. What you would notice stands there in the commits'
+messages, under "Changelog".
 
 If you installed a certain commit or tag, it stays that one: remove the source on the Plugins page and install the
 other. What the plugin stored stays either way.

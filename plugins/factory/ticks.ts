@@ -7,6 +7,7 @@ import type { TicketId } from "./contract.ts";
 import { isDone } from "./endings.ts";
 import { type Action, DONE, type Item, type TickOutput } from "./engine/shapes.ts";
 import type { ItemLine } from "./item-tables.ts";
+import { isShippedTask } from "./schedule.ts";
 import { stored } from "./stored-values.ts";
 import { isAnswered, type QuestionLine, type RepositoryLine, type SessionLine } from "./tables.ts";
 
@@ -45,6 +46,8 @@ export type After = {
 /** Reads `answer` against the rows as they are; `newId` makes an id for each session and question. */
 export function applied(before: Before, answer: TickOutput, told: Told, newId: () => string): After {
 	const draft = new Draft(before, answer, told, newId);
+	// A session there is no instruction for would stand in the way of the next one for its work.
+	for (const { key, task } of before.sessions) if (!isShippedTask(task)) draft.take({ type: "stop", key });
 	for (const action of answer.actions) draft.take(action);
 	// A card that stayed for words has nothing left to hear them about once its work is done.
 	for (const { key, state } of answer.items) if (DONE.includes(state)) draft.take({ type: "withdraw", key });

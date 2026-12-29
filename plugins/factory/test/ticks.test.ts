@@ -85,6 +85,16 @@ describe("a tick's answer", () => {
 		assert.deepEqual([again.halted.length, again.starts.length], [1, 1]);
 	});
 
+	it("stops a session whose task has no instruction any more, and starts the next one in its place", () => {
+		const [row] = apply({ actions: [start] }).starts;
+		for (const status of ["waiting", "working", "ended"] as const) {
+			const left = { ...row!, task: "check" as never, status };
+			const { halted, starts } = apply({ actions: [start] }, { sessions: [left] });
+			assert.deepEqual([halted, starts.map(({ task }) => task)], [[left], ["code"]], status);
+			assert.deepEqual(apply({}, { sessions: [left] }).halted, [left], "also when nothing new is due");
+		}
+	});
+
 	it("keeps whose turn a person said it is, gives it to the pull request of the same branch, and drops it at the end", () => {
 		const row = (change: Parameters<typeof issue>[0], turn: "" | "first" | "hold") => ({
 			...itemLine(written(change)),

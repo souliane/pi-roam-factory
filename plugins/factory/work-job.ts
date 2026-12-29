@@ -17,12 +17,12 @@ import { placeOf } from "./endings.ts";
 import { judges, loopOf } from "./engine/shapes.ts";
 import { wordsOf } from "./engine-call.ts";
 import { folderReady } from "./folder-setup.ts";
-import { isGoneLook } from "./gone-look.ts";
 import { INSTRUCTIONS } from "./instructions.generated.ts";
 import { Work } from "./jobs.ts";
 import { modelNow, modelThere } from "./model-wait.ts";
 import { whyNoSession } from "./no-session.ts";
 import { crashed, settingsOf } from "./rows.ts";
+import { isShippedTask } from "./schedule.ts";
 import { type Asked, type Desk, runSession } from "./session-run.ts";
 import { skillsReady } from "./skills-ready.ts";
 import { stepsOf } from "./step-members.ts";
@@ -53,7 +53,7 @@ export function workJob(parts: Parts) {
 			parts.pulse.beat();
 			const row = await tx.get(parts.rows.sessions, { run: outcome.args.run });
 			const end = outcome.kind === "done" ? outcome.result : broken(crashed(outcome.error).text);
-			if (row?.status === "working" && !isGoneLook(row)) await ended(parts, tx, row, end);
+			if (row?.status === "working") await ended(parts, tx, row, end);
 			// Its folder isn't ready: one that waits again was put back, and one that ended is to be repaired first.
 			else if (row !== undefined && row.status !== "waiting" && row.status !== "ended")
 				await stopped(parts, tx, row);
@@ -64,7 +64,7 @@ export function workJob(parts: Parts) {
 /** Runs a session until it ended or failed too often. */
 async function toItsEnd(parts: Parts, run: string, ctx: Own): Promise<End> {
 	const row = await parts.tx((tx) => tx.get(parts.rows.sessions, { run }), ctx);
-	if (row !== undefined && isGoneLook(row)) return STOPPED;
+	if (row !== undefined && !isShippedTask(row.task)) return STOPPED;
 	const desk = deskOf(parts, run);
 	for (let failed = 0; ; await sleep(failed * AGAIN_MS, ctx)) {
 		const tried = await once(parts, run, desk, ctx);

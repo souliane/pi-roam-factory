@@ -84,8 +84,10 @@ GitHub runs the same commands for every pull request.
   longer list needs a line in the commit for each new one: `Setting: <its name there>: <why, and which one went>`.
 - **Nothing unwired:** no text that nobody says, and no script that nobody starts. What is for later comes later.
 - **Lines:** a commit that grows the product by more than 300 lines, tests aside, says in a line
-  `Grows: <what people get for it>`. So does one that grows the whole past the number in
-  `scripts/quality/most-lines.txt`, and it writes a new one there.
+  `Grows: <what people get for it>`. The whole has a ceiling, the number in `scripts/quality/most-lines.txt`, and it
+  goes up only when a person has said so. A change that would grow the product past it first takes something out. Only
+  if nothing can go, hand it in with what you looked at and what each would cost, so that one answer is enough. With
+  their yes, write the new number there and say `Grows:`, too.
 - **Commits:** [Conventional Commits](https://www.conventionalcommits.org), such as `fix(engine): say why it waits`.
 
 The gate asks at every move of `main`, by a merge, a commit or a reset: it has to be green, and what is weaker needs its
@@ -112,7 +114,21 @@ it: people install from `main`, and a new number is [rare](docs/plugins.md#what-
 - Examples use the made-up shop `acme/shop`. No real names, servers or tokens.
 - After a change in `instructions/`, run `npm run instructions`: it puts the texts into the plugin's code. After one in
   `plugins/factory/engine/in-page.ts`, or of axe-core's version, run `npm run page-script`.
-- Add a line to the plugin's `CHANGELOG.md` when a user would notice the change, under `## [Unreleased]` at the top; make
-  that heading if it isn't there. The sections with a number are published and stay as they are.
+- What a user would notice is said in the pull request's text, in a section `## Changelog`, the last of what you write
+  there. Each line is one thing: the plugin, the kind (Added, Changed, Removed, Fixed or Security) and what somebody
+  notices, that is what it is for them, what is otherwise than before, and what to do:
+
+  ```
+  ## Changelog
+
+  factory, Fixed: A check whose machine was lost runs once more by itself. It asked you how to start it again.
+  ```
+
+  Where nobody notices anything, there is no section. A repair that changes what somebody notices changes the section,
+  too.
+- A change doesn't touch any `CHANGELOG.md`: whoever makes [a version](docs/plugins.md#what-people-get-and-when) writes
+  there. Only a line under `[Unreleased]` that isn't true any more may be corrected, in a change of its own. A change
+  begun before this rule has its line there in place of the section, and no review asks for that to change. The sections
+  with a number are published and stay as they are.
 
 Reporting a weakness: [`SECURITY.md`](SECURITY.md).

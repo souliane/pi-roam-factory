@@ -12,9 +12,11 @@
 
 - **The form "Write a ticket", its button and its command.** Tell a chat in the factory's project what you want and for
   which repositories, and its agent writes the ticket. Tickets themselves stay as they are, also those written before.
-- What was left of the cards with which version 0.0.2 asked about settings from a repository. Whoever still has 0.0.2
-  installs 0.0.6 first, which takes the open ones back: after this one they can't be answered or declined, and stay
-  until 90 days are over. An answered one shows a bare name in the Inbox's history in place of its text.
+- What was left of the cards with which version 0.0.2 asked about settings from a repository, and of its look before
+  building. Whoever still has 0.0.2 installs 0.0.6 first, which clears both away. Else a card about settings can't be
+  answered or declined after this one, and stays until 90 days are over; an answered one shows a bare name in the
+  Inbox's history in place of its text. The link to a session that looked at a wish stays on its line of the Board until
+  the next agent begins, and a card about its doubts stays in the Inbox.
 - **Dictation, the plugin with the two buttons beside Send** that wrote what you said and read answers aloud. The next
   update takes it away. Whoever wants to keep it doesn't update: every commit before this has it, version 0.0.6 too, but
   only together with the Factory of that time. A speech server that you set up for it runs on until you stop it, and its
@@ -31,15 +33,22 @@
   request there is seen as fast as before. So more of them fit into what GitHub allows in an hour.
 - An agent takes out what its change makes needless, such as an old way, a helper or an option. The review says once
   where it could be done with less; that holds nothing up. An instruction of your own for a step doesn't have this.
+- The agent that builds no longer runs the tests before it has changed anything. Nearly always none was red, and on a
+  busy machine that run took minutes of every piece of work. It runs a test against the state before its change only
+  where that one is red afterwards and it doesn't see why. An instruction of your own for coding keeps its text.
 - **In a private repository, too, an agent's work is reviewed and repaired on your machine before its pull request is
   opened, and what is finished goes out together.** Each merge set all other pull requests back, and each had to be checked
   anew. Now one of the factory's is open at a time. What is finished meanwhile waits, and then up to five go out in the next
   one, a commit each, so that one run of the checks does for all. Where the repository allows it they aren't squashed.
 - What doesn't fit onto what goes before it is repaired while that waits for its checks, not before its review is
   through: its commit could still change. What changes nothing any more isn't sent, and a card says so. "Do this first"
-  goes out at once. Nothing waits for a pull request that itself waits: for your yes, for a comment that only you can
-  resolve, on hold, a draft, or one that got no further for six hours. What needs your eye goes out alone, and a ticket
-  too.
+  goes out at once. What you have to let in holds the others back, however long it takes: a draft, one that needs an
+  approval, and, with "Ask me", one whose card asks "Merge?". So there is one card for up to five pieces of work. Nothing
+  waits for a pull request that waits for something else, such as a comment that only you can resolve, nor for one on
+  hold, or one that got no further for six hours. What needs your eye goes out alone, and a ticket too.
+- **While five finished pieces wait to go in, nothing new is begun in that repository**, and the line of the issue on the
+  Board says so. In a public repository five open cards that ask "Merge?" count the same. What is at work goes on; "Do
+  this first" and the repair of a red default branch don't wait.
 - With "Ask me", one yes merges all that is in such a pull request. A file kept with Git LFS can't be sent this way,
   which a card says, and the commits aren't signed. The repair of a red default branch goes the short way as before.
   With git older than 2.38 they go out one by one.
@@ -99,6 +108,11 @@
 
 ### Fixed
 
+- **When GitHub refuses because it was asked too much, Factory holds back,** whether a glance, a look of a loop or a check
+  heard it: for some six minutes one loop looks every three minutes, and no check that failed or warned is repeated. What
+  you press still goes at once. You read "GitHub asks for a pause (rate limit). Factory tries again by itself." and no
+  longer the end of GitHub's long message, which said nothing about that. The notice on a repository now fits every
+  such case: "GitHub wants to be asked less often for now, so Factory looks for news less often until that is over."
 - A check whose machine was lost, or never came, is a failure to GitHub like a failed test. The agent that was to repair
   it found nothing and asked you how to start it again. Now it starts that run once more, commits nothing and asks
   nothing. Not on the default branch, where a run may deliver, and not in a public repository, where it has no sign-in

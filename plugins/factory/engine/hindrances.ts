@@ -13,6 +13,15 @@ export type Hindrance = {
 	readonly fromTheStart: boolean;
 };
 
+/** Comments of somebody who may write here are still open. */
+function hasOpenComments(pull: Pull): boolean {
+	return openThreads(pull).length > strangersThreads(pull).length;
+}
+
+function wasAskedToChange({ changesRequested, remarks }: Pull): boolean {
+	return changesRequested || remarks.length > 0;
+}
+
 /** What its checks keep a merge waiting for; `null`: nothing. */
 export function whatItsChecksHold({ checks }: Pick<Pull, "checks">): string | null {
 	if (checks === "running") return "its checks still run";
@@ -33,8 +42,8 @@ export function whatHolds(pull: Pull, isHeldByMain: boolean): readonly Hindrance
 		goesBy(checks ?? "", checks !== null),
 		goesBy(`it conflicts with ${pull.base}`, pull.mergeState === "conflict"),
 		goesBy(`it is behind ${pull.base}`, pull.mergeState === "behind"),
-		person("comments on it are still open", openThreads(pull).length > strangersThreads(pull).length),
-		person("somebody asked for changes", pull.changesRequested || pull.remarks.length > 0),
+		person("comments on it are still open", hasOpenComments(pull)),
+		person("somebody asked for changes", wasAskedToChange(pull)),
 		start("the repository demands an approval by somebody else", pull.needsApproval),
 		// GitHub says the same while a check that it demands runs, or hasn't begun yet.
 		{ ...person("a rule of the repository holds it back", isHeldByARule(pull)), isAPersons: pull.checks === "green" },
@@ -44,6 +53,16 @@ export function whatHolds(pull: Pull, isHeldByMain: boolean): readonly Hindrance
 
 function isHeldByARule({ mergeState, needsApproval }: Pull): boolean {
 	return mergeState === "blocked" && !needsApproval;
+}
+
+/**
+ * Whether a person has to let it in: it is a draft, somebody has to approve it, or, with `isAsked`, its card asks what is
+ * asked before each merge. Not while it also waits for them for something of its own: an open comment, or changes they asked
+ * for.
+ */
+export function waitsToBeLetIn(pull: Pull, isAsked: boolean): boolean {
+	const waitsForAWord = !needsWork(pull) && (hasOpenComments(pull) || wasAskedToChange(pull));
+	return (isAsked || pull.draft || pull.needsApproval) && !waitsForAWord;
 }
 
 /** Whether nothing goes on with it before a person did something. `isReady`: it is through its review. */

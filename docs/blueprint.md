@@ -97,8 +97,9 @@ reviewed a second time: it waits for its checks and for the merge.
 In a public repository that keeps private things out; what it doesn't hold is in [how it stays
 safe](safety.md#what-gets-into-a-public-repository). In a private one it saves checks: each merge sets the other open pull
 requests back, and each has to be checked anew. So only one of the factory's is open at a time, and what is finished is
-"ready" in a line. Up to five go out together, set one onto the other as a row of commits, which git does and no agent:
-what doesn't fit goes back to be repaired. That pull request is merged so that each commit stays, and is repaired on GitHub.
+"ready" in a line, also for as long as a person has to let the open one in. While five wait, nothing new is begun. Up to
+five go out together, set one onto the other as a row of commits, which git does and no agent: what doesn't fit goes back
+to be repaired. That pull request is merged so that each commit stays, and is repaired on GitHub.
 
 ## What is kept where
 

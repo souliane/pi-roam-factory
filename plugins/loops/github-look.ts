@@ -6,7 +6,7 @@ import type { ServerRuntime } from "@earendil-works/pi-roam/v1/server";
 import type { MachineKeep } from "@earendil-works/pi-roam/v1/server/environments";
 import { nearestDefaults } from "@earendil-works/pi-roam/v1/server/sessions";
 import { machineFor, type Started, startOn } from "../shared/programs.ts";
-import { type AskGitHub, oneOf, openOnes } from "./github-texts.ts";
+import { ASKS_FOR_A_PAUSE, type AskGitHub, oneOf, openOnes } from "./github-texts.ts";
 import type { LookAtGitHub, OnGitHub } from "./result.ts";
 import type { LoopLine, RunLine } from "./tables.ts";
 
@@ -39,14 +39,19 @@ export async function lookAtGitHub(desk: Desk, asked: LookAtGitHub, ctx: Own): P
 			...(how === "list" ? ["--paginate", "--slurp"] : []),
 			path,
 		);
-		// GitHub's words on what went wrong name no text of anybody.
-		if (code !== 0) throw refused(`GitHub said: ${stderr.trim().slice(-300) || `exit code ${code}`}`);
+		if (code !== 0) throw refused(whyNot(code, stderr));
 		const answer: unknown = JSON.parse(stdout);
 		return how === "list" && Array.isArray(answer) ? answer.flat() : answer;
 	};
 	return asked.number === undefined
 		? { repository, open: await openOnes(ask, repository, asked.skip), one: null }
 		: { repository, open: null, one: await oneOf(ask, repository, asked.number) };
+}
+
+/** GitHub's words on what went wrong name no text of anybody. Those on a pause have their point too far up to keep. */
+function whyNot(code: number, stderr: string): string {
+	if (/rate limit|HTTP 429/i.test(stderr)) return ASKS_FOR_A_PAUSE;
+	return `GitHub said: ${stderr.trim().slice(-300) || `exit code ${code}`}`;
 }
 
 /** The repository in the folder the session works in. */

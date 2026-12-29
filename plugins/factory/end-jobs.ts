@@ -193,9 +193,13 @@ async function warn(parts: Parts, tx: Tx, session: SessionId, text: string | und
 	for (const at of await parts.rows.runsOf(tx, session)) await sayOn(parts, tx, at, `session ${session}`, text);
 }
 
-/** Checks the repositories once more whose last check failed or warned: what a person repaired goes by itself. */
+/**
+ * Checks the repositories once more whose last check failed or warned: what a person repaired goes by itself. Not while
+ * GitHub wants to be asked less often.
+ */
 export async function recheck(parts: Parts, tx: Tx): Promise<void> {
-	const { rows } = parts;
+	const { rows, looks } = parts;
+	if (looks.isHeld(epochNow())) return;
 	const placed = new Set(
 		(await rows.everyFactory(tx)).filter(({ location }) => location !== null).map(({ factory }) => factory),
 	);

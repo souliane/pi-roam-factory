@@ -38,6 +38,14 @@ Also with "By itself" a card asks you before the merge when a pull request
 - has an open comment on a line by somebody without write access;
 - has a review that told you something in private.
 
+### What holds finished work back
+
+In a private repository one of the factory's pull requests is open at a time. While you have to let it in, the finished
+work behind it waits: it is a draft, it needs an approval, or, with "Ask me", its card asks "Merge?". With "By itself"
+such a card is about that one change, and holds nobody up. While five finished pieces wait, nothing new is begun in that
+repository; in a public one five open cards that ask "Merge?" count the same. There is no setting for it: [an
+issue](work.md#an-issue) says how to get past it.
+
 ## How many agents work at once
 
 There is no setting for it. Factory starts as many as the machine they work on can carry, ten at most, over all

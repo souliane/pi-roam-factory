@@ -43,14 +43,18 @@ running Pi's own copy is the one a plugin gets.
 ## What people get, and when
 
 `main` is what people install, so it is always fit for that: each change comes by a pull request that was reviewed and
-has green checks, and what is new stands in the changelogs under `[Unreleased]` with the change itself.
+has green checks. It is squashed into one commit with the pull request's text as its message, so what is new stands
+there, [under "Changelog"](../CONTRIBUTING.md#before-you-open-a-pull-request).
 
 Stored data and the shapes of kinds and requests only ever change by a new number with a migration, and that counts for
 each merge into `main`: people have it installed from then on. A Pi can't go back to a commit from before such a change.
 
 A version is rare: only for something big, or a state that has proved stable. Then:
 
-1. Raise it in the `package.json` at the top, in every plugin's `plugin.json` and `package.json`, and in the lock file:
-   `npm run check` holds them together. README and `docs/install.md` name none as the newest. In each `CHANGELOG.md`
-   `[Unreleased]` becomes its heading. It names whoever's change was taken over and who wants to be named.
-2. Tag the commit on `main`, and make a release of it.
+1. Collect what is new: `git log --format=%B <the last version's tag>..main` prints every message since it, with their
+   sections "Changelog". Each line there goes into its plugin's `CHANGELOG.md` under `[Unreleased]` and its kind, beside
+   what stands there already; lines that speak of the same become one. Where a heading is missing, make it.
+2. Raise the number in the `package.json` at the top, in every plugin's `plugin.json` and `package.json`, and in the
+   lock file: `npm run check` holds them together. README and `docs/install.md` name none as the newest. In each
+   `CHANGELOG.md` `[Unreleased]` becomes its heading. It names whoever's change was taken over and who wants to be named.
+3. Tag the commit on `main`, and make a release of it.

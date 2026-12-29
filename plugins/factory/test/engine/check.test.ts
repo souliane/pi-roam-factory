@@ -2,9 +2,11 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { afterEach, beforeEach, describe, it } from "node:test";
+import { USED_UP } from "../../../shared/test/rate-limit.ts";
 import { check } from "../../engine/check.ts";
 import { repositories } from "../../engine/repositories.ts";
 import type { RunProgram } from "../../engine/run.ts";
+import { ASKS_FOR_A_PAUSE } from "../../engine/trouble.ts";
 import { PlayedGitHub } from "./played-github.ts";
 import { SETTINGS } from "./samples.ts";
 
@@ -124,8 +126,9 @@ describe("the check", () => {
 
 	it("is an error when GitHub has no time for the question about the rules", async () => {
 		github.rest["branches/main"] = { protected: false };
-		github.refusals = { "rules/branches": { stderr: "gh: API rate limit exceeded (HTTP 403)" } };
-		await assert.rejects(checkShop(), { name: "Trouble", retry: true });
+		github.refusals = { "rules/branches": { stderr: USED_UP } };
+		// Never that the branch has no protection, as of one who may not read the rules.
+		await assert.rejects(checkShop(), { name: "Trouble", message: ASKS_FOR_A_PAUSE, retry: true });
 	});
 
 	it("is an error when the folder is no clone", async () => {

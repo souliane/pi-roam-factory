@@ -147,6 +147,21 @@ describe("the shipped instructions", () => {
 		assert.deepEqual(new Set(named), there);
 	});
 
+	it("have a coding agent run a test against the old state only once it is red, not all of them first", () => {
+		const told = INSTRUCTIONS.code!.replaceAll(/\s+/g, " ");
+		assert.doesNotMatch(told, /before you change anything/);
+		for (const words of [
+			"Is a test you didn't write red after your change, and you don't see why?",
+			"commit all you have",
+			"`git checkout <merge base> -- <source files>`",
+			"Don't name files that are new with your change",
+			"If the test can't run like that, that is an answer too.",
+			"`git reset --hard HEAD`; then `git status` shows nothing changed",
+			"What was red already isn't yours: say so in the pull request.",
+		])
+			assert.ok(told.includes(words), words);
+	});
+
 	it("have a repair start a lost run once, never on the default branch, and ask nobody", () => {
 		const told = INSTRUCTIONS.ship!.replaceAll(/\s+/g, " ");
 		for (const words of [
