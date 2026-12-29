@@ -114,7 +114,21 @@ it: people install from `main`, and a new number is [rare](docs/plugins.md#what-
 - Examples use the made-up shop `acme/shop`. No real names, servers or tokens.
 - After a change in `instructions/`, run `npm run instructions`: it puts the texts into the plugin's code. After one in
   `plugins/factory/engine/in-page.ts`, or of axe-core's version, run `npm run page-script`.
-- Add a line to the plugin's `CHANGELOG.md` when a user would notice the change, under `## [Unreleased]` at the top; make
-  that heading if it isn't there. The sections with a number are published and stay as they are.
+- What a user would notice is said in the pull request's text, in a section `## Changelog`, the last of what you write
+  there. Each line is one thing: the plugin, the kind (Added, Changed, Removed, Fixed or Security) and what somebody
+  notices, that is what it is for them, what is otherwise than before, and what to do:
+
+  ```
+  ## Changelog
+
+  factory, Fixed: A check whose machine was lost runs once more by itself. It asked you how to start it again.
+  ```
+
+  Where nobody notices anything, there is no section. A repair that changes what somebody notices changes the section,
+  too.
+- A change doesn't touch any `CHANGELOG.md`: whoever makes [a version](docs/plugins.md#what-people-get-and-when) writes
+  there. Only a line under `[Unreleased]` that isn't true any more may be corrected, in a change of its own. A change
+  begun before this rule has its line there in place of the section, and no review asks for that to change. The sections
+  with a number are published and stay as they are.
 
 Reporting a weakness: [`SECURITY.md`](SECURITY.md).

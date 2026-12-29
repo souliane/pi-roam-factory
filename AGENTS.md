@@ -28,7 +28,8 @@ In this order:
 - One test run at a time, and leave no server or browser running.
 - Never test against a real GitHub repository or a running Pi Roam.
 - Keep comments for what the code can't say. No history in them.
-- What a user would notice goes into the plugin's `CHANGELOG.md` under `## [Unreleased]`, never under a number.
+- What a user would notice goes into the pull request's text under `## Changelog`, not into a `CHANGELOG.md`
+  ([how](CONTRIBUTING.md#before-you-open-a-pull-request)); "the changelog says it" in an issue means that section.
 
 ## Which tests to run
 
