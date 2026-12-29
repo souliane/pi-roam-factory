@@ -27,6 +27,12 @@ The factory's model, your repositories, the folder, sets of skills, private word
 Also with "By itself" a card asks you before the merge when a pull request
 
 - has no checks at all;
+- may bring a new package: a lock file with a name that wasn't in it (`package-lock.json`, `npm-shrinkwrap.json`,
+  `uv.lock`, `*.py.lock`, `poetry.lock`), any change of another lock file, such as `Cargo.lock`, or of one whose lines
+  GitHub doesn't give, or a new line in a `requirements` file. A newer version of packages that are there already doesn't
+  ask. [Not every package is seen](safety.md#new-packages);
+- changes where packages come from or what they may run while they are installed: `.npmrc`, `.yarnrc.yml`,
+  `pnpm-workspace.yaml`, `pip.conf`, `uv.toml` or `.gitmodules`;
 - changes a workflow or anything else in `.github/`, its folder `.factory`, who has to approve (`CODEOWNERS`), what the
   search for secrets passes over (`.gitleaks.toml`), or the tools and skills that agents get there (`.agents/`, `.pi/`,
   `.mcp.json`);
@@ -37,6 +43,9 @@ Also with "By itself" a card asks you before the merge when a pull request
   less, or isn't sure. In a public repository it always comes;
 - has an open comment on a line by somebody without write access;
 - has a review that told you something in private.
+
+For a package the card names what is new, with as much of the review's reason for it as fits. An update by Dependabot
+doesn't ask for its packages here: you were asked before an agent tried it, in every repository.
 
 ### What holds finished work back
 

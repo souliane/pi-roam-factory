@@ -191,9 +191,8 @@ function askToMerge(about: Case, name: string): string {
 	const pull = pullOf(about);
 	const checks = pull.checks === "green" ? "Its checks are green" : "No check has run on it";
 	const { weakened, told, forPerson, sensitive, rule } = about.item;
-	const said = weakened.map((each) => `- ${each}`).join("\n");
 	const comments = strangersComments(pull).trim();
-	return [
+	const card = [
 		`Merge ${name} into ${pull.base}? ${checks}, and the review of ${pull.head.slice(0, 7)} passed.`,
 		...whyUnchanged(about, pull),
 		...(comments === "" ? [] : [`${comments} No agent reads such comments, and a merge passes them over.`]),
@@ -201,8 +200,41 @@ function askToMerge(about: Case, name: string): string {
 		...(rule === null ? [] : [newRule(rule)]),
 		...(told === null ? [] : [`Told only to you: ${told}`]),
 		...(forPerson === null ? [] : [`For you, since no commit can do it: ${forPerson}`]),
-		...(said === "" ? [] : [`It touches its own checks. The review gives a reason for each:\n${said}`]),
 	].join("\n\n");
+	if (weakened.length === 0) return card;
+	const start = `${card}\n\nIt touches its own checks or packages. The review gives a reason for each:\n`;
+	return `${start}${listOfWeakened(weakened, LONGEST - start.length)}`;
+}
+
+/** A line for each. What an agent said about one gets the room that is left, so that it pushes none off the card. */
+function listOfWeakened(weakened: readonly string[], room: number): string {
+	const lines = weakened.map((each) => {
+		const [sentence, words] = each.split("\n");
+		return { sentence: `- ${sentence}`, words: words === undefined ? "" : ` ${words}` };
+	});
+	const left = room - lines.map(({ sentence }) => sentence).join("\n").length;
+	const lengths = lines.map(({ words }) => words.length);
+	const most = mostOfEach(lengths, left);
+	return lines.map(({ sentence, words }) => `${sentence}${within(words, most)}`).join("\n");
+}
+
+/** The most that each of texts this long may keep for all to fit: what a short one leaves goes to the longer ones. */
+function mostOfEach(lengths: readonly number[], room: number): number {
+	let left = room;
+	for (const [at, length] of lengths.toSorted((a, b) => a - b).entries()) {
+		const share = Math.floor(left / (lengths.length - at));
+		if (length > share) return share;
+		left -= length;
+	}
+	return Number.POSITIVE_INFINITY;
+}
+
+/** Fewer characters than this say nothing. */
+const LEAST = 30;
+
+function within(words: string, most: number): string {
+	if (words.length <= most) return words;
+	return most < LEAST ? "" : `${words.slice(0, most - 1).toWellFormed()}…`;
 }
 
 /** Else the card would come back as it was: what the repair answered instead of a change. */

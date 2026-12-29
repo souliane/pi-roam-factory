@@ -36,6 +36,13 @@ similarity index 100%
 rename from plugins/x/test/a.test.ts
 rename to plugins/x/old/a.ts
 `;
+const BRINGS = `diff --git a/package-lock.json b/package-lock.json
+index 1..2 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -9,0 +10 @@
++    "node_modules/left-pad": {
+`;
 
 describe("the subject of a commit", () => {
 	for (const subject of [
@@ -188,6 +195,7 @@ describe("the reason in the text of a pull request", () => {
 
 describe("a change that weakens a check", () => {
 	for (const [what, diff, file, sentence] of [
+		["brings a package", BRINGS, "package-lock.json", "`package-lock.json` brings `left-pad`."],
 		["silences one", SILENCED, "plugins/x/a.ts", "It silences a check at plugins/x/a.ts:4: // @ts-ignore"],
 		["lowers a limit", LOWERED, "biome.jsonc", "It changes the settings of the checks in biome.jsonc."],
 		["deletes tests", DELETED, "plugins/x/test/a.test.ts", "It deletes the tests in plugins/x/test/a.test.ts."],

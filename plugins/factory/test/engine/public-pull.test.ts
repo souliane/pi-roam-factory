@@ -28,7 +28,7 @@ describe("what its review found goes over to its pull request", () => {
 		const card = actions.find(({ type }) => type === "ask");
 		assert.match(
 			card?.type === "ask" ? card.text : "",
-			/It touches its own checks.*\n- It deletes the tests in test\/cart\.py\./,
+			/It touches its own checks.*\n- It deletes the tests in test\/cart\.py\. The review: They tested what is gone\.$/,
 		);
 	});
 

@@ -1,5 +1,5 @@
-// Finds in a change what makes its own checks weaker, line by line and without an agent. None of it has to be wrong, but
-// a review must give a reason for each before it passes.
+// Finds in a change what makes its own checks weaker, and what it brings of other people's packages, line by line and
+// without an agent. None of it has to be wrong, but a review must give a reason for each before it passes.
 
 export type ChangedFile = {
 	readonly name: string;
@@ -52,10 +52,24 @@ const PACKAGE_LIST =
 
 /** A tool writes them, and they are often big. */
 const LOCK_FILE = /(^|\/)([^/]*[.-]lock(\.json|\.yaml|b)?|npm-shrinkwrap\.json|go\.sum)$/;
+/** Of the lock files that are read, how their tool writes the name of a package. */
+const NAME_IN_LOCK: readonly (readonly [RegExp, RegExp])[] = [
+	[/(^|\/)(package-lock|npm-shrinkwrap)\.json$/, /^\s*"node_modules\/(?:[^"]*node_modules\/)?([^"]+)":/],
+	[/(^|\/)(uv\.lock|poetry\.lock|[^/]*\.py\.lock)$/, /^name = "([^"]+)"/],
+];
+/** A list of packages that has no lock file. */
+const REQUIREMENTS = /requirements.*\.(txt|in)$/;
+/** They can lead to another registry, or let packages run programs while they are installed. */
+const PACKAGE_SETTINGS = /(^|\/)(\.npmrc|\.yarnrc\.yml|pnpm-workspace\.yaml|pip\.conf|uv\.toml|\.gitmodules)$/;
+const MOST_NAMES = 20;
+const MOST_LINES = 5;
 
-/** One sentence for each thing. `isUpdate`: a bot's update of packages, which has no business elsewhere. */
+/**
+ * One sentence for each thing. `isUpdate`: a bot's update of packages, which has no business elsewhere, and whose
+ * packages a person has said yes to already.
+ */
 export function whatIsWeakened(files: readonly ChangedFile[], isUpdate: boolean): readonly string[] {
-	const all = files.flatMap((file) => [...inFile(file), ...(isUpdate ? besidesPackages(file) : [])]);
+	const all = files.flatMap((file) => [...inFile(file), ...(isUpdate ? besidesPackages(file) : itsPackages(file))]);
 	if (all.length <= MOST) return all;
 	return [...all.slice(0, MOST), `${all.length - MOST} more such places: look through the whole change for them.`];
 }
@@ -71,7 +85,7 @@ const FOR_AN_AGENT = [
 	/^It (?:changes|deletes) the settings of the checks in \S+\.$/,
 	/^It (?:changes|adds|deletes) the rules in (?:[^\s./][^\s/]*\/)*(?:AGENTS|CLAUDE|GEMINI|CONTRIBUTING)(?:\.\w+)?\.md\.$/,
 ];
-const DOUBT = " A second agent: ";
+const DOUBT = "A second agent: ";
 
 /** `weakened`: the sentences of `whatIsWeakened`. One that an agent had its say on is a person's from then on. */
 export function mayBeSettled(weakened: readonly string[]): boolean {
@@ -80,7 +94,17 @@ export function mayBeSettled(weakened: readonly string[]): boolean {
 
 /** `sentence` with why an agent wouldn't settle it. */
 export function doubted(sentence: string, why: string): string {
-	return `${sentence}${DOUBT}${why}`;
+	return saidAbout(sentence, `${DOUBT}${why}`);
+}
+
+/** `sentence` with the reason a review gave for it. */
+export function explained(sentence: string, reason: string): string {
+	return saidAbout(sentence, `The review: ${reason}`);
+}
+
+/** No sentence holds a line break: behind the only one stands what an agent said about it, which a card may shorten. */
+function saidAbout(sentence: string, words: string): string {
+	return `${sentence}\n${words.replace(/\s+/g, " ")}`;
 }
 
 function inFile(file: ChangedFile): readonly string[] {
@@ -171,6 +195,35 @@ function speaksOfChecks({ name, patch }: ChangedFile, lines: readonly Line[]): b
 
 function besidesPackages({ name }: ChangedFile): readonly string[] {
 	return PACKAGE_LIST.test(name) ? [] : [`It updates packages, but changes ${name} too.`];
+}
+
+/** What it brings of other people's code. No agent may settle these (`FOR_AN_AGENT`). */
+function itsPackages(file: ChangedFile): readonly string[] {
+	const settings = placeIn(PACKAGE_SETTINGS, file);
+	const risk = ", which can lead to another registry or let packages run programs";
+	if (settings) return [whatHappensTo(file, settings, "", risk)];
+	if (LOCK_FILE.test(file.name)) return inLockFile(file);
+	if (!REQUIREMENTS.test(file.name)) return [];
+	const lines = linesOf(file.patch, "+").map(({ text }) => text.trim());
+	const said = lines.filter((line) => line !== "" && !line.startsWith("#"));
+	return said.length === 0 ? [] : [`\`${file.name}\` adds ${listed(said, MOST_LINES)}.`];
+}
+
+/** A newer version of a package that is there already brings no new name, so it says nothing. */
+function inLockFile({ name, patch }: ChangedFile): readonly string[] {
+	const [, written] = NAME_IN_LOCK.find(([kind]) => kind.test(name)) ?? [];
+	if (written === undefined || patch === null) return [`\`${name}\` changes. Its packages aren't read.`];
+	const namesIn = (sign: "+" | "-") => linesOf(patch, sign).flatMap(({ text }) => written.exec(text)?.[1] ?? []);
+	const before = new Set(namesIn("-"));
+	const brought = [...new Set(namesIn("+"))].filter((each) => !before.has(each));
+	return brought.length === 0 ? [] : [`\`${name}\` brings ${listed(brought, MOST_NAMES)}.`];
+}
+
+/** `a`, `b` and `c`; of more than `most`, the first ones and how many more. */
+function listed(all: readonly string[], most: number): string {
+	const shown = all.slice(0, most).map((each) => `\`${short(each)}\``);
+	const more = all.length > most ? [`${all.length - most} more`] : [];
+	return new Intl.ListFormat("en-GB").format([...shown, ...more]);
 }
 
 type Line = { readonly number: number; readonly text: string };

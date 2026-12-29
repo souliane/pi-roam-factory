@@ -360,7 +360,8 @@ export class Decision {
 		const verdict = verdictOf(before);
 		if (and.includes("post the review") && verdict !== null)
 			this.reviews.push({
-				item: after.item,
+				// As the review read it: `after` has its reasons in the sentences already.
+				item: before.item,
 				pull: pullOf(after),
 				verdict,
 				isSecondLook: before.item.state === "second-look",

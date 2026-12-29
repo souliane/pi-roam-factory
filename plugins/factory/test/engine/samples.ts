@@ -1,5 +1,10 @@
-// A piece of work and the settings as they are when nothing happened yet: a test says what is different.
+// A piece of work, the settings and a changed file as they are when nothing happened yet: a test says what is different.
 import type { Item, Settings } from "../../engine/shapes.ts";
+import type { ChangedFile } from "../../engine/weakened.ts";
+
+export function changed(name: string, patch: string | null = null, change: Partial<ChangedFile> = {}): ChangedFile {
+	return { name, status: "modified", previousName: null, changes: 1, patch, ...change };
+}
 
 export const ITEM: Item = {
 	key: "acme/shop#7",

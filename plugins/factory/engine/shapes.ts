@@ -112,7 +112,7 @@ export type Item = {
 	readonly broughtUpFrom: string | null;
 	/** What else its card asks about, by key; `null`: its card, if any, isn't the one for all that stepped aside. */
 	readonly alsoAsked: readonly string[] | null;
-	/** What the reviewed commit makes weaker about its own checks, a sentence each. */
+	/** What the reviewed commit makes weaker about its own checks, and what packages it brings, a sentence each. */
 	readonly weakened: readonly string[];
 	/** A weakness that has to go first. It is for the owner and the sessions, never for GitHub. */
 	readonly secret: string | null;

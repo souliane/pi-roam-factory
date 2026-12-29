@@ -147,7 +147,9 @@ describe("what lacks them but is left as it is", () => {
 		});
 		await shop.tick("ship");
 
-		assert.equal(asked().length, 0);
+		const after = await shop.answer("ship", 12, "outsider", "Yes, go ahead");
+
+		assert.deepEqual([kinds(after), asked().length], [["start"], 0]);
 	});
 
 	it("is somebody else's", async (t) => {

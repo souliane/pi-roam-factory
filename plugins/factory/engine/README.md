@@ -400,14 +400,19 @@ stateDiagram-v2
   a lock: whoever wants to get round it, with `--no-verify` or `gh api`, can.
 - **Weaker checks** are found by code (`weakened.ts`): tests that go, checks that are silenced, settings, workflows and
   rules that change. Each needs a reason in the review, and the merge is always asked for.
+- **New packages** are found by the same code: new names in the lock files of npm, uv and Poetry, any change of another
+  lock file, new lines of `requirements` files, and the settings files of package tools. `package.json` and the like
+  aren't read: what they bring shows in the lock file, or isn't seen. No second agent settles these, so a person is asked,
+  with as much of the review's reason as fits on the card. Not for an update by Dependabot: a person said yes to that
+  already.
 - **A red default branch** is repaired without a question, before all other work, and nothing is merged into it until it
   is green.
 - **Somebody who loses write access** while an agent works for them is an outsider from the next look on: the session is
   stopped, nothing it handed in is posted, and a person is asked before anything goes on. What it pushed before stays.
-- **Dependabot** is no outsider. Its text is left out all the same, since other projects wrote it. In a public repository
-  a person is asked before an agent runs the new packages, for a review or a repair. The yes holds for that commit and
-  for what our own repair makes of it, as long as the text with the versions stays. A push by
-  somebody else during that repair is let through with it: only who may write here can push there, or Dependabot itself.
+- **Dependabot** is no outsider. Its text is left out all the same, since other projects wrote it. A person is asked
+  before an agent runs the new packages, for a review or a repair. The yes holds for that commit and for what our own
+  repair makes of it, as long as the text with the versions stays. A push by somebody else during that repair is let
+  through with it: only who may write here can push there, or Dependabot itself.
 - **A stranger who edits again and again** gets nobody a card each time: the open one says that the text has changed, and a
   yes there only brings the new text. By itself a card about the same piece of work comes once a day at most.
 - **Names of its own:** each session's folder has a name, 20 ports and a database (`own-names.ts`). What still runs under

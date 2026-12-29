@@ -77,6 +77,20 @@ describe("a change of its own checks", () => {
 		assert.deepEqual(kinds(await shop.tick("review")), []);
 	});
 
+	it("brings a card with every sentence on it, however much the second agent wrote", async (t) => {
+		const shop = await twice(t, FEWER, RULES);
+		await shop.tick("review");
+		const why = `Nothing catches it.\n\n${"Not a thing. ".repeat(150)}`;
+		await shop.finish("review", 12, { ...LOOKED, checks: [1, 2].map((id) => ({ id, less: true, why })) });
+
+		const card = cardOf(await shop.tick("ship"));
+
+		assert.ok(card.length <= 4000, `${card.length}`);
+		const said = "A second agent: Nothing catches it\\. Not .*…";
+		const both = ["test/basket\\.test\\.ts has 1 fewer test", "It changes the rules in AGENTS\\.md"];
+		assert.match(card, new RegExp(`:\n${both.map((each) => `- ${each}\\. ${said}`).join("\n")}$`));
+	});
+
 	it("isn't settled by a look that leaves one out: that is tried again, then it steps aside", async (t) => {
 		const shop = await twice(t, FEWER, RULES);
 		await shop.tick("review");

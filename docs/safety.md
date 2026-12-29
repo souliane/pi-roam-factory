@@ -78,6 +78,23 @@ may just be that word: the reviewer is told to look at it. What the public repos
 address that every home network has. The same thing in other words gets through where the reviewer overlooks it. What
 you write in an issue, and what a chat or a loop of your own writes on GitHub, nobody looks through.
 
+## New packages
+
+A package is somebody else's code that runs with everything your agents may do. So a change that may bring one [asks you
+before the merge](settings.md#what-always-asks), and no agent says yes in your place. An update by Dependabot asks before
+any agent touches it, in a private repository as in a public one. GitHub's checks run its packages all the same, as soon
+as Dependabot opens its pull request.
+
+This helps you against an agent that takes a package in good faith. It is no lock against somebody who means harm: that
+is up to the review, which reads the change. Not seen are:
+
+- a package in a repository that has no lock file, unless it is a new line in a `requirements` file;
+- a command in a script that fetches something, such as `npx left-pad`;
+- a name that was there already, with another address;
+- a lock file that is written in another way than its tool writes it;
+- a new `repo:` in `.pre-commit-config.yaml`, which counts as a setting of the checks;
+- a package that an agent's repair adds to an update by Dependabot: your yes to the update holds for the repair.
+
 ## What the factory never does by itself
 
 - **Merge without everything in place:** checks green, exactly this commit passed by a session that wrote none of it, no
@@ -155,7 +172,7 @@ Tests hold all of this, but they play GitHub and the model. So watch it the firs
   folders and addresses, and your e-mail address, tests alone hold.
 - **What only the reviewer can notice before work gets public:** it caught all three things that were planted for it and
   stood in no list, customers that looked real among them. That says that it can, not that it always does.
-- **The card before an update by Dependabot,** in a public repository.
+- **The cards before an update by Dependabot and for a new package.**
 - **The look at a changed page:** a hole, a crowded place and text that is too pale have come up. Something cut off, or
   out of the keyboard's reach, hasn't yet.
 - **The second look at files you marked:** it has run a few times and found one real mistake. The card for a change of the
