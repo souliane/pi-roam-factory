@@ -96,6 +96,11 @@
 
 ### Fixed
 
+- **When GitHub refuses because it was asked too much, Factory holds back,** whether a glance, a look of a loop or a check
+  heard it: for some six minutes one loop looks every three minutes, and no check that failed or warned is repeated. What
+  you press still goes at once. You read "GitHub asks for a pause (rate limit). Factory tries again by itself." and no
+  longer the end of GitHub's long message, which said nothing about that. The notice on a repository now fits every
+  such case: "GitHub wants to be asked less often for now, so Factory looks for news less often until that is over."
 - **No card takes words any more that nobody reads.** Whoever answered "Nobody is signed in to GitHub" in words got the
   same card again, and the words were gone. Now one answer is enough, and there is no second card until GitHub has
   answered in between or the factory was off. The card has no field, and "I know" in the place of "Look again": the

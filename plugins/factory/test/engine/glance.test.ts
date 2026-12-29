@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it, type TestContext } from "node:test";
 import { isDeepStrictEqual } from "node:util";
+import { REFUSALS } from "../../../shared/test/rate-limit.ts";
 import { type Glance, glance } from "../../engine/glance.ts";
 import type { Program } from "../../engine/run.ts";
 import type { Loop } from "../../engine/shapes.ts";
@@ -224,8 +225,8 @@ describe("GitHub's allowance", () => {
 
 	it("is little where GitHub says it is used up, or that it was asked too fast", async (t) => {
 		const shop = new Shop(t);
-		for (const words of ["API rate limit exceeded for user ID 1.", "You have exceeded a secondary rate limit."]) {
-			shop.refusals = { "query Glance": { stderr: `gh: ${words}` } };
+		for (const stderr of REFUSALS) {
+			shop.refusals = { "query Glance": { stderr } };
 			assert.deepEqual(await glance(shop.run, SHOP), { isLow: true, seen: new Map() });
 		}
 	});

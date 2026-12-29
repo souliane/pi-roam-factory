@@ -6,7 +6,7 @@ import { stripVTControlCharacters } from "node:util";
 import { Answer } from "./answer.ts";
 import { GITLEAKS } from "./privacy.ts";
 import { NOT_STARTED, type Program, type Ran, type RunProgram, SAID_TOO_MUCH, TOOK_TOO_LONG } from "./run.ts";
-import { NOBODY_SIGNED_IN, says, Trouble } from "./trouble.ts";
+import { ASKS_FOR_A_PAUSE, NOBODY_SIGNED_IN, says, Trouble } from "./trouble.ts";
 
 const READ_SECONDS = 40;
 const WRITE_SECONDS = 60;
@@ -14,6 +14,8 @@ const CLONE_SECONDS = 240;
 const UPLOAD_SECONDS = 180;
 
 const GH_NOT_SIGNED_IN = 4;
+/** GitHub's words on this are long, with their point at the beginning: the end of them says nothing of it. */
+const ASKED_TOO_MUCH = /rate limit|HTTP 429/i;
 
 /** How git asks gh for the sign-in, where gh is on the search path. */
 export const BARE_SIGN_IN = "!gh auth git-credential";
@@ -272,6 +274,7 @@ function explained({ program, timeoutMs }: Program, { code, stderr }: Ran): Trou
 	if (code === NOT_STARTED) return notStarted(program, stderr);
 	if (program === "gh" && (code === GH_NOT_SIGNED_IN || stderr.includes("HTTP 401")))
 		return new Trouble(NOBODY_SIGNED_IN);
+	if (program === "gh" && ASKED_TOO_MUCH.test(stderr)) return new Trouble(ASKS_FOR_A_PAUSE, { retry: true });
 
 	const said = stderr.trim().replace(/\s+/g, " ").slice(-300) || `exit code ${code}`;
 	return new Trouble(`${program === "gh" ? "GitHub" : program} said: ${said}`, {

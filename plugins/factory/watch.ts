@@ -1,6 +1,6 @@
 // What only GitHub knows, such as a new issue or checks that are done: every repository is glanced at several times a
-// minute, and a loop is due at once where GitHub shows it something else than just before it last looked. While little is
-// left of GitHub's allowance, it is asked rarely, few loops look by themselves, and the repositories say so.
+// minute, and a loop is due at once where GitHub shows it something else than just before it last looked. While GitHub
+// wants to be asked less often, few loops look by themselves and the repositories say so.
 
 import {
 	type Ctx,
@@ -23,10 +23,10 @@ import type { FactoryLine, LoopRunLine, RepositoryLine } from "./tables.ts";
 
 type Own = Ctx<PiRoamPrincipal>;
 
-/** Under this mark a repository says that little is left. */
+/** Under this mark a repository says that Factory holds back. */
 const MARK = "allowance";
-const LITTLE_LEFT =
-	"GitHub has little left of what this sign-in may ask in an hour, so Factory looks for news less often until there is more again.";
+const ASKED_LESS =
+	"GitHub wants to be asked less often for now, so Factory looks for news less often until that is over.";
 
 /** What holds where nothing is asked. */
 const NOTHING_SEEN: Glanced = { isLow: false, seen: new Map() };
@@ -58,7 +58,7 @@ async function glanceAtAll(parts: Parts, resting: Map<FactoryId, EpochMs>, ctx: 
 		const glanced = await glanceFor(parts, factory, watched(factory, found), ctx);
 		if (glanced === undefined) continue;
 		if (glanced.isLow) resting.set(factory.factory, parts.looks.holdBack(epochNow()));
-		await tx((own) => noted(parts, own, factory.factory, glanced), ctx);
+		await tx((own) => noted(parts, own, factory.factory, glanced.seen), ctx);
 	}
 }
 
@@ -86,13 +86,14 @@ async function glanceFor(
 	return said.kind === "answered" ? said.answer : undefined;
 }
 
-/** Says on the repositories whether little is left, and has the loops look that have news. */
-async function noted(parts: Parts, tx: Tx, factory: FactoryId, { isLow, seen }: Glanced): Promise<void> {
+/** Says on the repositories whether Factory holds back, whatever heard of it, and has the loops look that have news. */
+async function noted(parts: Parts, tx: Tx, factory: FactoryId, seen: Glanced["seen"]): Promise<void> {
 	const { rows, shown, pulse } = parts;
 	const now = epochNow();
 	const news = withNews(await rows.loopRunsOf(tx, factory), seen, shown, now);
+	const notice = parts.looks.isHeld(now) ? ASKED_LESS : undefined;
 	for (const { name } of await rows.repositoriesOf(tx, factory))
-		await sayOn(parts, tx, { factory, name }, MARK, isLow ? LITTLE_LEFT : undefined);
+		await sayOn(parts, tx, { factory, name }, MARK, notice);
 	for (const { name, loop } of news) tx.update(rows.loopRuns, { factory, name, loop }, { nextRunAt: now });
 	if (news.length > 0) pulse.beat();
 }

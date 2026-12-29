@@ -67,16 +67,16 @@ function isDue({ wanted, nextRunAt }: LoopRunLine, now: EpochMs): boolean {
 /**
  * Every look costs GitHub's allowance, which the agents share. So those that GitHub's news and the pace ask for are
  * rationed, over all factories. With the glances that stays below half of what a sign-in has in an hour, however busy ten
- * repositories are. While little is left, far fewer start.
+ * repositories are. While little is left, or GitHub refuses, far fewer start.
  */
 export class Looks {
 	/** Until when the looks taken so far are paid for. */
 	#paidUntil = 0;
-	/** Until when little is left, and from when on the next one may start so long. */
+	/** Until when it holds back, and from when on the next one may start so long. */
 	#littleUntil = 0;
 	#nextIfLittle = 0;
 
-	/** GitHub says at `now` that little is left. Returns until when it isn't glanced at. */
+	/** GitHub says at `now` that little is left, or refuses. Returns until when a glance that heard it rests. */
 	holdBack(now: EpochMs): EpochMs {
 		const glanceAgain = epochPlus(now, RARE_GLANCE_MS);
 		// Past that glance, which says whether it still is so.
@@ -84,11 +84,16 @@ export class Looks {
 		return glanceAgain;
 	}
 
+	/** Whether GitHub still wants to be asked less often at `now`. */
+	isHeld(now: EpochMs): boolean {
+		return now < this.#littleUntil;
+	}
+
 	/** How many more may start at `now`. */
 	spare(now: EpochMs): number {
 		const left = now + LOOKS_SAVED * LOOK_EVERY_MS - Math.max(this.#paidUntil, now);
 		const saved = Math.max(0, Math.floor(left / LOOK_EVERY_MS));
-		if (now >= this.#littleUntil) return saved;
+		if (!this.isHeld(now)) return saved;
 		return now < this.#nextIfLittle ? 0 : Math.min(saved, 1);
 	}
 

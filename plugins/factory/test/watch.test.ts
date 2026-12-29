@@ -1,11 +1,12 @@
 // On a real server: what only GitHub knows brings a loop to look, what Factory knows by itself does so at once, and while
-// little is left of GitHub's allowance the factory says so.
+// little is left of GitHub's allowance, or it refuses, the factory holds back and says so.
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
 import { comes } from "../../shared/test/comes.ts";
 import type { FactoryId } from "../contract.ts";
-import { issue, nothing, type Run, World } from "./kit.ts";
+import { ASKS_FOR_A_PAUSE, Trouble } from "../engine/trouble.ts";
+import { issue, nothing, type Run, SHOP, World } from "./kit.ts";
 
 let world: World;
 beforeEach(async () => {
@@ -16,8 +17,8 @@ afterEach(async () => {
 	await world?.close();
 });
 
-const LITTLE =
-	"GitHub has little left of what this sign-in may ask in an hour, so Factory looks for news less often until there is more again.";
+const ASKED_LESS =
+	"GitHub wants to be asked less often for now, so Factory looks for news less often until that is over.";
 
 /** The ticks that began, by their loop. */
 const looks = () =>
@@ -28,11 +29,11 @@ const looks = () =>
 
 const ran = ({ running, lastRunAt }: Run) => !running && lastRunAt !== null;
 
-/** Whether `count` repositories of the factory say that little is left. */
+/** Whether `count` repositories of the factory say that it holds back. */
 const warned = (factory: FactoryId, count: number) =>
 	world.with(factory, async (held, ctx) => {
 		const said = (await held.repositories!.value).flatMap(({ warnings }) => warnings.map(({ text }) => text));
-		if (said.filter((text) => text === LITTLE).length === count) return true;
+		if (said.filter((text) => text === ASKED_LESS).length === count) return true;
 		await pause(100, undefined, { signal: ctx.abortSignal });
 		return false;
 	});
@@ -81,6 +82,82 @@ describe("what only GitHub knows", () => {
 
 		await world.with(factory, (held, ctx) => held.runNow!({ loop: "review" }, ctx));
 		await world.run(factory, "review", "its look", ran);
+		assert.deepEqual(looks(), ["code", "review"]);
+	});
+});
+
+describe("where GitHub refuses for having been asked too much", () => {
+	const [BAKERY, BOOKS] = ["acme/bakery", "acme/books"];
+	const ALL = [SHOP, BAKERY, BOOKS];
+	const lookAt = (factory: FactoryId, repository: string) =>
+		world.with(factory, (held, ctx) => held.runNow!({ loop: "code", repository }, ctx));
+
+	/** Three repositories, each checked and looked at once; then a look meets the refusal while the glance is answered. */
+	async function refusedLook(): Promise<FactoryId> {
+		// What a check warns of has it repeated after five minutes.
+		world.engine.warnings = [{ text: "Something to put right.", url: null }];
+		const factory = await world.factory([], ALL);
+		await world.only(factory, "code");
+		for (const repository of ALL) await world.run(factory, "code", "its first look", ran, repository);
+		await comes("the first checks", () => world.engine.checked.length === ALL.length);
+		world.says({ trouble: { text: ASKS_FOR_A_PAUSE, retry: true } });
+		await lookAt(factory, SHOP);
+		await world.run(factory, "code", "the refusal", ({ failure }) => failure?.text === ASKS_FOR_A_PAUSE);
+		while (!(await warned(factory, ALL.length)));
+		return factory;
+	}
+
+	it("holds all back where a look meets it, but not what a person presses, and goes on by itself", async () => {
+		const factory = await refusedLook();
+		const before = looks().length;
+
+		// News everywhere, and checks that are old enough to be repeated, while it still holds back.
+		world.engine.shows = { code: 1, review: 0, ship: 0 };
+		world.pass(5.2 * 60_000);
+		await glances(2);
+		assert.ok(looks().length <= before + 1, `${looks().length - before} looks`);
+		assert.equal(world.engine.checked.length, ALL.length, "no check is repeated");
+		assert.equal(await warned(factory, ALL.length), true, "also after the next glances");
+
+		const pressed = Date.now();
+		await lookAt(factory, BOOKS);
+		const since = (time: number) => (run: Run) => ran(run) && run.lastRunAt! >= time;
+		await world.run(factory, "code", "the look a person asked for", since(pressed), BOOKS);
+
+		world.says({ answer: nothing });
+		world.engine.warnings = [];
+		world.pass(10 * 60_000);
+		const over = since(Date.now());
+		for (const repository of ALL) await world.run(factory, "code", "a good look", over, repository);
+		await comes("the checks repeated", () => world.engine.checked.length === 2 * ALL.length);
+		while (!(await warned(factory, 0)));
+	});
+
+	it("holds back where a check meets it, and repeats that check only once it is over", async () => {
+		const factory = await world.factory([]);
+		await comes("the first check", () => world.engine.checked.length === 1);
+		world.engine.warnings = new Trouble(ASKS_FOR_A_PAUSE, { retry: true });
+		await world.with(factory, (held, ctx) => held.checkRepository!({ repository: SHOP }, ctx));
+		while (!(await warned(factory, 1)));
+
+		// Old enough for a failed check to be tried again, which the store's next look at its clock would do.
+		world.pass(2 * 60_000);
+		await pause(7000);
+		assert.equal(world.engine.checked.length, 2);
+
+		world.engine.warnings = [];
+		world.pass(5 * 60_000);
+		await comes("the check repeated", () => world.engine.checked.length === 3);
+		while (!(await warned(factory, 0)));
+	});
+
+	it("holds nothing back for another failure", async () => {
+		const factory = await world.factory([]);
+		world.says({ trouble: { text: "GitHub said: gh: Bad Gateway (HTTP 502)", retry: true } });
+		await world.only(factory, "code");
+		await world.run(factory, "code", "the failure", ({ failure }) => failure !== null);
+		await world.with(factory, (held, ctx) => held.switchLoop!({ loop: "review", on: true }, ctx));
+		await world.run(factory, "review", "a look that nobody asked for", ran);
 		assert.deepEqual(looks(), ["code", "review"]);
 	});
 });

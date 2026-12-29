@@ -6,7 +6,7 @@ import { askGraphqlParts } from "./gh.ts";
 import { glanceAt } from "./questions.ts";
 import type { RunProgram } from "./run.ts";
 import type { Loop } from "./shapes.ts";
-import { says } from "./trouble.ts";
+import { ASKS_FOR_A_PAUSE, says } from "./trouble.ts";
 
 /** How many repositories one question is about. */
 const AT_ONCE = 10;
@@ -37,7 +37,7 @@ export async function glance(run: RunProgram, { repositories, label }: Asked): P
 		}
 	} catch (error) {
 		// Nothing is left, or it was asked too fast.
-		if (!says(error, "rate limit")) throw error;
+		if (!says(error, ASKS_FOR_A_PAUSE)) throw error;
 		return { isLow: true, seen };
 	}
 	return { isLow, seen };

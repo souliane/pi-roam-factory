@@ -2,9 +2,11 @@
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { describe, it } from "node:test";
+import { REFUSALS } from "../../../shared/test/rate-limit.ts";
 import { Answer } from "../../engine/answer.ts";
-import { askGraphql, askRest, askRestPages, clone, exists } from "../../engine/gh.ts";
+import { askGraphql, askRest, askRestPages, clone, exists, git } from "../../engine/gh.ts";
 import { NOT_STARTED, type Ran, type RunProgram, SAID_TOO_MUCH, TOOK_TOO_LONG } from "../../engine/run.ts";
+import { ASKS_FOR_A_PAUSE } from "../../engine/trouble.ts";
 import { openOrigin } from "./played-git.ts";
 import { PlayedGitHub } from "./played-github.ts";
 
@@ -29,10 +31,12 @@ describe("a failure of gh", () => {
 			"GitHub said: gh: Could not resolve to a Repository with the name 'acme/shop'.",
 			false,
 		],
-		"too many questions": [
-			{ code: 1, stderr: "gh: API rate limit exceeded (HTTP 403)" },
-			"GitHub said: gh: API rate limit exceeded (HTTP 403)",
-			true,
+		"too many questions": [{ code: 1, stderr: "gh: API rate limit exceeded (HTTP 403)" }, ASKS_FOR_A_PAUSE, true],
+		"not there": [{ code: 1, stderr: "gh: Not Found (HTTP 404)" }, "GitHub said: gh: Not Found (HTTP 404)", false],
+		"long words, of which the end is kept": [
+			{ code: 1, stderr: `gh: ${"word ".repeat(100)}(HTTP 404)` },
+			`GitHub said: ${`${"word ".repeat(100)}(HTTP 404)`.slice(-300)}`,
+			false,
 		],
 		"GitHub is down": [
 			{ code: 1, stderr: "gh: Bad Gateway (HTTP 502)" },
@@ -65,6 +69,17 @@ describe("a failure of gh", () => {
 			await assert.rejects(askRest(saying(ran), "user"), { name: "Trouble", message, retry });
 			await assert.rejects(askGraphql(saying(ran), "query", {}), { name: "Trouble", message, retry });
 		});
+});
+
+it("GitHub's refusal for having been asked too much is one sentence, however long its own words are", async () => {
+	for (const stderr of REFUSALS)
+		await assert.rejects(askRest(saying({ code: 1, stderr }), "user"), { message: ASKS_FOR_A_PAUSE, retry: true });
+});
+
+it("git's words on the same are its own, and tried again", async () => {
+	const stderr = "fatal: unable to access 'https://github.com/acme/shop/': The requested URL returned error: 429";
+	const said = { message: `git said: ${stderr}`, retry: true };
+	await assert.rejects(git(saying({ code: 128, stderr }), "/srv/shop", "fetch"), said);
 });
 
 it("the pages of an answer are one list, and a page that is no list is an error", async () => {

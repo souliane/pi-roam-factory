@@ -7,6 +7,7 @@ import { ids } from "@earendil-works/pi-roam/v1/testing";
 import { waitFor, within } from "@testing-library/dom";
 import { loop as ownLoop } from "../../loops/test/sample.ts";
 import { STATES } from "../engine/shapes.ts";
+import { ASKS_FOR_A_PAUSE } from "../engine/trouble.ts";
 import { messages } from "../messages.ts";
 import { controls, part, type Shown, type State, shown, state, VIEWER } from "./page-kit.tsx";
 import { ago, item, loops, REQUEST, REVIEW, repository, run, SESSION, SETTINGS, TICKET, ticket } from "./sample.ts";
@@ -147,6 +148,18 @@ describe("what stands in the way", () => {
 		assert.deepEqual(notices, [
 			"Coding, Reviewing: The machine can't be reached. The factory tries again by itself.",
 		]);
+	});
+
+	it("GitHub's pause in its own sentence alone, with nothing to fix where the loop is off", async () => {
+		for (const retry of [true, false]) {
+			await open(state({ runs: [run("code", { failure: { text: ASKS_FOR_A_PAUSE, at: ago(1), retry } })] }));
+			assert.equal(
+				document.querySelector("[data-factory-notice]")?.textContent.trim(),
+				`Coding: acme/shop: ${ASKS_FOR_A_PAUSE}`,
+			);
+			await on!.page.close(context);
+		}
+		on = undefined;
 	});
 
 	it("every warning behind one line", async () => {

@@ -127,6 +127,11 @@ describe("the looks nobody asked for", () => {
 		assert.equal(spare(0), 1, "none is saved up");
 		looks.take(1, NOW);
 		assert.deepEqual([179, 180].map(spare), [0, 1]);
+		assert.deepEqual(
+			[0, 359, 360].map((seconds) => looks.isHeld(epochPlus(NOW, seconds * SECOND))),
+			[true, true, false],
+		);
+		assert.equal(new Looks().isHeld(NOW), false);
 		looks.take(1, epochPlus(NOW, 180 * SECOND));
 		// The next glance comes after 300 seconds, and may still say so.
 		assert.deepEqual([330, 359, 360].map(spare), [0, 0, 30]);
