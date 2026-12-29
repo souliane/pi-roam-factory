@@ -55,8 +55,8 @@ in your Inbox, and with it a message to your phone, comes up to twenty minutes l
 then: many go away by themselves before, with a new commit or with what is new on the default branch.
 
 The card comes at once about a stranger's text, a red default branch and its repair, a weakness that is told to you
-alone, and a missing sign-in to GitHub. What an agent itself wants to know comes at once, too; in a private repository
-[another agent answers](what-it-does.md#its-agents-questions) what is only about how to build it.
+alone, and a missing sign-in to GitHub. What an agent itself wants to know comes at once, too, unless
+[another agent answers it](what-it-does.md#its-agents-questions): how to build something, and what is written down.
 
 A factory with no loop on puts no new card in your Inbox. What waits is asked once a loop is on again, and **Answer** on
 the Board works meanwhile.
@@ -111,14 +111,14 @@ review says it under "Worth a look", and it holds no merge up. The part for cont
 
 ## Chats beside it
 
-A chat in the factory's project doesn't change code itself. It reads the project's files but has no tool to write one or
-to run a command, so what you ask of it becomes a ticket, and goes through building, review and your yes like all other
-work. It reads an issue or a pull request with its reviews and checks; of what people without write access wrote it gets
-only the link and how many texts were left out. It tells you why something stands still, and can have it tried again or
-stop an agent. If you want the chats there to change code themselves, switch **Chats here hand their work to Factory**
-off in the settings. That holds for all chats of the project, not for a single one. A loop of your own that runs in the
-project keeps its tools, whatever the switch says. When the factory lives in Pi itself and not in a project, chats stay
-as they are.
+A chat in the factory's project doesn't change code itself. It reads the project's files, with helpers (subagents) of
+its own if it likes, but neither it nor they have a tool to write one or to run a command, so what you ask of it becomes
+a ticket, and goes through building, review and your yes like all other work. It reads an issue or a pull request with
+its reviews and checks; of what people without write access wrote it gets only the link and how many texts were left
+out. It tells you why something stands still, and can have it tried again or stop an agent. If you want the chats there
+to change code themselves, switch **Chats here hand their work to Factory** off in the settings. That holds for all
+chats of the project, not for a single one. A loop of your own that runs in the project keeps its tools, whatever the
+switch says. When the factory lives in Pi itself and not in a project, chats stay as they are.
 
 An idea that nobody ordered becomes no ticket and no issue: the chat gives you its line for the pinned issue “Later”,
 which you put there as a comment if you want to keep it.

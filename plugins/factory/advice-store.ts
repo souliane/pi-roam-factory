@@ -11,7 +11,8 @@ import {
 	uuidv7,
 } from "@earendil-works/pi-roam/v1";
 import { all } from "../shared/all.ts";
-import { type Advice, type AdviceLine, AdviceRows, type Answerer, type AskedFirst, settlesIt } from "./advice.ts";
+import { type AdviceLine, AdviceRows, type Answerer, type AskedFirst, type HandedAdvice, settlesIt } from "./advice.ts";
+import { keptAdvice } from "./advice-written.ts";
 import { whyAPersonAnswers } from "./engine/advice.ts";
 import { askEngine } from "./engine-call.ts";
 import { refused } from "./refused.ts";
@@ -27,7 +28,7 @@ export function adviceMembers(parts: Parts) {
 	return {
 		askFirst: ({ session, asked }: { session: SessionId; asked: AskedFirst }, ctx: Context) =>
 			askedFirst(parts, session, asked, ctx),
-		advise: ({ session, advice }: { session: SessionId; advice: Advice }, ctx: Context) =>
+		advise: ({ session, advice }: { session: SessionId; advice: HandedAdvice }, ctx: Context) =>
 			advisedBy(parts, session, advice, ctx),
 		decided: ({ session }: { session: SessionId }, ctx: Context) =>
 			tx(async (own) => {
@@ -50,7 +51,8 @@ export function adviceMembers(parts: Parts) {
 	};
 }
 
-type At = { readonly row: SessionLine; readonly factory: FactoryLine };
+/** `isPublic`: its repository isn't known to be private. */
+type At = { readonly row: SessionLine; readonly factory: FactoryLine; readonly isPublic: boolean };
 
 async function askedFirst(parts: Parts, session: SessionId, asked: AskedFirst, ctx: Context): Promise<Answerer> {
 	const { rows, tx, jobs } = parts;
@@ -65,8 +67,8 @@ async function askedFirst(parts: Parts, session: SessionId, asked: AskedFirst, c
 		const again = before.find((each) => !each.told && each.asked.question === asked.question);
 		if (again !== undefined) return { who: "agent", why: "" };
 		const answered = before.filter(({ status }) => status !== "person").length;
-		const why = whyAPersonAnswers({ about: asked.about, text: said }, { touched, answered });
-		// It will stand in the pull request with its answer.
+		const why = whyAPersonAnswers({ about: asked.about, text: said }, { touched, answered }) ?? hiddenThere(at, held);
+		// Else it will stand in the pull request with its answer.
 		if (why === null && held !== null) throw inOtherWords("question", held);
 		const line = lineOf(at.row, asked, why === null);
 		own.put(rows.advice, line);
@@ -76,12 +78,18 @@ async function askedFirst(parts: Parts, session: SessionId, asked: AskedFirst, c
 	}, ctx);
 }
 
+/** Everybody reads the pull request of a public repository, so what stays private is a person's there. */
+function hiddenThere({ isPublic }: At, held: string | null): string | null {
+	return isPublic && held !== null ? "it holds something that stays private" : null;
+}
+
 /** Keeps what `session` answers; `false`: nobody waits for it any more. */
-async function advisedBy(parts: Parts, session: SessionId, advice: Advice, ctx: Context): Promise<boolean> {
+async function advisedBy(parts: Parts, session: SessionId, handed: HandedAdvice, ctx: Context): Promise<boolean> {
 	const { rows, tx } = parts;
 	const open = async (own: Tx) => (await askedOf(rows, own, session)).find(({ status }) => status === "open");
 	const line = await tx(open, ctx);
 	if (line === undefined) return false;
+	const advice = await keptAdvice(parts, line, handed, ctx);
 	// Only what may be taken as it is stands in the pull request. What goes to a person may name what is private.
 	const text = [advice.answer, advice.why, advice.place].join("\n");
 	const held = settlesIt(advice) ? await heldBack(parts, { session: line.session, text, answers: [] }, ctx) : null;
@@ -113,7 +121,9 @@ function lineOf({ run, factory, name, branch, session }: SessionLine, asked: Ask
 async function atWork({ rows }: Parts, tx: Tx, session: SessionId): Promise<At | undefined> {
 	const row = (await rows.runsOf(tx, session)).find(({ status }) => status === "working");
 	const factory = row === undefined ? undefined : await tx.get(rows.factories, { factory: row.factory });
-	return row === undefined || factory === undefined ? undefined : { row, factory };
+	if (row === undefined || factory === undefined) return undefined;
+	const repository = await tx.get(rows.repositories, { factory: row.factory, name: row.name });
+	return { row, factory, isPublic: repository?.public !== false };
 }
 
 /** Where nobody can look, somebody has to: then it counts as touched. */

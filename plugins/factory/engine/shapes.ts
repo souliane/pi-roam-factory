@@ -132,7 +132,7 @@ export type Item = {
 	readonly forPerson: string | null;
 	/** The commit whose repair last began. A second repair of the same one would bring nothing new. */
 	readonly repairedHead: string | null;
-	/** A check was red already when its last repair began, so that repair was given it. */
+	/** A check was red when its repair last began, or not green again as GitHub was asked to merge; a review sets it back. */
 	readonly redAtRepair: boolean;
 	/**
 	 * Why the setup fails on this commit, though it works on the branch it goes to: a repair comes before its review.

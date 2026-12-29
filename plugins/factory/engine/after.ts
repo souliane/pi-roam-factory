@@ -209,14 +209,18 @@ export function passedHeadAfter(event: Event, about: Case): string | null {
 	return itPassedOnceAndIsLookedAtTwice(about) ? about.item.head : about.item.passedHead;
 }
 
-/** What is known of its newest repair. */
+/** What is known of its newest repair, and of a red check as GitHub was asked to merge into it. */
 export function repairAfter(to: State, and: readonly Deed[], about: Case): Pick<Item, "repairedHead" | "redAtRepair"> {
 	const { state, head, repairedHead, redAtRepair } = about.item;
 	if (to === "fixing") return { repairedHead: head, redAtRepair: pullOf(about).checks === "red" };
 	// A repair that brought nothing is tried again, so its commit isn't done with.
 	const isElsewhere = and.includes("go on after others repaired it");
 	const isUndone = isAFreshStart(and) || isElsewhere || (state === "fixing" && to === "findings");
-	return { repairedHead: isUndone ? null : repairedHead, redAtRepair };
+	const isAsked = and.includes("bring it up to date");
+	// A review ends the wait for the checks of a commit. Another merge before they turned green doesn't.
+	const isKept = isAsked ? Boolean(about.item.broughtUpFrom) && pullOf(about).checks !== "green" : to !== "reviewing";
+	const isRed = (redAtRepair && isKept) || (isAsked && pullOf(about).checks === "red");
+	return { repairedHead: isUndone ? null : repairedHead, redAtRepair: isRed };
 }
 
 /** It is said of one commit: what starts afresh or is over knows nothing of it. */

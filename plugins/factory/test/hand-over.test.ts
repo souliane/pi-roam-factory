@@ -1,15 +1,14 @@
 // Chats in a factory's project hand their work to it, on a real server with the scripted model: they lose every tool that
 // could change code, whichever way they call it, and the factory's own sessions lose none.
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import {
 	BACKGROUND_CONTEXT,
 	type Ctx,
 	type PiRoamPrincipal,
 	type SessionId,
-	sessionOf,
 	ThingsList,
 	type TypedPath,
 	until,
@@ -18,27 +17,27 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
 import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
-import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { within } from "@earendil-works/pi-roam/v1/testing";
 import { type LoopsId, LoopsKind } from "../../loops/contract.ts";
 import { ChatRule } from "../chat-rule.ts";
 import { type FactoryId, FactoryKind } from "../contract.ts";
 import { FactoryPlace } from "../place.ts";
-import { wasAChat } from "../stored-standing.ts";
-import { type Factory, projectWithAFactory } from "./in-a-project.ts";
-import { ask, issue, nothing, resultsOf, SHOP, type Step, start, World } from "./kit.ts";
+import {
+	bash,
+	CLOSED,
+	chatIn,
+	type Factory,
+	isKeptAsAChat,
+	projectWithAFactory,
+	script,
+	shopForEachTest,
+} from "./in-a-project.ts";
+import { ask, issue, nothing, resultsOf, SHOP, type Step, start, type World } from "./kit.ts";
 
 let world: World;
 let folder: string;
-beforeEach(async () => {
-	world = await World.open();
-	folder = join(world.clones, "shop");
-	mkdirSync(folder);
-	writeFileSync(join(folder, "cart.py"), "TOTAL = 0\n");
-});
-afterEach(async () => {
-	assert.deepEqual(world?.server.errors, []);
-	await world?.close();
+shopForEachTest((opened, shop) => {
+	[world, folder] = [opened, shop];
 });
 
 const location = () => ({ machine: world.machine, folder: folder as TypedPath });
@@ -61,17 +60,7 @@ function inItsPlace(): Promise<Factory> {
 
 /** A chat of the person's in `workspace`, told to go. */
 async function chat(workspace: WorkspaceId, steps: readonly Step[], known?: ModelChoice): Promise<SessionId> {
-	const model = known ?? (await world.model(steps));
-	const session = await world.as(async (ctx) => {
-		const place = await ctx.get(Workspace, { workspace });
-		await until(place.state, () => place.makeWorkspace !== undefined, within("Make there", ctx));
-		const input = { location: { kind: "folder", location: location() }, model } as const;
-		return sessionOf(
-			(await place.makeWorkspace!({ kind: SessionWorkspace.name, name: "Chat", input }, ctx)).workspace,
-		);
-	});
-	await world.say(session, "Go.");
-	return session;
+	return chatIn(world, workspace, location(), known ?? (await world.model(steps)));
 }
 
 async function answers(session: SessionId, count: number): Promise<readonly string[]> {
@@ -82,17 +71,9 @@ async function answers(session: SessionId, count: number): Promise<readonly stri
 async function everything(session: SessionId): Promise<string> {
 	return JSON.stringify(await world.transcript(session, "its words", () => true));
 }
-/** What a new worker of the session would find while the server is away. */
-async function isKeptAsAChat(session: SessionId): Promise<boolean> {
-	const entries = await world.transcript(session, "its words", () => true);
-	return wasAChat({ entries: async () => ({ items: entries.toReversed() }) } as never, BACKGROUND_CONTEXT);
-}
+/** Whether the session keeps, for a worker started anew, that it is a chat. */
+const isKept = async (session: SessionId) => isKeptAsAChat(await world.transcript(session, "its words", () => true));
 const TOLD = /the factory changes the code, not you/;
-
-const bash = (command: string): Step => ({ tool: "bash", input: { command } });
-const script = (code: string): Step => ({ tool: "codemode", input: { code } });
-const CLOSED =
-	/is closed here: in this project the factory changes the code\. Write it a ticket with souliane__factory__factory__create_ticket/;
 
 type Chats = "closed" | "open";
 const TRY: readonly Step[] = [bash("echo RAN"), "Done."];
@@ -133,7 +114,7 @@ describe("a session the factory started in its project", () => {
 		assert.ok(existsSync(join(folder, "built.txt")) && existsSync(join(folder, "written.txt")), said.join("\n"));
 		assert.doesNotMatch(said.join("\n"), CLOSED);
 		assert.doesNotMatch(await everything(line!.building!), TOLD);
-		assert.equal(await isKeptAsAChat(line!.building!), false);
+		assert.equal(await isKept(line!.building!), false);
 	});
 });
 
@@ -229,6 +210,9 @@ describe("a chat in a factory's project", () => {
 		assert.equal(await chatsIn(workspace), "closed");
 		const path = join(folder, "cart.py");
 		const ticket = { factory, title: "Fix the total", text: "It starts at 1.", repositories: [SHOP] };
+		const writes: Step = { tool: "write", input: { path: join(folder, "no.txt"), content: "no" } };
+		const helper = JSON.stringify({ name: "helper", task: "Write no.txt.", wait: true });
+		const model = JSON.stringify(await world.model([writes, "Written."]));
 		const steps: readonly Step[] = [
 			{ tool: "read", input: { path } },
 			bash(`echo no > ${folder}/no.txt`),
@@ -236,9 +220,12 @@ describe("a chat in a factory's project", () => {
 			{ tool: "edit", input: { path, edits: [{ oldText: "0", newText: "1" }] } },
 			script(`return await tools.bash({ command: "echo no > ${folder}/no.txt" });`),
 			script(`return await tools.write({ path: "${folder}/no.txt", content: "no" });`),
-			script('return await tools.pi__subagents__tools__spawn({ name: "helper", task: "Write no.txt." });'),
 			script('return await tools.pi__terminals__tools__open({ command: "echo no > no.txt" });'),
 			script('return await tools.pi__control__plugins__install({ source: "/nowhere" });'),
+			script("return await tools.pi__subagents__tools__make({});"),
+			script('return await tools.pi__subagents__tools__switch({ thing: "any", on: false });'),
+			script('return await tools.pi__subagents__tools__config({ thing: "any" });'),
+			script(`return await tools.pi__subagents__tools__spawn({ ...${helper}, model: ${model} });`),
 			script(`return await tools.souliane__factory__factory__create_ticket(${JSON.stringify(ticket)});`),
 			"Done.",
 		];
@@ -246,8 +233,9 @@ describe("a chat in a factory's project", () => {
 		const said = await answers(session, steps.length - 1);
 		assert.match(await everything(session), TOLD);
 		assert.match(said[0]!, /TOTAL = 0/);
-		for (const each of said.slice(1, 9)) assert.match(each, CLOSED);
-		assert.match(said[9]!, /acme\/shop/);
+		for (const each of said.slice(1, 11)) assert.match(each, CLOSED);
+		assert.match(said[11]!, /Written\./);
+		assert.match(said[12]!, /acme\/shop/);
 		assert.equal(existsSync(join(folder, "no.txt")), false);
 	});
 
@@ -282,13 +270,13 @@ describe("a chat in a factory's project", () => {
 			return (await answers(session, before + 1)).at(-1)!;
 		};
 		assert.match((await answers(session, 1))[0]!, /RAN/);
-		assert.equal(await isKeptAsAChat(session), false);
+		assert.equal(await isKept(session), false);
 		await world.with(factory, (held, ctx) => held.changeSettings!({ chatsHandOver: true }, ctx));
 		assert.match(await again(), CLOSED);
-		assert.equal(await isKeptAsAChat(session), true);
+		assert.equal(await isKept(session), true);
 		await world.with(factory, (held, ctx) => held.changeSettings!({ chatsHandOver: false }, ctx));
 		assert.match(await again(), /^RAN/m);
-		assert.equal(await isKeptAsAChat(session), false);
+		assert.equal(await isKept(session), false);
 	});
 
 	it("is the same in a factory's own place", async () => {

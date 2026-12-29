@@ -10,7 +10,7 @@ import { within } from "@earendil-works/pi-roam/v1/testing";
 import { comes } from "../../shared/test/comes.ts";
 import type { FactoryId } from "../contract.ts";
 import type { Item, Task } from "../engine/shapes.ts";
-import { issue, nothing, SHOP, type Step, start, World } from "./kit.ts";
+import { issue, nothing, SHOP, type Step, start, startThatAsks, World } from "./kit.ts";
 
 let world: World;
 beforeEach(async () => {
@@ -42,11 +42,11 @@ const goesInTime = (session: SessionId) =>
 	});
 
 /** A factory with one issue in a session whose model takes `steps`, and that session. */
-async function building(steps: readonly Step[]): Promise<{ factory: FactoryId; session: SessionId }> {
+async function building(steps: readonly Step[], begin = start): Promise<{ factory: FactoryId; session: SessionId }> {
 	const factory = await world.factory(steps);
 	const item = issue();
 	world.says(
-		{ answer: { ...nothing, items: [item], actions: [start(item, { folder: world.clones })] } },
+		{ answer: { ...nothing, items: [item], actions: [begin(item, { folder: world.clones })] } },
 		{ answer: { ...nothing, items: [{ ...item, state: "proposed" }] } },
 	);
 	await world.only(factory, "code");
@@ -109,9 +109,8 @@ it("shows only who works, through a review, two repairs and the merge", { timeou
 
 it("stays while it asks in the Inbox, and goes once the answer came an hour later and the work went on", async () => {
 	const code = 'return await tools.souliane__inbox__questions__ask({ question: "Net or gross?" });';
-	// There a person is asked at once.
-	world.engine.isPublic = true;
-	const { factory, session } = await building([{ tool: "codemode", input: { code } }, "I asked.", "Net it is."]);
+	const steps = [{ tool: "codemode", input: { code } }, "I asked.", "Net it is."];
+	const { factory, session } = await building(steps, startThatAsks);
 	await world.board(factory, "its question", ([row]) => row?.waits === "answer");
 	const [card] = await world.cards(1);
 	stopTheClock();

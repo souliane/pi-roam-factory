@@ -14,7 +14,19 @@ import { failureIn } from "../../shared/session-watch.ts";
 import type { FactoryId, Pause } from "../contract.ts";
 import { hearJob } from "../hear-job.ts";
 import type { SessionLine } from "../tables.ts";
-import { issue, issues, nothing, resultsOf, SHOP, type Step, start, textOf, type World, worldForEach } from "./kit.ts";
+import {
+	issue,
+	issues,
+	nothing,
+	resultsOf,
+	SHOP,
+	type Step,
+	start,
+	startThatAsks,
+	textOf,
+	type World,
+	worldForEach,
+} from "./kit.ts";
 import { sessionLine } from "./rows.ts";
 
 let world: World;
@@ -116,13 +128,10 @@ describe("a review of a change that brings its own rules", () => {
 describe("work that is no longer wanted", () => {
 	it("takes the question of its session out of the Inbox, also while the issue itself stays", async () => {
 		const code = 'return await tools.souliane__inbox__questions__ask({ question: "Which colour?" });';
-		// There a person is asked at once.
-		world.engine.isPublic = true;
 		const factory = await world.factory([{ tool: "codemode", input: { code } }, "I wait."]);
-		await world.knows(factory, true);
 		const item = issue();
 		world.says(
-			{ answer: { ...nothing, items: [item], actions: [start(item, { folder: world.clones })] } },
+			{ answer: { ...nothing, items: [item], actions: [startThatAsks(item, { folder: world.clones })] } },
 			{
 				answer: { ...nothing, items: [{ ...item, state: "stuck" }], actions: [{ type: "stop", key: item.key }] },
 			},
@@ -420,16 +429,13 @@ async function asked(
 	const back =
 		"const { questions } = await tools.souliane__inbox__questions__open({}); return await " +
 		'tools.souliane__inbox__questions__withdraw({ request: questions[0].request, why: "It stands in the issue." });';
-	// There a person is asked at once.
-	world.engine.isPublic = true;
 	const factory = await world.factory([
 		{ tool: "codemode", input: { code: `${ask} return request;` } },
 		...then,
 		{ tool: "codemode", input: { code: back } },
 		"I go on.",
 	]);
-	await world.knows(factory, true);
-	const begin = start(seven, { folder: world.clones });
+	const begin = startThatAsks(seven, { folder: world.clones });
 	const facts = { ...begin.facts, body: BODY };
 	world.says({ answer: { ...nothing, items: [seven], actions: [{ ...begin, facts }] } }, saying(BODY));
 	await world.only(factory, "code");

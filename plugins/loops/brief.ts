@@ -3,6 +3,7 @@
 
 import { agentTool } from "@earendil-works/pi-roam/v1";
 import { fencedData } from "../shared/data-fence.ts";
+import { OPENED_BY_A_LOOP } from "./contract.ts";
 import { ResultKind } from "./result.ts";
 import type { HandedIn } from "./tables.ts";
 
@@ -14,10 +15,6 @@ export type Earlier = HandedIn & { readonly at: string };
 
 /** The most characters of an earlier result that a session is given. */
 const EARLIER_MAX = 12_000;
-
-/** The first line of an issue that a loop opens by itself, so that nobody takes it for a person's order. */
-const OPENED_BY_A_LOOP =
-	"A loop opened this issue, and no person has read it. Check first whether it is so; if it isn't, there is nothing to do.";
 
 /** The first message of a session: `earlier` has the newest result first; `folder`: where its passing files go. */
 export function briefOf(instruction: string, earlier: readonly Earlier[], folder?: string): string {

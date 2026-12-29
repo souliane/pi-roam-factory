@@ -371,7 +371,8 @@ stateDiagram-v2
   repository the open cards to merge count, too.
 - **A review** starts as soon as an agent is free, also while the checks of a commit still run, one at a time for a pull
   request. A red one is repaired first; an outsider's change and an update by Dependabot are reviewed only once they are
-  green or there are none. A pass counts only with everything asked for done, and with a test that fails without the
+  green or there are none. Where GitHub merged the target into a red one, its review waits until the checks of the newest
+  such commit are done, an hour at most from that commit. A pass counts only with everything asked for done, and with a test that fails without the
   change or a reason why there is none.
 - **A second look:** when a change that passed its review touches files that `.factory/look-twice` names, a further session
   looks for mistakes with security and money alone. Only its pass makes the change ready. Its findings go the way of all

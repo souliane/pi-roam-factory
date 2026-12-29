@@ -6,7 +6,7 @@ import { hook, ToolTask } from "@earendil-works/pi-roam/v1/worker";
 import { answered, defineTool, type HarnessPart, type HeldThing } from "@earendil-works/pi-roam/v1/worker/harness";
 import { ASK_TOOL } from "../inbox/contract.ts";
 import { onlyThese } from "../shared/fence/tools.ts";
-import { Advice, type AdviceKind, AskedFirst, type QuestionKind } from "./advice.ts";
+import { type AdviceKind, AskedFirst, HandedAdvice, type QuestionKind } from "./advice.ts";
 import { ASK_FIRST, HAND_IN_ADVICE } from "./advice-names.ts";
 import { heardAtOnce, NOT_YET } from "./advice-words.ts";
 import { readOnlyHook } from "./read-only-hook.ts";
@@ -43,9 +43,11 @@ function askFirstTool(ref: Partial<Pick<Reference<typeof QuestionKind.contract>,
 		name: ASK_FIRST,
 		description:
 			"Asks another agent, who looks into it and has no part in your work, before a person is asked. It answers how " +
-			"something is built, tested, named or arranged in this repository; anything else is for a person, and this says " +
-			"so at once. `about`: what it is really about, also where it only looks like a question of how to build. `take`: " +
-			"the answer you would take, and why. The answer comes later, as a message.",
+			"something is built, tested, named or arranged in this repository, and what the product does, also how an " +
+			"amount is worked out or shown, where a written text says it; anything else is for a person, and this says so " +
+			"at once. `about`: what it is really about, also where it only looks like a question of how to build; `money` " +
+			"means that something is bought or paid for. `take`: the answer you would take, and why. The answer comes " +
+			"later, as a message.",
 		parameters: AskedFirst,
 		structuredOutputSchema: obj({ next: str() }),
 		direct: true,
@@ -60,10 +62,12 @@ function answerTool(ref: Partial<Pick<Reference<typeof AdviceKind.contract>, "ha
 	return defineTool({
 		name: HAND_IN_ADVICE,
 		description:
-			"Hands in your answer, as your last step; a second call replaces the first. `only_how_it_is_built`: false as " +
-			"soon as it is about anything but how something is built, tested, named or arranged here, and in doubt. " +
-			"`for_person`: then the question in one plain sentence, for somebody who doesn't know the code.",
-		parameters: Advice,
+			'Hands in your answer, as your last step; a second call replaces the first. `settled_by`: "how it is built ' +
+			'here" only for how something is built, tested, named or arranged here; "a written text says it", with `where` ' +
+			"that is and its `words` as they stand there, a whole sentence or line, which are looked for; " +
+			'"only a person can" for all else, and in doubt. `for_person`: then the question in one plain sentence, for ' +
+			"somebody who doesn't know the code.",
+		parameters: HandedAdvice,
 		structuredOutputSchema: obj({}),
 		direct: true,
 		execute: async (advice, _api, context: Context) => {

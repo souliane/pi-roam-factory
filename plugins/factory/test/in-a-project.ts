@@ -1,18 +1,48 @@
 // A project of the person's with a factory in it, as most people have it: there chats hand their work to the factory.
 
-import { type TypedPath, until, Workspace, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import assert from "node:assert/strict";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, beforeEach } from "node:test";
+import {
+	BACKGROUND_CONTEXT,
+	type SessionId,
+	sessionOf,
+	type TypedPath,
+	until,
+	Workspace,
+	type WorkspaceId,
+} from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
 import type { MachineId } from "@earendil-works/pi-roam/v1/environments";
+import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
+import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { within } from "@earendil-works/pi-roam/v1/testing";
+import type { EntryRecord } from "@earendil-works/pi-roam/v1/web";
 import { type FactoryId, FactoryKind } from "../contract.ts";
-import { SHOP, type World } from "./kit.ts";
+import { wasAChat } from "../stored-standing.ts";
+import { SHOP, type Step, World } from "./kit.ts";
 
 export type Factory = { readonly workspace: WorkspaceId; readonly factory: FactoryId };
+export type Location = { readonly machine: MachineId; readonly folder: TypedPath };
 
-export function projectWithAFactory(
-	world: World,
-	location: { readonly machine: MachineId; readonly folder: TypedPath },
-): Promise<Factory> {
+/** Gives each test of the calling file a world of its own, with the person's shop in a folder. */
+export function shopForEachTest(opened: (world: World, folder: string) => void): void {
+	let world: World | undefined;
+	beforeEach(async () => {
+		world = await World.open();
+		const folder = join(world.clones, "shop");
+		mkdirSync(folder);
+		writeFileSync(join(folder, "cart.py"), "TOTAL = 0\n");
+		opened(world, folder);
+	});
+	afterEach(async () => {
+		assert.deepEqual(world?.server.errors, []);
+		await world?.close();
+	});
+}
+
+export function projectWithAFactory(world: World, location: Location): Promise<Factory> {
 	return world.as(async (ctx) => {
 		const pi = await ctx.get(Workspace, { workspace: world.pi });
 		await until(pi.state, () => pi.makeWorkspace !== undefined, within("Make in Pi", ctx));
@@ -26,3 +56,32 @@ export function projectWithAFactory(
 		return { workspace, factory: thing as FactoryId };
 	});
 }
+
+/** A chat of the person's in `workspace`, at work in `location` on `model`, told to go. */
+export async function chatIn(
+	world: World,
+	workspace: WorkspaceId,
+	location: Location,
+	model: ModelChoice,
+): Promise<SessionId> {
+	const session = await world.as(async (ctx) => {
+		const place = await ctx.get(Workspace, { workspace });
+		await until(place.state, () => place.makeWorkspace !== undefined, within("Make there", ctx));
+		const input = { location: { kind: "folder", location }, model } as const;
+		return sessionOf(
+			(await place.makeWorkspace!({ kind: SessionWorkspace.name, name: "Chat", input }, ctx)).workspace,
+		);
+	});
+	await world.say(session, "Go.");
+	return session;
+}
+
+/** What a new worker would find in a conversation of these `entries` while the server is away. */
+export function isKeptAsAChat(entries: readonly EntryRecord[]): Promise<boolean> {
+	return wasAChat({ entries: async () => ({ items: entries.toReversed() }) } as never, BACKGROUND_CONTEXT);
+}
+
+export const bash = (command: string): Step => ({ tool: "bash", input: { command } });
+export const script = (code: string): Step => ({ tool: "codemode", input: { code } });
+export const CLOSED =
+	/is closed here: in this project the factory changes the code\. Write it a ticket with souliane__factory__factory__create_ticket/;

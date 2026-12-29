@@ -34,6 +34,7 @@ for real](safety.md#what-nobody-has-tried-yet).
 
 - Reviews each new commit of an open pull request in a fresh session, also while its checks still run; one with a red
   check is repaired first, and a stranger's pull request and an update by Dependabot wait for green checks
+- Waits for the new checks before it reviews a red pull request that it brought up to date, an hour at most
 - Reviews and repairs its own work on your machine, before any of it is on GitHub, and sends exactly what passed
 - Has one of its pull requests open at a time in a private repository. What is finished meanwhile goes out together in the
   next one, up to five pieces of work, a commit each
@@ -79,14 +80,20 @@ for real](safety.md#what-nobody-has-tried-yet).
 
 ## Its agents' questions
 
-- Has another agent answer a question of one at work in a private repository, when it is about how something is built,
-  tested, named or arranged there. That one only reads, and its answer stands in the pull request, where the review judges
-  it
-- Asks you as before about everything else: what the product does, money, access, other people, deleting or publishing,
-  who is asked and what runs by itself. The program goes by what the agent says, by the words of the question and by the
-  files the change touches; one sign is enough, and so is a doubt of the agent that answers
+- Has another agent answer a question of one at work, when it is about how something is built, tested, named or arranged,
+  or about what the product does, with how an amount is worked out or shown. That one only reads, and its answer stands in
+  the pull request, where the review judges it
+- Takes an answer about what the product does only where a text says it: the issue, your ticket, or `AGENTS.md`,
+  `CONTRIBUTING.md`, the README or a file below `docs/`, as it stands on the branch the work goes to. The other agent hands
+  in the words, the program finds them there, and the pull request names them, those of a ticket never. The text of an
+  issue that a loop opened doesn't count
+- Asks you as before about everything else: a new package, more access or a key, deleting, spending money, other people,
+  publishing, a merge, checking less, who is asked and what runs by itself. The program goes by what the agent says, by the
+  words of the question and by whether the change touches `.github/`, `.factory` or `CODEOWNERS`; one sign is enough, and
+  so is a doubt of the agent that answers
 - Asks you from the third question of a piece of work on, when it is the last try, when you sent the work back with words,
-  and always in a public repository or about a stranger's text
+  about a stranger's text, and in the repair of what a review keeps off GitHub, which in a public repository is all that
+  it found. In a public repository a question that holds something private is yours at once
 
 ## Repairing and merging
 

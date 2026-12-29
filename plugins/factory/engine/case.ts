@@ -15,7 +15,7 @@ import {
 	type Verdict,
 } from "./shapes.ts";
 import { fingerprintOf, type Issue, isPull, needsWork, type Pull, problemsOf, strangersThreads } from "./things.ts";
-import { DAY, MINUTE } from "./time.ts";
+import { DAY, HOUR, MINUTE } from "./time.ts";
 import { mayBeSettled } from "./weakened.ts";
 
 export const MOST_OUTSIDER_CARDS = 3;
@@ -197,7 +197,16 @@ function itsChecksAreFine(about: Case): boolean {
  */
 export function itsChecksAllowAReview(about: Case): boolean {
 	const { checks, trusted, isUpdate } = pullOf(about);
-	return itsChecksAreFine(about) || (checks === "running" && trusted && !isUpdate);
+	const isAllowed = itsChecksAreFine(about) || (checks === "running" && trusted && !isUpdate);
+	return isAllowed && (checks === "green" || !isHeldAfterARedRun(about));
+}
+
+/**
+ * GitHub was asked to merge what is new into a red one, which may turn red again: an hour at most its review waits for
+ * green. "none" is not yet then, since GitHub makes its checks a moment after the commit.
+ */
+function isHeldAfterARedRun({ item: { redAtRepair, broughtUpFrom, since }, now }: Case): boolean {
+	return redAtRepair && Boolean(broughtUpFrom) && Date.parse(now) - Date.parse(since) < HOUR;
 }
 
 export function anOutsiderWroteItAndItsChecksAreFine(about: Case): boolean {

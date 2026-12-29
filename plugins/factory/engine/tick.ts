@@ -1,6 +1,7 @@
 // One tick: look at GitHub, decide, do what the engine does itself, and hand the rest to the plugin.
 
 import { runCancelledAgain } from "./cancelled.ts";
+import { itsChecksAllowAReview } from "./case.ts";
 import { isPublishedHere } from "./case-here.ts";
 import { broughtBy, changedHere, otherWorkBelow, unreadableIn } from "./changed-here.ts";
 import { logsOf } from "./check-logs.ts";
@@ -154,15 +155,15 @@ class Tick {
 	}
 
 	/**
-	 * Shipping merges ours and runs its cancelled checks again, whatever its state. An outsider's change and an update are
-	 * asked about only once their checks are done.
+	 * Shipping merges ours and runs its cancelled checks again, whatever its state. A review waits for those that don't
+	 * allow one yet.
 	 */
 	#isWaitedFor(pull: Pull): boolean {
 		const { loop } = this.#given;
 		if (pull.draft) return false;
 		if (loop === "ship") return pull.ours;
-		const state = this.#decision.items.get(keyOf(pull, this.#seen.repository.name))?.state;
-		return loop === "review" && state === "found" && (!pull.trusted || pull.isUpdate);
+		const item = this.#decision.items.get(keyOf(pull, this.#seen.repository.name));
+		return loop === "review" && item?.state === "found" && !itsChecksAllowAReview(this.#decision.caseOf(item, pull));
 	}
 
 	/** A repair that GitHub doesn't show yet would count as none. */

@@ -79,7 +79,7 @@ export async function runSession(
 	const machine = asked.factory.location?.machine ?? none<MachineId>();
 	await fenced({ workspace, session, person, machine, isAlone: asked.isPublic }, ctx);
 	await giveReport(asked, session, ctx);
-	const isAskedFirst = !asked.isPublic && asksFirst(asked.row);
+	const isAskedFirst = asksFirst(asked.row, asked.isPublic);
 	if (isAskedFirst) await give(asked, session, { kind: QuestionKind.name, name: "Question", key: "question" }, ctx);
 	const { repository, instruction, ticket, row } = asked;
 	if (skills !== null) {

@@ -10,6 +10,11 @@ import { type Comment, fingerprintOf, type Issue, isPull, type Pull, type Reposi
 
 const MINE = "here-";
 
+/** Whether the thread is something found here: GitHub has no word of it. */
+export function isFoundHere(thread: string): boolean {
+	return thread.startsWith(MINE);
+}
+
 /** `thing` as it would stand on GitHub with what `item` holds back; without anything, as it is. */
 export function asItWouldBe({ unsent, branch }: Item, thing: Issue | Pull, repository: Repository): Issue | Pull {
 	if (unsent === null) return thing;
@@ -119,7 +124,7 @@ export function handedIn(
 		text: newTextIn(run, item, words.text, pull),
 		answers: together(
 			words.answers,
-			said.filter(({ thread }) => thread === null || !thread.startsWith(MINE)),
+			said.filter(({ thread }) => thread === null || !isFoundHere(thread)),
 		),
 		found: words.found.map((each) => ({
 			...each,

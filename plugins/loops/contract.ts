@@ -36,6 +36,10 @@ import { loopsPlugin } from "./plugin.ts";
 // The plugin's message catalog, for translations (`translations`).
 export { messages } from "./messages.ts";
 
+/** The first line of an issue that a loop opens by itself, so that nobody takes it for a person's order. */
+export const OPENED_BY_A_LOOP =
+	"A loop opened this issue, and no person has read it. Check first whether it is so; if it isn't, there is nothing to do.";
+
 /** The days of a week, in the order a page shows them. */
 export const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 

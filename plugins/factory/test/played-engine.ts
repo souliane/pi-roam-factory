@@ -27,6 +27,7 @@ export default defineFacet((_host, self) => {
 		skillsFor: (...given) => played().skillsFor(...given),
 		setUp: (...given) => played().setUp(...given),
 		rulesTouched: (...given) => played().rulesTouched(...given),
+		ruleText: (...given) => played().ruleText(...given),
 		askedFrom: (...given) => played().askedFrom(...given),
 	});
 });

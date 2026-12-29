@@ -278,7 +278,7 @@ describe("the review loop", () => {
 		assert.doesNotMatch(JSON.stringify(await shop.tick("review")), /A card, please/);
 
 		await shop.answer("code", 7, "outsider", "Yes, go ahead");
-		assert.match(JSON.stringify(await shop.finish("review", 12)), /A card, please/);
+		assert.match(JSON.stringify(await shop.finish("review", 12)), /"body":"A card, please\.","outsider":true/);
 	});
 
 	it("tells the reviewer what the ticket asks for", async (t) => {

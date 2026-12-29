@@ -32,7 +32,7 @@ import { type Loop, type LoopsId, LoopsKind } from "../../loops/contract.ts";
 import { type FactoryId, FactoryKind } from "../contract.ts";
 import { FactoryApp } from "../factories.ts";
 import { FactoryPlace } from "../place.ts";
-import { issue, nothing, resultsOf, SHOP, type Step, start, textOf, World } from "./kit.ts";
+import { issue, nothing, resultsOf, SHOP, type Step, start, startThatAsks, textOf, World } from "./kit.ts";
 
 let world: World;
 /** Where every session here works: a repository with rules of its own. */
@@ -361,11 +361,11 @@ describe("the tools of a session", () => {
 		});
 
 	/** A session that builds, for a factory in Pi whose model takes `steps`. */
-	async function building(steps: readonly Step[]): Promise<SessionId> {
+	async function building(steps: readonly Step[], begin = start): Promise<SessionId> {
 		const factory = await world.factory(steps);
 		const item = issue();
 		world.says(
-			{ answer: { ...nothing, items: [item], actions: [start(item, { folder: repository })] } },
+			{ answer: { ...nothing, items: [item], actions: [begin(item, { folder: repository })] } },
 			{ answer: { ...nothing, items: [item] } },
 		);
 		await world.only(factory, "code");
@@ -378,11 +378,10 @@ describe("the tools of a session", () => {
 	});
 
 	it("take back a question of its own that became needless", async () => {
-		world.engine.isPublic = true; // There a person is asked at once.
 		const code =
 			'const { request } = await tools.souliane__inbox__questions__ask({ question: "Which database?" }); ' +
 			'return await tools.souliane__inbox__questions__withdraw({ request, why: "Found it in the settings." });';
-		const text = await said(await building([{ tool: "codemode", input: { code } }, "Done."]));
+		const text = await said(await building([{ tool: "codemode", input: { code } }, "Done."], startThatAsks));
 		assert.match(text, /"status":\s*"closed"/);
 		await world.cards(0);
 	});

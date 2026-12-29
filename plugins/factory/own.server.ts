@@ -18,7 +18,7 @@ import {
 	WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { Location, ModelChoice } from "@earendil-works/pi-roam/v1/harness";
-import { Advice, Answerer, AskedFirst, Decided } from "./advice.ts";
+import { Answerer, AskedFirst, Decided, HandedAdvice } from "./advice.ts";
 import {
 	Catalog,
 	FactoryId,
@@ -150,7 +150,7 @@ export const FactoryStore = factoryPlugin.local("store", {
 		/** Takes a question of session `session`, and says who answers it. */
 		askFirst: method(obj({ session: SessionId, asked: AskedFirst }), Answerer),
 		/** Keeps what session `session` answers; `false`: nobody waits for it any more. */
-		advise: method(obj({ session: SessionId, advice: Advice }), bool()),
+		advise: method(obj({ session: SessionId, advice: HandedAdvice }), bool()),
 		/** The questions of the work that session `session` does, with what became of them. */
 		decided: method(obj({ session: SessionId }), arr(Decided)),
 		/** By question of session `session`: whether it is a person's. */

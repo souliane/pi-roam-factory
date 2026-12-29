@@ -161,7 +161,8 @@ function ofIssue({ number, issue, allowed }: Wish["issues"][number]): Start["fac
 	if (issue === null) return { number };
 	if (!allowed)
 		return { number, left_out: "Someone without write access wrote this issue, and nobody has allowed it." };
-	return { number, title: titleForAgents(issue), body: textForAgents(issue) };
+	const whose = issue.trusted ? {} : { outsider: true };
+	return { number, title: titleForAgents(issue), body: textForAgents(issue), ...whose };
 }
 
 function ofThread(thread: Thread): Start["facts"] {

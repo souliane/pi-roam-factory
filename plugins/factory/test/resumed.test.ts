@@ -11,7 +11,7 @@ import { ASK_TOOL } from "../../inbox/contract.ts";
 import type { FactoryId } from "../contract.ts";
 import { Trouble } from "../engine/trouble.ts";
 import type { SkillName } from "../steps.ts";
-import { issue, nothing, type Step, start, textOf, World } from "./kit.ts";
+import { issue, nothing, type Step, start, startThatAsks, textOf, World } from "./kit.ts";
 
 let world: World;
 beforeEach(async () => {
@@ -31,8 +31,6 @@ const QUESTION: Step = {
 
 /** A factory whose coding always reads the skill `style`, with one agent under way whose model takes `steps`. */
 async function working(steps: readonly Step[]): Promise<{ factory: FactoryId; session: SessionId }> {
-	// There a person is asked at once.
-	world.engine.isPublic = steps.includes(QUESTION);
 	const factory = await world.factory(steps);
 	const style = { name: "style", description: "s", requires: [], paths: [], path: "style/SKILL.md", tree: "t" };
 	world.engine.skillSet = { commit: COMMIT, skills: [{ ...style, problem: null }] };
@@ -45,7 +43,7 @@ async function working(steps: readonly Step[]): Promise<{ factory: FactoryId; se
 	mkdirSync(`${world.clones}/7`);
 	const item = issue();
 	world.says(
-		{ answer: { ...nothing, items: [item], actions: [start(item, { folder: `${world.clones}/7` })] } },
+		{ answer: { ...nothing, items: [item], actions: [startThatAsks(item, { folder: `${world.clones}/7` })] } },
 		{ answer: { ...nothing, items: [item] } },
 	);
 	await world.only(factory, "code");

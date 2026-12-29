@@ -1,6 +1,7 @@
 // The facts of a session's work, kept as JSON with its row: what the engine said about it, and what this plugin notes there
 // while the session runs. The agent gets all of it as data; here stands what this plugin itself reads.
 
+import { isFoundHere } from "./engine/here.ts";
 import type { Judged, Shown } from "./engine/pass.ts";
 import type { SetUp, Works } from "./engine/provision.ts";
 import { judges } from "./engine/shapes.ts";
@@ -17,9 +18,24 @@ type Facts = {
 	/** After it a person is asked. */
 	readonly last_try?: true;
 	/** The issues a pull request closes; without a text one that isn't for the agent. */
-	readonly issues?: readonly (Partial<IssueText> & { readonly number: number | null })[];
+	readonly issues?: readonly (Partial<IssueText> & {
+		readonly number: number | null;
+		readonly title?: string;
+		/** Someone without write access wrote it, and a person allowed it. */
+		readonly outsider?: true;
+	})[];
+	/** The ticket of a pull request's work. */
+	readonly ticket?: { readonly title: string; readonly text: string } | null;
 	/** What a repair is to remove. */
 	readonly problems?: readonly string[];
+	/** What a review found and keeps off GitHub. */
+	readonly private_findings?: string;
+	/** The open comments that a repair is to answer. */
+	readonly findings?: readonly { readonly thread: string }[];
+	/** What a review found that no commit can do. */
+	readonly for_person?: string;
+	/** The kinds of mistakes that reviews found again. */
+	readonly lessons?: readonly unknown[];
 	/** The factory wrote the text of the pull request. */
 	readonly body_is_ours?: boolean;
 	/** The branch it goes to. */
@@ -93,11 +109,22 @@ export function withIssueTexts(work: Work, now: readonly IssueText[]): string {
 
 /**
  * Whether its questions go to another agent first. Not where a stranger wrote something of it, where a person has said what
- * they want, or where it is the last try, which ends with a person.
+ * they want, or where it is the last try, which ends with a person. Nor where it has what a review keeps off GitHub: the
+ * answer would stand in the pull request, and nothing knows those words from others.
  */
-export function asksFirst(work: Work & Pick<SessionLine, "task">): boolean {
-	const { person_says, last_try } = factsOf(work);
-	return !judges(work.task) && !byOutsider(work) && person_says === undefined && last_try === undefined;
+export function asksFirst(work: Work & Pick<SessionLine, "task">, isPublic: boolean): boolean {
+	const facts = factsOf(work);
+	const { issues = [], person_says, last_try } = facts;
+	const hasStrangersText = byOutsider(work) || issues.some(({ outsider }) => outsider);
+	const isForAPerson = person_says !== undefined || last_try !== undefined || hasWhatStaysHere(facts, isPublic);
+	return !judges(work.task) && !hasStrangersText && !isForAPerson;
+}
+
+/** In a public repository GitHub gets no word of a review, so all that one found stays off it, however it is marked. */
+function hasWhatStaysHere({ private_findings, findings = [], for_person, lessons }: Facts, isPublic: boolean): boolean {
+	const isFound = findings.some(({ thread }) => isFoundHere(thread));
+	const isOffInPublic = isFound || for_person !== undefined || lessons !== undefined;
+	return private_findings !== undefined || (isPublic && isOffInPublic);
 }
 
 const NOTHING_SHOWN = { to: 0, isWhole: false, files: [] };

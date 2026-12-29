@@ -11,6 +11,7 @@ import { removeSession } from "../shared/session-end.ts";
 import { followed, type WatchDesk } from "../shared/session-watch.ts";
 import { AdviceKind, type AdviceLine, settlesIt } from "./advice.ts";
 import { adviceBrief, answerFor, HAND_IT_IN } from "./advice-words.ts";
+import { ticketTextOf } from "./advice-written.ts";
 import { mayBeTold } from "./endings.ts";
 import { Advise } from "./jobs.ts";
 import { factsOf } from "./session-facts.ts";
@@ -18,7 +19,6 @@ import { FACTORY } from "./session-run.ts";
 import { NONE } from "./store-acts.ts";
 import type { Parts } from "./store-parts.ts";
 import type { FactoryLine, SessionLine } from "./tables.ts";
-import { ticketOf } from "./ticks.ts";
 
 /** Long enough to read; whoever needs more has no plain question. */
 const MINUTES = 15;
@@ -57,6 +57,8 @@ type Asked = {
 	readonly run: SessionLine;
 	readonly factory: FactoryLine;
 	readonly task: Task;
+	/** Its repository isn't known to be private. */
+	readonly isPublic: boolean;
 };
 type Task = Readonly<Record<string, unknown>>;
 
@@ -91,7 +93,7 @@ async function settled({ rows, tx }: Parts, id: string, ctx: Own): Promise<void>
 }
 
 /** Runs the session that answers, until it is over. */
-async function answeredBy(parts: Parts, { line, run, factory, task }: Asked, ctx: Own): Promise<void> {
+async function answeredBy(parts: Parts, { line, run, factory, task, isPublic }: Asked, ctx: Own): Promise<void> {
 	const { rows, reach, tx } = parts;
 	const { person, workspace, location, model } = factory;
 	const { id } = line;
@@ -103,13 +105,14 @@ async function answeredBy(parts: Parts, { line, run, factory, task }: Asked, ctx
 		await tx(async (own) => own.update(rows.advice, { id }, { adviser: session }), ctx);
 	}
 	const machine = location?.machine ?? none();
-	await fenced({ workspace, session, person, machine, isAlone: false }, ctx);
+	await fenced({ workspace, session, person, machine, isAlone: isPublic }, ctx);
 	const by = { kind: "person", person } as const;
 	await (await ctx.get(Things, {})).make(
 		{ kind: AdviceKind.name, workspace: session, name: "Answer", input: {}, by, key: `answer ${id}` },
 		ctx,
 	);
-	const brief = adviceBrief({ asked: line.asked, name: run.name, folder: run.folder, facts: task });
+	const { base = "" } = factsOf(run);
+	const brief = adviceBrief({ asked: line.asked, name: run.name, folder: run.folder, base, isPublic, facts: task });
 	await tell(session, brief, `ask ${id}`, FACTORY, ctx);
 	const desk = deskOf(parts, run.run);
 	const watched = { session, run: id, from: FACTORY };
@@ -152,9 +155,9 @@ async function read(
 	const run = line && (await tx.get(rows.sessions, { run: line.run }));
 	const factory = line && (await tx.get(rows.factories, { factory: line.factory }));
 	if (line === undefined || run === undefined || factory === undefined) return undefined;
-	const { title, body, ...facts } = factsOf(run);
-	const ticket = ticketOf(run.key);
-	const written = ticket === undefined ? undefined : await tx.get(rows.tickets, { factory: line.factory, ticket });
-	const its = written === undefined ? {} : { ticket: { title: written.title, text: written.text } };
-	return { line, run, factory, task: { title, body, issues: facts.issues ?? [], ...its } };
+	const { title, body, issues = [] } = factsOf(run);
+	const ticket = await ticketTextOf(rows, tx, run);
+	const repository = await tx.get(rows.repositories, { factory: line.factory, name: line.name });
+	const task = { title, body, issues, ...(ticket === null ? {} : { ticket }) };
+	return { line, run, factory, task, isPublic: repository?.public !== false };
 }
