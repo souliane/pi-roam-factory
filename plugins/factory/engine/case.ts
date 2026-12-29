@@ -144,9 +144,9 @@ export function anOutsiderWroteItAndNobodySaidYes({ item, thing }: Case): boolea
 	return thing !== null && !thing.trusted && item.shown !== fingerprintOf(thing);
 }
 
-/** Whoever tries an update runs new code of other projects. In a public repository a person says yes to that first. */
-export function anUpdateIsToBeAllowed({ item, thing, isPublic }: Case): boolean {
-	return thing !== null && isPull(thing) && thing.isUpdate && isPublic && item.shown !== fingerprintOf(thing);
+/** Whoever tries an update runs new code of other projects. A person says yes to that first. */
+export function anUpdateIsToBeAllowed({ item, thing }: Case): boolean {
+	return thing !== null && isPull(thing) && thing.isUpdate && item.shown !== fingerprintOf(thing);
 }
 
 function aPersonHasToSayYes(about: Case): boolean {
@@ -158,9 +158,9 @@ export function whatWasShownChanged(about: Case): boolean {
 	return aPersonHasToSayYes(about);
 }
 
-/** Whoever wrote it may write to the repository by now, or an update is no longer public. */
-export function nobodyHasToBeAskedAnyMore({ thing, isPublic }: Case): boolean {
-	return thing?.trusted === true && !(isPull(thing) && thing.isUpdate && isPublic);
+/** Whoever wrote it may write to the repository by now. */
+export function nobodyHasToBeAskedAnyMore({ thing }: Case): boolean {
+	return thing?.trusted === true && !(isPull(thing) && thing.isUpdate);
 }
 
 /** Whoever changes their text again and again gets nobody a card each time. */

@@ -172,6 +172,8 @@ export const Repository = obj({
 	warnings: arr(Warning),
 	/** What its check found of the machine the agents work on, the same for each repository; `null`: nothing. */
 	machine: union([obj({ text: str(), details: arr(str()) }), nul()]),
+	/** How many of its open issues are without the label, in a sentence; `null`: none, or no loop is on to count them. */
+	unlabelled: union([str(), nul()]),
 	/** Whether the pictures of a review go onto its pull request, too. Off in a public one until somebody switches it on. */
 	picturesOnGitHub: bool(),
 });
@@ -340,7 +342,7 @@ export type FactorySummary = Static<typeof FactorySummary.schema>;
 
 /** The factory: its repositories, the loops that work on them, its tickets and its board. A new one has every loop off. */
 export const FactoryKind = factoryPlugin.thing("factory", {
-	version: 17,
+	version: 18,
 	make: { atLeast: editor, for: "people" },
 	input: NewFactory,
 	summary: FactorySummary,

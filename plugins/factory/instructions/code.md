@@ -44,6 +44,7 @@ and mention it at the end.
 ## Build
 
 1. Take the smallest solution that solves the whole of it: no extra options, no package without a need you can name.
+   Take first what the language and the repository have, and no version of a package that is younger than seven days.
    Does the task say how large the change may get, or what it reckons with? After about half the work, see how large
    yours is (`git add` new files, then `git diff --stat <merge base>`; tests don't count). When it goes beyond the most
    that is named, or beyond twice what is reckoned with, stop adding: hand in the part that helps most and works by

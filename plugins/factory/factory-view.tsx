@@ -4,7 +4,7 @@ import { ButtonLink, Stack, Tabs } from "@earendil-works/elanor-react";
 import { SettingsIcon, type ThingViewProps, useLinks, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useMemo } from "react";
 import { LoopsAt, useHasLoops } from "../loops/contract.web.ts";
-import { Board } from "./board.tsx";
+import { Board, Unlabelled } from "./board.tsx";
 import type { FactoryKind } from "./contract.ts";
 import { FactoryAt } from "./factory-at.ts";
 import { FactoryHead } from "./factory-head.tsx";
@@ -130,7 +130,7 @@ const NO_RUNS = [] as const;
 /** The Board and the Loops, one at a time. */
 function Parts({ workspace, thing, data, held, route }: Shown) {
 	const { t } = useMessages(messages);
-	const { settings, loops, runs, tickets, board } = data;
+	const { settings, loops, repositories, runs, tickets, board } = data;
 	const { switch: maySwitch, configure } = held.can;
 	const at = useMemo(() => ({ workspace, thing }), [workspace, thing]);
 	const located = settings.location !== null;
@@ -162,6 +162,7 @@ function Parts({ workspace, thing, data, held, route }: Shown) {
 						tickets={tickets.rows}
 					/>
 				</FactoryAt.Provider>
+				<Unlabelled repositories={repositories} />
 			</Tabs.Panel>
 			<Tabs.Panel className={styles.panel} value="loops">
 				<Loops label={settings.label} located={located} loops={loops} may={maySwitch} runs={runs} />

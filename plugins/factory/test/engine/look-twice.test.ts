@@ -102,7 +102,7 @@ describe("a change", () => {
 		await shop.finish("review", 12, { ...PASS, weakened: [{ id: 1, reason: "The folder is gone." }] });
 
 		assert.deepEqual(shop.item(12).weakened, [
-			"It changes .factory/look-twice, which names what a second agent has to look at.",
+			"It changes .factory/look-twice, which names what a second agent has to look at.\nThe review: The folder is gone.",
 		]);
 		assert.deepEqual(shop.item(12).sensitive, [".factory/look-twice", "src/pay/voucher.py"]);
 		const [second] = (await shop.tick("review")).actions;

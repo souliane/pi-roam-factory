@@ -96,6 +96,20 @@ describe("a glance", () => {
 		assert.deepEqual(await newsAfter(shop, () => shop.setMain("FAILURE")), ["code", "ship"]);
 	});
 
+	it("counts the open issues without the label, whoever wrote them, and no pull request", async (t) => {
+		const { shop } = busy(t);
+		const unlabelled = async () => (await seenBy(shop)).unlabelled;
+		assert.equal(await unlabelled(), 0, "the only issue has it");
+		assert.match(String(shop.calls.at(-1)!.args), /open: issues\(states: OPEN\) \{ totalCount \}/);
+		shop.addIssue({ number: 8, labels: [] });
+		shop.addIssue({ number: 9, labels: ["bug"], ...by(OUTSIDER) });
+		assert.equal(await unlabelled(), 2);
+		shop.issues.get(8)!.labels.push("factory");
+		assert.equal(await unlabelled(), 1);
+		shop.issues.get(9)!.open = false;
+		assert.equal(await unlabelled(), 0);
+	});
+
 	it("reads an empty repository", async (t) => {
 		const shop = new Shop(t);
 		shop.repository.defaultBranchRef = null;

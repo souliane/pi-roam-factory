@@ -4,13 +4,15 @@ import type { PlayedCommit } from "./played-checks.ts";
 import type { PlayedGitHub } from "./played-github.ts";
 
 export function glanceAnswer(github: PlayedGitHub, given: Readonly<Record<string, string>>): unknown {
-	const issues = [...github.issues.values()].filter((issue) => issue.open && issue.labels.includes(given.label ?? ""));
+	const open = [...github.issues.values()].filter((issue) => issue.open);
+	const issues = open.filter((issue) => issue.labels.includes(given.label ?? ""));
 	const pulls = [...github.pulls.values()].filter((pull) => pull.ended === null);
 	const changed = (number: number) => github.changedAt.get(number) ?? "2026-12-22T10:00:00Z";
 	const list = (nodes: readonly unknown[]) => ({ totalCount: nodes.length, nodes });
 	const branch = github.repository.defaultBranchRef;
 	const repository = {
 		defaultBranchRef: branch && { ...branch, target: summed(branch.target) },
+		open: { totalCount: open.length },
 		issues: list(issues.map(({ number }) => ({ number, updatedAt: changed(number) }))),
 		pullRequests: list(
 			pulls.map((pull) => ({

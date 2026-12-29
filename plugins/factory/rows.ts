@@ -61,9 +61,17 @@ export function machineOf({ warnings }: Pick<RepositoryLine, "warnings">): Repos
 	return first === undefined ? null : { text: first, details };
 }
 
+/** Kept among a repository's warnings, though it is none: how many open issues lack the label, in a sentence. */
+export const UNLABELLED = "unlabelled";
+
+/** That sentence; `null`: there is none, or nobody counts. */
+export function unlabelledOf({ warnings }: Pick<RepositoryLine, "warnings">): Repository["unlabelled"] {
+	return warnings[UNLABELLED]?.[0]?.text ?? null;
+}
+
 /** What to look at in a repository itself, from everyone who said something, each thing once. */
 export function warningsOf({ warnings }: Pick<RepositoryLine, "warnings">): Warning[] {
-	const { [MACHINE]: _machine, ...own } = warnings;
+	const { [MACHINE]: _machine, [UNLABELLED]: _number, ...own } = warnings;
 	const said = new Map(Object.values(own).flatMap((each) => each.map((warning) => [warning.text, warning])));
 	return [...said.values()];
 }

@@ -250,7 +250,7 @@ export const pageTexts = {
 	mergeHoldsAll: (count: number) => `Holds for all ${count} repositories.`,
 	/** The same as in docs/settings.md. */
 	mergeAlways:
-		"It always asks when a pull request has no checks or makes them weaker, changes what agents are told or given or the folder .factory, has an open comment on a line by somebody without write access, or has a review that told you something in private.",
+		"It always asks when a pull request has no checks or makes them weaker, may bring a new package or changes where packages come from, changes what agents are told or given or the folder .factory, has an open comment on a line by somebody without write access, or has a review that told you something in private.",
 	mergeWarned: (repositories: string) => `Before it merges by itself, look at the warnings above: ${repositories}.`,
 	general: "General",
 	label: "Label",

@@ -141,7 +141,7 @@ describe("the looks nobody asked for", () => {
 describe("the loops GitHub has news for", () => {
 	const later = at(2_000_000);
 	const resting = run({ nextRunAt: later, lastRunAt: at(1) });
-	const seen = new Map([["acme/shop", { code: ["#7"], review: [], ship: [] }]]);
+	const seen = new Map([["acme/shop", { code: ["#7"], review: [], ship: [], unlabelled: 0 }]]);
 	const shown = new Map([[loopKey(resting), ["#7"]]]);
 	const news = (change: Partial<LoopRunLine>, before: ReadonlyMap<string, unknown> = new Map()) =>
 		withNews([{ ...resting, ...change }], seen, before, NOW).length;

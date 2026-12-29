@@ -103,6 +103,8 @@ export function itIsOursAndAPersonWroteOnIt(about: Case): boolean {
  */
 export function othersRepairedWhatItLacked(about: Case): boolean {
 	const { item, isOnHold } = about;
+	// What isn't on GitHub yet has no checks, and may not even have been read.
+	if (item.kind !== "pull") return false;
 	const isLeft = item.lacksRepair && !isOnHold && item.resumedAt !== item.head;
 	const { ours, checks } = pullOf(about);
 	return ours && isLeft && (checks === "green" || checks === "none") && nothingIsLeftToRepair(about);

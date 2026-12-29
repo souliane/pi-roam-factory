@@ -5,7 +5,17 @@ import type { FactoryId } from "./contract.ts";
 import { INSTRUCTIONS } from "./instructions.generated.ts";
 import { Items } from "./item-tables.ts";
 import { SETUP, SIGN_IN } from "./question-keys.ts";
-import { boardLine, catalogOf, machineOf, pauseOf, settingsOf, takenStep, timeOrNull, warningsOf } from "./rows.ts";
+import {
+	boardLine,
+	catalogOf,
+	machineOf,
+	pauseOf,
+	settingsOf,
+	takenStep,
+	timeOrNull,
+	unlabelledOf,
+	warningsOf,
+} from "./rows.ts";
 import { Scores } from "./score-tables.ts";
 import { givenAt, type Parts } from "./store-parts.ts";
 import * as tables from "./tables.ts";
@@ -50,6 +60,7 @@ function settingsReads({ self, rows }: Parts) {
 					failure,
 					warnings: warningsOf({ warnings }),
 					machine: machineOf({ warnings }),
+					unlabelled: unlabelledOf({ warnings }),
 					// As the engine decides it (`showsOnGitHub`); a repository nobody looked at yet counts as public.
 					picturesOnGitHub: picturesOnGitHub ?? shown === false,
 				}),

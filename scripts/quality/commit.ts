@@ -1,6 +1,7 @@
 // What a commit or a pull request must say: `node scripts/quality/commit.ts message <file>` for the hook, `since <commit>
-// [<until>]` for CI and the gate. The subject is a Conventional Commit. And whatever makes a check weaker, found by the
-// same code the factory uses on others, gives its reason: in place, or in a line `Weakens: <file>: <why>` of the message.
+// [<until>]` for CI and the gate. The subject is a Conventional Commit. And whatever makes a check weaker or may bring a
+// package, found by the same code the factory uses on others, gives its reason: in place, or in a line
+// `Weakens: <file>: <why>` of the message.
 // CI also takes that line from the text of the pull request, in WORDS: a commit of the factory's own is its title alone.
 
 import { spawnSync } from "node:child_process";
@@ -27,7 +28,7 @@ export function subjectFault(message: string): string | null {
 	return `"${subject}" is no Conventional Commit: "fix: …", "feat(engine): …", at most 100 characters after the colon.`;
 }
 
-/** What is weaker without a reason. `messages`: of every commit of the change. */
+/** What is weaker, or may bring a package, without a reason. `messages`: of every commit of the change. */
 export function withoutReason(files: readonly ChangedFile[], messages: string): readonly string[] {
 	const excused = [...messages.matchAll(/^Weakens: (\S+): \S.{9,}$/gm)].map(([, file]) => file);
 	return files

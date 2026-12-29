@@ -1,7 +1,7 @@
 // The Board: what waits for a person, what an agent works on, what waits for GitHub, and, folded, what is done. A
 // question about a line opens right here.
 
-import { Stack } from "@earendil-works/elanor-react";
+import { Stack, Text } from "@earendil-works/elanor-react";
 import type { RequestId } from "@earendil-works/pi-roam/v1";
 import {
 	ErrorLine,
@@ -19,7 +19,7 @@ import { Empty, Looking } from "./board-empty.tsx";
 import { LaneSection } from "./board-lane.tsx";
 import { lanesOf } from "./board-lanes.ts";
 import type { Answer } from "./board-line.tsx";
-import { LANES, type Loop, type LoopRun, type Ticket, type WorkItem } from "./contract.ts";
+import { LANES, type Loop, type LoopRun, type Repository, type Ticket, type WorkItem } from "./contract.ts";
 import { messages } from "./messages.ts";
 import styles from "./pages.module.css";
 
@@ -81,6 +81,20 @@ export function Board({
 				</SheetFrame>
 			) : null}
 		</div>
+	);
+}
+
+/** Below the Board, how many open issues of each repository lack the label: a number to know, which asks for nothing. */
+export function Unlabelled({ repositories }: { readonly repositories: readonly Repository[] }) {
+	const counted = repositories.filter(({ unlabelled }) => unlabelled !== null);
+	return counted.length === 0 ? null : (
+		<Stack align="stretch" className={styles.numbers} gap="xSmall">
+			{counted.map(({ repository, unlabelled }) => (
+				<Text className={styles.quiet} data-factory-unlabelled="" key={repository}>
+					{unlabelled}
+				</Text>
+			))}
+		</Stack>
 	);
 }
 

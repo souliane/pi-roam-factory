@@ -233,6 +233,21 @@ describe("the Board", () => {
 		await page.screen.findByText("Nothing here yet");
 	});
 
+	it("says of each repository how many open issues lack the label, as no warning, and nothing where none does", async () => {
+		const said = "Open issues without the label in acme/shop: 12";
+		const repositories = [repository("acme/shop", { unlabelled: said }), repository("acme/search")];
+		const { set } = await open(state({ repositories }), { ticks: VIEWER });
+		const lines = () =>
+			[...part("view", "board").querySelectorAll("[data-factory-unlabelled]")].map((line) => line.textContent);
+		await waitFor(() => assert.deepEqual(lines(), [said]));
+		assert.equal(document.querySelectorAll("[data-factory-notice]").length, 0);
+		set({ board: [item(12, "found")] });
+		await waitFor(() => assert.equal(lineTexts("github").length, 1));
+		assert.deepEqual(lines(), [said], "below the lanes, too");
+		set({ repositories: [repository("acme/shop"), repository("acme/search")] });
+		await waitFor(() => assert.deepEqual(lines(), []));
+	});
+
 	it("leads to the settings, also a person who may only read them", async () => {
 		const { page } = await open(state(), { ticks: VIEWER });
 		const link = (await page.screen.findByRole("link", { name: "Settings" })) as HTMLAnchorElement;

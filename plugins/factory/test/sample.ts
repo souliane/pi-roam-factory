@@ -53,6 +53,7 @@ export function repository(name = "acme/shop", over: Partial<Repository> = {}): 
 		failure: null,
 		warnings: [],
 		machine: null,
+		unlabelled: null,
 		picturesOnGitHub: true,
 		...over,
 	};

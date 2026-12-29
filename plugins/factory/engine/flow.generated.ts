@@ -1006,6 +1006,13 @@ export const here: readonly FlowRow[] = [
 	{
 		from: ["aside"],
 		when: "seen open",
+		to: "built",
+		only: "others repaired what it lacked",
+		and: ["go on after others repaired it"],
+	},
+	{
+		from: ["aside"],
+		when: "seen open",
 		to: "findings",
 		only: "it is time to try again and it needs work",
 		and: ["count a second try"],
