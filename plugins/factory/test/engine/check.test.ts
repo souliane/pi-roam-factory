@@ -101,6 +101,18 @@ describe("the check", () => {
 		assert.deepEqual((await checkShop()).warnings, []);
 	});
 
+	it("warns of an unprotected default branch until it is protected", async () => {
+		github.rest["branches/main"] = { protected: false };
+		const { warnings } = await checkShop();
+		assert.deepEqual(
+			warnings.map(({ url }) => url),
+			["https://github.com/acme/shop/settings/branches"],
+		);
+
+		github.rest["branches/main"] = { protected: true };
+		assert.deepEqual((await checkShop()).warnings, []);
+	});
+
 	it("takes a ruleset as protection too, if it guards the branch", async () => {
 		github.rest["branches/main"] = { protected: false };
 		github.rest["rules/branches/main"] = [[{ type: "deletion" }], [{ type: "pull_request" }]];

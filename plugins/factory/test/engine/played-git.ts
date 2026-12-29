@@ -6,6 +6,10 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import type { PlayedGitHub } from "./played-github.ts";
 
+// The shell of an agent has settings of git in its environment, which git reads above any a test sets. Without their
+// count it reads none of them.
+delete process.env.GIT_CONFIG_COUNT;
+
 /** A real repository to clone and to fetch from, with one commit on main. Answers a clone of it to push from. */
 export function openOrigin(github: PlayedGitHub): string {
 	const work = join(github.folder, "work");

@@ -281,6 +281,45 @@ describe("findings while the checks run", () => {
 	});
 });
 
+describe("a repair that only started a check again, whose machine was lost", () => {
+	const SAID = "“test” lost its machine. Its run is started once more.";
+
+	/** #12 passed its review, then its check broke off. GitHub shows the run that the repair started as running. */
+	async function startedAgain(test: TestContext) {
+		const { shop, pull } = await inReview(test);
+		shop.settings = { ...shop.settings, merge: "by-itself" };
+		await shop.finish("review", 12, PASS);
+		shop.setChecks(pull, "FAILURE");
+		assert.equal(startIn(await shop.tick("ship")).task, "ship");
+		shop.setChecks(pull, "PENDING");
+		assert.deepEqual(kinds(await shop.finish("ship", 12, { answers: [{ thread: null, text: SAID }] })), []);
+		assert.match(JSON.stringify(pull.comments.nodes), /lost its machine/);
+		return { shop, pull };
+	}
+
+	it("gets no second one and no question, and is merged once the check is green", async (t) => {
+		const { shop, pull } = await startedAgain(t);
+		assert.deepEqual(kinds(await shop.tick("ship")), []);
+		// The review that follows every repair begins meanwhile.
+		assert.equal(startIn(await shop.tick("review")).task, "review");
+		assert.deepEqual(kinds(await shop.finish("review", 12, PASS)), []);
+		assert.deepEqual(kinds(await shop.tick("ship")), []);
+
+		shop.setChecks(pull, "SUCCESS");
+
+		assert.deepEqual(kinds(await shop.tick("ship")), []);
+		assert.deepEqual(mergesOf(shop), [HEAD_1]);
+	});
+
+	it("is set aside when that check fails again, with no agent at once and no question", async (t) => {
+		const { shop, pull } = await startedAgain(t);
+		shop.setChecks(pull, "FAILURE");
+
+		assert.deepEqual(kinds(await shop.tick("ship")), []);
+		assert.equal(shop.item(12).state, "aside");
+	});
+});
+
 describe("a merge", () => {
 	for (const merge of ["ask", "by-itself"] as const)
 		it(`follows a review that was done before its checks turned green, with “${merge}”`, async (t) => {

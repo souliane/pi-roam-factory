@@ -22,6 +22,9 @@
 
 ### Changed
 
+- A look no longer asks GitHub whether the default branch is protected, which hardly ever changes: the check of the
+  repository asks that. So looks take less of what GitHub allows in an hour. A protection that somebody takes away is
+  told up to a day later than before.
 - **More agents at work at once where the machine has room:** the next one starts half a minute after the one before, no
   longer two minutes. What an agent may still need of memory and disk is counted from its start, as before.
 - A repository in which nothing is open is looked at once an hour, no longer every 15 minutes. A new issue or pull
@@ -96,6 +99,10 @@
 
 ### Fixed
 
+- A check whose machine was lost, or never came, is a failure to GitHub like a failed test. The agent that was to repair
+  it found nothing and asked you how to start it again. Now it starts that run once more, commits nothing and asks
+  nothing. Not on the default branch, where a run may deliver, and not in a public repository, where it has no sign-in
+  and only says which check it was. An instruction of your own for repairing doesn't have this.
 - A finished piece that isn't on GitHub yet no longer steps aside because others merged. In a private repository each
   repair for nothing but such a clash counted as if its review had found a mistake, so after six a card asked, with the
   reason that comments on it were still open. Now it counts as for a pull request on GitHub: as none of the three rounds

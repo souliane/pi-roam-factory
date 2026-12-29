@@ -146,6 +146,20 @@ describe("the shipped instructions", () => {
 		const named = Object.values(INSTRUCTIONS).flatMap((text) => text.match(/souliane__\w+/g) ?? []);
 		assert.deepEqual(new Set(named), there);
 	});
+
+	it("have a repair start a lost run once, never on the default branch, and ask nobody", () => {
+		const told = INSTRUCTIONS.ship!.replaceAll(/\s+/g, " ");
+		for (const words of [
+			"Commit nothing for it.",
+			"`gh run rerun <run> --failed`",
+			"only for this pull request",
+			"only where `gh run view <run> --json attempt` says 1",
+			"never on the default branch",
+			"Never ask a person to start a check or a machine",
+			"A check that ran and failed is none of these",
+		])
+			assert.ok(told.includes(words), words);
+	});
 });
 
 describe("the issues an agent was given", () => {
