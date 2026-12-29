@@ -10,10 +10,17 @@ session does it, knows its last results, and hands in what it found.
 - **When**: every so many minutes, or on chosen days at a time, in your time zone.
 - **The result** is a document beside the list, and a card in your Inbox. With nothing new there is neither, only a
   word on the loop's line.
+- **An answer on that card.** Tap one of up to three suggestions, such as "Fix the first one", or write what you want.
+  It goes to the session of that run, or to a new one that is given the result if that is gone. What the agent answers
+  comes back as a card of the same kind, with the link if an issue or a pull request came of it. "Talk about it" opens
+  the session itself. If the loop was deleted meanwhile, a card says so and gives you your words back.
+- **What it is sure of becomes an issue by itself,** in a private repository with a label that hands issues to a
+  factory: what it saw happen or read in the code, with a clear repair, and an update that closes a security hole which
+  the check of the lock file names, without a new package. At most three in a run, and the first line says that a loop
+  opened it and no person has read it. The rest asks you on the card. `Issues: never` in its instruction turns that off.
 - **Ready-made loops** to start from: a press review, and for a repository an architecture review, a bug hunt, tidying
-  issues, docs still right, package updates and forgotten branches. Each is off until you switch it on, and its text
-  is yours to change. As they come, those for a repository are told to only propose, and to close, delete and merge
-  nothing.
+  issues, docs still right, package updates and forgotten branches. Each is off until you switch it on, and its text is
+  yours to change. As they come, those for a repository are told to change, close, delete and merge nothing.
 
 ## What it can reach
 
@@ -29,17 +36,25 @@ agents obey such orders now and then. So know what a loop can do:
 - **In Pi: little.** It gets none of your private instructions and connected systems, can't reach other agents,
   installs nothing, and calls only a short list of tools. What earlier runs handed in is given to it as data.
 
+An answer on a card lets a loop do no more than that. But what you send there goes before the loop's instruction, also
+where that says to change nothing. The suggestions were written by an agent that read strangers' texts, so read one
+before you tap it: the button shows the whole of it, and exactly that is sent.
+
+What a loop may open an issue for is a rule in words, no lock: an agent may get it wrong, or be talked into it by what
+it reads. The issue counts as yours, so no card asks about it. Where your factory merges by itself, such a finding can
+reach the default branch without a person. With "Ask me" you see it before the merge.
+
 ## What is kept
 
 For files a run needs only while it works, such as pages it downloads, its session gets a folder of its own, and is told to
 use no other. It goes when the run ends.
 
-The last three results show on the line, the documents of the last ten runs stay. Sessions of older runs leave the
-lists, and are deleted after three days. When you delete the whole list, the sessions
-go at once and the documents stay.
+The last three results show on the line, the documents of the last ten runs stay, and ten of longer answers. Sessions of
+older runs leave the lists, and are deleted after three days. When you delete the whole list, the sessions go at once
+and the documents stay.
 
-What you made yours is never touched: a session you wrote in, moved or archived yourself, and a document you changed,
-renamed or moved.
+What you made yours is never touched: a session you wrote in, also by an answer on a card, moved or archived yourself,
+and a document you changed, renamed or moved.
 
 ## For other plugins
 

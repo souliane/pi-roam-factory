@@ -15,6 +15,8 @@ import {
 	str,
 	union,
 } from "@earendil-works/pi-roam/v1";
+import { isAsSeen, listedAs } from "../inbox/contract.ts";
+import { SUGGESTION_MAX, SUGGESTIONS_MAX } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { loopsPlugin } from "./plugin.ts";
 
@@ -25,6 +27,10 @@ export const HandIn = obj({
 	/** Markdown. */
 	text: str({ max: 200_000 }),
 	nothing_new: opt(bool()),
+	/** What the person may want next, in their words. */
+	suggestions: opt(arr(str({ min: 1, max: SUGGESTION_MAX }), { max: SUGGESTIONS_MAX })),
+	/** An issue or a pull request that came of it. */
+	link: opt(str({ max: 500, pattern: "^https://" })),
 });
 
 /** A run's result (see `HandIn`). */
@@ -84,7 +90,7 @@ export type OnGitHub = Static<typeof OnGitHub>;
 
 /** In a session of a loop: takes its result. A later one replaces it until the session's run ended. */
 export const ResultKind = loopsPlugin.thing("result", {
-	version: 2,
+	version: 3,
 	input: obj({}),
 	methods: { handIn: method(HandIn), lookAtGitHub: method(LookAtGitHub, OnGitHub) },
 	ticks: {
@@ -96,6 +102,18 @@ export const ResultKind = loopsPlugin.thing("result", {
 		},
 	},
 });
+
+/** Refuses what a card can't show as it is: a tap on a suggestion makes it the person's word, so they have to see it all. */
+export function mustBeSeen({ suggestions = [], link }: HandIn): void {
+	const hidden = suggestions.find((each) => each.trim() === "" || !isAsSeen(each) || /:\/\/|\bwww\./i.test(each));
+	if (hidden !== undefined)
+		throw invalid(
+			"args",
+			`The result was not taken: a suggestion is one line of plain words, without a link or a sign nobody sees: ${JSON.stringify(hidden)}`,
+		);
+	if (link !== undefined && listedAs({ label: link, url: link }) === undefined)
+		throw invalid("args", "The result was not taken: `link` is no address a card may open.");
+}
 
 /** Refuses a result that says nothing. */
 export function mustSaySomething({ text, nothing_new: nothingNew }: HandIn): void {

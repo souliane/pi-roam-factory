@@ -151,6 +151,9 @@ for real](safety.md#what-nobody-has-tried-yet).
 - Runs your instruction every so many minutes, or on chosen days at an hour, in a fresh session
 - Gives each run the last three results, so that it needn't repeat itself
 - Leaves the result as a document with a notice in the Inbox, and says "nothing new" only on its line
+- Takes an answer on that notice, by a tap on a suggestion or in your own words, has the session of that run go on with
+  it, and brings what came of it as a card
+- Opens an issue by itself for what it is sure of, in a private repository, and asks about the rest
 - Makes up once for the times that passed while the server was down
 
 ## Seeing and changing

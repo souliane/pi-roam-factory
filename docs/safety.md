@@ -36,6 +36,8 @@ A sign-in for git that you set up in a clone yourself stays as it is; the factor
 
 [Loops of your own](work.md#a-loop-of-your-own) need the user just as much. Such a loop reads what strangers write on
 the web without asking you first, and its session has a shell. If it works as the user that runs Pi, its line says so.
+In a private repository it also opens issues that count as yours, by [a rule in words that is no
+lock](../plugins/loops/README.md#what-it-can-reach).
 
 ## What gets into a public repository
 

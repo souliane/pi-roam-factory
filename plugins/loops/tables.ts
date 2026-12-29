@@ -6,12 +6,14 @@ import {
 	bool,
 	type ColumnsOf,
 	EpochMs,
+	evolveTable,
 	FolderColumn,
 	int,
 	json,
 	lit,
 	nul,
 	obj,
+	opt,
 	PersonId,
 	type RowOf,
 	SessionId,
@@ -92,8 +94,34 @@ export const HandedIn = obj({ title: str(), text: str(), nothingNew: bool() });
 /** What a run handed in (see `HandedIn`). */
 export type HandedIn = Static<typeof HandedIn>;
 
+/** What a card tells: a title, and what is short enough to stand below it, or its document (`""`: none). */
+export const Told = obj({ title: str(), said: str(), document: str<DocumentId>() });
+
+/** What a card tells (see `Told`). */
+export type Told = Static<typeof Told>;
+
+/** What a run offers with its result: what a person may want next, and a link to what came of it (`""`: none). */
+export const Offer = obj({ suggestions: arr(str()), link: str() });
+
+/** What a run offers with its result (see `Offer`). */
+export type Offer = Static<typeof Offer>;
+
+/** What a person answered on a card: the suggestion they chose, their own words (`""`: none), or both. */
+export const Wish = obj({
+	suggestion: str(),
+	words: str(),
+	/** The name they are signed in with. */
+	by: str(),
+	/** The loop's name then, and what its card said. */
+	name: str(),
+	about: Told,
+});
+
+/** What a person answered on a card (see `Wish`). */
+export type Wish = Static<typeof Wish>;
+
 /** The runs, the newest last. A row stays as long as its session. */
-export const RunRows = loopsPlugin.table("runs", {
+const FirstRuns = loopsPlugin.table("runs", {
 	version: 1,
 	columns: {
 		/** A UUIDv7. */
@@ -135,6 +163,14 @@ export const RunRows = loopsPlugin.table("runs", {
 	key: ["run"],
 	indexes: { by_left: ["left", "list", "run"], by_session: ["session", "run"] },
 });
+
+/**
+ * Version 2: an answer to a card is a run, too (`wish`; left out: the loop's own). It goes on in the session of the run it
+ * answers, which stays that one's to clean up: its own `remains` is `gone` then.
+ */
+export const RunRows = evolveTable(FirstRuns, (t) =>
+	t.add("offer", opt(json(Offer, { version: 1 }))).add("wish", opt(json(Wish, { version: 1 }))),
+);
 
 /** A run's row. */
 export type RunLine = RowOf<ColumnsOf<typeof RunRows>>;

@@ -2,7 +2,7 @@
 
 Look at this repository as a whole, the way no single change shows it, and name what costs the most to live with.
 
-**Issues:** no. Write `yes` here to have it open one for each finding.
+**Issues:** only what every loop may open by itself. Write `yes` here to have it open one for each finding, or `never`.
 
 **Look for**
 - parts that know too much of each other, and files that do several jobs

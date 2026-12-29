@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { epochOf, NO_TIME } from "@earendil-works/pi-roam/v1";
+import { wishText } from "../answer.ts";
 import { briefOf } from "../brief.ts";
 import type { LoopId } from "../contract.ts";
 import type { RunLine } from "../tables.ts";
@@ -55,6 +56,34 @@ describe("the sessions of older runs", () => {
 	});
 });
 
+describe("answers to a card", () => {
+	const about = { title: "T", said: "", document: "" as RunLine["document"] };
+	const wish = { suggestion: "Fix it", words: "", by: "Dana", name: "Press review", about };
+	const answer = (run: string, days: number, change: Partial<RunLine> = {}) =>
+		over(run, days, { wish, remains: "gone", ...change });
+
+	it("are no run of the loop: its newest one's session stays, and a row of which nothing is left goes", () => {
+		assert.deepEqual(chores([over("a", 1), answer("b", 0)]), ["forget b"]);
+	});
+
+	it("keep the session they are at in the lists, however old its run is", () => {
+		const atWork = answer("c", 0, { status: "working", endedAt: NO_TIME });
+		assert.deepEqual(chores([over("a", 9), over("b", 0, { session: "s2" as RunLine["session"] }), atWork]), []);
+		assert.deepEqual(chores([over("a", 9), over("b", 0)]), ["remove a"]);
+	});
+
+	it("push no result of the loop out of those that stay, and keep ten documents of their own", () => {
+		const many = (count: number, make: typeof over, letter: string) =>
+			Array.from({ length: count }, (_, i) =>
+				make(`${letter}${String(i).padStart(2, "0")}`, 0, {
+					remains: "gone",
+					document: `d${i}` as RunLine["document"],
+				}),
+			);
+		assert.deepEqual(chores([...many(10, over, "a"), ...many(11, answer, "b")]), ["drop-result b00"]);
+	});
+});
+
 describe("the rows of older runs", () => {
 	const result = { title: "T", text: "long", nothingNew: false };
 
@@ -102,6 +131,28 @@ describe("a session's first message", () => {
 		assert.match(text, /x{12000} \[cut here\]/);
 		t.assert.snapshot(text.replace(/x{12000}/, "x…"), { serializers: [String] });
 	});
+});
+
+it("what a loop is sure of becomes an issue in a run, and not in an answer, which says itself what comes of it", () => {
+	const brief = briefOf("Read.", []);
+	assert.match(brief, /What you are sure of becomes an issue, without asking, if `gh repo view --json visibility`/);
+	assert.match(brief, /goes before “Issues: no” in your instruction, and before nothing else it forbids/);
+	assert.match(brief, /exactly this line: “A loop opened this issue, and no person has read it\. Check first/);
+	const about = { title: "T", said: "", document: "" as RunLine["document"] };
+	const wish = { suggestion: "Fix it", words: "", by: "Dana", name: "Bug hunt", about };
+	const answer = wishText(wish, { isNew: true, text: null, folder: undefined });
+	assert.match(answer, /write the issue and set that label/);
+	assert.doesNotMatch(answer, /What you are sure of|A loop opened this issue/);
+});
+
+it("what an earlier run opened reaches the next one, also when nobody was told", () => {
+	const quiet = {
+		at: "2026-12-28T06:00:00.000Z",
+		title: "Opened #12",
+		text: "https://github.com/acme/shop/issues/12",
+		nothingNew: true,
+	};
+	assert.match(briefOf("Read.", [quiet]), /acme\/shop\/issues\/12/);
 });
 
 it("a session is told where its files go, when there is a place", () => {

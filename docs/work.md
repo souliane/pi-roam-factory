@@ -118,5 +118,6 @@ switched on.
 
 Ready-made ones come along, off until you switch them on: the [press
 review](../plugins/loops/templates/press-review.md), with the subjects and sources as two short lists for you to change,
-and six for a repository, such as a bug hunt or a look at whether its docs are still right. Those six are told to only
-propose, and to close, delete and merge nothing. Each of the seven has run with a real model.
+and six for a repository, such as a bug hunt or a look at whether its docs are still right. Those six are told to
+change, close, delete and merge nothing. In a private repository a loop gives the factory [what it is sure
+of](../plugins/loops/README.md#what-it-does) as an issue by itself. Each of the seven has run with a real model.

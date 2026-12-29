@@ -18,7 +18,7 @@ import type { LoopId } from "./contract.ts";
 import type { LoopStore } from "./own.server.ts";
 import { keyOf, type Parts } from "./store-parts.ts";
 import { start } from "./store-routine.ts";
-import { type LoopLine, LoopRows } from "./tables.ts";
+import { type LoopLine, LoopRows, type RunLine } from "./tables.ts";
 import { nextTime } from "./times.ts";
 
 type Members = Implementation<typeof LoopStore>;
@@ -52,7 +52,7 @@ export function listChanges(parts: Parts): Pick<Members, "make" | "allOff" | "fo
 			}, ctx),
 		forget: ({ list }, ctx) =>
 			change(async (tx) => {
-				for (const line of await rows.loopsOf(tx, list)) drop(parts, tx, line);
+				for (const line of await rows.loopsOf(tx, list)) await drop(parts, tx, line);
 				tx.delete(rows.lists, { list });
 			}, ctx),
 		placed: ({ list, workspace }, ctx) =>
@@ -92,7 +92,7 @@ export function loopChanges(parts: Parts): Pick<Members, "add" | "change" | "swi
 		remove: ({ list, loop }, ctx) =>
 			change(async (tx) => {
 				const line = await tx.get(rows.loops, { list, loop });
-				if (line !== undefined) drop(parts, tx, line);
+				if (line !== undefined) await drop(parts, tx, line);
 			}, ctx),
 	};
 }
@@ -101,11 +101,11 @@ export function loopChanges(parts: Parts): Pick<Members, "add" | "change" | "swi
 export function sessionMembers({ rows, tx }: Parts): Pick<Members, "started" | "handIn"> {
 	return {
 		started: ({ session }, ctx) => tx(async (own) => (await rows.runIn(own, session)) !== undefined, ctx),
-		handIn: ({ session, result }, ctx) =>
+		handIn: ({ session, result, offer }, ctx) =>
 			tx(async (own) => {
 				const row = await rows.runIn(own, session);
 				if (row?.status !== "working") return false;
-				own.update(rows.runs, { run: row.run }, { result });
+				own.update(rows.runs, { run: row.run }, { result, offer });
 				return true;
 			}, ctx),
 	};
@@ -138,9 +138,11 @@ function firstTime(when: LoopLine["when"]): EpochMs {
 	return when.kind === "every" ? now : nextTime(when, now);
 }
 
-/** Takes a loop away; its run is stopped, and what is left of its runs is cleaned up. */
-function drop({ rows, jobs }: Parts, tx: Tx, { list, loop, run }: LoopLine): void {
-	if (run !== "") tx.update(rows.runs, { run }, { status: "halted" });
+/** Takes a loop away; its run is stopped, as is work on an answer, and what is left of its runs is cleaned up. */
+async function drop({ rows, jobs }: Parts, tx: Tx, { list, loop }: LoopLine): Promise<void> {
+	const isAtWork = ({ status }: RunLine) => status === "working" || status === "overdue";
+	for (const each of await rows.runsLeft(tx, list))
+		if (each.loop === loop && isAtWork(each)) tx.update(rows.runs, { run: each.run }, { status: "halted" });
 	tx.delete(rows.loops, { list, loop });
 	tx.start(jobs().tidy, { list }, { key: list });
 }

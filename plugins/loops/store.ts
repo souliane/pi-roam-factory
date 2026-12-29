@@ -11,10 +11,10 @@ import {
 	type PiRoamPrincipal,
 	query,
 } from "@earendil-works/pi-roam/v1";
+import { cardJob } from "./card-job.ts";
 import type { Loop } from "./contract.ts";
 import { lookAtGitHub } from "./github-look.ts";
 import { messages } from "./messages.ts";
-import { newsJob } from "./news-job.ts";
 import { LoopStore } from "./own.server.ts";
 import { runJob } from "./run-job.ts";
 import { listChanges, loopChanges, sessionMembers } from "./store-changes.ts";
@@ -29,7 +29,7 @@ export function serveLoopStore(facet: FacetHost<PiRoamPrincipal>): void {
 	facet.serve(LoopStore, (_params, self) => {
 		const parts = openParts(self, () => jobs);
 		const { loops } = parts.rows;
-		const jobs: Handles = { run: runJob(parts), news: newsJob(parts), tidy: tidyJob(parts) };
+		const jobs: Handles = { run: runJob(parts), card: cardJob(parts), tidy: tidyJob(parts) };
 		keepGoing(parts);
 		const seen = { map: shown };
 		return {
@@ -46,7 +46,8 @@ export function serveLoopStore(facet: FacetHost<PiRoamPrincipal>): void {
 				const at = await parts.tx(async (tx) => {
 					const run = await parts.rows.runIn(tx, session);
 					const loop = run && (await tx.get(loops, keyOf(run)));
-					return run?.status === "working" && loop !== undefined ? { run, loop } : undefined;
+					// Also after the run is over: a person may go on in its session.
+					return run && loop && { run, loop };
 				}, ctx);
 				if (at === undefined)
 					throw invalid("args", "souliane.loops: this session's work is over", {

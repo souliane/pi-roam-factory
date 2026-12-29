@@ -5,14 +5,17 @@ import { type Ctx, callerKeyOf, type PiRoamPrincipal, type WorkspaceId } from "@
 import { type DocumentId, DocumentKind } from "@earendil-works/pi-roam/v1/markdown-documents";
 import { makeThing, Things } from "@earendil-works/pi-roam/v1/server";
 import { moveIn } from "../shared/session-end.ts";
+import { SAID_MAX } from "./contract.ts";
 import type { RunLine } from "./tables.ts";
 
 /** Keeps the run's result as a document where its list is; `undefined`: there is nothing to keep. */
 export async function keepResult(
-	{ run, workspace, person, result }: RunLine,
+	{ run, workspace, person, result, wish }: RunLine,
 	ctx: Ctx<PiRoamPrincipal>,
 ): Promise<Pick<RunLine, "document" | "written"> | undefined> {
 	if (result === null || result.nothingNew) return undefined;
+	// What came of an answer stands on its card, unless that is too small for it.
+	if (wish !== undefined && result.text.trim().length <= SAID_MAX) return undefined;
 	const by = { kind: "person", person } as const;
 	const name = result.title.slice(0, 200);
 	const made = { workspace, name, input: { markdown: result.text }, by, key: run };
@@ -32,7 +35,7 @@ export async function dropResult(
 	await (await moveIn(workspace, ctx)).removeThing({ thing: document }, ctx);
 }
 
-async function textOf(workspace: WorkspaceId, thing: DocumentId, ctx: Ctx<PiRoamPrincipal>): Promise<string> {
+export async function textOf(workspace: WorkspaceId, thing: DocumentId, ctx: Ctx<PiRoamPrincipal>): Promise<string> {
 	const { readText } = await ctx.get(DocumentKind.contract, { workspace, thing });
 	if (readText === undefined) throw new Error("a result can't be read");
 	return (await readText({}, ctx)).markdown;

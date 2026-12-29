@@ -26,6 +26,8 @@ import { COPIES_MAX, LABEL_MAX, LINKS_MAX, URL_MAX } from "./links.ts";
 import { messages } from "./messages.ts";
 import { inboxPlugin } from "./plugin.ts";
 
+// What an agent wrote for a card, and whether it is all to be seen there; other plugins' cards ask the same.
+export { isAsSeen, listedAs } from "./links.ts";
 // The plugin's message catalog, for translations (`translations`).
 export { messages } from "./messages.ts";
 

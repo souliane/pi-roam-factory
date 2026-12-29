@@ -2,7 +2,7 @@
 
 Use what this repository makes the way a person would, and find what doesn't work.
 
-**Issues:** no. Write `yes` here to have it open one for each bug.
+**Issues:** only what every loop may open by itself. Write `yes` here to have it open one for each bug, or `never`.
 
 **How**
 - Read the README for what is promised, then start the app or run its commands as it says.

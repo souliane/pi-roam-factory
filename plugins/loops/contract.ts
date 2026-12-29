@@ -217,9 +217,18 @@ export const LOOP_TEMPLATES = [
 /** A loop to start from (see `LOOP_TEMPLATES`). */
 export type LoopTemplate = (typeof LOOP_TEMPLATES)[number];
 
-/** Tells the person a loop works for that it brought something, or that it failed. Any answer only puts it away. */
+/** The most suggestions on a card, and the longest: a button shows the whole of it. */
+export const SUGGESTIONS_MAX = 3;
+export const SUGGESTION_MAX = 80;
+/** The longest text that a card has itself; what is longer is kept as a document. */
+export const SAID_MAX = 1000;
+
+/**
+ * Tells the person a loop works for that it brought something, or that it failed, or what came of their answer. With
+ * neither a suggestion nor words an answer only puts it away.
+ */
 export const LoopNews = loopsPlugin.request("news", {
-	version: 1,
+	version: 2,
 	input: obj({
 		/** The loop's name. */
 		name: str({ min: 1, max: 100 }),
@@ -229,14 +238,33 @@ export const LoopNews = loopsPlugin.request("news", {
 		document: union([DocumentId, nul()]),
 		/** Its session; `null`: none could be made. */
 		session: union([SessionId, nul()]),
+		/** What came of an answer, where it is short. */
+		said: opt(str({ max: SAID_MAX })),
+		/** An issue or a pull request that came of it. */
+		link: opt(str({ max: 500, pattern: "^https://" })),
+		/** What a tap sends, as the loop wrote it. Left out: nobody waits for an answer, as on a card from before version 2. */
+		suggestions: opt(arr(str({ min: 1, max: SUGGESTION_MAX }), { max: SUGGESTIONS_MAX })),
 	}),
-	answer: obj({}),
+	answer: obj({ suggestion: opt(str({ min: 1, max: SUGGESTION_MAX })), words: opt(str({ min: 1, max: 4000 })) }),
+	// Version 1 had none of what is new, and each of it may be left out.
+	migrate: {
+		// biome-ignore lint/nursery/noUnsafeTypeAssertion: Pi Roam checks what comes out of here against the schema
+		input: (old) => old as { name: string; text: string; document: DocumentId | null; session: SessionId | null },
+		answer: () => ({}),
+	},
 	answeredBy: { atLeast: editor },
 	notice: false,
 	lasts: 30 * 86_400_000,
 	title: messages.message("newsTitle"),
 	describe: ({ name, text }) => `${name}: ${text}`,
 	waiting: "New",
+	validateAnswer: ({ suggestions }, { suggestion, words }) => {
+		const isOffered = suggestion === undefined || suggestions?.includes(suggestion) === true;
+		if (isOffered && (words === undefined || suggestions !== undefined)) return;
+		throw invalid("args", "souliane.loops: this card doesn't take that answer", {
+			message: messages.message("notOffered"),
+		});
+	},
 });
 
 /** The refusal of a time zone nobody knows. */

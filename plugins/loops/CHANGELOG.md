@@ -2,8 +2,28 @@
 
 ## [Unreleased]
 
+### Added
+
+- **The card of a result takes an answer.** Tap one of up to three suggestions that the loop wrote for this result, such
+  as "Fix the first one", or write what you want. It goes to the session of that run, with the result, so you needn't
+  say what it is about; if the session is gone, a new one starts. What the agent answers comes back as a card, with the
+  link if an issue or a pull request came of it, and you can go on from there. A run that failed can be answered, too.
+  "Seen" can't be pressed while there are words in the field, since nobody would read them. Cards from before the update
+  keep the buttons they have.
+
+### Changed
+
+- **In a private repository a loop opens issues by itself for what it is sure of,** where a label hands them to a
+  factory: what it saw happen or read in the code, with a clear repair, and an update that closes a security hole which
+  the check of the lock file names, without a new package. At most three in a run; the rest asks you on the card. This
+  holds for the loops you have, too, also where their text says "Issues: no", as the ready-made ones came. Write
+  `Issues: never` to keep it as it was. It is a rule in words and no lock: where your factory merges by itself, such a
+  finding can reach the default branch without a person.
+
 ### Fixed
 
+- In a session whose run was over, such as after "Talk about it", the agent could no longer read issues and pull
+  requests. Now it can, still without the texts of people without write access.
 - The card of a result can't be put away in its first two seconds: when a card goes, the Inbox shows the next one by
   itself, and a press meant for the last one could put that away unread.
 

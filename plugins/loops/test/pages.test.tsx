@@ -290,38 +290,51 @@ describe("a list's own page", () => {
 	});
 });
 
-describe("the card of a result", () => {
-	/** The card over `input`, as the Inbox draws it. */
-	async function card(document: typeof DOCUMENT | null, sessions: readonly (typeof SESSION)[] = [SESSION]) {
-		const answers: unknown[] = [];
-		const { page } = await open([], { sessions });
-		const props = {
-			request: "news",
-			workspace: "pi",
-			input: { name: "Press review", text: "Tuesday", document, session: SESSION },
-			canAnswer: true,
-			refreshing: false,
-			pending: false,
-			answer: async (given: unknown) => void answers.push(given),
-		};
-		page.render(<NewsCard {...(props as unknown as ComponentProps<typeof NewsCard>)} />);
-		return { page, answers };
-	}
+type News = ComponentProps<typeof NewsCard>;
 
+/** A card as the Inbox draws it; `over` changes what it is about, `more` how it stands. */
+async function newsCard(over: Partial<News["input"]> = {}, more: Partial<News> = {}) {
+	const answers: unknown[] = [];
+	const drafts: unknown[] = [];
+	const { page } = await open([], { sessions: [SESSION] });
+	const props = {
+		request: "news",
+		workspace: "pi",
+		input: { name: "Press review", text: "Tuesday", document: DOCUMENT, session: SESSION, ...over },
+		canAnswer: true,
+		refreshing: false,
+		pending: false,
+		answer: async (given: unknown) => void answers.push(given),
+		setDraft: (draft: unknown) => void drafts.push(draft),
+		...more,
+	};
+	page.render(<NewsCard {...(props as unknown as News)} />);
+	const button = async (name: string) => (await page.screen.findByRole("button", { name })) as HTMLButtonElement;
+	/** Presses it once it takes a press. */
+	const press = async (name: string) => {
+		const found = await button(name);
+		await waitFor(() => assert.equal(found.disabled, false));
+		await page.user.click(found);
+	};
+	return { page, answers, drafts, button, press };
+}
+
+describe("the card of a result, from before it took an answer", () => {
 	it("opens the result, and is put away by a press", async () => {
-		const { page, answers } = await card(DOCUMENT);
+		const { page, answers, button } = await newsCard();
 		const link = (await page.screen.findByRole("link", { name: "Open it" })) as HTMLAnchorElement;
 		assert.match(link.href, new RegExp(DOCUMENT));
-		const seen = (await page.screen.findByRole("button", { name: "Seen" })) as HTMLButtonElement;
+		const seen = await button("Seen");
 		await page.user.click(seen);
 		await waitFor(() => assert.equal(seen.disabled, false));
 		assert.deepEqual(answers, [], "it had just appeared");
 		await page.user.click(seen);
 		await waitFor(() => assert.deepEqual(answers, [{}]));
+		assert.ok(page.screen.queryByRole("textbox") === null);
 	});
 
 	it("leads to the session that wrote it, to talk about it, while that is there", async () => {
-		const { page } = await card(DOCUMENT);
+		const { page } = await newsCard();
 		const link = (await page.screen.findByRole("link", { name: "Talk about it" })) as HTMLAnchorElement;
 		assert.match(link.href, new RegExp(SESSION));
 		page.behavior.removeChild(SESSION);
@@ -330,8 +343,75 @@ describe("the card of a result", () => {
 	});
 
 	it("opens the session of a run that failed", async () => {
-		const { page } = await card(null);
+		const { page } = await newsCard({ document: null });
 		const link = (await page.screen.findByRole("link", { name: "Open its session" })) as HTMLAnchorElement;
 		assert.match(link.href, new RegExp(SESSION));
+	});
+});
+
+describe("the card of a result that takes an answer", () => {
+	const suggestions = ["Fix the first one", "Tell me more"];
+
+	it("reads from the result to “Seen”, and a tap sends exactly the suggestion", async () => {
+		const { page, answers, press } = await newsCard({ suggestions });
+		await press("Fix the first one");
+		await waitFor(() => assert.deepEqual(answers, [{ suggestion: "Fix the first one" }]));
+		const all = [...document.querySelectorAll("[data-loop-news] :is(a, button, textarea)")];
+		assert.deepEqual(
+			all.map((each) => each.textContent),
+			["Open it", ...suggestions, "", "Send", "Talk about it", "Seen"],
+		);
+		assert.ok(page.screen.queryByText(/Seen can't be pressed/) === null);
+	});
+
+	it("sends words alone, or along with a tap, and keeps them as a draft", async () => {
+		const { page, answers, drafts, press } = await newsCard({ suggestions }, { draft: { words: "Both, " } });
+		await page.user.type(await page.screen.findByRole("textbox"), "please. ");
+		assert.deepEqual(drafts.at(-1), { words: "Both, please. " });
+		await press("Tell me more");
+		await press("Send");
+		await waitFor(() =>
+			assert.deepEqual(answers, [
+				{ suggestion: "Tell me more", words: "Both, please." },
+				{ words: "Both, please." },
+			]),
+		);
+	});
+
+	it("holds “Seen” back while there are words that nobody would read", async () => {
+		const { page, answers, button, press } = await newsCard({ suggestions: [] });
+		const field = await page.screen.findByRole("textbox");
+		await page.user.type(field, "Fix both");
+		await page.screen.findByText(/^With words in the field, Seen can't be pressed/);
+		assert.equal((await button("Seen")).disabled, true);
+		await page.user.clear(field);
+		await press("Seen");
+		await waitFor(() => assert.deepEqual(answers, [{}]));
+	});
+
+	it("shows what came of an answer, with its link under its host", async () => {
+		const said = "I opened a pull request.\nIts tests are green.";
+		const link = "https://github.com/acme/shop/pull/12";
+		const { page } = await newsCard({ suggestions: [], document: null, said, link });
+		const came = (await page.screen.findByRole("link", {
+			name: "github.com/acme/shop/pull/12",
+		})) as HTMLAnchorElement;
+		assert.equal(came.href, link);
+		await page.screen.findByText(said, { normalizer: (text) => text });
+		await page.screen.findByRole("link", { name: "Talk about it" });
+	});
+
+	it("shows in the history what was answered, and the way to the session, and no button", async () => {
+		const mine = { suggestion: "Tell me more", words: "Both." };
+		const { page } = await newsCard({ suggestions }, { canAnswer: false, status: "resolved", mine } as Partial<News>);
+		await page.screen.findByText("Your answer: Tell me more — Both.");
+		await page.screen.findByRole("link", { name: "Talk about it" });
+		assert.ok(page.screen.queryByRole("button") === null);
+	});
+
+	it("says when an answer didn't arrive, and keeps the words", async () => {
+		const { page } = await newsCard({ suggestions }, { failed: true, draft: { words: "Both." } } as Partial<News>);
+		await page.screen.findByText("Your answer didn't arrive. Try again.");
+		assert.equal(((await page.screen.findByRole("textbox")) as HTMLTextAreaElement).value, "Both.");
 	});
 });

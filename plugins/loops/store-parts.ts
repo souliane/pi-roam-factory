@@ -34,7 +34,7 @@ type HandleOf<J> = J extends JobDefinition<infer A, infer R, infer S> ? JobHandl
 /** The store's jobs, by what they do. */
 export type Handles = {
 	run: HandleOf<typeof jobs.Run>;
-	news: HandleOf<typeof jobs.News>;
+	card: HandleOf<typeof jobs.Card>;
 	tidy: HandleOf<typeof jobs.Tidy>;
 };
 
@@ -91,10 +91,11 @@ function openRows(self: StoreSelf<PiRoamPrincipal>) {
 			);
 			return all(tx.rows(runs, left));
 		},
-		/** The run of `session`. */
+		/** The run of `session`: the one at work there, else its first. */
 		runIn: async (tx: Tx, session: SessionId): Promise<RunLine | undefined> => {
 			const its = query(RunRows).where((row) => eq(row.session, session));
-			return (await all(tx.rows(runs, its)))[0];
+			const found = await all(tx.rows(runs, its));
+			return found.find(({ status }) => status === "working") ?? found[0];
 		},
 	};
 }

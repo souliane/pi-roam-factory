@@ -1,16 +1,25 @@
 // One run of a loop: a session with the instruction and the last results, watched until its end, and its result
 // kept as a document. Every step may run again after a restart: what is done already is found, never done twice.
 
-import { type Ctx, NO_WORKSPACE, type PiRoamPrincipal, type SessionId } from "@earendil-works/pi-roam/v1";
+import {
+	type Ctx,
+	NO_WORKSPACE,
+	type PiRoamPrincipal,
+	type SessionId,
+	ThingsList,
+	until,
+} from "@earendil-works/pi-roam/v1";
 import { type MachineId, ThisDevice } from "@earendil-works/pi-roam/v1/environments";
-import { makeThing, OneThing, raiseAsServer, type ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
+import { makeThing, OneThing, type ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
 import type { MachineKeep } from "@earendil-works/pi-roam/v1/server/environments";
 import { nearestDefaults } from "@earendil-works/pi-roam/v1/server/sessions";
-import { fenced, isClosed, letDown } from "../shared/fence/close.ts";
+import { SessionControl } from "@earendil-works/pi-roam/v1/sessions";
+import { fenced, isClosed, letDown, letNeededDown } from "../shared/fence/close.ts";
 import { giveName, makeSession, tell } from "../shared/session.ts";
 import { type Ended, followed, type WatchDesk } from "../shared/session-watch.ts";
+import { wishText } from "./answer.ts";
 import { briefOf, type Earlier } from "./brief.ts";
-import { LoopNews } from "./contract.ts";
+import { textOf } from "./document.ts";
 import { loopsPlugin } from "./plugin.ts";
 import { ResultKind } from "./result.ts";
 import { dropFolder, makeFolder } from "./run-folder.ts";
@@ -43,27 +52,57 @@ export type Desk = WatchDesk & {
 export async function runLoop(host: ServerRuntime["host"], desk: Desk, ctx: Ctx<PiRoamPrincipal>): Promise<Ended> {
 	const asked = await desk.read(ctx);
 	if (asked === undefined || (await desk.halted(ctx))) return "stopped";
-	const { run, loop, earlier } = asked;
-	let { session, machine } = run;
-	const named = { person: run.person, title: loop.name, run: run.run };
-	if (session === NO_WORKSPACE) {
-		const { location } = loop;
-		const model = loop.model ?? (await thinksWith(run.workspace, ctx));
-		machine = location?.machine ?? (await startMachine(run, ctx));
-		if (location === null && (await isClosed(run.workspace, ctx))) await letDown(run.workspace, [machine], ctx);
-		session = await makeSession(host, { ...named, workspace: run.workspace, location, model }, ctx);
-		await desk.made(session, machine, ctx);
-	}
-	await giveName(host, named, session, ctx);
+	const { run, loop } = asked;
+	// An answer goes on in a session that is there: that is held in already, and what a person opened there since stays.
+	const isOwn = run.session === NO_WORKSPACE || run.remains !== "gone";
+	const { session, machine } = run.session === NO_WORKSPACE ? await newSession(host, desk, asked, ctx) : run;
+	if (isOwn) await giveName(host, { person: run.person, title: loop.name, run: run.run }, session, ctx);
 	if (await desk.halted(ctx)) return "stopped";
-	await fenced({ workspace: run.workspace, session, person: run.person, machine, isAlone: false }, ctx);
+	if (isOwn) await fenced({ workspace: run.workspace, session, person: run.person, machine, isAlone: false }, ctx);
+	else await letNeededDown(session, ctx);
 	await giveResultThing(run, session, ctx);
 	const at = { workspace: run.workspace, session, machine };
 	const folder = await makeFolder(desk.machines(), at, ctx);
-	await tell(session, briefOf(loop.instruction, earlier, folder), run.run, LOOPS, ctx);
+	await tellWork(asked, { session, isNew: isOwn, folder }, ctx);
 	const ended = await followed(host, desk, { session, run: run.run, minutes: WORK_MINUTES, from: LOOPS }, ctx);
 	await dropFolder(desk.machines(), at, ctx);
 	return ended;
+}
+
+async function newSession(
+	host: ServerRuntime["host"],
+	desk: Desk,
+	{ run, loop }: Asked,
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<Pick<RunLine, "session" | "machine">> {
+	const { location } = loop;
+	const { person, workspace } = run;
+	const model = loop.model ?? (await thinksWith(workspace, ctx));
+	const machine = location?.machine ?? (await startMachine(run, ctx));
+	if (location === null && (await isClosed(workspace, ctx))) await letDown(workspace, [machine], ctx);
+	const session = await makeSession(host, { person, workspace, title: loop.name, run: run.run, location, model }, ctx);
+	await desk.made(session, machine, ctx);
+	return { session, machine };
+}
+
+type To = { readonly session: SessionId; readonly isNew: boolean; readonly folder: string | undefined };
+
+/** Gives the session the loop's instruction, or what a person answered on a card, as that person's message. */
+async function tellWork(
+	{ run, loop, earlier }: Asked,
+	{ session, isNew, folder }: To,
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<void> {
+	const { wish, person, workspace } = run;
+	if (wish === undefined) return tell(session, briefOf(loop.instruction, earlier, folder), run.run, LOOPS, ctx);
+	const { document } = wish.about;
+	// biome-ignore lint/plugin: a document that somebody deleted is told as gone.
+	const text = isNew && document !== "" ? await textOf(workspace, document, ctx).catch(() => null) : null;
+	const input = {
+		text: wishText(wish, { isNew, text, folder }),
+		author: { kind: "person", person, name: wish.by },
+	} as const;
+	await (await ctx.get(SessionControl, { session })).send({ ...input, requestId: run.run, whenBusy: "steer" }, ctx);
 }
 
 /** The machine a session works on that was given none: as the session's own make chooses it. */
@@ -75,35 +114,19 @@ async function startMachine({ workspace }: RunLine, ctx: Ctx<PiRoamPrincipal>): 
 	return (await ctx.get(OneThing, { kind: ThisDevice.name })).thing.value as MachineId;
 }
 
-/** Puts the thing that takes the result into the session, once. */
-async function giveResultThing({ person, run }: RunLine, session: SessionId, ctx: Ctx<PiRoamPrincipal>): Promise<void> {
+/** Puts the thing that takes the result into the session, once: one that is there takes the next one, too. */
+async function giveResultThing({ person }: RunLine, session: SessionId, ctx: Ctx<PiRoamPrincipal>): Promise<void> {
+	const { list } = await ctx.get(ThingsList, { workspace: session, kind: ResultKind.name, from: "" });
+	if ((await until(list, () => true, ctx)).rows.length > 0) return;
 	const by = { kind: "person", person } as const;
-	const made = { workspace: session, name: "Result", input: {}, by, key: `result ${run}` };
+	const made = { workspace: session, name: "Result", input: {}, by, key: `result ${session}` };
 	await makeThing(await ctx.get(Things, {}), ResultKind, made, ctx);
 }
 
-/** What a person is told about a run. */
-export type News = { readonly run: RunLine; readonly name: string; readonly text: string };
-
-/** Puts the news into the person's Inbox, once. */
-export async function tellPerson({ run, name, text }: News, ctx: Ctx<PiRoamPrincipal>): Promise<void> {
-	const { document, session } = run;
-	await raiseAsServer(
-		await ctx.get(Things, {}),
-		LoopNews,
-		{
-			workspace: run.workspace,
-			input: {
-				name,
-				text: text.slice(0, 1000),
-				document: document === "" ? null : document,
-				session: session === NO_WORKSPACE ? null : session,
-			},
-			why: name,
-			by: { kind: "person", person: run.person },
-			to: [run.person],
-			key: run.run,
-		},
-		ctx,
-	);
+/** How the session's last answer since run `run` began begins, for one that handed nothing in; `""`: it said nothing. */
+export async function lastWords({ run, session }: RunLine, ctx: Ctx<PiRoamPrincipal>): Promise<string> {
+	const { answers } = await (await ctx.get(SessionControl, { session })).answer({ entries: 20 }, ctx);
+	// A run's id is a UUID of version 7: it says when it was made.
+	const began = Number.parseInt(run.replaceAll("-", "").slice(0, 12), 16);
+	return answers.filter(({ at }) => at >= began).at(-1)?.text ?? "";
 }

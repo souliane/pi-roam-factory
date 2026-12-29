@@ -41,14 +41,20 @@ export function choresOf(
 	now: EpochMs,
 ): Chore[] {
 	const over = runs.filter(({ status }) => status === "over").sort((a, b) => (a.run < b.run ? 1 : -1));
+	// An answer goes on in the session of the run it answers.
+	const atWork = new Set(runs.filter(({ status }) => status !== "over").map(({ session }) => session));
 	return [...new Set(over.map(({ loop }) => loop))].flatMap((loop) => {
 		const line = loops.find((each) => each.loop === loop);
-		const own = over.filter((run) => run.loop === loop);
+		const mine = over.filter((run) => run.loop === loop);
+		const own = mine.filter(({ wish }) => wish === undefined);
+		const answers = mine.filter(({ wish }) => wish !== undefined);
 		const shown = new Set(line?.results.map(({ run }) => run));
-		const older = line === undefined ? own : own.slice(1);
-		const results = own.filter(({ document }) => document !== "").slice(RESULTS_KEPT);
+		const older = [...(line === undefined ? own : own.slice(1)), ...answers];
+		const results = [own, answers].flatMap((each) =>
+			each.filter(({ document }) => document !== "").slice(RESULTS_KEPT),
+		);
 		return [
-			...older.flatMap((run) => sessionChore(run, keepDays, now)),
+			...older.filter(({ session }) => !atWork.has(session)).flatMap((run) => sessionChore(run, keepDays, now)),
 			...results.map((run): Chore => ({ kind: "drop-result", run })),
 			...older.filter(({ run }) => !shown.has(run)).flatMap((run) => rowChore(run, line === undefined)),
 		];

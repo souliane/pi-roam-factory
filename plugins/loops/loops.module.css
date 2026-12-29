@@ -77,6 +77,26 @@
 	background: var(--semantic-color-background-canvas);
 }
 
+/* What an agent or a person wrote, on a card: whole, with its line breaks. */
+.said {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+/* A tap sends exactly these words, so all of them show, on several lines if need be. */
+.suggestion {
+	block-size: auto;
+	min-block-size: var(--semantic-dimension-size-x-large);
+	justify-content: flex-start;
+	white-space: normal;
+	overflow-wrap: anywhere;
+	text-align: start;
+}
+
+.field {
+	inline-size: 100%;
+}
+
 /* A card's acts on a phone take a finger's room. */
 @media (width < 48rem) {
 	.choices > :is(button, a) {

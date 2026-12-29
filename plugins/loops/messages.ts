@@ -57,6 +57,12 @@ export const messages = loopsPlugin.messages({
 		newsSession: "Open its session",
 		newsTalk: "Talk about it",
 		newsSeen: "Seen",
+		newsOwn: "Or say what you want",
+		newsSend: "Send",
+		newsAlong: "It goes to the agent of this run. What stands here goes along with a suggestion you tap, too.",
+		newsUnread: "With words in the field, Seen can't be pressed: nobody would read them. Clear the field first.",
+		newsAnswered: (said: string) => `Your answer: ${said}`,
+		newsFailed: "Your answer didn't arrive. Try again.",
 
 		// A loop's line and its form, shared with nobody.
 		on: "On",
@@ -81,6 +87,7 @@ export const messages = loopsPlugin.messages({
 		modelFirst:
 			"Pi has no model yet, and an agent can't work without one. Sign in to a model provider in Pi's Settings first.",
 		noZone: (zone: string) => `There is no time zone called ${zone}.`,
+		notOffered: "This card doesn't take that answer. Open it again.",
 		runOver: "This session's work is over: nothing more is taken from it.",
 		newsTitle: "A loop has something for you",
 

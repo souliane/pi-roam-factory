@@ -13,6 +13,8 @@ import {
 import { type DocumentId, DocumentKind } from "@earendil-works/pi-roam/v1/markdown-documents";
 import { Things } from "@earendil-works/pi-roam/v1/server";
 import { makeSession } from "../../shared/session.ts";
+import { cardJob } from "../card-job.ts";
+import { LoopNews } from "../contract.ts";
 import { keepResult } from "../document.ts";
 import { runJob } from "../run-job.ts";
 import type { Parts } from "../store-parts.ts";
@@ -123,6 +125,26 @@ it("a run that breaks before its session is there is tried again, and then says 
 	assert.equal(tries, 3);
 	assert.equal(rows.loop.failure!.text, "It could not run: the disk is full");
 	assert.equal(rows.loop.run, "");
+});
+
+it("a card that can't be raised is tried again, until its list is gone", async () => {
+	const rows = new Rows(loopLine(), []);
+	const isThere = [true, false];
+	const job = rows.job(cardJob, { tx: async () => (isThere.shift() ? { keepDays: 3 } : undefined) as never });
+	const { run, list, loop, person, workspace, session, machine } = runLine({
+		workspace: "gone" as RunLine["workspace"],
+	});
+	const told = { title: "Tuesday", said: "", document: "" };
+	const args = { run, list, loop, person, workspace, session, machine, name: "Press review", told, offer: null };
+	const result = await world.server.host.root((ctx) => job.run(args, ctx), context);
+	assert.deepEqual(result, { suggestion: "", words: "", by: "", isThere: false });
+	assert.deepEqual(isThere, []);
+});
+
+it("a card and an answer from before the update still read", () => {
+	const old = { name: "Press review", text: "Tuesday", document: null, session: null };
+	assert.deepEqual(LoopNews.inputAt(old, 1), old);
+	assert.deepEqual(LoopNews.answerAt({}, 1), {});
 });
 
 describe("after many runs", () => {

@@ -7,7 +7,7 @@ import { LocationOrNull, ModelChoiceOrNull } from "@earendil-works/pi-roam/v1/se
 import { Loop, LoopId, LoopsId, When } from "./contract.ts";
 import { loopsPlugin } from "./plugin.ts";
 import { LookAtGitHub, OnGitHub } from "./result.ts";
-import { HandedIn } from "./tables.ts";
+import { HandedIn, Offer } from "./tables.ts";
 
 const ONE = { list: LoopsId, loop: LoopId };
 
@@ -64,6 +64,6 @@ export const LoopStore = loopsPlugin.local("store", {
 		/** Whether a loop started session `session`. */
 		started: method(obj({ session: SessionId }), bool()),
 		/** Keeps what session `session` hands in; `false`: its run is over. */
-		handIn: method(obj({ session: SessionId, result: HandedIn }), bool()),
+		handIn: method(obj({ session: SessionId, result: HandedIn, offer: Offer }), bool()),
 	},
 });
