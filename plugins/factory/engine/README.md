@@ -291,7 +291,7 @@ stateDiagram-v2
   ready --> aside: GitHub or git refused
   proposed --> aside: GitHub or git refused
   found --> aside: GitHub or git refused
-  aside --> built: its commit is still to be made and it is time / it is time to try again / its commit is still to be made / a person says yes
+  aside --> built: its commit is still to be made and it is time / others repaired what it lacked / it is time to try again / its commit is still to be made / a person says yes
   aside --> findings: it is time to try again and it needs work / it is ours and needs work
   aside --> stuck: it was tried again often enough and a card may come
   stuck --> proposed: it is new
@@ -336,6 +336,7 @@ stateDiagram-v2
 | proposed, found | only a person may send it |  | stuck | ask a person |
 | built, reviewing, second-look, findings, fixing, ready, proposed, found | GitHub or git refused |  | aside |  |
 | aside | seen open | its commit is still to be made and it is time | built | make the one commit, count a second try |
+| aside | seen open | others repaired what it lacked | built | go on after others repaired it |
 | aside | seen open | it is time to try again and it needs work | findings | count a second try |
 | aside | seen open | it is time to try again | built | count a second try |
 | aside | seen open | it was tried again often enough and a card may come | stuck | ask a person |

@@ -165,6 +165,13 @@ export const HERE: readonly Row[] = [
 	{
 		from: ["aside"],
 		when: "seen open",
+		only: repairs.othersRepairedWhatItLacked,
+		to: "built",
+		and: ["go on after others repaired it"],
+	},
+	{
+		from: ["aside"],
+		when: "seen open",
 		only: repairs.itIsTimeToTryAgainAndItNeedsWork,
 		to: "findings",
 		and: ["count a second try"],
