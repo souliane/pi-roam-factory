@@ -8,7 +8,8 @@ see and the sessions agents work in belong to the rest of the plugin.
 - One call, `tick(run, input)`, for one repository and one loop. It keeps nothing: the plugin stores what comes back and
   gives it again at the next tick.
 - Around it: `glance` (`glance.ts`) asks in one question what GitHub shows each loop of many repositories, so that a
-  tick is made where that changed, and `goesOn` (`next.ts`) says which loops a tick leaves something to do for.
+  tick is made where that changed, and how many of their open issues are without the label. `goesOn` (`next.ts`) says which
+  loops a tick leaves something to do for.
 - `run` starts a program on the factory's machine. The engine reaches nothing else: `gh`, `git`, and small programs for
   folders and for what a session left running.
 - What could not be read is an error (`Trouble`) with a sentence for a person. It is never "nothing to do".

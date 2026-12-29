@@ -85,17 +85,20 @@ export class PlayedAnswers implements Engine {
 	};
 
 	/** What a glance shows of every repository, and what it says of the allowance; and how often it was asked. */
-	shows: Glance = { code: 0, review: 0, ship: 0 };
+	shows: Glance = { code: 0, review: 0, ship: 0, unlabelled: 0 };
 	isAllowanceLow = false;
 	glanced = 0;
 	/** GitHub shows a glance none of them. */
 	isHidden = false;
+	/** GitHub gives a glance no answer. */
+	isSilent = false;
 
 	readonly glance = async (
 		_run: unknown,
 		{ repositories }: { readonly repositories: readonly string[] },
 	): Promise<Glanced> => {
 		this.glanced += 1;
+		if (this.isSilent) throw new Trouble("GitHub gave no answer.", { retry: true });
 		return {
 			isLow: this.isAllowanceLow,
 			seen: new Map(this.isHidden ? [] : repositories.map((name) => [name, this.shows])),

@@ -16,6 +16,7 @@ import type { Glanced } from "./engine/glance.ts";
 import type { RunProgram } from "./engine/run.ts";
 import type { TickInput } from "./engine/shapes.ts";
 import { askEngine, type Engine } from "./engine-call.ts";
+import { UNLABELLED } from "./rows.ts";
 import { GLANCE_MS, loopKey, withNews } from "./schedule.ts";
 import { sayOn } from "./store-acts.ts";
 import type { Parts } from "./store-parts.ts";
@@ -27,6 +28,8 @@ type Own = Ctx<PiRoamPrincipal>;
 const MARK = "allowance";
 const ASKED_LESS =
 	"GitHub wants to be asked less often for now, so Factory looks for news less often until that is over.";
+
+const withoutLabel = (repository: string, count: number) => `Open issues without the label in ${repository}: ${count}`;
 
 /** What holds where nothing is asked. */
 const NOTHING_SEEN: Glanced = { isLow: false, seen: new Map() };
@@ -54,11 +57,13 @@ async function glanceAtAll(parts: Parts, resting: Map<FactoryId, EpochMs>, ctx: 
 		ctx,
 	);
 	for (const factory of found.factories) {
-		if ((resting.get(factory.factory) ?? NO_TIME) > epochNow()) continue;
-		const glanced = await glanceFor(parts, factory, watched(factory, found), ctx);
+		const repositories = watched(factory, found);
+		// Where nothing is asked, nothing needs a rest: what counted for a loop that went off goes at once.
+		if (repositories.length > 0 && (resting.get(factory.factory) ?? NO_TIME) > epochNow()) continue;
+		const glanced = await glanceFor(parts, factory, repositories, ctx);
 		if (glanced === undefined) continue;
 		if (glanced.isLow) resting.set(factory.factory, parts.looks.holdBack(epochNow()));
-		await tx((own) => noted(parts, own, factory.factory, glanced.seen), ctx);
+		await tx((own) => noted(parts, own, factory.factory, { repositories, seen: glanced.seen }), ctx);
 	}
 }
 
@@ -86,14 +91,27 @@ async function glanceFor(
 	return said.kind === "answered" ? said.answer : undefined;
 }
 
-/** Says on the repositories whether Factory holds back, whatever heard of it, and has the loops look that have news. */
-async function noted(parts: Parts, tx: Tx, factory: FactoryId, seen: Glanced["seen"]): Promise<void> {
+/**
+ * Says on the repositories whether Factory holds back, whatever heard of it, and how many issues lack the label, and has
+ * the loops look that have news. `repositories`: those with a loop that is on.
+ */
+async function noted(
+	parts: Parts,
+	tx: Tx,
+	factory: FactoryId,
+	{ repositories, seen }: { readonly repositories: readonly string[]; readonly seen: Glanced["seen"] },
+): Promise<void> {
 	const { rows, shown, pulse } = parts;
 	const now = epochNow();
 	const news = withNews(await rows.loopRunsOf(tx, factory), seen, shown, now);
 	const notice = parts.looks.isHeld(now) ? ASKED_LESS : undefined;
-	for (const { name } of await rows.repositoriesOf(tx, factory))
+	for (const { name, repository } of await rows.repositoriesOf(tx, factory)) {
 		await sayOn(parts, tx, { factory, name }, MARK, notice);
+		const count = seen.get(repository)?.unlabelled;
+		// Where GitHub didn't show one that was asked about, the last number stays.
+		if (count === undefined && repositories.includes(repository)) continue;
+		await sayOn(parts, tx, { factory, name }, UNLABELLED, count ? withoutLabel(repository, count) : undefined);
+	}
 	for (const { name, loop } of news) tx.update(rows.loopRuns, { factory, name, loop }, { nextRunAt: now });
 	if (news.length > 0) pulse.beat();
 }

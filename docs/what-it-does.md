@@ -167,6 +167,7 @@ for real](safety.md#what-nobody-has-tried-yet).
 ## Seeing and changing
 
 - Shows on the Board what waits for you, what is at work, what waits for GitHub and what is done, each with its reason
+- Says below the Board how many open issues of each repository don't have its label, and so are no work for it
 - Shows how it works, step by step, from the table the engine uses
 - Shows what each piece of work went through, step by step, and which skills each of its agents had
 - Counts what became of the work, this month beside the one before
