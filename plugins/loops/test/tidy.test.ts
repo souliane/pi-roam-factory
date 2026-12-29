@@ -135,7 +135,11 @@ describe("a session's first message", () => {
 
 it("what a loop is sure of becomes an issue in a run, and not in an answer, which says itself what comes of it", () => {
 	const brief = briefOf("Read.", []);
-	assert.match(brief, /What you are sure of becomes an issue, without asking, if `gh repo view --json visibility`/);
+	assert.match(brief, /“Issues: never” in your instruction holds: then open none, however sure you are/);
+	assert.match(
+		brief,
+		/Else what you are sure of becomes an issue, without asking, if `gh repo view --json visibility`/,
+	);
 	assert.match(brief, /goes before “Issues: no” in your instruction, and before nothing else it forbids/);
 	assert.match(brief, /exactly this line: “A loop opened this issue, and no person has read it\. Check first/);
 	const about = { title: "T", said: "", document: "" as RunLine["document"] };
@@ -143,7 +147,7 @@ it("what a loop is sure of becomes an issue in a run, and not in an answer, whic
 	const answer = wishText(wish, { isNew: true, text: null, folder: undefined });
 	assert.match(answer, /write the issue and set that label/);
 	assert.match(answer, /in plain words without Markdown: the card shows them as they are/);
-	assert.doesNotMatch(answer, /What you are sure of|A loop opened this issue/);
+	assert.doesNotMatch(answer, /[Ww]hat you are sure of|A loop opened this issue/);
 });
 
 it("what an earlier run opened reaches the next one, also when nobody was told", () => {
