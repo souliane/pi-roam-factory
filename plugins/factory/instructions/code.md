@@ -69,7 +69,8 @@ and mention it at the end.
      what you left out. A ticket is private: put the list in your own words, don't quote it, and don't name its other
      repositories.
    - Others: how others do it (Understand, 4). The places you opened, each with its link; what you took, what you left
-     out, and why. Or "not looked, since …", in one line that is true of this change. It stands in the pull request.
+     out, and why. Or "not looked, since …", in one line that is true of this change. It stands in the pull request,
+     unless it begins with "not looked".
 
 ## Stop and ask
 

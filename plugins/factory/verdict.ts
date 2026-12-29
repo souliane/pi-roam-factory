@@ -65,6 +65,14 @@ export function incomplete(missing: string) {
 	return invalid("args", `The report was not taken: ${missing}`);
 }
 
+const NOT_LOOKED = /^[\s\p{Quotation_Mark}]*not\s+looked\b/iu;
+
+/** `text` with what `others` says under a heading of its own; without that where its agent didn't look. */
+export function withOthers(text: string, others: string): string {
+	const its = text.trimEnd();
+	return NOT_LOOKED.test(others) ? its : `${its}\n\n## How others do it\n\n${others.trim()}`;
+}
+
 /** The refusal of a pull request that doesn't say how others solve it. */
 export function othersMissing() {
 	return invalid(

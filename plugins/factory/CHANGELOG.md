@@ -73,11 +73,11 @@
   day, that gets public with it. A card still tells you alone that a key got out, since only a person can replace it, of
   a weakness that doesn't hold the change up, and of any in a stranger's change. In public repositories all stays as it
   was.
-- Each pull request of the factory's says how others do it. Before an agent builds the first of its kind in your
-  repository, such as signing, a login or sending mail, or changes how a whole part works, it looks how others solved
-  that, and says what it took, what it left out, and why. Where it didn't look it says so in one line, and the review
-  tells you where that isn't so. Name the projects whose way you like in your `AGENTS.md`, under "Look at". If you wrote
-  an instruction of your own for coding, add that `pull_request` wants `others` now.
+- A pull request of the factory's says how others do it where its agent looked. Before an agent builds the first of its
+  kind in your repository, such as signing, a login or sending mail, or changes how a whole part works, it looks how
+  others solved that, and says what it took, what it left out, and why. Where it didn't look, the pull request has no
+  such part, and the review tells you where it had to look. Name the projects whose way you like in your `AGENTS.md`,
+  under "Look at". If you wrote an instruction of your own for coding, add that `pull_request` wants `others` now.
 - With "By itself", a change that touches its own checks no longer asks you each time in a private repository. A second
   agent looks whether less is checked afterwards, and has to name what still catches the same mistake; you find it under
   "Steps". The card comes where it finds less, or isn't sure, with its reason, and where a rule in `AGENTS.md` or

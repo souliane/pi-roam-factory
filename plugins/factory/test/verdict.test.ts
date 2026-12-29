@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import { verdictIn } from "../engine/reports.ts";
 import type { Run } from "../engine/shapes.ts";
 import type { ReviewReport } from "../reports.ts";
-import { missingIn, missingInSecond } from "../verdict.ts";
+import { missingIn, missingInSecond, withOthers } from "../verdict.ts";
 
 const done = { what: "A gift card", done: true, how: "test_gift_card" };
 const pass: ReviewReport = {
@@ -41,6 +41,33 @@ const weaker = {
 	isReadFirst: false,
 };
 const blocking = { text: "It crashes.", blocking: true };
+
+describe("what a pull request says of how others do it", () => {
+	it("is left out where its agent didn't look, however the answer begins", () => {
+		for (const others of [
+			"not looked",
+			"Not looked, since it is one more list.",
+			"NOT LOOKED: one more item.",
+			"  \n Not  looked: one more item.",
+			'"Not looked: one more item."',
+			"'Not looked', since it is a fault.",
+			"“ Not looked, since it is a text.”",
+			"„Not looked, since it is a text.“",
+			"«Not looked», since it is a text.",
+		])
+			assert.equal(withOthers("Adds it.\n", others), "Adds it.", others);
+	});
+
+	it("stands under a heading of its own where there is something to read in it", () => {
+		for (const others of [
+			"Saleor (https://example.com/a) signs with a key a shop: taken. Medusa (https://example.com/b) doesn't: left.",
+			"Opened https://example.com/a: a key a shop, taken. Not looked further.",
+			"Nothing fits: https://example.com/a needs a service of its own.",
+			"Notes, not looked up elsewhere, of https://example.com/a.",
+		])
+			assert.equal(withOthers("Adds it.\n", ` ${others}\n`), `Adds it.\n\n## How others do it\n\n${others}`);
+	});
+});
 
 describe("a review's report", () => {
 	it("is taken whole or refused with what it lacks", (t) => {

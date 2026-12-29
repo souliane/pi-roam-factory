@@ -193,7 +193,7 @@ export const PullRequest = obj({ title: str({ min: 1, max: 200 }), text: str({ m
 /** How long what is said of others may be, with its heading. */
 const OTHERS_MAX = 4000;
 
-/** The same as its agent hands it in. `others`: how others solve it, a part of the text from then on. */
+/** The same as its agent hands it in. `others`: how others solve it, a part of the text from then on if it looked. */
 export const HandedPull = obj({
 	title: str({ min: 1, max: 200 }),
 	text: str({ min: 1, max: 60_000 - OTHERS_MAX - 100 }),

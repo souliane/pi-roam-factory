@@ -264,8 +264,7 @@ describe("what goes onto GitHub", () => {
 		);
 		const item = issue();
 		const { report, said } = await handedIn(factory, item, start(item, { folder: world.clones }), 5);
-		const text = `Adds one, with a test.\n\n## How others do it\n\n${others}`;
-		assert.deepEqual(report, { kind: "pull request", title: better.title, text });
+		assert.deepEqual(report, { kind: "pull request", title: better.title, text: "Adds one, with a test." });
 		for (const nth of [0, 1]) assert.match(said[nth]!, /say in `others` how others do it: the places you opened/);
 		for (const nth of [2, 3]) {
 			assert.match(said[nth]!, /a passage of a private ticket: “give initech a price list of its own”/);
