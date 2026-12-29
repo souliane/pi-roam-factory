@@ -41,6 +41,7 @@ export function newItem(key: string, thing: Issue | Pull, now: string): Item {
 		sentBack: null,
 		visible: [],
 		sensitive: [],
+		asks: [],
 		passedHead: null,
 		found: [],
 		taught: [],

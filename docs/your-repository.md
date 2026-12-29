@@ -148,15 +148,26 @@ session's shell too:
 Name here what must not go wrong, such as payments or signing in. When a pull request that passed its review changes one of
 these files, a second agent looks at it for mistakes with security and money alone, before it can be merged.
 
+A line that begins with `ask` names what you are asked about: a pull request that changes such a file is never merged
+without your yes, also with "By itself". The card names the file and shows the lines that changed, ten at most.
+
 ```
 # A folder with all below it, a file wherever it lies, or many by a star
 src/pay
 tokens.py
 *.sql
+
+# You are asked before these are merged
+ask VERSION
+ask prices/*.csv
 ```
 
+- **A line with `ask` asks for no second look.** For both, write the file twice, with `ask` and without.
+- **`ask **` is the whole repository.** There all goes as with "Ask me": finished work goes out together, and one yes is
+  for all of it.
 - **It counts as it stands on the default branch.** A pull request can't take itself out of it, and one that changes this
   file always needs your yes.
-- **A line that means no file** stands as a warning at the repository in the settings.
-- **If the file can't be read as a list** (a link, more than 200 lines), the second agent looks at every change, and the
-  settings say why.
+- **A line that means no file** stands as a warning at the repository in the settings, and so does `ask` with nothing
+  behind it.
+- **If the file can't be read as a list** (a link, more than 200 lines), the second agent looks at every change, you are
+  asked before every merge, and the settings say why.

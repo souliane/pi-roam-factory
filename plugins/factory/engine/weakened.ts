@@ -147,7 +147,7 @@ function aboutTheLine({ name }: ChangedFile, { number, text }: Line): readonly s
 /** What a review has to give a reason for wherever it changes, with the words before and after its place. */
 const GUARDED: readonly (readonly [RegExp, string, string])[] = [
 	[WORKFLOW, "the workflow ", ""],
-	[MARKS, "", ", which names what a second agent has to look at"],
+	[MARKS, "", ", which names what a second agent or a person has to look at"],
 	[SETUP, "", ", which gets the folder ready that its tests run in"],
 	[RULES_FOR_AGENTS, "the rules in ", ""],
 	[GITHUB, "", ", which GitHub goes by"],
@@ -254,7 +254,7 @@ function verb(status: string): string {
 	return { added: "adds", removed: "deletes" }[status] ?? "changes";
 }
 
-function short(text: string): string {
+export function short(text: string): string {
 	const plain = text.trim();
 	return plain.length > 120 ? `${plain.slice(0, 120).toWellFormed()}…` : plain;
 }

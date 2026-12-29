@@ -18,6 +18,10 @@ function played(test: TestContext, lookTwice: string | null): PlayedGitHub {
 	return github;
 }
 
+function unusable(trouble: string): Marks {
+	return { patterns: ["*"], asked: ["*"], trouble };
+}
+
 function entry(change: object): object {
 	return { name: "look-twice", type: "file", size: 10, sha: "look-twice", ...change };
 }
@@ -25,13 +29,22 @@ function entry(change: object): object {
 describe("the file", () => {
 	it("names a path or a pattern on each line; empty lines and those with # say nothing", async (t) => {
 		const github = played(t, "# Money\r\n\r\n  src/pay  \n*.sql\n#src/old\n");
-		assert.deepEqual(await readMarks(github.run, AT), { patterns: ["src/pay", "*.sql"], trouble: null });
+		assert.deepEqual(await readMarks(github.run, AT), { patterns: ["src/pay", "*.sql"], asked: [], trouble: null });
 		const [folder] = github.calls;
 		assert.ok(folder?.args.join(" ").includes(`contents/.factory?ref=${HEAD}`), "at the default branch's commit");
 	});
 
+	it("names what a person is asked about on the lines that begin with “ask”, and no second look for it", async (t) => {
+		const github = played(t, "ask VERSION\n  Ask\t prices/*.csv\n# ask src\nask\nask   \nasking.py\nask.py\n");
+		assert.deepEqual(await readMarks(github.run, AT), {
+			patterns: ["asking.py", "ask.py"],
+			asked: ["VERSION", "prices/*.csv", "", ""],
+			trouble: null,
+		});
+	});
+
 	it("names nothing where it isn't there", async (t) => {
-		const nothing: Marks = { patterns: [], trouble: null };
+		const nothing: Marks = { patterns: [], asked: [], trouble: null };
 		assert.deepEqual(await readMarks(played(t, null).run, AT), nothing);
 		const github = played(t, null);
 		github.rest[`contents/.factory?ref=${HEAD}`] = [entry({ name: "setup" })];
@@ -42,7 +55,7 @@ describe("the file", () => {
 		const github = played(t, null);
 		for (const type of ["symlink", "file"]) {
 			github.rest[`contents/.factory?ref=${HEAD}`] = entry({ name: ".factory", type });
-			assert.deepEqual(await readMarks(github.run, AT), { patterns: ["*"], trouble: ".factory is no folder" });
+			assert.deepEqual(await readMarks(github.run, AT), unusable(".factory is no folder"));
 		}
 	});
 
@@ -57,7 +70,7 @@ describe("the file", () => {
 			const github = played(t, "");
 			github.rest[`contents/.factory?ref=${HEAD}`] = [entry(change)];
 			github.rest["git/blobs/look-twice"] = { content: Buffer.from(content).toString("base64") };
-			assert.deepEqual(await readMarks(github.run, AT), { patterns: ["*"], trouble });
+			assert.deepEqual(await readMarks(github.run, AT), unusable(trouble));
 		});
 });
 
@@ -82,9 +95,25 @@ describe("the check of a repository", () => {
 		assert.deepEqual(await warnings(github), [], "nobody knows then");
 	});
 
-	it("says that every change gets a second look while the file can't be used", async (t) => {
+	it("names a line with “ask” that means no file, and one with nothing behind it", async (t) => {
+		const github = played(t, "src/pays.py\nask src/pays.py\nask VERSION\nask\n");
+		const tree = { truncated: false, tree: [{ path: "README.md" }] };
+		github.rest[`git/trees/${HEAD}?recursive=1`] = tree;
+		const named = ".factory/look-twice in acme/shop names";
+		const bare =
+			".factory/look-twice in acme/shop has a line “ask” with no file behind it, so it asks about nothing.";
+		assert.deepEqual(await warnings(github), [
+			`${named} “src/pays.py”, and there is no such file or folder now.`,
+			`${named} “VERSION”, and there is no such file or folder now.`,
+			bare,
+		]);
+		tree.truncated = true;
+		assert.deepEqual(await warnings(github), [bare]);
+	});
+
+	it("says that every change gets a second look and a card while the file can't be used", async (t) => {
 		assert.deepEqual(await warnings(played(t, "a\n".repeat(201))), [
-			".factory/look-twice in acme/shop can't be used: it has more than 200 lines. Until then a second agent looks at every change.",
+			".factory/look-twice in acme/shop can't be used: it has more than 200 lines. Until then a second agent looks at every change, and you are asked before every merge.",
 		]);
 	});
 });
@@ -102,7 +131,7 @@ describe("a change", () => {
 		await shop.finish("review", 12, { ...PASS, weakened: [{ id: 1, reason: "The folder is gone." }] });
 
 		assert.deepEqual(shop.item(12).weakened, [
-			"It changes .factory/look-twice, which names what a second agent has to look at.\nThe review: The folder is gone.",
+			"It changes .factory/look-twice, which names what a second agent or a person has to look at.\nThe review: The folder is gone.",
 		]);
 		assert.deepEqual(shop.item(12).sensitive, [".factory/look-twice", "src/pay/voucher.py"]);
 		const [second] = (await shop.tick("review")).actions;

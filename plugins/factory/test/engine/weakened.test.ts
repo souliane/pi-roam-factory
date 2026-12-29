@@ -38,7 +38,7 @@ describe("what weakens a check", () => {
 	for (const [name, what] of [
 		[".factory", ".factory, which gets the folder ready that its tests run in"],
 		[".Factory", ".Factory, which gets the folder ready that its tests run in"],
-		[".factory/look-twice", ".factory/look-twice, which names what a second agent has to look at"],
+		[".factory/look-twice", ".factory/look-twice, which names what a second agent or a person has to look at"],
 		[".factory/setup", ".factory/setup, which gets the folder ready that its tests run in"],
 		[".github", "the workflow .github"],
 		[".github/workflows", "the workflow .github/workflows"],

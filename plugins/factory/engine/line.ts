@@ -5,6 +5,7 @@ import { onlyAPersonHelpsIt, waitsToBeLetIn } from "./hindrances.ts";
 import { keyOf } from "./identity.ts";
 import { newItem } from "./item.ts";
 import type { Piece } from "./landing.ts";
+import { EVERY_MERGE } from "./sensitive.ts";
 import type { Item, Seen, State, TickInput } from "./shapes.ts";
 import type { Pull } from "./things.ts";
 import { HOUR, MINUTE } from "./time.ts";
@@ -32,8 +33,8 @@ export function onTheirWay({ given, seen: { pulls, repository }, items }: Known)
 	// On hold, or its agent asked a person something: nobody knows how long that takes.
 	const waits = new Set([...given.onHold, ...(given.asking ?? [])]);
 	const isYoung = ({ since }: Item, ms: number) => Date.parse(given.now) - Date.parse(since) < ms;
-	const isAtTheDoor = (pull: Pull, { state }: Item) => {
-		const isAsked = state === "asked-to-merge" && given.settings.merge === "ask";
+	const isAtTheDoor = (pull: Pull, { state, asks }: Item) => {
+		const isAsked = state === "asked-to-merge" && (given.settings.merge === "ask" || asks.includes(EVERY_MERGE));
 		return (isAsked || MOVES.includes(state)) && waitsToBeLetIn(pull, isAsked);
 	};
 	const isMoving = (pull: Pull, item: Item) =>
@@ -110,9 +111,10 @@ export function pieceOf(item: Item): readonly Piece[] {
 	return commit === null || branch === null || isPartlyThere(item) ? [] : [{ key, branch, commit }];
 }
 
-/** One that a person may have to look at would hold up all the others, and a ticket's text is for its own agents alone. */
+/** One a person has to look at would hold up the others, unless each is asked about. A ticket's text is its agents' alone. */
 function goesWithOthers(item: Item): boolean {
-	const { number, weakened, told, forPerson, rule, sentBack } = item;
-	const asks = weakened.length > 0 || rule !== null || sentBack !== null;
-	return !isPartlyThere(item) && number !== null && !asks && told === null && forPerson === null;
+	const { number, weakened, asks, told, forPerson, rule, sentBack } = item;
+	const isAsked =
+		weakened.length > 0 || rule !== null || sentBack !== null || asks.some((each) => each !== EVERY_MERGE);
+	return !isPartlyThere(item) && number !== null && !isAsked && told === null && forPerson === null;
 }

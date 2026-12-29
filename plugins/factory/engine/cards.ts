@@ -8,6 +8,7 @@ import { hidesSomething, textForAgents } from "./facts.ts";
 import { CARDS, type Event } from "./flow.ts";
 import { visibleText } from "./marks.ts";
 import { SEND_IT, TOLD_THE_AUTHOR } from "./own-words.ts";
+import { EVERY_MERGE } from "./sensitive.ts";
 import { type Ask, type Card, DONE, type State, type Withdraw } from "./shapes.ts";
 import { isPull, type Pull, type Repository, unansweredWords } from "./things.ts";
 import { nameOf, strangersComments, timesOf } from "./words.ts";
@@ -190,7 +191,7 @@ function askAboutTheRepairOfMain(about: Case, name: string, repository: string):
 function askToMerge(about: Case, name: string): string {
 	const pull = pullOf(about);
 	const checks = pull.checks === "green" ? "Its checks are green" : "No check has run on it";
-	const { weakened, told, forPerson, sensitive, rule } = about.item;
+	const { weakened, told, forPerson, sensitive, asks, rule } = about.item;
 	const comments = strangersComments(pull).trim();
 	const card = [
 		`Merge ${name} into ${pull.base}? ${checks}, and the review of ${pull.head.slice(0, 7)} passed.`,
@@ -201,21 +202,33 @@ function askToMerge(about: Case, name: string): string {
 		...(told === null ? [] : [`Told only to you: ${told}`]),
 		...(forPerson === null ? [] : [`For you, since no commit can do it: ${forPerson}`]),
 	].join("\n\n");
-	if (weakened.length === 0) return card;
-	const start = `${card}\n\nIt touches its own checks or packages. The review gives a reason for each:\n`;
-	return `${start}${listOfWeakened(weakened, LONGEST - start.length)}`;
+	const weaker = weakened.map((each) => saidIn(`- ${each}`, " "));
+	const always = "This repository always asks before a merge.";
+	const asked = asks.map((each) => saidIn(each === EVERY_MERGE ? always : each, "\n"));
+	return withWhatGivesWay(card, weaker, asked);
 }
 
-/** A line for each. What an agent said about one gets the room that is left, so that it pushes none off the card. */
-function listOfWeakened(weakened: readonly string[], room: number): string {
-	const lines = weakened.map((each) => {
-		const [sentence, words] = each.split("\n");
-		return { sentence: `- ${sentence}`, words: words === undefined ? "" : ` ${words}` };
-	});
-	const left = room - lines.map(({ sentence }) => sentence).join("\n").length;
-	const lengths = lines.map(({ words }) => words.length);
-	const most = mostOfEach(lengths, left);
-	return lines.map(({ sentence, words }) => `${sentence}${within(words, most)}`).join("\n");
+/** Behind the first line break stands what an agent said, or what the change holds: a card may shorten that. */
+function saidIn(text: string, joint: string) {
+	const [sentence = "", ...rest] = text.split("\n");
+	return { sentence, words: rest.length === 0 ? "" : `${joint}${rest.join("\n")}` };
+}
+
+type Said = ReturnType<typeof saidIn>;
+
+/**
+ * The weaker checks, and last the files that are always asked about: whoever wrote the change writes their lines, and what
+ * is cut off a card is its end. The words of both get the room that is left, so that they push nothing off the card.
+ */
+function withWhatGivesWay(card: string, weaker: readonly Said[], asked: readonly Said[]): string {
+	const written = (most: number) => {
+		const list = weaker.map(({ sentence, words }) => `${sentence}${within(words, most)}`).join("\n");
+		const why = "It touches its own checks or packages. The review gives a reason for each:";
+		const passages = asked.map(({ sentence, words }) => `${sentence}${within(words, most) || (words && "\n…")}`);
+		return [card, ...(list === "" ? [] : [`${why}\n${list}`]), ...passages].join("\n\n");
+	};
+	const lengths = [...weaker, ...asked].map(({ words }) => words.length);
+	return written(mostOfEach(lengths, LONGEST - written(0).length));
 }
 
 /** The most that each of texts this long may keep for all to fit: what a short one leaves goes to the longer ones. */

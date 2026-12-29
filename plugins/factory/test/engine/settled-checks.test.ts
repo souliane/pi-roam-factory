@@ -130,7 +130,7 @@ it("an agent may settle tests, silenced checks, their settings and rules in word
 	for (const each of [
 		"It changes the workflow .github/workflows/ci.yml.",
 		"It changes .factory/setup, which gets the folder ready that its tests run in.",
-		"It adds .factory/look-twice, which names what a second agent has to look at.",
+		"It adds .factory/look-twice, which names what a second agent or a person has to look at.",
 		"It changes the rules in .agents/skills/x/SKILL.md.",
 		"It adds the rules in .mcp.json.",
 		"It changes the rules in CODEOWNERS.",

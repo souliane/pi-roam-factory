@@ -291,7 +291,7 @@ export function theReviewPassed(about: Case): boolean {
  */
 export function anAgentMaySettleItsChecks({ item, thing, settings, isPublic }: Case): boolean {
 	const isOurOwn = thing !== null && isPull(thing) && thing.ours && !thing.isUpdate;
-	const isItsPlace = isOurOwn && !isPublic && settings.merge === "by-itself";
+	const isItsPlace = isOurOwn && !isPublic && settings.merge === "by-itself" && item.asks.length === 0;
 	// A rule that the factory itself learnt holds for all agents from then on: that takes a person's yes.
 	return isItsPlace && item.rule === null && item.weakened.length > 0 && mayBeSettled(item.weakened);
 }
@@ -458,7 +458,7 @@ export function itMayBeMergedWithoutAsking(about: Case): boolean {
 	const isPlain =
 		pull.checks === "green" && item.weakened.length === 0 && item.told === null && item.sentBack === null;
 	const nobodyObjects = strangersThreads(pull).length === 0;
-	return itMayBeMerged(about) && settings.merge === "by-itself" && isPlain && nobodyObjects;
+	return itMayBeMerged(about) && settings.merge === "by-itself" && item.asks.length === 0 && isPlain && nobodyObjects;
 }
 
 export function itMayNotBeMerged(about: Case): boolean {

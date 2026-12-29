@@ -41,6 +41,7 @@ function wish(number: number, state: string) {
 	const { turn: _turn, item, ...line } = itemLine(issue({ key: `acme/shop#${number}`, number }));
 	const {
 		sensitive: _sensitive,
+		asks: _asks,
 		passedHead: _passed,
 		found: _found,
 		taught: _taught,

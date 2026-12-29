@@ -1,24 +1,70 @@
-// Which files of a change the repository names as sensitive (`look-twice.ts`): a second agent looks at a change of them.
-// A line that means a file and doesn't reach it would be a silence nobody notices, so in doubt it reaches too much: as it is
-// written it counts before it is a pattern, upper and lower case are alike, and a dot is a letter like any other.
+// Which files of a change the repository names (`look-twice.ts`): as sensitive, so that a second agent looks at a change of
+// them, or with `ask`, so that a person is asked before it is merged. A line that means a file and doesn't reach it would
+// be a silence nobody notices, so in doubt it reaches too much: as it is written it counts before it is a pattern, upper
+// and lower case are alike, and a dot is a letter like any other.
 
-import type { ChangedFile } from "./weakened.ts";
+import { withSigns } from "./marks.ts";
+import { type ChangedFile, short } from "./weakened.ts";
 
 /** Where the repository names them. */
 export const LOOK_TWICE = ".factory/look-twice";
 
 const MOST = 30;
+/** What a card has room for. */
+const MOST_ASKED = 5;
+const MOST_LINES = 10;
+/** The one entry of `asksIn` that stands for every merge. */
+export const EVERY_MERGE = "**";
 
 /** GitHub lists no more files of a pull request. */
 const MOST_LISTED = 3000;
 
 export function sensitiveIn(files: readonly ChangedFile[], patterns: readonly string[]): readonly string[] {
+	const { named, mayMiss } = namedIn(files, patterns);
+	const more = mayMiss ? ["(more files than GitHub lists, so perhaps a marked one)"] : [];
+	return [...named.map(({ file }) => file.name).slice(0, MOST), ...more];
+}
+
+/** What the merge card says of the files that are always asked about, a passage each with the lines that changed. */
+export function asksIn(files: readonly ChangedFile[], patterns: readonly string[]): readonly string[] {
+	if (patterns.includes(EVERY_MERGE) || patterns.includes("*")) return [EVERY_MERGE];
+	const { named, mayMiss } = namedIn(files, patterns);
+	let room = MOST_LINES;
+	const passages = named.slice(0, MOST_ASKED).map(({ file, as }) => {
+		const lines = (file.patch ?? "").split("\n").filter((line) => /^[+-]/.test(line));
+		const shown = lines.slice(0, room);
+		room -= shown.length;
+		const start = `It changes ${as}, which this repository always asks about${lines.length > 0 ? ":" : "."}`;
+		const more = lines.length > shown.length ? [`… and ${lines.length - shown.length} more`] : [];
+		return [start, ...shown.map(asShown), ...more].join("\n");
+	});
+	const others = named.length - passages.length;
+	if (others > 0) passages.push(`And ${others} more that this repository always asks about.`);
+	const unlisted = "It has more files than GitHub lists, so perhaps one that this repository always asks about.";
+	return mayMiss ? [...passages, unlisted] : passages;
+}
+
+/** Cut once each character that nobody sees is a sign: that takes more room than the character. */
+function asShown(text: string): string {
+	return short(withSigns(text));
+}
+
+/** A name stands in the card's sentence, which holds no line break. */
+function quoted(name: string): string {
+	return `\`${asShown(name).replace(/\s+/g, " ")}\``;
+}
+
+/** The files that `patterns` mean, by their name or the one they had. `mayMiss`: one may be among those not listed. */
+function namedIn(files: readonly ChangedFile[], patterns: readonly string[]) {
 	const marks = patterns.map(markOf).filter((mark) => mark !== null);
-	if (marks.length === 0) return [];
-	const isMarked = (name: string | null) => name !== null && marks.some((mark) => mark(name));
-	const marked = files.filter(({ name, previousName }) => isMarked(name) || isMarked(previousName));
-	const more = files.length < MOST_LISTED ? [] : ["(more files than GitHub lists, so perhaps a marked one)"];
-	return [...marked.map(({ name }) => name).slice(0, MOST), ...more];
+	const isMarked = (name: string) => marks.some((mark) => mark(name));
+	const named = files.flatMap((file) => {
+		const { name, previousName } = file;
+		if (isMarked(name)) return [{ file, as: quoted(name) }];
+		const isMovedAway = previousName !== null && isMarked(previousName);
+		return isMovedAway ? [{ file, as: `${quoted(previousName)} (now ${quoted(name)})` }] : [];
+	});
+	return { named, mayMiss: marks.length > 0 && files.length >= MOST_LISTED };
 }
 
 /** Those of `patterns` that reach none of `names`: a typing mistake, or files that are gone. */

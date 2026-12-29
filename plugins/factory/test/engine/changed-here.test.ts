@@ -1,10 +1,11 @@
 // The files of a change that isn't on GitHub yet, with real git.
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { it } from "node:test";
 import { broughtBy, changedHere, unreadableIn } from "../../engine/changed-here.ts";
 import { placesOf } from "../../engine/privacy.ts";
+import { asksIn } from "../../engine/sensitive.ts";
 import { git, openOrigin } from "./played-git.ts";
 import { PlayedGitHub } from "./played-github.ts";
 
@@ -46,5 +47,49 @@ it("are those of a pull request: added, changed, renamed, removed, and what is n
 	assert.deepEqual(placesOf(["one", "gone", "döner"], broughtBy(files)), [
 		"one: döner/new.txt:2",
 		"döner: the name of döner/new.txt",
+	]);
+});
+
+it("gives each file its own lines, also behind a file that becomes a symlink or stops being one", async (t) => {
+	const github = new PlayedGitHub();
+	t.after(() => github.remove());
+	const work = openOrigin(github);
+	const write = (name: string, text: string | Uint8Array) => writeFileSync(join(work, name), text);
+	const link = (name: string) => {
+		rmSync(join(work, name));
+		symlinkSync("elsewhere", join(work, name));
+	};
+	write("a_link", "a\n");
+	write("b_picture", Uint8Array.of(0, 1, 2, 0, 255));
+	symlinkSync("elsewhere", join(work, "c_file"));
+	write("d_price.csv", "item,1\n");
+	write("e_last.txt", "old\n");
+	git(work, "add", ".");
+	git(work, "commit", "--quiet", "-m", "Before");
+	git(work, "push", "--quiet", "origin", "HEAD:main");
+	link("a_link");
+	link("b_picture");
+	rmSync(join(work, "c_file"));
+	write("c_file", "c\n");
+	write("d_price.csv", "item,2\n");
+	write("e_last.txt", "new\n");
+	git(work, "add", ".");
+	git(work, "commit", "--quiet", "-m", "After");
+
+	const files = await changedHere(github.run, work, { base: "main", head: git(work, "rev-parse", "HEAD") });
+
+	const noEnd = "\\ No newline at end of file";
+	assert.deepEqual(
+		files.map(({ name, status, patch }) => [name, status, patch]),
+		[
+			["a_link", "modified", `@@ -1 +0,0 @@\n-a\n@@ -0,0 +1 @@\n+elsewhere\n${noEnd}`],
+			["b_picture", "modified", null],
+			["c_file", "modified", `@@ -1 +0,0 @@\n-elsewhere\n${noEnd}\n@@ -0,0 +1 @@\n+c`],
+			["d_price.csv", "modified", "@@ -1 +1 @@\n-item,1\n+item,2"],
+			["e_last.txt", "modified", "@@ -1 +1 @@\n-old\n+new"],
+		],
+	);
+	assert.deepEqual(asksIn(files, ["*.csv"]), [
+		"It changes `d_price.csv`, which this repository always asks about:\n-item,1\n+item,2",
 	]);
 });

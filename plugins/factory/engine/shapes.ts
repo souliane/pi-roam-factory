@@ -120,6 +120,8 @@ export type Item = {
 	readonly visible: readonly string[];
 	/** The files of the reviewed commit that the repository names for a second look. */
 	readonly sensitive: readonly string[];
+	/** What the card says of its files that a person is always asked about, a passage each; `**`: every merge is. */
+	readonly asks: readonly string[];
 	/** The commit that passed its review and still needs, or had, a second look. */
 	readonly passedHead: string | null;
 	/** The mistakes that reviews of it found, as far as they stand on GitHub. */

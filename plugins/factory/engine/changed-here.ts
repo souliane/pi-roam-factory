@@ -19,8 +19,9 @@ export async function changedHere(
 	const plain = ["--no-color", "--no-ext-diff", "--no-textconv", "--find-renames", since, head, "--"];
 	const names = namesIn(await git(run, folder, "diff", "--name-status", "-z", ...plain));
 	const patches = (await git(run, folder, "diff", "--patch", ...plain)).split(/^(?=diff --git )/m).filter(Boolean);
-	return names.map(({ status, name, previousName }, at) => {
-		const lines = linesIn(patches[at] ?? "");
+	return names.map(({ status, name, previousName, blocks }) => {
+		const parts = patches.splice(0, blocks).map(linesIn);
+		const lines = parts.includes(null) ? null : parts.filter(Boolean).join("\n");
 		return { name, status, previousName, changes: changesIn(lines), patch: lines };
 	});
 }
@@ -36,7 +37,10 @@ export async function otherWorkBelow(
 	return missing.trim() === "" ? null : below;
 }
 
-type Named = Pick<ChangedFile, "name" | "status" | "previousName">;
+type Named = Pick<ChangedFile, "name" | "status" | "previousName"> & {
+	/** In the patch. Of a file that becomes a symlink, or stops being one (`T`), git writes what goes and what comes. */
+	readonly blocks: number;
+};
 
 /** `M∅name∅`, and of a renamed file `R090∅old∅new∅`. */
 function namesIn(listed: string): readonly Named[] {
@@ -45,6 +49,7 @@ function namesIn(listed: string): readonly Named[] {
 			name,
 			status: STATUS[letter] ?? "modified",
 			previousName: old ?? null,
+			blocks: letter === "T" ? 2 : 1,
 		}),
 	);
 }

@@ -116,6 +116,8 @@ for real](safety.md#what-nobody-has-tried-yet).
   `AGENTS.md`, a second agent first says in a private repository whether less is checked afterwards; the card comes
   where that is so, or where it isn't sure
 - Asks before the merge when a change may bring a new package, or changes where packages come from
+- Asks before the merge when a change touches a file that the repository names with `ask` in `.factory/look-twice`, and
+  shows the lines that changed
 - Takes checks for done only once every workflow of the commit is, so one that waits for a person's release on GitHub
   holds the merge
 - Reviews and merges updates by Dependabot that change nothing but packages like its own, after your yes to each

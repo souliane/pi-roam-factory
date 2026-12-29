@@ -286,11 +286,21 @@ const THIRTEENTH_ITEM = {
 export const ItemsReadHere = evolveTable(ItemsWithSecondTries, (t) =>
 	t.json("item", json(obj(TWELFTH_ITEM), { version: 11 })),
 );
-export const Items = evolveTable(ItemsReadHere, (t) =>
+
+/** What version 14 added to a piece of work, for one from before it. */
+const NEW_IN_FOURTEEN = { asks: [] };
+
+/** Version 14: what its card says of the files that a person is always asked about. */
+const FOURTEENTH_ITEM = { ...THIRTEENTH_ITEM, asks: Texts };
+
+export const ItemsWithAllRepairs = evolveTable(ItemsReadHere, (t) =>
+	t.json("item", json(obj(THIRTEENTH_ITEM), { version: 12 })),
+);
+export const Items = evolveTable(ItemsWithAllRepairs, (t) =>
 	t.json(
 		"item",
-		json(obj(THIRTEENTH_ITEM), {
-			version: 12,
+		json(obj(FOURTEENTH_ITEM), {
+			version: 13,
 			migrate: (old) => {
 				// biome-ignore lint/nursery/noUnsafeTypeAssertion: what any version before stored; the first has the least.
 				const known = old as Static<typeof FirstStoredItem> & { readonly isByOutsider?: boolean };
@@ -319,6 +329,7 @@ export const SINCE_THE_FIRST = {
 	...NEW_IN_ELEVEN,
 	...NEW_IN_TWELVE,
 	...NEW_IN_THIRTEEN,
+	...NEW_IN_FOURTEEN,
 };
 
 /** Whether other people can have written it: a ticket and the default branch's repair are the factory's own. */

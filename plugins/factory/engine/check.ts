@@ -56,15 +56,18 @@ export async function check(
 
 /** A line that is mistyped would be a silence. */
 async function whatTheMarksMean(run: RunProgram, repository: Repository): Promise<readonly Warn[]> {
-	const { patterns, trouble } = await readMarks(run, repository);
+	const { patterns, asked, trouble } = await readMarks(run, repository);
 	const url = `${repository.url}/blob/${repository.newest.head}/${LOOK_TWICE}`;
 	const said = `${LOOK_TWICE} in ${repository.name}`;
-	if (trouble !== null)
-		return [{ text: `${said} can't be used: ${trouble}. Until then a second agent looks at every change.`, url }];
-	if (patterns.length === 0) return [];
+	const until = "Until then a second agent looks at every change, and you are asked before every merge.";
+	if (trouble !== null) return [{ text: `${said} can't be used: ${trouble}. ${until}`, url }];
+	const lines = [...new Set([...patterns, ...asked])];
+	if (lines.length === 0) return [];
 	const names = await readFileNames(run, repository);
-	const mistyped = names === null ? [] : reachingNothing(patterns, names);
-	return mistyped.map((line) => ({ text: `${said} names “${line}”, and there is no such file or folder now.`, url }));
+	const mistyped = names === null ? [] : reachingNothing(lines, names);
+	const texts = mistyped.map((line) => `${said} names “${line}”, and there is no such file or folder now.`);
+	if (asked.includes("")) texts.push(`${said} has a line “ask” with no file behind it, so it asks about nothing.`);
+	return texts.map((text) => ({ text, url }));
 }
 
 /** Makes the label where it is missing. `null`: it is there. */

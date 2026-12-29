@@ -65,6 +65,7 @@ const {
 	isByOutsider: _isBy,
 	setupFails: _setupFails,
 	sensitive: _sensitive,
+	asks: _asks,
 	passedHead: _passedHead,
 	found: _found,
 	taught: _taught,

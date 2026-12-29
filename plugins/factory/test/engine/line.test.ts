@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import { OurShop } from "./our-shop.ts";
 import { COLLEAGUE, HEAD_2, OUTSIDER, OWNER, said } from "./played-github.ts";
 import { BUILT } from "./public-shop.ts";
+import { nameForASecondLook } from "./samples.ts";
 import { CHANGES, kinds, PASS, startOf } from "./shop.ts";
 
 const ANSWERED = "It waits for them.\n\n<!-- factory:answer -->";
@@ -291,6 +292,39 @@ describe("finished work in a private repository", () => {
 		shop.items = shop.items.map((item) => (item.number === 7 ? { ...item, weakened: ["A test is gone."] } : item));
 		await shop.tick("ship");
 		assert.deepEqual(statesOf(shop), ["proposed", "ready", "ready"]);
+	});
+
+	it("goes alone where it changes a file that the repository always asks about", async (t) => {
+		const shop = new OurShop(t);
+		await threeWait(shop);
+		shop.items = shop.items.map((item) => (item.number === 7 ? { ...item, asks: ["It changes `VERSION`."] } : item));
+		await shop.tick("ship");
+		assert.deepEqual(statesOf(shop), ["proposed", "ready", "ready"]);
+	});
+
+	it("goes out together where the repository always asks, and one card is for all of it", async (t) => {
+		const shop = new OurShop(t);
+		shop.settings = { ...shop.settings, merge: "by-itself" };
+		nameForASecondLook(shop, "ask **\n");
+		await threeWait(shop);
+		await shop.tick("ship");
+		assert.deepEqual([statesOf(shop), shop.pulls.size], [["proposed", "proposed", "proposed"], 1]);
+		shop.setChecks(shop.newest, "SUCCESS");
+		await shop.tick("review");
+		assert.deepEqual(kinds(await shop.tick("ship")), ["ask"]);
+		assert.deepEqual(shop.item(12).asks, ["**"]);
+		await shop.answer("ship", 12, "merge", "Merge");
+		assert.deepEqual(statesOf(shop), ["merged", "merged", "merged"]);
+	});
+
+	it("waits for a “Merge?” where the repository always asks, as with “Ask me”", async (t) => {
+		const shop = new OurShop(t);
+		shop.settings = { ...shop.settings, merge: "by-itself" };
+		nameForASecondLook(shop, "ask **\n");
+		await shop.passes(7, "Add a gift card");
+		await shop.passes(8, "Round the total");
+		await isAsked(shop);
+		assert.deepEqual([shop.item(8).state, shop.pulls.size], ["ready", 1]);
 	});
 
 	it("goes alone, on its own branch and just as it is, where its agent had pushed some of it by itself", async (t) => {

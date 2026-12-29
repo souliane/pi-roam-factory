@@ -84,7 +84,9 @@ export function itWasReadHere({ readHere }: Case): boolean {
 /** What the reviews here left, for the pull request that came of it: else a weaker check would be merged without a word. */
 export function whatItsReviewLeft(
 	read: readonly Item[],
-): Partial<Pick<Item, "weakened" | "visible" | "sensitive" | "passedHead" | "told" | "forPerson" | "taught" | "rule">> {
+): Partial<
+	Pick<Item, "weakened" | "visible" | "sensitive" | "asks" | "passedHead" | "told" | "forPerson" | "taught" | "rule">
+> {
 	const [item, another] = read;
 	if (item === undefined) return {};
 	// Only what leaves nothing to a person goes out with others (`line.ts`).
@@ -92,8 +94,9 @@ export function whatItsReviewLeft(
 		return {
 			visible: read.flatMap(({ visible }) => visible),
 			sensitive: read.flatMap(({ sensitive }) => sensitive),
+			asks: [...new Set(read.flatMap(({ asks }) => asks))],
 			taught: read.flatMap(({ taught }) => taught),
 		};
-	const { weakened, visible, sensitive, passedHead, told, forPerson, taught, rule } = item;
-	return { weakened, visible, sensitive, passedHead, told, forPerson, taught, rule };
+	const { weakened, visible, sensitive, asks, passedHead, told, forPerson, taught, rule } = item;
+	return { weakened, visible, sensitive, asks, passedHead, told, forPerson, taught, rule };
 }

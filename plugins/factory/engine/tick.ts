@@ -26,7 +26,7 @@ import { postReview, sayThatItWasRead } from "./review.ts";
 import type { RunProgram } from "./run.ts";
 import { type Hands, Sender, shownToItsReviewer } from "./send-here.ts";
 import { Line } from "./send-line.ts";
-import { sensitiveIn } from "./sensitive.ts";
+import { asksIn, sensitiveIn } from "./sensitive.ts";
 import {
 	DONE,
 	type Item,
@@ -369,9 +369,10 @@ class Tick {
 		const known = files.map((file) => (links.has(file.name) ? { ...file, isLink: true as const } : file));
 		const weakened = whatIsWeakened(known, pull.isUpdate);
 		const visible = whatPeopleSee(files);
-		const sensitive = sensitiveIn(files, (await readMarks(this.#run, this.#seen.repository)).patterns);
+		const { patterns, asked } = await readMarks(this.#run, this.#seen.repository);
+		const [sensitive, asks] = [sensitiveIn(files, patterns), asksIn(files, asked)];
 		const rule = item.taught.length === 0 ? null : ruleIn(files);
-		this.#decision.items.set(key, { ...item, weakened, visible, sensitive, rule });
+		this.#decision.items.set(key, { ...item, weakened, visible, sensitive, asks, rule });
 		const here =
 			item.unsent === null || !this.#seen.repository.isPublic
 				? {}

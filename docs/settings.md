@@ -41,6 +41,7 @@ Also with "By itself" a card asks you before the merge when a pull request
   name what still catches the same mistake; you find it under "Steps". Of the rules it settles only what tells how to
   build, test, write or find something in this repository; anything else there is yours. The card comes where it finds
   less, or isn't sure. In a public repository it always comes;
+- changes a file that the repository names with `ask` in [`.factory/look-twice`](your-repository.md#factorylook-twice);
 - has an open comment on a line by somebody without write access;
 - has a review that told you something in private.
 
@@ -50,9 +51,9 @@ doesn't ask for its packages here: you were asked before an agent tried it, in e
 ### What holds finished work back
 
 In a private repository one of the factory's pull requests is open at a time. While you have to let it in, the finished
-work behind it waits: it is a draft, it needs an approval, or, with "Ask me", its card asks "Merge?". With "By itself"
-such a card is about that one change, and holds nobody up. While five finished pieces wait, nothing new is begun in that
-repository; in a public one five open cards that ask "Merge?" count the same. There is no setting for it: [an
+work behind it waits: it is a draft, it needs an approval, or, with "Ask me" or `ask **`, its card asks "Merge?". With
+"By itself" such a card is about that one change, and holds nobody up. While five finished pieces wait, nothing new is
+begun in that repository; in a public one five open cards that ask "Merge?" count the same. There is no setting for it: [an
 issue](work.md#an-issue) says how to get past it.
 
 ## How many agents work at once

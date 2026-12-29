@@ -178,6 +178,7 @@ Tests hold all of this, but they play GitHub and the model. So watch it the firs
   out of the keyboard's reach, hasn't yet.
 - **The second look at files you marked:** it has run a few times and found one real mistake. The card for a change of the
   list itself wasn't tried.
+- **Files that a repository always asks about,** with `ask` in that list.
 - **An agent that answers another one's question in your place:** where the one that asks names its question wrongly,
   and a second try when the model fails. Plain questions were answered, also with Pi stopped in between.
 - **The same agent on what the product does:** whether it says that a text settles a question only where it does. The

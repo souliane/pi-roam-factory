@@ -36,6 +36,7 @@ export const ITEM: Item = {
 	weakened: [],
 	visible: [],
 	sensitive: [],
+	asks: [],
 	passedHead: null,
 	found: [],
 	taught: [],
