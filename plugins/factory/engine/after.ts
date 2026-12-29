@@ -118,7 +118,8 @@ const FOUND_BY_ITSELF: readonly Event[] = ["a text must not go onto GitHub", "it
 function conflictAfter(to: State, and: readonly Deed[], event: Event, about: Case): string | null {
 	const { conflictAt, unsent } = about.item;
 	// What was found here before and is still open stands beside the clash.
-	if (event === "it conflicts with what goes before it") return unsent?.found.length === 1 ? unsent.commit : null;
+	if (event === "it conflicts with what goes before it")
+		return unsent?.found.filter(({ answer }) => answer === null).length === 1 ? unsent.commit : null;
 	const isMarked = isMarkedAsAClash(about.item);
 	// Only a mark goes by what is found: a pull request still knows where the default branch was.
 	if (isMarked && (and.includes("keep the review here") || FOUND_BY_ITSELF.includes(event))) return null;

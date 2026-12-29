@@ -72,7 +72,7 @@ export function onlyItsConflictIsToRepair(about: Case): boolean {
 	const pull = pullOf(about);
 	const isMarked = isMarkedAsAClash(about.item);
 	const isApart = isMarked || pull.mergeState === "conflict" || pull.mergeState === "behind";
-	// All that was found in a marked one is the clash itself.
+	// All that is open in a marked one is the clash itself.
 	const besides = { ...pull, mergeState: "clean" as const, threads: isMarked ? [] : pull.threads };
 	return isApart && everythingIsRepairedOrAnswered({ ...about, thing: besides });
 }

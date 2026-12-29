@@ -7,10 +7,12 @@ import { refusalOf } from "./flow.ts";
 import { openPull, rewriteText } from "./github.ts";
 import { asItWouldBe, handedIn, sumOf, withCommit, withMore } from "./here.ts";
 import { type KnownHere, knownHere } from "./known-here.ts";
-import type { Joined, joinPieces, Landing, Piece } from "./landing.ts";
+import type { Conflict, clashesWithBase, Joined, joinPieces, Landing, Piece } from "./landing.ts";
+import { pieceOf } from "./line.ts";
 import type * as oneCommit from "./one-commit.ts";
 import type { No, Rules } from "./one-commit.ts";
 import { passagesFor, passagesOfSaid, placesOf, tellsAWeakness, whyNotToPost } from "./privacy.ts";
+import { isRed } from "./red-main.ts";
 import { postAnswers } from "./replies.ts";
 import type { RunProgram } from "./run.ts";
 import type { Item, Run, Seen, TickInput, Unsent } from "./shapes.ts";
@@ -22,7 +24,11 @@ import type { Clone } from "./worktree.ts";
 /** How a commit is made and sent; a test plays it. */
 export type Hands = Pick<typeof oneCommit, "makeCommit" | "whyNotToSend" | "sendCommit"> & {
 	readonly joinPieces: typeof joinPieces;
+	readonly clashesWithBase: typeof clashesWithBase;
 };
+
+/** How the note of a clash begins. Only the newest one counts: its commit to merge holds what an older one asked for. */
+const CLASH = "It conflicts with what goes before it, in ";
 
 const SENDING: readonly Item["state"][] = ["proposed", "found"];
 
@@ -120,6 +126,35 @@ export class Sender {
 		const { run, hands, seen } = this.#desk;
 		const { defaultBranch: base } = seen.repository;
 		return hands.joinPieces(run, this.#place(), { base, open }, pieces);
+	}
+
+	/**
+	 * Of `items`, those that aren't on GitHub and can't be merged into the default branch any more go back to be repaired.
+	 * Not while that branch is red: the repair would bring along what is broken.
+	 */
+	async sendBackWhatClashes(items: readonly Item[]): Promise<void> {
+		const { run, hands, seen, given } = this.#desk;
+		// Of a pull request GitHub tells the conflict itself.
+		const unsent = items.filter((item) => item.kind !== "pull" && pieceOf(item).length > 0);
+		if (unsent.length === 0 || isRed(given.items, seen.repository)) return;
+		const { defaultBranch: base } = seen.repository;
+		await this.stoppedByAny(unsent, async () => {
+			this.sendBack(await hands.clashesWithBase(run, this.#place(), base, unsent.flatMap(pieceOf)));
+		});
+	}
+
+	/** Each goes to be repaired, with the commit it has to merge. */
+	sendBack(conflicts: readonly Conflict[]): void {
+		for (const { key, onto, files } of conflicts) {
+			const item = this.#desk.decision.items.get(key);
+			if (item === undefined) continue;
+			const names = files.slice(0, 10).join(", ");
+			const why =
+				`${CLASH}${names || "its files"}. Merge the commit ${onto} into your branch ` +
+				`(\`git merge ${onto}\`; it is in this clone) and solve it so that both hold. Change nothing else.`;
+			this.note(item, why, CLASH);
+			this.step("it conflicts with what goes before it", item);
+		}
 	}
 
 	/** Opens one pull request with what `items` brought, a commit each. */
@@ -267,10 +302,12 @@ export class Sender {
 		await postAnswers(run, seen.repository.name, thing, answers, item.newestWord);
 	}
 
-	/** For the agent that repairs it. */
-	note({ key }: Item, why: string): void {
+	/** For the agent that repairs it. It takes the place of a note that begins with `instead`. */
+	note({ key }: Item, why: string, instead?: string): void {
 		const item = this.#desk.decision.items.get(key);
-		if (item?.unsent) this.#take({ ...item, unsent: { ...item.unsent, found: withMore(item.unsent.found, why) } });
+		if (!item?.unsent) return;
+		const kept = item.unsent.found.filter(({ text }) => instead === undefined || !text.startsWith(instead));
+		this.#take({ ...item, unsent: { ...item.unsent, found: withMore(kept, why) } });
 	}
 
 	#take(item: Item): void {

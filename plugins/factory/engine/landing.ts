@@ -16,7 +16,7 @@ export type Piece = { readonly key: string; readonly branch: string; readonly co
 type Fit = Piece & { readonly isOnBase: boolean };
 
 /** `onto`: the commit it doesn't fit onto, which its repair has in the clone. */
-type Conflict = { readonly key: string; readonly onto: string; readonly files: readonly string[] };
+export type Conflict = { readonly key: string; readonly onto: string; readonly files: readonly string[] };
 
 export type Joined = {
 	/** Those that fit, in their order, each with its commit in the row. */
@@ -60,6 +60,29 @@ export async function joinPieces(
 	return { fits, conflicts, empty, parts };
 }
 
+/**
+ * Which of `pieces` can't be merged into `base` any more, tried as `joinPieces` does it; their repair gets the commit to
+ * merge, and nothing else changes. One repaired to fit onto others isn't built on `base` itself: it clashes until those are
+ * merged, so it isn't tried. A git before 2.41 can't be told the .gitattributes, so it finds nothing.
+ */
+export async function clashesWithBase(
+	run: RunProgram,
+	place: Place,
+	base: string,
+	pieces: readonly Piece[],
+): Promise<readonly Conflict[]> {
+	const outbox = await openOutbox(run, place, base);
+	const conflicts: Conflict[] = [];
+	for (const { key, branch, commit } of pieces) {
+		if (!(await isIn(outbox.ask, outbox.base, `${commit}^@`))) continue;
+		const set = await setOnto(run, outbox, outbox.base, commit, { needsAttributes: true });
+		if (set?.kind !== "conflict") continue;
+		await handOver(run, place, outbox, { branch, onto: outbox.base });
+		conflicts.push({ key, onto: outbox.base, files: set.files });
+	}
+	return conflicts;
+}
+
 async function isIn(ask: Ask, base: string, commit: string): Promise<boolean> {
 	return (await ask("rev-list", "--max-count=1", commit, "--not", base)) === "";
 }
@@ -93,12 +116,13 @@ type Step =
 	| { readonly kind: "conflict"; readonly files: readonly string[] }
 	| { readonly kind: "empty" };
 
-/** What `commit` changed against the one before it, once more on `tip`. */
+/** What `commit` changed against the one before it, once more on `tip`. `null`: git here is too old for that. */
 async function setOnto(
 	run: RunProgram,
 	{ ask, folder, base }: Outbox,
 	tip: string,
 	commit: string,
+	{ needsAttributes = false } = {},
 ): Promise<Step | null> {
 	const [parent, treeOfTip, tree] = await Promise.all(
 		[`${commit}^`, `${tip}^{tree}`, `${commit}^{tree}`].map((each) => ask("rev-parse", each)),
@@ -109,7 +133,7 @@ async function setOnto(
 	const raw = await ask("cat-file", "commit", commit);
 	// A merge starts from what both have in common: so `tip` is written as one that goes on from the same as `commit`.
 	const here = await write(run, folder, onto(raw, treeOfTip, parent));
-	const { code, stdout, stderr } = await merge(run, { folder, base }, here, commit);
+	const { code, stdout, stderr } = await merge(run, { folder, base, needsAttributes }, here, commit);
 	const [merged = "", ...files] = stdout.split("\0").filter(Boolean);
 	if (code === 1 && merged !== "") return { kind: "conflict", files };
 	if (code === 129 || /usage: git merge-tree/.test(stderr)) return null;
@@ -121,11 +145,12 @@ async function setOnto(
 
 /**
  * What the repository says in its .gitattributes on `base` holds, such as that a list keeps the lines of both sides: a folder
- * without files doesn't read that by itself. A git before 2.41 can't be told, and goes without.
+ * without files doesn't read that by itself. A git before 2.41 can't be told: it goes without, or with `needsAttributes`
+ * doesn't merge at all.
  */
 async function merge(
 	run: RunProgram,
-	{ folder, base }: Pick<Outbox, "folder" | "base">,
+	{ folder, base, needsAttributes }: Pick<Outbox, "folder" | "base"> & { readonly needsAttributes?: boolean },
 	here: string,
 	commit: string,
 ): Promise<Ran> {
@@ -133,7 +158,7 @@ async function merge(
 	const start = (...by: readonly string[]) =>
 		run({ program: "git", args: [`--git-dir=${folder}`, ...by, ...merging], timeoutMs: JOIN_MS });
 	const merged = await start(`--attr-source=${base}`);
-	return /unknown option: --attr-source/.test(merged.stderr) ? start() : merged;
+	return !needsAttributes && /unknown option: --attr-source/.test(merged.stderr) ? start() : merged;
 }
 
 /** The same commit, with other files and on another one: its author, its time and its words stay. */

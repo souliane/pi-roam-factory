@@ -4,6 +4,7 @@
 import { onlyAPersonHelpsIt, waitsToBeLetIn } from "./hindrances.ts";
 import { keyOf } from "./identity.ts";
 import { newItem } from "./item.ts";
+import type { Piece } from "./landing.ts";
 import type { Item, Seen, State, TickInput } from "./shapes.ts";
 import type { Pull } from "./things.ts";
 import { HOUR, MINUTE } from "./time.ts";
@@ -100,6 +101,13 @@ export function nextOf(line: readonly Item[]): readonly Item[] {
  */
 export function isPartlyThere({ unsent }: Item): boolean {
 	return unsent !== null && unsent.before !== null;
+}
+
+/** What can be set onto others, if this can. */
+export function pieceOf(item: Item): readonly Piece[] {
+	const { key, branch, unsent } = item;
+	const commit = unsent?.commit ?? null;
+	return commit === null || branch === null || isPartlyThere(item) ? [] : [{ key, branch, commit }];
 }
 
 /** One that a person may have to look at would hold up all the others, and a ticket's text is for its own agents alone. */

@@ -42,7 +42,7 @@ CHANGELOG.md merge=union
 ```
 
 It is for lists alone, never for code: of a line that both changed, both stay. It takes git 2.41 or newer on the agents'
-machine.
+machine; with an older one a clash with the default branch also shows only after the review.
 
 **In a public one** each piece of work has its own pull request, and each repair is [reviewed here
 first](safety.md#what-gets-into-a-public-repository), too. `.factory/setup` isn't signed in to GitHub there, so what it

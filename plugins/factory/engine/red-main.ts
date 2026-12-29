@@ -58,7 +58,7 @@ export function repairBranch(key: string): string {
 }
 
 /** Once red, it is red until it is green: running checks say nothing yet. */
-function isRed(items: readonly Item[], { newest }: Repository): boolean {
+export function isRed(items: readonly Item[], { newest }: Repository): boolean {
 	return newest.checks === "red" || (openRepair(items) !== undefined && newest.checks !== "green");
 }
 

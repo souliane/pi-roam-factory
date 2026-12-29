@@ -41,6 +41,8 @@ for real](safety.md#what-nobody-has-tried-yet).
 - Keeps the others back however long a person has to let that one in: a draft, one that needs an approval, or one whose
   card asks "Merge?" where you are asked before each merge
 - Repairs what doesn't fit onto the pull request before it while that one is still checked
+- Tries before each review of a piece that isn't on GitHub yet whether it still merges into the default branch, and has
+  it repaired first where it doesn't; in a private repository also while it waits, finished. Not while that branch is red
 - Refuses a pass whose report leaves out something asked for, or a test that failed without the change
 - Sends a pull request back only for a real mistake, and for what the repository names under "What blocks"; says
   everything else once

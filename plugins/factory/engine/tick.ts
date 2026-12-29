@@ -12,7 +12,7 @@ import { gitMustBeNewEnough } from "./gh.ts";
 import { closePull, gotWhatIsNew, merge, openPull, readChangedFiles, readPullNow } from "./github.ts";
 import { keyOf } from "./identity.ts";
 import { signedOut } from "./kept-here.ts";
-import { joinPieces } from "./landing.ts";
+import { clashesWithBase, joinPieces } from "./landing.ts";
 import { ruleIn } from "./lessons.ts";
 import { look } from "./look.ts";
 import { readMarks } from "./look-twice.ts";
@@ -60,7 +60,7 @@ export async function tick(
 	run: RunProgram,
 	given: TickInput,
 	wait: Wait = fiveSeconds,
-	hands: Hands = { joinPieces, makeCommit, sendCommit, whyNotToSend },
+	hands: Hands = { joinPieces, clashesWithBase, makeCommit, sendCommit, whyNotToSend },
 ): Promise<TickOutput> {
 	await gitMustBeNewEnough(run);
 	if (given.runs.some(({ task }) => task === "code" || task === "ship")) await wait();
@@ -278,9 +278,17 @@ class Tick {
 
 	async #prepareFolders(): Promise<void> {
 		const decision = this.#decision;
-		for (const start of decision.actions.filter((action): action is Start => action.type === "start")) {
+		const starts = decision.actions.filter((action): action is Start => action.type === "start");
+		const toBeRead = starts.filter(({ task }) => judges(task)).flatMap(({ key }) => decision.items.get(key) ?? []);
+		await this.#sender.sendBackWhatClashes(toBeRead);
+		for (const start of starts) {
 			const item = decision.items.get(start.key);
 			if (item === undefined) continue;
+			// It was just sent back or set aside, so nobody reads it.
+			if (TASKS[item.state] !== start.task) {
+				decision.prepared(start, null);
+				continue;
+			}
 			try {
 				decision.prepared(start, await this.#withItsFolder(start, item));
 			} catch (error) {

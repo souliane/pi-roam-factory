@@ -91,7 +91,8 @@ A ticket or an issue is "proposed" once it has a pull request, which then goes i
 again after each repair: the new commit is reviewed like the first.
 
 A third table comes in between, for the factory's own work. What an agent hands in is "built": one commit, on the
-machine alone. It is reviewed and repaired there, in the same steps, and sent once it passed. On GitHub that commit isn't
+machine alone. It is reviewed and repaired there, in the same steps, and sent once it passed. Before each review git tries
+whether it still merges into the default branch; where it doesn't, it is repaired first. On GitHub that commit isn't
 reviewed a second time: it waits for its checks and for the merge.
 
 In a public repository that keeps private things out; what it doesn't hold is in [how it stays

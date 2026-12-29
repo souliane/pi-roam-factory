@@ -25,6 +25,9 @@ export class PublicShop extends Shop {
 	parts: readonly number[] = [];
 	/** Onto what the line was last set: a branch, or `null` for the default one. */
 	open: string | null = null;
+	/** The pieces that don't merge into the default branch any more, and which were held against it each time. */
+	clashing: readonly number[] = [];
+	readonly tried: number[][] = [];
 	/** Somebody pushed to the branch. */
 	isBehind = false;
 	/** The commits that went out, in order. */
@@ -38,7 +41,6 @@ export class PublicShop extends Shop {
 		this.hands = {
 			joinPieces: async (_run, _place, { open }, pieces) => {
 				this.open = open;
-				const isOne = (numbers: readonly number[], key: string) => numbers.some((each) => key.endsWith(`#${each}`));
 				const others = [...this.conflicting, ...this.empty, ...this.parts];
 				const fits = pieces.filter(({ key }) => !isOne(others, key));
 				return {
@@ -49,6 +51,12 @@ export class PublicShop extends Shop {
 					parts: pieces.map(({ key }) => key).filter((key) => isOne(this.parts, key)),
 					empty: pieces.map(({ key }) => key).filter((key) => isOne(this.empty, key)),
 				};
+			},
+			clashesWithBase: async (_run, _place, _base, pieces) => {
+				this.tried.push(pieces.map(({ key }) => Number(key.split("#")[1])));
+				return pieces
+					.filter(({ key }) => isOne(this.clashing, key))
+					.map(({ key }) => ({ key, onto: "f".repeat(40), files: ["src/cart.py"] }));
 			},
 			makeCommit: async (_run, _clone, { before }, { title, at }) => {
 				if (this.isBehind) return { kind: "behind" };
@@ -91,6 +99,10 @@ export class PublicShop extends Shop {
 		const mutations = this.calls.map(({ args }) => args.join(" ")).filter((line) => line.includes("mutation"));
 		return JSON.stringify([...this.writes, ...mutations]);
 	}
+}
+
+function isOne(numbers: readonly number[], key: string): boolean {
+	return numbers.some((each) => key.endsWith(`#${each}`));
 }
 
 function hashOf(text: string): string {

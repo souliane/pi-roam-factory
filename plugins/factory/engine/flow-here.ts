@@ -103,7 +103,7 @@ export const HERE: readonly Row[] = [
 		to: "proposed",
 		and: ["send exactly this commit", "open the pull request"],
 	},
-	{ from: ["ready"], when: "it conflicts with what goes before it", only: is.always, to: "findings" },
+	{ from: ["ready", ...REVIEWS], when: "it conflicts with what goes before it", only: is.always, to: "findings" },
 	{
 		from: REVIEWS,
 		when: "the session ended",

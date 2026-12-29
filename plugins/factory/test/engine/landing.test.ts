@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it, type TestContext } from "node:test";
 import { otherWorkBelow } from "../../engine/changed-here.ts";
-import { joinPieces, landingOf, type Piece } from "../../engine/landing.ts";
+import { clashesWithBase, joinPieces, landingOf, type Piece } from "../../engine/landing.ts";
 import { makeCommit, sendCommit } from "../../engine/one-commit.ts";
 import { building, commit, NOT_ALLOWED, WORDS } from "./one-commit-kit.ts";
 import { git, pushBranch } from "./played-git.ts";
@@ -169,5 +169,75 @@ describe("finished pieces of work", () => {
 		const { title, text } = landingOf("abcdef0123", [one, two]);
 		assert.equal(title, "Name it (and 1 more)");
 		assert.match(text, /^2 finished pieces.*\n\n## Round the total\n\nCloses #8\n\n## Name it\n\nCloses #9$/);
+	});
+});
+
+type Shop = Awaited<ReturnType<typeof three>>;
+
+const held = ({ github, place, pieces }: Shop, run = github.run) => clashesWithBase(run, place, "main", pieces);
+
+/** What the clone has for the repairs to merge. */
+const toMerge = ({ shop }: Shop) => git(shop, "for-each-ref", "--format=%(objectname)", "refs/factory/line");
+
+/** As git before `version` says that it doesn't know `word`. */
+function older({ github }: Shop, word: string, stderr: string): typeof github.run {
+	return async (program) =>
+		program.args.some((each) => each.startsWith(word)) ? { code: 129, stdout: "", stderr } : github.run(program);
+}
+
+describe("a piece held against the default branch", () => {
+	it("clashes where both changed the same line, and its repair gets that commit to merge", async (t) => {
+		const shop = await three(t, [{ "README.md": "# Gifts\n" }, { "b.py": "b" }]);
+		const newest = pushBranch(shop.work, "main", "# A new shop\n");
+		let fetched = 0;
+		const counting: typeof shop.github.run = async (program) => {
+			fetched += program.args.includes("fetch") && program.args.includes("github") ? 1 : 0;
+			return shop.github.run(program);
+		};
+
+		const conflicts = await held(shop, counting);
+
+		assert.deepEqual(conflicts, [{ key: "factory/7", onto: newest, files: ["README.md"] }]);
+		assert.deepEqual([toMerge(shop), fetched], [newest, 1]);
+	});
+
+	it("is left as it is where the default branch changed another file", async (t) => {
+		const shop = await three(t, [{ "a.py": "a" }]);
+		pushBranch(shop.work, "main", "# A new shop\n");
+
+		assert.deepEqual([await held(shop), toMerge(shop)], [[], ""]);
+	});
+
+	it("isn't tried where it was repaired to fit onto the open one, also once that is merged", async (t) => {
+		const shop = await three(t, [{ "README.md": "# One\n" }, { "README.md": "# Two\n" }]);
+		const { folder, work, pieces, make, join, send } = shop;
+		const [first, second] = pieces;
+		await send(first!.branch, [first!.commit]);
+		await join(first!.branch, [second!]);
+		assert.throws(() => git(folder, "merge", "--quiet", first!.commit));
+		commit(folder, { "README.md": "# One and two\n" }, "Both");
+		const again = { ...shop, pieces: [await make(second!.branch, "Piece 8")] };
+
+		assert.deepEqual([await held(again), toMerge(again)], [[], first!.commit]);
+		assert.equal((await join(first!.branch, again.pieces)).fits.length, 1);
+
+		// Merged as one new commit with the same content.
+		pushBranch(work, "main", "# One\n");
+		assert.deepEqual([await held(again), toMerge(again)], [[], first!.commit]);
+	});
+
+	it("doesn't clash in a list that keeps both sides, and isn't looked at where git can't be told that", async (t) => {
+		const shop = await three(t, [{ "CHANGELOG.md": "- One\n" }]);
+		commit(shop.work, { "CHANGELOG.md": "- Two\n" });
+		git(shop.work, "push", "--quiet", "origin", "HEAD:main");
+		const unknown = "unknown option: --attr-source=abc\nusage: git [-v | --version]";
+
+		assert.deepEqual(await held(shop, older(shop, "--attr-source", unknown)), []);
+		assert.deepEqual(await held(shop, older(shop, "merge-tree", "usage: git merge-tree <base-tree>")), []);
+		assert.equal((await held(shop)).length, 1, "without a word of the repository it does clash");
+
+		commit(shop.work, { ".gitattributes": "CHANGELOG.md merge=union\n" });
+		git(shop.work, "push", "--quiet", "origin", "HEAD:main");
+		assert.deepEqual(await held(shop), []);
 	});
 });

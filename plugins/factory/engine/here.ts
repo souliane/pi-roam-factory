@@ -123,7 +123,7 @@ export function handedIn(
 		),
 		found: words.found.map((each) => ({
 			...each,
-			answer: said.findLast(({ thread }) => thread === each.id)?.text ?? null,
+			answer: said.findLast(({ thread }) => thread === each.id)?.text ?? each.answer,
 		})),
 	};
 }
@@ -174,9 +174,10 @@ function foundHere({ text, file, line }: Pick<Finding, "text" | "file" | "line">
 	return { id: `${MINE}${at + 1}`, text, file, line, answer: null };
 }
 
-/** What the factory's own look found, beside what is open already. */
+/** What the factory's own look found, beside all that was found already: a review is still to judge the answers. */
 export function withMore(found: readonly FoundHere[], text: string): readonly FoundHere[] {
-	return [...found.filter(({ answer }) => answer === null), { text, file: null, line: null }].map(foundHere);
+	const all = [...found, { text, file: null, line: null, answer: null }];
+	return all.map((each, at) => ({ ...each, id: `${MINE}${at + 1}` }));
 }
 
 /** Over all that goes to GitHub with it: if one letter of that changes, nobody has read it. */

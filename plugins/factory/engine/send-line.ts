@@ -1,9 +1,10 @@
 // Sends what is finished in a private repository: all that fits together in one pull request, once none of the factory's is on
-// its way any more. What doesn't fit goes back to be repaired at once, on top of what goes before it.
+// its way any more. What doesn't fit goes back to be repaired at once, on top of what goes before it. Until the open one
+// passed its review, what waits is held against the default branch alone.
 
 import type { Decision } from "./decide.ts";
-import { type Joined, landingOf, type Piece } from "./landing.ts";
-import { finishedIn, isPartlyThere, nextOf } from "./line.ts";
+import { type Joined, landingOf } from "./landing.ts";
+import { finishedIn, isPartlyThere, nextOf, pieceOf } from "./line.ts";
 import type { Sender } from "./send-here.ts";
 import type { Item, Unsent } from "./shapes.ts";
 import { Trouble } from "./trouble.ts";
@@ -30,9 +31,9 @@ export class Line {
 		const others = line.filter((item) => !goesAtOnce(item));
 		const [open, another] = onTheirWay;
 		if (open === undefined) await this.#send(nextOf(others));
-		// With several open from before nobody knows which is merged first.
-		else if (another === undefined && isThroughItsReview(open) && open.branch !== null)
-			await this.#makeFit(others, open.branch);
+		// With several open from before nobody knows which is merged first, so nothing is made to fit onto one.
+		else if (another !== undefined || !hasPassed(open)) await this.#sender.sendBackWhatClashes(others);
+		else if (isThroughItsReview(open) && open.branch !== null) await this.#makeFit(others, open.branch);
 	}
 
 	/** What waits is made to fit while the open one waits for its checks. */
@@ -76,16 +77,7 @@ export class Line {
 	}
 
 	async #sayWhatDoesNotFit({ conflicts, empty, parts }: Joined, items: readonly Item[], open: string | null) {
-		for (const { key, onto, files } of conflicts) {
-			const item = this.#decision.items.get(key);
-			if (item === undefined) continue;
-			const names = files.slice(0, 10).join(", ");
-			const why =
-				`It conflicts with what goes before it, in ${names || "its files"}. Merge the commit ${onto} into your branch ` +
-				`(\`git merge ${onto}\`; it is in this clone) and solve it so that both hold. Change nothing else.`;
-			this.#sender.note(item, why);
-			this.#sender.step("it conflicts with what goes before it", item);
-		}
+		this.#sender.sendBack(conflicts);
 		// On top of others it may only be there twice: that shows once they are merged.
 		if (open === null && items.length === empty.length) for (const key of empty) this.#nothingIsLeft(key);
 		for (const item of items.filter(({ key }) => parts.includes(key)))
@@ -122,6 +114,10 @@ export class Line {
 	}
 }
 
+function hasPassed(item: Item): boolean {
+	return isThroughItsReview(item) || item.state === "asked-to-merge";
+}
+
 /** Its commit stays, unless its checks turn red. Until then whatever is made to fit onto it would have to be made to fit again. */
 function isThroughItsReview({ kind, state }: Item): boolean {
 	return kind === "pull" && (state === "ready" || state === "merging");
@@ -129,10 +125,4 @@ function isThroughItsReview({ kind, state }: Item): boolean {
 
 function isReady(item: Item): item is Ready {
 	return item.unsent !== null && item.unsent.commit !== null;
-}
-
-function pieceOf(item: Item): readonly Piece[] {
-	const { key, branch, unsent } = item;
-	const commit = unsent?.commit ?? null;
-	return commit === null || branch === null || isPartlyThere(item) ? [] : [{ key, branch, commit }];
 }

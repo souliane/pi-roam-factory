@@ -269,8 +269,8 @@ stateDiagram-v2
   second_look --> ready: it is new and the review passed
   ready --> proposed: it is exactly what was read
   ready --> findings: it conflicts with what goes before it / a text must not go onto GitHub
-  reviewing --> findings: the review found something
-  second_look --> findings: the review found something
+  reviewing --> findings: it conflicts with what goes before it / the review found something
+  second_look --> findings: it conflicts with what goes before it / the review found something
   second_look --> built: tries are left
   reviewing --> aside: the session ended / GitHub or git refused
   second_look --> aside: the session ended / GitHub or git refused
@@ -319,7 +319,7 @@ stateDiagram-v2
 | reviewing, second-look | the session ended | it is new and passed and everybody can read it | proposed | keep the review here, send exactly this commit, open the pull request |
 | reviewing, second-look | the session ended | it is new and the review passed | ready | keep the review here |
 | ready | Shipping is due | it is exactly what was read | proposed | send exactly this commit, open the pull request |
-| ready | it conflicts with what goes before it |  | findings |  |
+| ready, reviewing, second-look | it conflicts with what goes before it |  | findings |  |
 | reviewing, second-look | the session ended | the review passed | found | keep the review here, send exactly this commit |
 | reviewing, second-look | the session ended | the review found something | findings | keep the review here |
 | reviewing, second-look | the session ended | tries are left | built | count a try |
