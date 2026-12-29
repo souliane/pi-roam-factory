@@ -17,7 +17,8 @@ session does it, knows its last results, and hands in what it found.
 - **What it is sure of becomes an issue by itself,** in a private repository with a label that hands issues to a
   factory: what it saw happen or read in the code, with a clear repair, and an update that closes a security hole which
   the check of the lock file names, without a new package. At most three in a run, and the first line says that a loop
-  opened it and no person has read it. The rest asks you on the card. `Issues: never` in its instruction turns that off.
+  opened it and no person has read it. The rest asks you on the card, and so does what the docs promise and the code
+  doesn't do: which of the two is right is yours to say. `Issues: never` in its instruction turns that off.
 - **Ready-made loops** to start from: a press review, and for a repository an architecture review, a bug hunt, tidying
   issues, docs still right, package updates and forgotten branches. Each is off until you switch it on, and its text is
   yours to change. As they come, those for a repository are told to change, close, delete and merge nothing.

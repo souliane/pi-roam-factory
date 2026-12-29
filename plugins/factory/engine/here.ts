@@ -159,7 +159,8 @@ export function withCommit(item: Item, unsent: Unsent, commit: string | null, th
 		unsent: { ...unsent, commit },
 		head: commit,
 		...(wasAllowed && isNew ? { shown: fingerprintOf({ ...thing, head: commit }) } : {}),
-		...(isNew ? { tries: 0 } : {}),
+		// New to GitHub isn't enough: of what isn't there yet, the commit a repair left as it was is new, too.
+		...(isNew && commit !== item.repairedHead ? { tries: 0 } : {}),
 		...(item.sentBack === "given" ? { sentBack: isNew ? "met" : "unchanged" } : {}),
 	};
 }

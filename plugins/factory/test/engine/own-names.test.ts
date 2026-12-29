@@ -56,7 +56,13 @@ it("a session's Node leaves nothing of the repository in Pi's own cache", (t) =>
 	writeFileSync(script, "export const shop = 1;");
 	t.after(() => rmSync(script, { force: true }));
 	// Node writes no such cache while its coverage is measured, and hands that on by itself where it isn't named.
-	const inherited = { ...process.env, NODE_V8_COVERAGE: undefined, NODE_COMPILE_CACHE: join(cache, "node") };
+	// And the shell of an agent has that cache switched off already.
+	const inherited = {
+		...process.env,
+		NODE_V8_COVERAGE: undefined,
+		NODE_COMPILE_CACHE: join(cache, "node"),
+		NODE_DISABLE_COMPILE_CACHE: undefined,
+	};
 
 	const run = (env: NodeJS.ProcessEnv) => spawnSync(process.execPath, [script], { env });
 	assert.equal(run({ ...inherited, ...ownNames("/srv/one") }).status, 0);

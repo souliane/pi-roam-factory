@@ -66,7 +66,10 @@ describe("a pull request while others are merged", () => {
 		mergeAnother(shop, pull, 4);
 
 		assert.deepEqual(kinds(await shop.tick("ship")), []);
-		assert.equal(shop.item(12).whyAside, "It conflicted with main again after 10 repairs of nothing else.");
+		assert.equal(
+			shop.item(12).whyAside,
+			"It clashed again and again with what others merged or what goes before it, after 10 repairs of nothing else.",
+		);
 		assert.deepEqual([shop.item(12).state, shop.item(12).rounds], ["aside", 0]);
 	});
 

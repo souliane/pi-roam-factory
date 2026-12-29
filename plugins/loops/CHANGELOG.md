@@ -15,8 +15,9 @@
 
 - **In a private repository a loop opens issues by itself for what it is sure of,** where a label hands them to a
   factory: what it saw happen or read in the code, with a clear repair, and an update that closes a security hole which
-  the check of the lock file names, without a new package. At most three in a run; the rest asks you on the card. This
-  holds for the loops you have, too, also where their text says "Issues: no", as the ready-made ones came. Write
+  the check of the lock file names, without a new package. At most three in a run; the rest asks you on the card. Where
+  the docs promise what the code doesn't do, it opens none and asks you which of the two is right. All of this holds for
+  the loops you have, too, also where their text says "Issues: no", as the ready-made ones came. Write
   `Issues: never` to keep it as it was. It is a rule in words and no lock: where your factory merges by itself, such a
   finding can reach the default branch without a person.
 
