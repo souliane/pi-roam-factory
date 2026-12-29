@@ -1,21 +1,17 @@
 // The factory and the loops people made in its place: Off switches them off, too, and none of their sessions writes a
 // ticket.
 import assert from "node:assert/strict";
-import { afterEach, beforeEach, it } from "node:test";
+import { it } from "node:test";
 import { type KindName, ThingsList, type TypedPath, until, Workspace } from "@earendil-works/pi-roam/v1";
 import { within } from "@earendil-works/pi-roam/v1/testing";
 import { type LoopsId, LoopsKind, type NewLoop } from "../../loops/contract.ts";
 import { type FactoryId, FactoryKind } from "../contract.ts";
 import { FactoryPlace } from "../place.ts";
-import { resultsOf, World } from "./kit.ts";
+import { resultsOf, type World, worldForEach } from "./kit.ts";
 
 let world: World;
-beforeEach(async () => {
-	world = await World.open();
-});
-afterEach(async () => {
-	assert.deepEqual(world?.server.errors, []);
-	await world?.close();
+worldForEach((opened) => {
+	world = opened;
 });
 
 /** A list with `loop` in it, where the factory is. */

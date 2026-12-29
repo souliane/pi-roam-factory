@@ -1,15 +1,11 @@
 // The second look on a real server: its session has a tool and an instruction of its own.
 import assert from "node:assert/strict";
-import { afterEach, beforeEach, it } from "node:test";
-import { issue, nothing, resultsOf, SHOP, start, textOf, World } from "./kit.ts";
+import { it } from "node:test";
+import { issue, nothing, resultsOf, SHOP, start, textOf, type World, worldForEach } from "./kit.ts";
 
 let world: World;
-beforeEach(async () => {
-	world = await World.open();
-});
-afterEach(async () => {
-	assert.deepEqual(world?.server.errors, []);
-	await world?.close();
+worldForEach((opened) => {
+	world = opened;
 });
 
 it("is a session of Reviewing that reports what it found, once its verdict fits", async () => {

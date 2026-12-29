@@ -1,16 +1,12 @@
 // "Do this first" and "On hold" on a real server: what is stored, what the engine hears, and what waits.
 import assert from "node:assert/strict";
-import { afterEach, beforeEach, it } from "node:test";
+import { it } from "node:test";
 import type { FactoryId } from "../contract.ts";
-import { issue, nothing, SHOP, start, World } from "./kit.ts";
+import { issue, nothing, SHOP, start, type World, worldForEach } from "./kit.ts";
 
 let world: World;
-beforeEach(async () => {
-	world = await World.open();
-});
-afterEach(async () => {
-	assert.deepEqual(world?.server.errors, []);
-	await world?.close();
+worldForEach((opened) => {
+	world = opened;
 });
 
 const wish = issue({ state: "found", note: "" });

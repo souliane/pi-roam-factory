@@ -2,7 +2,7 @@
 // missing, and it goes on by itself once a person chose a model.
 
 import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
 import {
 	BACKGROUND_CONTEXT as context,
@@ -20,15 +20,11 @@ import { followed, type WatchDesk } from "../../shared/session-watch.ts";
 import { comes } from "../../shared/test/comes.ts";
 import { type FactoryId, FactoryKind } from "../contract.ts";
 import { factoryPlugin } from "../plugin.ts";
-import { issue, nothing, SHOP, start, World } from "./kit.ts";
+import { issue, nothing, SHOP, start, type World, worldForEach } from "./kit.ts";
 
 let world: World;
-beforeEach(async () => {
-	world = await World.open();
-});
-afterEach(async () => {
-	assert.deepEqual(world?.server.errors, []);
-	await world?.close();
+worldForEach((opened) => {
+	world = opened;
 });
 
 /** A script entry pi-ai can't read: the model's request fails. */

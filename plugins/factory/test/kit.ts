@@ -1,7 +1,9 @@
 // What the server tests share: a real server with real session workers and the scripted model, a factory on this device
 // with an engine a test plays (`played-answers.ts`), and what a person sees and does there.
+import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { afterEach, beforeEach } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
 import {
 	ArchivedList,
@@ -273,6 +275,19 @@ export class World extends PiWorld {
 			return sessionOf((await makeWorkspace(await ctx.get(Things, {}), SessionWorkspace, made, ctx)).workspace);
 		}, context);
 	}
+}
+
+/** Opens a world before each test and hands it to `use`. After it, holds that the server had no errors and closes it. */
+export function worldForEach(use: (world: World) => void): void {
+	let world: World | undefined;
+	beforeEach(async () => {
+		world = await World.open();
+		use(world);
+	});
+	afterEach(async () => {
+		assert.deepEqual(world?.server.errors, []);
+		await world?.close();
+	});
 }
 
 type Contract = Reference<typeof FactoryKind.contract>;

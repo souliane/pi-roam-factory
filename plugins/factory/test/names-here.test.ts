@@ -1,18 +1,14 @@
 // The engine hears what the person called things in Pi when the repository is public, on a real server.
 import assert from "node:assert/strict";
-import { afterEach, beforeEach, it } from "node:test";
+import { it } from "node:test";
 import { until, Workspace, withTicks } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
 import { within } from "@earendil-works/pi-roam/v1/testing";
-import { SHOP, World } from "./kit.ts";
+import { SHOP, type World, worldForEach } from "./kit.ts";
 
 let world: World;
-beforeEach(async () => {
-	world = await World.open();
-});
-afterEach(async () => {
-	assert.deepEqual(world?.server.errors, []);
-	await world?.close();
+worldForEach((opened) => {
+	world = opened;
 });
 
 it("names the places and the repositories of every factory for a public repository, and none for a private one", async () => {
