@@ -34,6 +34,7 @@ for real](safety.md#what-nobody-has-tried-yet).
 
 - Reviews each new commit of an open pull request in a fresh session, also while its checks still run; one with a red
   check is repaired first, and a stranger's pull request and an update by Dependabot wait for green checks
+- Waits for the new checks before it reviews a red pull request that it brought up to date, an hour at most
 - Reviews and repairs its own work on your machine, before any of it is on GitHub, and sends exactly what passed
 - Has one of its pull requests open at a time in a private repository. What is finished meanwhile goes out together in the
   next one, up to five pieces of work, a commit each
