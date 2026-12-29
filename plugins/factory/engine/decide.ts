@@ -27,7 +27,7 @@ import { asItWouldBe } from "./here.ts";
 import { keyOf } from "./identity.ts";
 import { asSeen, hasItsAuthorLeft, newItem } from "./item.ts";
 import { learntAfter } from "./lessons.ts";
-import { onTheirWay } from "./line.ts";
+import { onTheirWay, whyNotBegun } from "./line.ts";
 import { whatIsPrivateIn } from "./privacy.ts";
 import { isHeldByMain, isTheRepairOfMain, newestFor, repairsMain } from "./red-main.ts";
 import { isAnAnswer, isShownByGitHub } from "./row.ts";
@@ -219,8 +219,7 @@ export class Decision {
 
 	/** What is on its way to a merge now. */
 	onTheirWay(): readonly Item[] {
-		const { pulls, repository } = this.#seen;
-		return onTheirWay({ given: this.#given, pulls, repository, items: this.items });
+		return onTheirWay({ given: this.#given, seen: this.#seen, items: this.items });
 	}
 
 	#goOn(item: Item, thing: Issue | Pull): void {
@@ -418,7 +417,7 @@ export class Decision {
 	 * loop has a count of its own, so that builds that wait for room hold no review back, and one whose agent waits for a
 	 * person takes no place. And no folder is made that the disk has no room for.
 	 */
-	#roomFor(item: Item): Pick<Case, "freeAgents" | "freeCards" | "noFolder"> {
+	#roomFor(item: Item): Pick<Case, "freeAgents" | "freeCards" | "noFolder" | "fullLine"> {
 		const { loop, asking = [], folders } = this.#given;
 		const others = [...this.items.values()].filter(({ key }) => key !== item.key);
 		const takesAPlace = ({ key, state }: Item) => {
@@ -430,6 +429,7 @@ export class Decision {
 			freeAgents: MOST_AGENTS - [...others, item].filter(takesAPlace).length,
 			freeCards: MOST_OUTSIDER_CARDS - others.filter(({ state }) => state === "asked").length,
 			noFolder: folders !== undefined && begun >= folders.most ? folders.why : "",
+			fullLine: whyNotBegun(item, others, { given: this.#given, seen: this.#seen }),
 		};
 	}
 

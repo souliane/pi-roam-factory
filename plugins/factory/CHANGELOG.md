@@ -34,9 +34,13 @@
   one, a commit each, so that one run of the checks does for all. Where the repository allows it they aren't squashed.
 - What doesn't fit onto what goes before it is repaired while that waits for its checks, not before its review is
   through: its commit could still change. What changes nothing any more isn't sent, and a card says so. "Do this first"
-  goes out at once. Nothing waits for a pull request that itself waits: for your yes, for a comment that only you can
-  resolve, on hold, a draft, or one that got no further for six hours. What needs your eye goes out alone, and a ticket
-  too.
+  goes out at once. What you have to let in holds the others back, however long it takes: a draft, one that needs an
+  approval, and, with "Ask me", one whose card asks "Merge?". So there is one card for up to five pieces of work. Nothing
+  waits for a pull request that waits for something else, such as a comment that only you can resolve, nor for one on
+  hold, or one that got no further for six hours. What needs your eye goes out alone, and a ticket too.
+- **While five finished pieces wait to go in, nothing new is begun in that repository**, and the line of the issue on the
+  Board says so. In a public repository five open cards that ask "Merge?" count the same. What is at work goes on; "Do
+  this first" and the repair of a red default branch don't wait.
 - With "Ask me", one yes merges all that is in such a pull request. A file kept with Git LFS can't be sent this way,
   which a card says, and the commits aren't signed. The repair of a red default branch goes the short way as before.
   With git older than 2.38 they go out one by one.

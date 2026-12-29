@@ -49,6 +49,8 @@ export type Case = {
 	readonly freeAgents: number;
 	/** Why the disk has no room for one more folder; empty: it has. */
 	readonly noFolder: string;
+	/** Why nothing new is begun: too much that is finished waits to go in; empty: that isn't so. */
+	readonly fullLine: string;
 	/** How many more questions about outsiders may be open. */
 	readonly freeCards: number;
 	/** How the session of this item ended, when it did. */
@@ -180,7 +182,7 @@ export function anOutsiderWroteItAndACardMayCome(about: Case): boolean {
 }
 
 export function anAgentMayStart(about: Case): boolean {
-	const hasRoom = about.freeAgents > 0 && about.noFolder === "";
+	const hasRoom = about.freeAgents > 0 && about.noFolder === "" && about.fullLine === "";
 	return hasRoom && !aPersonHasToSayYes(about) && !isBeingBroughtUp(about);
 }
 

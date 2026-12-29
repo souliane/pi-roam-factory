@@ -208,6 +208,7 @@ function whatFoundWaitsFor(about: Case): string {
 }
 
 function whatItWaitsFor(loop: Loop, about: Case): string {
+	if (about.fullLine !== "" && about.loopsOn.includes(loop)) return about.fullLine;
 	return about.freeAgents <= 0 ? "Waits for a free agent." : waitsToStart(loop, about);
 }
 

@@ -80,6 +80,7 @@ function caseOf(about: About, state: WorkState, pull: Partial<Pull>, freeAgents:
 		mayAskAboutAside: true,
 		freeAgents,
 		noFolder: "",
+		fullLine: "",
 		freeCards: 1,
 		run: null,
 		ownPull: "none",

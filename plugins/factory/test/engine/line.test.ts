@@ -10,6 +10,27 @@ const ANSWERED = "It waits for them.\n\n<!-- factory:answer -->";
 
 const statesOf = (shop: OurShop) => [7, 8, 9].map((number) => shop.item(number).state);
 
+/** #12 gets the card “Merge?”, and no repository rule is in its way. */
+async function isAsked(shop: OurShop): Promise<void> {
+	shop.setChecks(shop.newest, "SUCCESS");
+	await shop.tick("review");
+	await shop.tick("ship");
+	assert.equal(shop.item(12).state, "asked-to-merge");
+}
+
+/** What a person only has to let in, by what it is. */
+const AT_THE_DOOR: Readonly<Record<string, (shop: OurShop) => unknown>> = {
+	"is a draft": (shop) => {
+		shop.newest.isDraft = true;
+		shop.newest.mergeStateStatus = "DRAFT";
+	},
+	"needs somebody's approval": (shop) => {
+		shop.newest.reviewDecision = "REVIEW_REQUIRED";
+		shop.newest.mergeStateStatus = "BLOCKED";
+	},
+	"has the card “Merge?” open": isAsked,
+};
+
 /** Three are finished, and none is on GitHub. */
 async function threeWait(shop: OurShop): Promise<void> {
 	shop.loopsOn = ["code", "review"];
@@ -91,14 +112,19 @@ describe("finished work in a private repository", () => {
 			shop.setChecks(shop.newest, "PENDING");
 			shop.loopsOn = ["code", "ship"];
 		},
-		"is a draft": (shop) => {
+		"is a draft that is on hold": (shop) => {
 			shop.newest.isDraft = true;
+			shop.onHold = ["acme/shop#12"];
 		},
-		"waits for a person's yes": async (shop) => {
-			shop.setChecks(shop.newest, "SUCCESS");
-			await shop.tick("review");
+		"is a draft whose agent asked a person something": (shop) => {
+			shop.newest.isDraft = true;
+			shop.room = { asking: ["acme/shop#12"] };
+		},
+		"needs an approval, and waits for a comment that its writer has to resolve": async (shop) => {
 			await shop.tick("ship");
-			assert.equal(shop.item(12).state, "asked-to-merge");
+			shop.newest.reviewDecision = "REVIEW_REQUIRED";
+			shop.comment(shop.newest, OWNER, "Merge this once the prices are in.");
+			shop.comment(shop.newest, OWNER, ANSWERED);
 		},
 		"got no further for hours": (shop) => {
 			shop.minutesATick = 7 * 60;
@@ -112,6 +138,35 @@ describe("finished work in a private repository", () => {
 			await stand(shop);
 			await shop.tick("ship");
 			assert.deepEqual([shop.item(8).state, shop.pulls.size], ["proposed", 2]);
+		});
+
+	it("doesn't wait for a “Merge?” about that one change, while the factory merges by itself", async (t) => {
+		const shop = new OurShop(t);
+		shop.settings = { ...shop.settings, merge: "by-itself" };
+		await shop.passes(7, "Add a gift card");
+		await shop.passes(8, "Round the total");
+		shop.items = shop.items.map((item) => (item.number === 12 ? { ...item, weakened: ["A test is gone."] } : item));
+		await isAsked(shop);
+		assert.deepEqual([shop.item(8).state, shop.pulls.size], ["proposed", 2]);
+	});
+
+	for (const [why, stand] of Object.entries(AT_THE_DOOR))
+		it(`waits however long for one that ${why}, and then goes out together`, async (t) => {
+			const shop = new OurShop(t);
+			await shop.passes(7, "Add a gift card");
+			await shop.passes(8, "Round the total");
+			await shop.passes(9, "Name the tax");
+			await stand(shop);
+			shop.minutesATick = 24 * 60;
+			for (const _day of [1, 2, 3]) await shop.tick("ship");
+			assert.deepEqual([statesOf(shop).slice(1), shop.pulls.size], [["ready", "ready"], 1]);
+			assert.match(shop.item(8).note, /One pull request is open at a time: #12 goes before it\./);
+
+			shop.newest.ended = "merged";
+			await shop.tick("review");
+			await shop.tick("ship");
+			assert.deepEqual([statesOf(shop), shop.pulls.size], [["merged", "proposed", "proposed"], 2]);
+			assert.equal(shop.newest.title, "Name the tax (and 1 more)");
 		});
 
 	it("is merged as ever once the comment is resolved, though another one went out by then, each once", async (t) => {

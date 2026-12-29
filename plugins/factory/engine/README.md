@@ -363,6 +363,10 @@ stateDiagram-v2
 - **Long queues:** each loop has at most ten sessions for a repository, at work or waiting; one whose agent waits for a
   person's answer is not counted. How many of them work at once is for the plugin to say, by the machine. A session's
   folder is made only while the plugin says that the disk has room for it.
+- **The line of finished work** (`line.ts`): in a private repository one pull request of the factory's is open at a time.
+  One that a person has to let in holds it, however long that takes; one that waits for them for anything else holds
+  nobody up. With as much finished work waiting as goes into one pull request, no issue or ticket is begun; in a public
+  repository the open cards to merge count, too.
 - **A review** starts as soon as an agent is free, also while the checks of a commit still run, one at a time for a pull
   request. A red one is repaired first; an outsider's change and an update by Dependabot are reviewed only once they are
   green or there are none. A pass counts only with everything asked for done, and with a test that fails without the

@@ -16,6 +16,17 @@ one yes is for all in it. One you gave "Do this first" goes out at once. In a pu
 out](safety.md#what-gets-into-a-public-repository), but the text of your issue is public from the start, so write
 nothing private into it.
 
+What you have to let in holds the others back, however long it takes: a draft, one that needs somebody's approval, and,
+if you are asked before each merge, one whose card asks "Merge?". One that waits for something else holds nobody up: a
+comment that you have to resolve, say, or your answer to its agent's question. Neither does one on hold. So a draft that
+you forgot holds back all that is finished in its repository, and only the Board says so: put it on hold, and the others
+go on.
+
+While five finished pieces wait, nothing new is begun in that repository, and the line of an issue on the Board says so.
+In a private repository what waits to go out counts; in a public one, where each piece goes out by itself, each open
+card that asks "Merge?" counts, too. What is on hold doesn't. What is at work goes on. "Do this first" begins all the
+same, and so does the repair of a red default branch.
+
 ## A ticket for many repositories
 
 You want a newer Python in all your public repositories. You say it once, to a chat in the factory's project:

@@ -15,6 +15,8 @@ for real](safety.md#what-nobody-has-tried-yet).
   works. Each of its pull requests says what it took and what it didn't, or why it didn't look
 - Takes "nothing to do here" with a reason as the end of a ticket, and asks a person when an issue needs nothing
 - Takes what you say about whose turn it is: "Do this first", or "On hold"
+- Begins nothing new in a repository while five finished pieces of work wait to go in, unless you said "Do this first" or
+  it repairs a red default branch
 - Clones a repository that isn't in the folder yet, and gives each piece of work a git worktree of its own
 - Gives each session a name, ports and a database name that hardly ever meet another's
 - Removes the containers and databases that carry a session's name when its folder goes, and on Linux ends its programs
@@ -35,6 +37,8 @@ for real](safety.md#what-nobody-has-tried-yet).
 - Reviews and repairs its own work on your machine, before any of it is on GitHub, and sends exactly what passed
 - Has one of its pull requests open at a time in a private repository. What is finished meanwhile goes out together in the
   next one, up to five pieces of work, a commit each
+- Keeps the others back however long a person has to let that one in: a draft, one that needs an approval, or one whose
+  card asks "Merge?" where you are asked before each merge
 - Repairs what doesn't fit onto the pull request before it while that one is still checked
 - Refuses a pass whose report leaves out something asked for, or a test that failed without the change
 - Sends a pull request back only for a real mistake, and for what the repository names under "What blocks"; says
