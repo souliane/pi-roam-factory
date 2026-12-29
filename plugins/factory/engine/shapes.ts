@@ -98,7 +98,10 @@ export type Item = {
 	readonly secondTries: number;
 	/** The newest commit of the default branch when it stepped aside; `null`: it isn't aside, and no card asks about that. */
 	readonly asideAt: string | null;
-	/** The same when its last repair began, if that was for nothing but a conflict with it; else `null`. */
+	/**
+	 * The same when its last repair began, if that was for nothing but a conflict with it; else `null`. Of what isn't on
+	 * GitHub yet: its own commit, from its clash until something else is found in it.
+	 */
 	readonly conflictAt: string | null;
 	/** How many repairs were for nothing but a conflict since a person last had a say in it. */
 	readonly conflictRepairs: number;

@@ -114,6 +114,20 @@ describe("a pull request that is on GitHub already", () => {
 		assert.equal(shop.item(12).state, "asked-to-merge");
 	});
 
+	it("counts a round where it still conflicts after a repair that was read here, and main stood still", async (t) => {
+		const shop = new PublicShop(t);
+		Object.assign(shop.addPull(), { mergeable: "CONFLICTING", mergeStateStatus: "DIRTY" });
+		await shop.tick("ship");
+		shop.written = "repaired";
+		await shop.finish("ship", 12, { answers: [] });
+		await shop.tick("review");
+		await shop.finish("review", 12, PASSED);
+
+		await shop.tick("ship");
+
+		assert.deepEqual([shop.item(12).state, shop.item(12).rounds], ["fixing", 1]);
+	});
+
 	it("is left to whoever pushed meanwhile: nothing goes over their commit", async (t) => {
 		const shop = new PublicShop(t);
 		const pull = await repaired(shop);
