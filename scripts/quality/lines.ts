@@ -1,5 +1,6 @@
 // How much a change grows the product, and how large the whole may be. Counted is what runs in a plugin: no tests, no
-// generated files, no texts for people. The number judges nothing: above it, the message says what people get for it.
+// generated files, no texts for people. A change that grows much says what people get for it; the ceiling on the whole
+// goes up only when a person has said so.
 
 /** Above so many lines more than less, a change says why. */
 export const MOST = 300;
@@ -38,16 +39,18 @@ export type Whole = Change & {
 	readonly mostBefore: number | null;
 };
 
-/** Red for the change that grows the product past its ceiling: it sets a new one, with room for small ones after it. */
+/** Red for the change that grows the product past its ceiling. The new one it names has room for small ones after it. */
 export function wholeFault({ added, removed, lines, most, mostBefore }: Whole, messages: string): string | null {
 	const file = "scripts/quality/most-lines.txt";
 	const reason = "say in the message: Grows: <what people get for it>";
 	if (added > removed && lines > most) {
 		const next = Math.ceil((lines + MOST) / 1000) * 1000;
-		return `The product has ${lines} lines now, and ${file} allows ${most}. Take something out, or write ${next} there and ${reason}`;
+		const order =
+			"Take something out in the same change. Only if nothing can go, hand in with what you looked at and what each would cost, so that one answer is enough: the number goes up only when a person has said so.";
+		return `The product has ${lines} lines now, and ${file} allows ${most}. ${order} With their yes, write ${next} there and ${reason}`;
 	}
 	if (mostBefore !== null && most > mostBefore && !saysWhy(messages))
-		return `${file} goes up from ${mostBefore} to ${most}. Lower it, or ${reason}`;
+		return `${file} goes up from ${mostBefore} to ${most}, which takes a person's yes. Lower it, or, with their yes, ${reason}`;
 	return null;
 }
 

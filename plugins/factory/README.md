@@ -44,8 +44,9 @@ how often.
   workflow is still at work, and their end may not change it. A loop that waits for such checks looks again within a
   minute.
 - **The allowance:** what the glances and the time ask for is rationed, so that ten busy repositories stay below half of
-  what a sign-in has in an hour. While GitHub says that little is left, it is glanced at every five minutes only, and at
-  most one look in three minutes starts for what the glances or the time ask.
+  what a sign-in has in an hour. While GitHub says that little is left, or refuses a glance, a look or a check for
+  having been asked too much, at most one look in three minutes starts for what the glances or the time ask, and no
+  check that failed or warned is repeated. A glance that heard it comes again after five minutes only.
 
 [`test/pace.test.ts`](test/pace.test.ts) plays a day and an hour, and counts both.
 

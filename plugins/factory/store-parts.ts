@@ -8,6 +8,7 @@ import {
 	type EpochMs,
 	epochNow,
 	eq,
+	inArray,
 	type JobDefinition,
 	type JobHandle,
 	type PiRoamPrincipal,
@@ -23,6 +24,7 @@ import { Pulse } from "../shared/pulse.ts";
 import { AdviceRows } from "./advice.ts";
 import type { FactoryId } from "./contract.ts";
 import { EngineInUse, type Reach } from "./engine-call.ts";
+import { INSTRUCTIONS } from "./instructions.generated.ts";
 import { Items } from "./item-tables.ts";
 import type * as jobs from "./jobs.ts";
 import { Looks } from "./schedule.ts";
@@ -90,6 +92,16 @@ export function openParts(self: StoreSelf<PiRoamPrincipal>): Parts {
 	};
 }
 
+/**
+ * The skills the agents of one piece of work were given, the oldest first (by_work). Not those of a task without an
+ * instruction, as 0.0.2 had one: there is no step to tell them under.
+ */
+export function givenAt(work: Work) {
+	const tasks = Object.keys(INSTRUCTIONS);
+	const its = query(SessionSkills).where((row) => and(ofWork(work)(row), inArray<string>(row.task, tasks)));
+	return its.orderBy((row) => row.at);
+}
+
 /** The tables, and the few ways they are read. */
 function openRows(self: StoreSelf<PiRoamPrincipal>) {
 	const opened = openTables(self);
@@ -152,16 +164,7 @@ function rowsAtOne({ items, questions, sessions, takenSteps, sessionSkills }: Op
 			const here = query(Items).where((row) => and(eq(row.factory, factory), eq(row.name, name)));
 			return all(tx.rows(items, here));
 		},
-		/** The skills one piece of work was given, the oldest first (by_work). */
-		givenTo: (tx: Tx, work: Work) => {
-			const its = query(SessionSkills).where(ofWork(work));
-			return all(
-				tx.rows(
-					sessionSkills,
-					its.orderBy((row) => row.at),
-				),
-			);
-		},
+		givenTo: (tx: Tx, work: Work) => all(tx.rows(sessionSkills, givenAt(work))),
 		/** The steps of one piece of work, the oldest first. */
 		stepsOf: (tx: Tx, work: Work) => all(tx.rows(takenSteps, query(tables.TakenSteps).where(ofWork(work)))),
 		questionsAt: async (tx: Tx, place: At) =>

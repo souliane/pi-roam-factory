@@ -359,12 +359,12 @@ it("a session that 0.0.2 had look at a wish before building is stopped at the up
 
 	const entries = await world.transcript(session, "the end of its call", (now) => resultsOf(now).length === 1);
 	assert.match(resultsOf(entries)[0]!, /aborted/);
-	await world.board(factory, "no link to it", ([row]) => row?.building === null);
 	await world.ran(factory, "code");
 	assert.deepEqual(
 		world.asked().flatMap(({ input }) => input.runs),
 		[],
 	);
+	await world.board(factory, "the link, until the next agent", ([row]) => row?.building === session);
 });
 
 describe("a session whose run fails", () => {

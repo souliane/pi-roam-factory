@@ -46,11 +46,12 @@ export async function check(
 			url: "https://github.com/cli/cli#installation",
 		});
 	warnings.push(...(await whatTheMarksMean(run, repository)));
-	return {
-		isPublic: repository.isPublic,
-		warnings: [...warnings, ...(await protectionWarnings(run, repository))],
-		machine: await agentsUserWarning(run, pi),
-	};
+	if ((await protectionOf(run, repository)) === "missing")
+		warnings.push({
+			text: `The branch ${repository.defaultBranch} of ${repository.name} is not protected on GitHub: anybody who may write can push to it without a review.`,
+			url: `${repository.url}/settings/branches`,
+		});
+	return { isPublic: repository.isPublic, warnings, machine: await agentsUserWarning(run, pi) };
 }
 
 /** A line that is mistyped would be a silence. */
@@ -79,12 +80,4 @@ async function whyNoLabel(run: RunProgram, repository: Repository, label: string
 		if (await knowsLabel(run, repository, label)) return null;
 		return error.message.replace(/\.?$/, ".");
 	}
-}
-
-export async function protectionWarnings(run: RunProgram, repository: Repository): Promise<readonly Warn[]> {
-	if ((await protectionOf(run, repository)) !== "missing") return [];
-	const text =
-		`The branch ${repository.defaultBranch} of ${repository.name} is not protected on GitHub: ` +
-		"anybody who may write can push to it without a review.";
-	return [{ text, url: `${repository.url}/settings/branches` }];
 }

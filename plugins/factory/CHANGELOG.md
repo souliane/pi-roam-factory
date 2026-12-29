@@ -12,9 +12,11 @@
 
 - **The form "Write a ticket", its button and its command.** Tell a chat in the factory's project what you want and for
   which repositories, and its agent writes the ticket. Tickets themselves stay as they are, also those written before.
-- What was left of the cards with which version 0.0.2 asked about settings from a repository. Whoever still has 0.0.2
-  installs 0.0.6 first, which takes the open ones back: after this one they can't be answered or declined, and stay
-  until 90 days are over. An answered one shows a bare name in the Inbox's history in place of its text.
+- What was left of the cards with which version 0.0.2 asked about settings from a repository, and of its look before
+  building. Whoever still has 0.0.2 installs 0.0.6 first, which clears both away. Else a card about settings can't be
+  answered or declined after this one, and stays until 90 days are over; an answered one shows a bare name in the
+  Inbox's history in place of its text. The link to a session that looked at a wish stays on its line of the Board until
+  the next agent begins, and a card about its doubts stays in the Inbox.
 - **Dictation, the plugin with the two buttons beside Send** that wrote what you said and read answers aloud. The next
   update takes it away. Whoever wants to keep it doesn't update: every commit before this has it, version 0.0.6 too, but
   only together with the Factory of that time. A speech server that you set up for it runs on until you stop it, and its
@@ -24,6 +26,9 @@
 
 - A chat in the factory's project makes no ticket and no issue out of an idea that nobody ordered: it gives you its line
   for the pinned issue "Later", which you put there as a comment if you want to keep it.
+- A look no longer asks GitHub whether the default branch is protected, which hardly ever changes: the check of the
+  repository asks that. So looks take less of what GitHub allows in an hour. A protection that somebody takes away is
+  told up to a day later than before.
 - **More agents at work at once where the machine has room:** the next one starts half a minute after the one before, no
   longer two minutes. What an agent may still need of memory and disk is counted from its start, as before.
 - A repository in which nothing is open is looked at once an hour, no longer every 15 minutes. A new issue or pull
@@ -98,6 +103,15 @@
 
 ### Fixed
 
+- **When GitHub refuses because it was asked too much, Factory holds back,** whether a glance, a look of a loop or a check
+  heard it: for some six minutes one loop looks every three minutes, and no check that failed or warned is repeated. What
+  you press still goes at once. You read "GitHub asks for a pause (rate limit). Factory tries again by itself." and no
+  longer the end of GitHub's long message, which said nothing about that. The notice on a repository now fits every
+  such case: "GitHub wants to be asked less often for now, so Factory looks for news less often until that is over."
+- A check whose machine was lost, or never came, is a failure to GitHub like a failed test. The agent that was to repair
+  it found nothing and asked you how to start it again. Now it starts that run once more, commits nothing and asks
+  nothing. Not on the default branch, where a run may deliver, and not in a public repository, where it has no sign-in
+  and only says which check it was. An instruction of your own for repairing doesn't have this.
 - A finished piece that isn't on GitHub yet no longer steps aside because others merged. In a private repository each
   repair for nothing but such a clash counted as if its review had found a mistake, so after six a card asked, with the
   reason that comments on it were still open. Now it counts as for a pull request on GitHub: as none of the three rounds

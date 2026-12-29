@@ -196,3 +196,13 @@ it("a git that is too old starts nothing, in no loop, and reads nothing of GitHu
 	await shop.tick("code");
 	assert.equal(shop.started.size, 1);
 });
+
+it("a look at a repository without news doesn't ask GitHub how the default branch is protected", async (t) => {
+	const shop = new Shop(t);
+	// Unprotected, so that a look that asked would go on to the rules.
+	shop.rest["branches/main"] = { protected: false };
+	for (const loop of ["code", "review", "ship"] as const) assert.deepEqual((await shop.tick(loop)).warnings, []);
+	assert.notEqual(shop.calls.length, 0);
+	const asked = shop.calls.flatMap(({ args }) => args.filter((arg) => /^repos\/.*branches\//.test(arg)));
+	assert.deepEqual(asked, []);
+});

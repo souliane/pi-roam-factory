@@ -7,8 +7,7 @@ import { Items } from "./item-tables.ts";
 import { SETUP, SIGN_IN } from "./question-keys.ts";
 import { boardLine, catalogOf, machineOf, pauseOf, settingsOf, takenStep, timeOrNull, warningsOf } from "./rows.ts";
 import { Scores } from "./score-tables.ts";
-import { SessionSkills } from "./skill-tables.ts";
-import type { Parts } from "./store-parts.ts";
+import { givenAt, type Parts } from "./store-parts.ts";
 import * as tables from "./tables.ts";
 import { ofFactory, ofWork, type Work } from "./whose.ts";
 
@@ -99,13 +98,7 @@ function boardReads({ self, rows }: Parts) {
 		given: self.queries(
 			rows.sessionSkills,
 			{ map: ({ run, task, at, skills }) => ({ run, task, at, skills }) },
-			{
-				// by_work
-				of: (work: Work) =>
-					query(SessionSkills)
-						.where(ofWork(work))
-						.orderBy((row) => row.at),
-			},
+			{ of: givenAt },
 		),
 		board: self.queries(
 			rows.items,

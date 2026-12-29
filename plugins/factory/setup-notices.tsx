@@ -9,6 +9,7 @@ import { clockInWords } from "../shared/when.ts";
 import { withoutIds } from "../shared/without-ids.ts";
 import type { MayConfigure, MaySwitch } from "./access.ts";
 import type { Failure, LoopRun, Pause, Repository, Warning } from "./contract.ts";
+import { ASKS_FOR_A_PAUSE } from "./engine/trouble.ts";
 import { messages } from "./messages.ts";
 import { loopName } from "./names.ts";
 import styles from "./pages.module.css";
@@ -134,9 +135,10 @@ export function About({ repository, text }: { readonly repository: string; reado
 	return said.includes(repository) ? said : t("of", repository, said);
 }
 
-/** What follows a failure: the factory tries again, or `fix`, what the reader does. */
+/** What follows a failure: the factory tries again, or `fix`, what the reader does. Nothing where the failure says it. */
 export function WhatNext({ failure, fix }: { readonly failure: Failure; readonly fix?: string | undefined }) {
 	const { t } = useMessages(messages);
+	if (failure.text === ASKS_FOR_A_PAUSE) return null;
 	return failure.retry ? t("triesAgain") : fix;
 }
 

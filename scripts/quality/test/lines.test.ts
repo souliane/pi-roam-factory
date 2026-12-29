@@ -34,10 +34,13 @@ it("asks what for above the line, once what went is taken off", () => {
 	assert.match(growthFault({ added: 999, removed: 0 }, "feat: a\n\nGrows: a lot") ?? "", /more than 300/);
 });
 
-it("has the change that grows the whole past its ceiling set a new one, and say why", () => {
+it("has the change that grows the whole past its ceiling take something out, or set a new one with a person's yes", () => {
 	const why = "feat: 2\n\nGrows: carts can be shared by a family";
 	const past = { added: 2, removed: 1, lines: 1001, most: 1000, mostBefore: 1000 };
-	assert.match(wholeFault(past, why) ?? "", /has 1001 lines now, and .* allows 1000\. .* write 2000 there/);
+	assert.match(
+		wholeFault(past, why) ?? "",
+		/has 1001 lines now, and .* allows 1000\. Take something out in the same change\. Only if nothing can go, hand in with what you looked at and what each would cost, .* only when a person has said so\. With their yes, write 2000 there/,
+	);
 	assert.match(
 		wholeFault({ ...past, lines: 1701 }, why) ?? "",
 		/write 3000 there/,
@@ -46,7 +49,7 @@ it("has the change that grows the whole past its ceiling set a new one, and say 
 	assert.equal(wholeFault({ ...past, lines: 1000 }, "feat: 2"), null);
 	assert.equal(wholeFault({ ...past, added: 1 }, "feat: 2"), null, "it was past it before");
 	const raised = { ...past, most: 2000 };
-	assert.match(wholeFault(raised, "feat: 2") ?? "", /goes up from 1000 to 2000/);
+	assert.match(wholeFault(raised, "feat: 2") ?? "", /goes up from 1000 to 2000, which takes a person's yes/);
 	assert.equal(wholeFault(raised, why), null);
 	assert.equal(wholeFault({ ...raised, mostBefore: null }, "feat: 1"), null);
 });

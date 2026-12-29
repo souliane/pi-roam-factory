@@ -14,7 +14,8 @@ text of a pull request switch one off that has to hold: the change could be merg
 [Protect the default
 branch](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)
 and require its checks. The factory warns you of every one that isn't protected, except where GitHub offers no
-protection: in private repositories of its free plan.
+protection: in private repositories of its free plan. It asks when it checks a repository: once a day, and every five
+minutes while something is missing there.
 
 ## How work gets onto GitHub
 

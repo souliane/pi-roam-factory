@@ -1,5 +1,5 @@
-// What 0.0.2 may have left of its look before building: its store opens, the work waits to be built, the card is taken
-// back, and the session that looks is stopped without the engine hearing of it.
+// What a store of 0.0.2, with its look before building, still holds: it opens, the work it looked at waits to be built,
+// its factory, sets of skills and cards are read as they are, and a session that looked stands in nobody's way.
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -12,22 +12,21 @@ import {
 	method,
 	obj,
 	query,
-	type RequestId,
 	type RowOf,
-	type SessionId,
 	str,
+	until,
 } from "@earendil-works/pi-roam/v1";
+import { openNodeSqliteDatabase } from "@earendil-works/pi-roam/v1/server";
+import { within } from "@earendil-works/pi-roam/v1/testing";
 import { all } from "../../shared/all.ts";
 import { onStore } from "../../shared/test/on-store.ts";
-import { clearTheLook, isGoneLook } from "../gone-look.ts";
-import { ItemsWithCheck } from "../item-tables.ts";
-import { Withdraw } from "../jobs.ts";
+import { Items, ItemsWithCheck } from "../item-tables.ts";
 import { factoryPlugin } from "../plugin.ts";
-import { FirstSkillSets, SessionSkills, SkillSets } from "../skill-tables.ts";
-import { openParts, type Parts } from "../store-parts.ts";
-import { FactoriesWithCheck, Questions, Repositories, Sessions, TakenSteps } from "../tables.ts";
-import { issue } from "./kit.ts";
-import { factoryLine, itemLine, questionLine, repositoryLine, sessionLine } from "./rows.ts";
+import { FirstSkillSets, SkillSets } from "../skill-tables.ts";
+import { StepHistory } from "../step-history.ts";
+import { Factories, FactoriesWithCheck, Questions } from "../tables.ts";
+import { issue, issues, nothing, SHOP, start, World } from "./kit.ts";
+import { factoryLine, itemLine, questionLine } from "./rows.ts";
 
 const Store = factoryPlugin.local("store", {
 	version: 1,
@@ -35,15 +34,11 @@ const Store = factoryPlugin.local("store", {
 	members: { write: method(), look: method(obj({}), str()) },
 });
 
-const LOOKING = "looking" as SessionId;
-const DONE = "done" as SessionId;
-const CARD = "card" as RequestId;
-
 type OldItem = RowOf<ColumnsOf<typeof ItemsWithCheck>>["item"];
 
 /** A line as 0.0.2 stored it. */
-function wish(number: number, state: string, change: Partial<ReturnType<typeof itemLine>> = {}) {
-	const { turn: _turn, item, ...line } = itemLine(issue({ key: `acme/shop#${number}`, number }), change);
+function wish(number: number, state: string) {
+	const { turn: _turn, item, ...line } = itemLine(issue({ key: `acme/shop#${number}`, number }));
 	const {
 		sensitive: _sensitive,
 		passedHead: _passed,
@@ -57,41 +52,18 @@ function wish(number: number, state: string, change: Partial<ReturnType<typeof i
 	return { ...line, item: { ...known, state, tries: 1, checked: "1a", groundwork: null } as OldItem };
 }
 
-/** Which skills the agent of `run` had. */
-function had(run: string, task: "code") {
-	const at = { factory: factoryLine().factory, name: "acme/shop", key: "acme/shop#7", at: factoryLine().readAt };
-	return { ...at, run, task, skills: [] };
-}
-
 const old = defineFacet((host) => {
 	host.serve(Store, (_params, self) => {
-		const [factories, items, sessions] = [
-			self.table(FactoriesWithCheck),
-			self.table(ItemsWithCheck),
-			self.table(Sessions),
-		];
-		const [questions, repositories, steps] = [
-			self.table(Questions),
-			self.table(Repositories),
-			self.table(TakenSteps),
-		];
-		const skills = self.table(SessionSkills);
-		const sets = self.table(FirstSkillSets);
-		const check = "check" as never;
+		const [factories, items] = [self.table(FactoriesWithCheck), self.table(ItemsWithCheck)];
+		const [questions, sets] = [self.table(Questions), self.table(FirstSkillSets)];
 		return {
 			write: (ctx) =>
 				self.tx(async (tx) => {
 					tx.put(factories, { ...factoryLine(), agents: 2, check: true });
-					tx.put(repositories, repositoryLine());
-					tx.put(items, wish(7, "checking", { building: LOOKING }));
-					tx.put(items, wish(8, "asked-to-build", { building: DONE, request: CARD }));
+					tx.put(items, wish(7, "checking"));
+					tx.put(items, wish(8, "asked-to-build"));
 					tx.put(items, wish(9, "proposed"));
-					tx.put(sessions, sessionLine({ run: "r7", task: check, status: "working", session: LOOKING }));
-					tx.put(sessions, sessionLine({ run: "r8", task: check, status: "ended", session: DONE }));
-					tx.put(sessions, sessionLine({ run: "r6", task: check, status: "waiting" }));
-					tx.put(sessions, sessionLine({ run: "r9", status: "working" }));
-					tx.put(questions, questionLine({ question: "q8", key: "acme/shop#8", card: check, request: CARD }));
-					tx.put(questions, questionLine({ question: "q9", key: "acme/shop#9" }));
+					tx.put(questions, questionLine({ question: "q8", key: "acme/shop#8", card: "check" }));
 					const style = { name: "style", description: "", requires: [], path: "style/SKILL.md", tree: "t1" };
 					tx.put(sets, {
 						factory: factoryLine().factory,
@@ -106,24 +78,6 @@ const old = defineFacet((host) => {
 						looking: false,
 						failure: "",
 					});
-					// Its session was deleted after its days, long before the update.
-					tx.put(skills, had("r1", check));
-					tx.put(skills, had("r7", check));
-					tx.put(skills, had("r9", "code"));
-					tx.put(steps, {
-						factory: factoryLine().factory,
-						name: "acme/shop",
-						key: "acme/shop#7",
-						at: factoryLine().readAt,
-						order: 0,
-						from: "found",
-						to: "checking" as never,
-						when: "Coding is due",
-						only: "",
-						by: "factory",
-						note: "",
-						session: LOOKING,
-					});
 					return null;
 				}, ctx),
 			look: async () => "",
@@ -133,81 +87,102 @@ const old = defineFacet((host) => {
 
 const now = defineFacet((host) => {
 	host.serve(Store, (_params, self) => {
-		// Clearing up asks nothing of the machine or the engine, which nobody serves here.
-		const alone = { table: self.table.bind(self), tx: self.tx.bind(self), registry: () => ({ value: null }) };
-		const sets = self.table(SkillSets);
-		const parts: Parts = openParts(alone as unknown as typeof self);
-		const withdrawn: string[] = [];
-		parts.jobs.withdraw = self.job(Withdraw, {
-			run: async ({ request }) => {
-				withdrawn.push(request);
-				return {};
-			},
-		});
-		const { rows } = parts;
+		const [factories, items] = [self.table(Factories), self.table(Items)];
+		const [questions, sets] = [self.table(Questions), self.table(SkillSets)];
 		return {
-			write: (ctx) =>
-				// Twice: a server may stop between.
-				parts
-					.tx(async (tx) => clearTheLook(parts, tx), ctx)
-					.then(() =>
-						parts.tx(async (tx) => {
-							await clearTheLook(parts, tx);
-							return null;
-						}, ctx),
-					),
+			write: async () => null,
 			look: (_args, ctx) =>
-				parts.tx(async (tx) => {
-					const at = { factory: factoryLine().factory, name: "acme/shop" };
-					const items = (await rows.itemsAt(tx, at)).map((row) => [
-						row.key,
-						row.item.state,
-						row.item.tries,
-						row.building,
-						row.request,
-						"groundwork" in row.item,
-					]);
-					const sessions = (await rows.sessionsAt(tx, at)).map((row) => [row.run, row.status, isGoneLook(row)]);
-					const questions = (await rows.questionsAt(tx, at)).map(({ question }) => question);
-					const skills = (await all(tx.rows(rows.sessionSkills, query(SessionSkills)))).map(({ run }) => run);
-					const [set] = await all(tx.rows(sets, query(SkillSets)));
-					const paths = set?.skills.map((skill) => skill.paths);
-					return JSON.stringify({ items, sessions, questions, skills, paths, withdrawn });
+				self.tx(async (tx) => {
+					const found = {
+						factories: (await all(tx.rows(factories, query(Factories)))).map(({ merge }) => merge),
+						items: (await all(tx.rows(items, query(Items)))).map(({ key, item }) => [
+							key,
+							item.state,
+							item.tries,
+							"groundwork" in item,
+						]),
+						cards: (await all(tx.rows(questions, query(Questions)))).map(({ card }) => card),
+						paths: (await all(tx.rows(sets, query(SkillSets)))).flatMap((set) =>
+							set.skills.map((skill) => skill.paths),
+						),
+					};
+					return JSON.stringify(found);
 				}, ctx),
 		};
 	});
 });
 
-it("clears away what 0.0.2 left of its look before building, and touches nothing else", async () => {
+it("opens what 0.0.2 stored, with the work it looked at waiting to be built", async () => {
 	const folder = mkdtempSync(join(tmpdir(), "factory-from-002-"));
 	try {
 		const path = join(folder, "store.db");
 		await onStore(path, old, async (host) => (await host.get(Store, {}, context)).write(context));
-		const left = await onStore(path, now, async (host) => {
-			const store = await host.get(Store, {}, context);
-			await store.write(context);
-			let said = JSON.parse(await store.look({}, context));
-			while (said.withdrawn.length === 0) said = JSON.parse(await store.look({}, context));
-			return said;
-		});
-		assert.deepEqual(left, {
+		const found = await onStore(path, now, async (host) =>
+			JSON.parse(await (await host.get(Store, {}, context)).look({}, context)),
+		);
+		assert.deepEqual(found, {
+			factories: ["ask"],
 			items: [
-				["acme/shop#7", "found", 0, "", "", false],
-				["acme/shop#8", "found", 0, "", "", false],
-				["acme/shop#9", "proposed", 1, "", "", false],
+				["acme/shop#7", "found", 0, false],
+				["acme/shop#8", "found", 0, false],
+				["acme/shop#9", "proposed", 1, false],
 			],
-			sessions: [
-				["r6", "told", true],
-				["r7", "halting", true],
-				["r8", "told", true],
-				["r9", "working", false],
-			],
-			questions: ["q9"],
-			skills: ["r9"],
+			cards: ["check"],
 			paths: [null],
-			withdrawn: [CARD],
 		});
 	} finally {
 		rmSync(folder, { recursive: true, force: true });
+	}
+});
+
+it("starts the next agent where one of its sessions waited or ended, and reads the work its line is about", async () => {
+	const world = await World.open();
+	try {
+		const factory = await world.factory([{ tool: "bash", input: { command: "sleep 600" } }, "Done."]);
+		const items = issues(7, 8, 9);
+		const [atWork, , ended] = items.map((item) => item.key);
+		const begins = items.map((item) => start(item, { folder: world.clones }));
+		world.says({ answer: { ...nothing, items, actions: begins } }, { answer: { ...nothing, items } });
+		await world.only(factory, "code");
+		await world.board(factory, "one at work, two waiting", (rows) => {
+			const busy = rows.filter((row) => row.waits === "busy");
+			return busy.length === 2 && rows.some((row) => row.building !== null);
+		});
+
+		// As 0.0.2 left them, with the skills of the one at work, and those of one that had today's task.
+		const store = await openNodeSqliteDatabase(join(world.server.dataDir, "server", "store.sqlite"));
+		const [sessions, had] = ["sessions", "session-skills"].map(
+			(n) => `"souliane.factory.store:souliane.factory.${n}"`,
+		);
+		await store.exec(`UPDATE ${sessions} SET "task" = 'check'`);
+		await store.exec(`UPDATE ${sessions} SET "status" = 'ended' WHERE "key" = '${ended}'`);
+		for (const task of ["check", "code"])
+			await store.exec(`INSERT INTO ${had} SELECT '${task}', "factory", "name", "key", '${task}', 1, '[]', 1, 1
+				FROM ${sessions} WHERE "key" = '${atWork}'`);
+		await store.close();
+		await world.restart();
+
+		const work = { workspace: world.pi, thing: factory, repository: SHOP, key: atWork! };
+		const given = await world.as(async (ctx) =>
+			until((await ctx.get(StepHistory, work)).given, (list) => list.length > 0, within("the skills", ctx)),
+		);
+		assert.deepEqual(
+			given.map(({ task }) => task),
+			["code"],
+		);
+		const { text } = await world.with(factory, (held, ctx) => held.work!({ repository: SHOP, key: atWork! }, ctx));
+		assert.equal(text.match(/had to read/g)?.length, 1);
+
+		const next = begins.filter(({ key }) => key !== atWork);
+		world.says({ answer: { ...nothing, items, actions: next } }, { answer: { ...nothing, items } });
+		await world.ran(factory, "code");
+		await world.board(factory, "an agent on the line of each", (rows) => rows.every((row) => row.building !== null));
+		assert.deepEqual(
+			world.asked().flatMap(({ input }) => input.runs),
+			[],
+		);
+		assert.deepEqual(world.server.errors, []);
+	} finally {
+		await world.close();
 	}
 });

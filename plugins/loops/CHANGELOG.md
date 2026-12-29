@@ -34,6 +34,9 @@
 
 - The tool a loop reads GitHub with cut off the end of a long issue, or of many comments on it. Now the text comes whole,
   and the comments a part at a time, or only those since a time.
+- An agent of a loop that reads GitHub while it refuses because it was asked too much hears that, and that it has to wait
+  some minutes. It read the end of GitHub's long message before, which said nothing about waiting. And nobody counts as
+  a stranger any more because GitHub refused the question whether they may write.
 - In a session whose run was over, such as after "Talk about it", the agent could no longer read issues and pull
   requests. Now it can, still without the texts of people without write access.
 - The card of a result can't be put away in its first two seconds: when a card goes, the Inbox shows the next one by

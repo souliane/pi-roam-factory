@@ -3,7 +3,6 @@
 import { runCancelledAgain } from "./cancelled.ts";
 import { isPublishedHere } from "./case-here.ts";
 import { broughtBy, changedHere, otherWorkBelow, unreadableIn } from "./changed-here.ts";
-import { protectionWarnings } from "./check.ts";
 import { logsOf } from "./check-logs.ts";
 import { cleanUp } from "./cleanup.ts";
 import { Decision, type MergeToDo, privateFor, type Unposted } from "./decide.ts";
@@ -127,11 +126,7 @@ class Tick {
 			actions: decision.actions,
 			steps: decision.steps,
 			log: decision.log,
-			warnings: [
-				...(await protectionWarnings(this.#run, this.#seen.repository)),
-				...decision.warnings,
-				...this.#clone.notes.map((text) => ({ text, url: null })),
-			],
+			warnings: [...decision.warnings, ...this.#clone.notes.map((text) => ({ text, url: null }))],
 			...(this.#waitsUnseen() && { endsUnseen: true as const }),
 			...(this.#isQuiet() && { isQuiet: true as const }),
 			...(texts.length > 0 && { whileAsked: texts }),

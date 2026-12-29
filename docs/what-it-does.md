@@ -88,6 +88,9 @@ for real](safety.md#what-nobody-has-tried-yet).
 
 - Lets one branch whose setup fails hold up no other work, and has it merge or repair that first
 - Runs a check once more that was only cancelled, before anybody repairs it
+- Has a repair start a run once more where a check got no machine or lost it, which GitHub calls a failure like any
+  other: without a commit or a question, and never on the default branch. In a public repository the agent has no
+  sign-in and only says which check it was
 - Repairs a failing check, a conflict and open findings of its own pull requests
 - Repairs what a review found without waiting for the checks; one that turns red during the review goes into the same
   repair
@@ -131,7 +134,8 @@ for real](safety.md#what-nobody-has-tried-yet).
 - Goes on within seconds when an agent hands in, when you answer a card and when a place for an agent becomes free
 - Sees within a minute what is new on GitHub, and takes no more than half of your sign-in's allowance for ten
   repositories
-- Looks less often while GitHub says that little is left of that allowance, and says so
+- Looks less often and repeats no failed check while GitHub says that little is left of that allowance or refuses,
+  and says so
 - Starts as many agents as their machine can carry, one after the other and ten at most over all repositories: the
   repair of a red default branch before all, then repairs, then reviews, then new work
 - Waits while the machine is short of memory, disk or processors, and says so

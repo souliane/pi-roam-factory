@@ -14,6 +14,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { type ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
 import { MachineConnections } from "@earendil-works/pi-roam/v1/server/environments";
+import { REFUSALS, USED_UP } from "../../shared/test/rate-limit.ts";
 import { type Desk, lookAtGitHub } from "../github-look.ts";
 import { World } from "./kit.ts";
 import { loopLine, runLine } from "./rows.ts";
@@ -116,6 +117,24 @@ describe("the loops' look at GitHub", () => {
 		await assert.rejects(look({ repository: "acme/gone" }), { message: "GitHub said: gh: Not Found (HTTP 404)" });
 		gh("exit 4");
 		await assert.rejects(look({ repository: "acme/shop", number: 7 }), { message: "GitHub said: exit code 4" });
+	});
+
+	it("has its agent wait where GitHub refuses, whichever of its questions that meets", async () => {
+		const words = { message: "GitHub asks for a pause (rate limit). Wait some minutes before you ask again." };
+		for (const said of REFUSALS) {
+			gh(`echo '${said}' >&2; exit 1`);
+			await assert.rejects(look({ repository: "acme/shop" }), words);
+		}
+		// Refused only at the question who may write: that makes nobody a stranger.
+		for (const number of [undefined, 7]) {
+			gh(`case "$last" in
+				*permission) echo '${USED_UP}' >&2; exit 1;;
+				*/issues/7) echo '${JSON.stringify(ISSUE)}';;
+				*/issues?*) echo '${JSON.stringify([[ISSUE]])}';;
+				*) echo '[[]]';;
+			esac`);
+			await assert.rejects(look({ repository: "acme/shop", ...(number && { number }) }), words);
+		}
 	});
 
 	it("waits for a place that is made at this moment", async () => {

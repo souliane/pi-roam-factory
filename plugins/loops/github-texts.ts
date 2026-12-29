@@ -6,7 +6,10 @@
 import { fieldsOf } from "../shared/json.ts";
 import type { Listed, LookAtGitHub, Open, Read } from "./result.ts";
 
-/** Asks GitHub's REST API; a list comes whole, all pages in one. Rejects with GitHub's words. */
+/** What a session hears while GitHub refuses since it was asked too much. */
+export const ASKS_FOR_A_PAUSE = "GitHub asks for a pause (rate limit). Wait some minutes before you ask again.";
+
+/** Asks GitHub's REST API; a list comes whole, all pages in one. Rejects with GitHub's words, or `ASKS_FOR_A_PAUSE`. */
 export type AskGitHub = (path: string, how?: "list") => Promise<unknown>;
 
 /** So many titles at a time: an answer of some 50,000 characters. */
@@ -135,10 +138,11 @@ class People {
 	/** Where GitHub doesn't say, such as of a repository that isn't ours, nobody may. */
 	async #mayWrite(login: string): Promise<boolean> {
 		const path = `repos/${this.#repository}/collaborators/${encodeURIComponent(login)}/permission`;
-		// biome-ignore lint/plugin: who isn't known to may write counts as a stranger, whose text is left out and counted
 		try {
 			return ["admin", "write"].includes(textIn(fieldsOf(await this.#ask(path)).permission));
-		} catch {
+		} catch (error) {
+			// GitHub didn't get to the question, which makes nobody a stranger.
+			if (error instanceof Error && error.message === ASKS_FOR_A_PAUSE) throw error;
 			return false;
 		}
 	}
