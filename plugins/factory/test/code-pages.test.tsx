@@ -9,7 +9,6 @@ import { loop as ownLoop } from "../../loops/test/sample.ts";
 import { codeOf } from "../code.ts";
 import { filesOf } from "../code-files.ts";
 import { SHIPPED } from "../shipped.ts";
-import type { SkillSet } from "../skill-sync.ts";
 import { unzipped, zipped } from "../zip.ts";
 import { SONNET, withModels } from "./models-kit.ts";
 import { type Shown, type State, shown, state, VIEWER } from "./page-kit.tsx";
@@ -28,10 +27,6 @@ function shipped(over: Partial<State> = {}): State {
 		loops: loops(),
 		...over,
 	});
-}
-
-function skillSet(repository: string, commit: string): SkillSet {
-	return { repository, commit, looking: false, failure: null, skills: [], newer: null };
 }
 
 async function open(now: State, options: Parameters<typeof shown>[1] = {}): Promise<Shown> {
@@ -116,9 +111,7 @@ describe("a factory as files", () => {
 		};
 		const sparing = await saved();
 		assert.ok(!("repositories" in sparing) && !("privateWords" in sparing.settings));
-		await page.user.click(
-			page.screen.getByRole("checkbox", { name: "With the names of the repositories, and with the skills" }),
-		);
+		await page.user.click(page.screen.getByRole("checkbox", { name: "With the names of the repositories" }));
 		const whole = await saved();
 		assert.deepEqual(whole.repositories, ["acme/shop"]);
 		assert.ok(!("privateWords" in whole.settings));
@@ -166,23 +159,6 @@ describe("a factory as files", () => {
 			assert.deepEqual(sent(), [
 				["switchLoop", { loop: "l1", on: false }],
 				["changeLoop", { loop: "l1", change: { instruction: "Read less." } }],
-			]),
-		);
-	});
-
-	it("leads to what is new in a set of skills, and takes each set at the commit of the file", async () => {
-		const [old, newer, other] = ["a", "b", "c"].map((digit) => digit.repeat(40)) as [string, string, string];
-		const { page, sent } = await open(shipped({ skillSets: [skillSet("acme/skills", old)] }));
-		const skillSets = [skillSet("acme/skills", newer), skillSet("acme/more", other)];
-		await chosen(new File([zipped(filesOf(codeOf({ ...shipped({ skillSets }), ownLoops: [] })))], "factory.zip"));
-		const links = async (name: string) => (await page.screen.findByRole("link", { name })).getAttribute("href");
-		assert.equal(await links("See the changes"), `https://github.com/acme/skills/compare/${old}...${newer}`);
-		assert.equal(await links("See the set as of then"), `https://github.com/acme/more/tree/${other}`);
-		await press("Take them");
-		await waitFor(() =>
-			assert.deepEqual(sent(), [
-				["addSkillSet", { repository: "acme/skills", commit: newer }],
-				["addSkillSet", { repository: "acme/more", commit: other }],
 			]),
 		);
 	});

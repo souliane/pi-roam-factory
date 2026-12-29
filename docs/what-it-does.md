@@ -26,9 +26,10 @@ for real](safety.md#what-nobody-has-tried-yet).
   of a repository
 - Takes a pull request of its own that somebody closed as a no, and goes on with it when it is opened again
 - Sets a session's folder up and tidies it afterwards, with two programs the repository brings along
-- Gives an agent the skills chosen for its step, and those that name a file the repository has
-- Holds a piece of work up while a skill that its step always reads is missing or broken, and says why
-- Takes a newer version of a set of skills only when a person says so, after showing which skills change
+- Has Pi offer an agent the skills of your sets beside the repository's own, and those of public sets alone in a public
+  repository
+- Starts an agent without a set that can't be fetched, and says so
+- Takes a newer version of a set of skills only when a person says so
 
 ## Reviewing
 
@@ -181,7 +182,7 @@ for real](safety.md#what-nobody-has-tried-yet).
 - Shows on the Board what waits for you, what is at work, what waits for GitHub and what is done, each with its reason
 - Says below the Board how many open issues of each repository don't have its label, and so are no work for it
 - Shows how it works, step by step, from the table the engine uses
-- Shows what each piece of work went through, step by step, and which skills each of its agents had
+- Shows what each piece of work went through, step by step
 - Counts what became of the work, this month beside the one before
 - Tells any session of yours how it stands, when you ask or write `@Factory`
 - Lets a chat in its project write a ticket for several repositories, read a piece of work whole, have it tried again

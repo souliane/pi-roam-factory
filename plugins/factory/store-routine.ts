@@ -65,9 +65,8 @@ async function startSessions(
 	patience: Patience,
 ): Promise<void> {
 	const { rows, jobs } = parts;
-	const unskilled = await withoutUnskilled(parts, tx, await rows.sessionsThat(tx, "waiting"));
 	// A factory whose machine wasn't asked yet, since its work came a moment ago, waits for the next pass.
-	const waiting = unskilled.filter(({ factory }) => rooms.has(factory));
+	const waiting = (await rows.sessionsThat(tx, "waiting")).filter(({ factory }) => rooms.has(factory));
 	const busy = [...(await rows.sessionsThat(tx, "working")), ...(await rows.sessionsThat(tx, "halting"))];
 	const factories = await rows.everyFactory(tx);
 	const now = epochNow();
@@ -121,20 +120,6 @@ async function turnsOf(
 	for (const { run, factory, name, key } of waiting)
 		turns.set(run, (await tx.get(rows.items, { factory, name, key }))?.turn ?? "");
 	return turns;
-}
-
-/** `waiting` without those whose skills could not be loaded a moment ago: they say so themselves (`skills-ready.ts`). */
-async function withoutUnskilled(
-	{ rows }: Parts,
-	tx: Tx,
-	waiting: readonly SessionLine[],
-): Promise<readonly SessionLine[]> {
-	const held = new Set<string>();
-	for (const { run, until } of await rows.everySkillWait(tx)) {
-		if (until > epochNow() && waiting.some((row) => row.run === run)) held.add(run);
-		else tx.delete(rows.skillWaits, { run });
-	}
-	return waiting.filter(({ run }) => !held.has(run));
 }
 
 /** What their machine says of its room, of the factories with a session that waits. */

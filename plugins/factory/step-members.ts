@@ -32,7 +32,7 @@ export async function changeStep(
 ): Promise<null> {
 	if (step === "default") await changeDefault({ factory, settings }, change, stores, ctx);
 	else await stores.steps.change({ factory, change: { step, ...change } }, ctx);
-	return change.skills === undefined ? null : stores.factory.skillsChanged({ factory }, ctx);
+	return null;
 }
 
 async function changeDefault(

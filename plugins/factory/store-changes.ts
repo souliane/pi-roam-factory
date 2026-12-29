@@ -1,7 +1,7 @@
 // What people change in a factory: its making and its end, its loops, its repositories, its tickets and its settings. Each is
 // one transaction, after which the routine looks at once.
 
-import { type Context, epochNow, eq, type Implementation, NO_TIME, type Tx } from "@earendil-works/pi-roam/v1";
+import { type Context, epochNow, type Implementation, NO_TIME, type Tx } from "@earendil-works/pi-roam/v1";
 import { type FactoryId, LOOPS, type Settings } from "./contract.ts";
 import type { FactoryStore } from "./own.server.ts";
 import { refused } from "./refused.ts";
@@ -45,9 +45,7 @@ async function change<T>(
 }
 
 /** The making of a factory, its end, and its settings. */
-export function factoryChanges(
-	parts: Parts,
-): Pick<Members, "make" | "forget" | "change" | "placed" | "places" | "skillsChanged"> {
+export function factoryChanges(parts: Parts): Pick<Members, "make" | "forget" | "change" | "placed" | "places"> {
 	const { rows, tx } = parts;
 	return {
 		make: (given, ctx) => tx((own) => made(parts, own, given), ctx),
@@ -57,11 +55,6 @@ export function factoryChanges(
 			change(parts, factory, (own, row) => changed(parts, own, row, { ...rest, ...moved }), ctx),
 		places: (_none, ctx) =>
 			tx(async (own) => (await rows.everyFactory(own)).map(({ workspace }) => ({ workspace })), ctx),
-		skillsChanged: async ({ factory }, ctx) => {
-			await tx(async (own) => own.deleteWhere(rows.skillWaits, (row) => eq(row.factory, factory)), ctx);
-			parts.pulse.beat();
-			return null;
-		},
 		placed: ({ factory, workspace }, ctx) =>
 			tx(async (own) => {
 				const row = await own.get(rows.factories, { factory });

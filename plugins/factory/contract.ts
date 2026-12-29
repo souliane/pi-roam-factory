@@ -264,8 +264,7 @@ export function isInReview(state: WorkState): boolean {
 
 /** The Board's column of a piece of work: its state's, unless its session waits. */
 export function laneOf({ state, waits }: Pick<WorkItem, "state" | "waits">): Lane {
-	// A skill that is missing is for a person to put right.
-	if (waits === "answer" || waits === "skills") return "you";
+	if (waits === "answer") return "you";
 	return waits === null ? LANE_OF[state] : "github";
 }
 
@@ -292,7 +291,7 @@ export const WorkItem = obj({
 	waits: Waits,
 	/** What a person said about its turn. An issue and its pull request have the same. */
 	turn: Turn,
-	/** While it waits for the machine how full that is, for a skill why that can't be loaded, in words; else `null`. */
+	/** While it waits for the machine, how full that is, in words; else `null`. */
 	busy: union([str(), nul()]),
 	/** What finished work left behind that is still to go, or that can't go, one plain sentence; `null`: nothing. */
 	leftovers: union([str(), nul()]),
@@ -342,7 +341,7 @@ export type FactorySummary = Static<typeof FactorySummary.schema>;
 
 /** The factory: its repositories, the loops that work on them, its tickets and its board. A new one has every loop off. */
 export const FactoryKind = factoryPlugin.thing("factory", {
-	version: 18,
+	version: 19,
 	make: { atLeast: editor, for: "people" },
 	input: NewFactory,
 	summary: FactorySummary,
@@ -466,9 +465,7 @@ export const FactoryKind = factoryPlugin.thing("factory", {
 				"changeStep",
 				"addSkillSet",
 				"removeSkillSet",
-				"lookAtSkillSet",
-				"takeNewerSkills",
-				"orderSkillSets",
+				"takeNewestSkills",
 			],
 			atLeast: editor,
 		},

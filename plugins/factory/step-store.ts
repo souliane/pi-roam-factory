@@ -24,11 +24,11 @@ import type { ModelId, ProviderId } from "@earendil-works/pi-roam/v1/providers";
 import { FactoryId } from "./contract.ts";
 import { factoryPlugin } from "./plugin.ts";
 import { StepStore } from "./step-store.server.ts";
-import { type SkillName, STEPS, type StepName, type StepSettings } from "./steps.ts";
+import { STEPS, type StepName, type StepSettings } from "./steps.ts";
 
 type Thinking = ModelChoice["thinking"];
 
-const FirstStepRows = factoryPlugin.table("step-settings", {
+export const FirstStepRows = factoryPlugin.table("step-settings", {
 	version: 1,
 	columns: {
 		factory: FactoryId,
@@ -39,13 +39,16 @@ const FirstStepRows = factoryPlugin.table("step-settings", {
 		/** 0: not set, as with `tries`. */
 		minutes: int(),
 		tries: int(),
-		skills: json(union([arr(str<SkillName>()), nul()]), { version: 1 }),
+		skills: json(union([arr(str()), nul()]), { version: 1 }),
 	},
 	key: ["factory", "step"],
 });
 
 /** Version 2: the tries are one number for all steps, a setting. */
-export const StepRows = evolveTable(FirstStepRows, (t) => t.drop("tries"));
+export const StepRowsWithSkills = evolveTable(FirstStepRows, (t) => t.drop("tries"));
+
+/** Version 3: nobody chooses skills for a step: every agent is offered all of them. */
+export const StepRows = evolveTable(StepRowsWithSkills, (t) => t.drop("skills"));
 
 type StepRow = RowOf<ColumnsOf<typeof StepRows>>;
 
@@ -83,19 +86,13 @@ export function serveStepStore(facet: FacetHost<PiRoamPrincipal>): void {
 
 /** A step for which nothing is set. */
 export function unset(step: StepName): StepSettings {
-	return { step, model: null, thinking: null, minutes: null, skills: null };
+	return { step, model: null, thinking: null, minutes: null };
 }
 
-function settingsOf({ step, model, thinking, minutes, skills }: StepRow): StepSettings {
-	return {
-		step,
-		model,
-		thinking: thinking === "" ? null : thinking,
-		minutes: minutes === 0 ? null : minutes,
-		skills,
-	};
+function settingsOf({ step, model, thinking, minutes }: StepRow): StepSettings {
+	return { step, model, thinking: thinking === "" ? null : thinking, minutes: minutes === 0 ? null : minutes };
 }
 
-function rowOf(factory: FactoryId, { step, model, thinking, minutes, skills }: StepSettings): StepRow {
-	return { factory, step, model, thinking: thinking ?? "", minutes: minutes ?? 0, skills };
+function rowOf(factory: FactoryId, { step, model, thinking, minutes }: StepSettings): StepRow {
+	return { factory, step, model, thinking: thinking ?? "", minutes: minutes ?? 0 };
 }

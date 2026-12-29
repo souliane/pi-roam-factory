@@ -147,7 +147,9 @@ is. Still, whoever runs the ntfy server sees that, when, and the address of your
 anybody in, so does everyone who knows your topic.
 
 [A set of skills](settings.md#skills) is text your agents follow, so take only sets you trust. Whoever changes its
-repository later reaches your agents only once you take the newer commit.
+repository later reaches your agents only once you take the newer commit. Agents read the set in its folder, one for all
+repositories: it is read-only, and held against its commit before each start and fetched anew where anything differs.
+Agents work as the same user, so that is no lock.
 
 A way around one of the promises on this page is a weakness: [report it privately](../SECURITY.md).
 
@@ -203,5 +205,6 @@ Tests hold all of this, but they play GitHub and the model. So watch it the firs
 - **The ready-made loop that tidies issues:** no model has run the text with which it closes and changes issues itself.
   Watch its first run.
 
-Sets of skills were tried with a real agent in two small repositories: it had read what was required before it worked,
-and followed it. When one that a step always reads was missing, only that work waited, and the page said which.
+Skills that Pi offers were tried with real agents in one repository: with the sentence in the shipped instructions,
+those that built and those that reviewed opened the skills for its language and framework. With repairs it wasn't tried,
+and the links by which Factory puts its sets there have met tests alone.

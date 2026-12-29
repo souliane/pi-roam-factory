@@ -49,7 +49,7 @@ import { figuresOf } from "../figures.ts";
 import { messages } from "../messages.ts";
 import { FactoryPlace } from "../place.ts";
 import type { SkillSet } from "../skill-sync.ts";
-import { type GivenTo, StepHistory, type TakenStep } from "../step-history.ts";
+import { StepHistory, type TakenStep } from "../step-history.ts";
 import { stepsOf } from "../step-members.ts";
 import type { StepSettings } from "../steps.ts";
 import { FactoryView } from "../view-route.ts";
@@ -127,8 +127,6 @@ type Options = {
 	readonly commandMenu?: boolean;
 	/** The steps every line on the Board took. */
 	readonly taken?: readonly TakenStep[];
-	/** The skills its agents had. */
-	readonly given?: readonly GivenTo[];
 	/** Which calls are refused: every one, or those it says, told how many calls went before. */
 	readonly refuse?: true | ((call: StandInCall, before: number) => boolean);
 	/** What a refusal says to the person. */
@@ -192,7 +190,6 @@ export async function shown(now: State, options: Options = {}): Promise<Shown> {
 		own,
 		ownPlace = false,
 		taken = [],
-		given = [],
 	} = options;
 	const { factories = [{ thing: THING, name: "Factory", board: now.board }] } = options;
 	const loopTicks = ticks.filter((tick) => ["read", "switch", "configure"].includes(tick));
@@ -284,7 +281,7 @@ export async function shown(now: State, options: Options = {}): Promise<Shown> {
 				),
 				{
 					serve: (host) =>
-						host.serve(StepHistory, () => ({ steps: constant([...taken]), given: constant([...given]) }), {
+						host.serve(StepHistory, () => ({ steps: constant([...taken]) }), {
 							admit: () => constant(allow({})),
 						}),
 				},

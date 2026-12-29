@@ -10,7 +10,6 @@ import { actsFor, type FileChange, fileChanges, type Place } from "./code-apply.
 import { FACTORY_FILE } from "./code-files.ts";
 import { messages } from "./messages.ts";
 import { Told } from "./setup-notices.tsx";
-import { SkillSetLink } from "./skill-set-link.tsx";
 import { textDifference, withNames } from "./text-difference.ts";
 
 export function CodeChange({
@@ -92,13 +91,10 @@ function linesOf({ path, from, to }: FileChange) {
 	return path === FACTORY_FILE ? withNames(lines) : lines;
 }
 
-/** The lines that differ, file by file, and the way to what is new in a set of skills. */
+/** The lines that differ, file by file. */
 function Lines({ from, to }: { readonly from: Code; readonly to: Code }) {
 	const { t } = useMessages(messages);
 	const files = useMemo(() => fileChanges(from, to), [from, to]);
-	const commitOf = (repository: string) =>
-		from.skillSets?.find((set) => set.repository === repository)?.commit ?? null;
-	const sets = (to.skillSets ?? []).filter(({ repository, commit }) => commitOf(repository) !== commit);
 	return (
 		<ul className={styles.changes} data-factory-planned="">
 			{files.map((file) => (
@@ -115,12 +111,6 @@ function Lines({ from, to }: { readonly from: Code; readonly to: Code }) {
 								</li>
 							))}
 					</ul>
-				</li>
-			))}
-			{sets.map(({ repository, commit }) => (
-				<li className={styles.change} key={repository}>
-					<Text className={styles.what}>{repository}</Text>
-					<SkillSetLink from={commitOf(repository)} repository={repository} to={commit} />
 				</li>
 			))}
 		</ul>

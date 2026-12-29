@@ -68,7 +68,7 @@ export const STEP_WORDS: Record<WorkState, Named> = {
 	closed: { name: "stepClosed", line: "stepClosedLine" },
 };
 
-/** Why a line stands still, but for a full machine and a missing skill, whose words say it themselves. */
+/** Why a line stands still, but for a full machine, whose words say it themselves. */
 const WAIT_WORDS = {
 	answer: "sessionAsks",
 	place: "waitsPlace",
@@ -76,7 +76,7 @@ const WAIT_WORDS = {
 	off: "waitsOff",
 	setup: "waitsSetup",
 	hold: "waitsHold",
-} as const satisfies Record<Exclude<WorkItem["waits"], "busy" | "skills" | null>, Word>;
+} as const satisfies Record<Exclude<WorkItem["waits"], "busy" | null>, Word>;
 
 /** Why a line is where it is: what its session waits for, else the engine's own sentence. */
 export function whyOf(
@@ -84,6 +84,5 @@ export function whyOf(
 	say: { readonly word: (word: Word) => string; readonly busy: (what: string) => string },
 ): string {
 	if (waits === null) return withoutIds(note);
-	if (waits === "skills") return busy ?? "";
 	return waits === "busy" ? say.busy(busy ?? "") : say.word(WAIT_WORDS[waits]);
 }

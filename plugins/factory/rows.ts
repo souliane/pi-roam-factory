@@ -80,6 +80,11 @@ function sessionOrNull(session: SessionId): SessionId | null {
 	return session === NO_WORKSPACE ? null : session;
 }
 
+/** What a line waits for, as it is shown. "skills": as an earlier version left one, which goes on at the next look. */
+export function waitsOf(waits: ItemLine["waits"]): WorkItem["waits"] {
+	return waits === "" || waits === "skills" ? null : waits;
+}
+
 /** A piece of work as a line of the Board. */
 export function boardLine({
 	repository,
@@ -108,9 +113,9 @@ export function boardLine({
 		state,
 		since,
 		note,
-		waits: waits === "" ? null : waits,
+		waits: waitsOf(waits),
 		turn: turn || null,
-		busy: waits === "busy" || waits === "skills" ? busy : null,
+		busy: waits === "busy" ? busy : null,
 		// While it goes on, its folder belongs there.
 		leftovers: isDone({ item }) ? leftovers : null,
 		cost: cost === 0 ? null : cost,

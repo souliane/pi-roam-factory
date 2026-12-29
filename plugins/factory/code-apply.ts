@@ -20,7 +20,6 @@ import { LOOPS } from "./contract.ts";
 import type { TextsIn } from "./messages.ts";
 import { loopName, SETTING_WORDS } from "./names.ts";
 import { namesTwice } from "./names-twice.ts";
-import { inOrder } from "./skill-order.ts";
 
 /** Where it is done: the factory, and the loops made beside it as they are. */
 export type Place = { readonly may: MayConfigure; readonly own: LoopsHere };
@@ -39,10 +38,6 @@ export function withFiles(now: Code, said: Code): Code {
 			...(now.repositories ?? []),
 			...(said.repositories ?? []).filter((name) => !now.repositories?.some((each) => isSame(each, name))),
 		],
-		skillSets: inOrder(
-			joined(now.skillSets, said.skillSets, ({ repository }) => repository.toLowerCase()),
-			(said.skillSets ?? []).map(({ repository }) => repository),
-		),
 	};
 }
 
@@ -106,8 +101,6 @@ export function actsFor(from: Code, to: Code, { t }: Pick<TextsIn, "t">): readon
 		...act(t("settings"), differing(from.settings, to.settings), (change, { may }, ctx) =>
 			may.changeSettings(change, ctx),
 		),
-		// A step can only have a skill whose set is there.
-		...skillActs(from, to, t("skills")),
 		...CODE_STEPS.flatMap((step) =>
 			act(t(SETTING_WORDS[step]), differing(from.steps?.[step], to.steps?.[step]), (change, { may }, ctx) =>
 				may.changeStep({ step, ...change }, ctx),
@@ -158,18 +151,6 @@ function ownActs(before: OwnLoopCode | undefined, { name, ...loop }: OwnLoopCode
 			handsOn(own).switch(idOf(name, own), is.on === true, ctx),
 		),
 		...act(name, set, (each, { own }, ctx) => handsOn(own).change(idOf(name, own), each, ctx)),
-	];
-}
-
-function skillActs(from: Code, to: Code, what: string): Act[] {
-	const names = (code: Code) => (code.skillSets ?? []).map(({ repository }) => repository);
-	const news = (to.skillSets ?? []).filter((set) => !from.skillSets?.some((each) => equal(each, set)));
-	const added = names(to).filter((name) => !names(from).includes(name));
-	return [
-		...news.map((set): Act => ({ what: set.repository, make: ({ may }, ctx) => may.addSkillSet(set, ctx) })),
-		...(equal([...names(from), ...added], names(to))
-			? []
-			: [{ what, make: ({ may }: Place, ctx: Context) => may.orderSkillSets({ repositories: names(to) }, ctx) }]),
 	];
 }
 

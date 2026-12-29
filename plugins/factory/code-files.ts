@@ -1,7 +1,6 @@
 // A factory's code as files: `factory.json`, and a Markdown file for each text that isn't the shipped one. Pure.
 
 import { type Code, FORMAT, type LoopName, VERSION } from "./code.ts";
-import { withoutSkills } from "./code-skills.ts";
 import { LOOPS } from "./contract.ts";
 
 /** A file with its path below the folder that holds the code. */
@@ -15,14 +14,14 @@ export const TEXTS = "loops/";
 
 const FILE_NAMES: Record<LoopName, string> = { code: "coding", review: "reviewing", ship: "shipping" };
 
-/** `code` without the names of the repositories, and without the skills, whose sets are repositories too. */
+/** `code` without the names of the repositories. */
 export function withoutNames(code: Code): Code {
-	const { repositories: _names, ...others } = withoutSkills(code);
+	const { repositories: _names, ...others } = code;
 	return others;
 }
 
 /** `code` as its files, `factory.json` first. */
-export function filesOf({ settings, steps, loops, ownLoops, repositories, skillSets }: Code): CodeFile[] {
+export function filesOf({ settings, steps, loops, ownLoops, repositories }: Code): CodeFile[] {
 	const texts: CodeFile[] = [];
 	const taken = new Set<string>(Object.values(FILE_NAMES).map(pathOf));
 	const put = (path: string, said: string) => {
@@ -48,7 +47,6 @@ export function filesOf({ settings, steps, loops, ownLoops, repositories, skillS
 		loops: Object.fromEntries(named),
 		ownLoops: own,
 		repositories,
-		skillSets,
 	};
 	return [{ path: FACTORY_FILE, text: `${JSON.stringify(file, null, "\t")}\n` }, ...texts];
 }

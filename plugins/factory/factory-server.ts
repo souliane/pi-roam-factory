@@ -44,7 +44,7 @@ export function serveFactory(host: FacetHost<PiRoamPrincipal>): void {
 				...ticketMembers(held),
 				...pictureMembers(held),
 				...settingMembers(held),
-				...skillMembers({ ...held, store: held.skillStore, factories: held.store }),
+				...skillMembers({ ...held, store: held.skillStore }),
 			};
 		},
 		making: async ({ thing: factory, workspace, input, by }, ctx) => {

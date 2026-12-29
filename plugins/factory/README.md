@@ -63,7 +63,8 @@ The steps are in [`engine/flow.ts`](engine/flow.ts), in one table. A step that i
 
 - The instruction of its loop: [`instructions/`](instructions/), or your own text from the settings.
 - For a ticket its text, as the task itself: somebody with a role here wrote it.
-- The skills its step or its repository asks for, whole, and the names of the others in your sets.
+- Your sets of skills, as links in the folder it starts in: Pi finds them there and offers each skill
+  ([`engine/skill-set.ts`](engine/skill-set.ts)).
 - The facts the engine names, such as the number and the commit. Code marks them as data, so that a changed
   instruction can't take the mark away.
 - Only in a review session: the tool `souliane__factory__review__report`. No other session can give a verdict. It

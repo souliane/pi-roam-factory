@@ -1,14 +1,12 @@
 // What a session is told when it starts, in this order: the loop's instruction, which people may edit; the rules that hold
-// whatever the instruction says; the skills of its step; a ticket's text, which is the task itself (someone with a role here wrote it); and what
+// whatever the instruction says; a ticket's text, which is the task itself (someone with a role here wrote it); and what
 // the engine said about the work, fenced as data.
 
-import { posix } from "node:path";
 import { fencedData } from "../shared/data-fence.ts";
 import { ASK_FIRST_RULE } from "./advice-words.ts";
 import { SENT_BACK } from "./engine/facts.ts";
 import type { Works } from "./engine/provision.ts";
 import { judges, type Task } from "./engine/shapes.ts";
-import type { GivenSkill } from "./engine/skills-for.ts";
 import { byOutsider, factsOf } from "./session-facts.ts";
 
 /** What a session is started for, as its message needs it. */
@@ -29,7 +27,7 @@ export type Work = {
 };
 
 /** The first message of a session: `instruction`, the rules, a ticket's text, then the work as data. */
-export function briefOf(instruction: string, work: Work, skills: readonly GivenSkill[] = []): string {
+export function briefOf(instruction: string, work: Work): string {
 	const { repository, title, branch, head, ticket } = work;
 	// What is the factory's own. The ticket stands above as the task: the same words below would be called data.
 	const kept = new Set([
@@ -52,7 +50,6 @@ export function briefOf(instruction: string, work: Work, skills: readonly GivenS
 		"",
 		...rulesFor(work).map((rule) => `- ${rule}`),
 		"",
-		...skillLines(skills),
 		...(ticket === null ? [] : [`## The ticket: ${ticket.title}`, "", ticket.text.trim(), ""]),
 		...saidLines(work),
 		...lastTryLines(work),
@@ -113,43 +110,6 @@ function lastTryLines(work: Work): string[] {
 			"sentence that says what they have to decide, the choices, and the one you would take. The answer comes to you.",
 		"",
 	];
-}
-
-/**
- * The skills, in the form in which Pi hands one over that a person mentions: those to read whole, the others by name, for
- * the agent to open.
- */
-function skillLines(skills: readonly GivenSkill[]): string[] {
-	if (skills.length === 0) return [];
-	const required = skills.flatMap(({ name, location, text }) =>
-		text === null
-			? []
-			: [
-					`<skill name="${name}" location="${location}">`,
-					`References are relative to ${posix.dirname(location)}.`,
-					"",
-					bodyOf(text),
-					"</skill>",
-					"",
-				],
-	);
-	const offered = skills
-		.filter(({ text }) => text === null)
-		.map(({ name, description, location }) => `- ${name} (\`${location}\`): ${description}`);
-	return [
-		"## Skills",
-		"",
-		"How work is done here. Where two disagree, the first of these counts: the rules above, the repository's own " +
-			"`AGENTS.md` and skills, the skills below in their order, the instruction at the top.",
-		"",
-		...required,
-		...(offered.length === 0 ? [] : ["Read one of these, too, when it fits what you do:", "", ...offered, ""]),
-	];
-}
-
-/** A SKILL.md without its head. */
-function bodyOf(text: string): string {
-	return text.replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---[ \t]*(\r?\n|$)/, "").trim();
 }
 
 function rulesFor(work: Work): string[] {

@@ -13,8 +13,7 @@ import { readOnGitHub } from "./engine/read-work.ts";
 import { repositories } from "./engine/repositories.ts";
 import type { RunProgram } from "./engine/run.ts";
 import type { Settings } from "./engine/shapes.ts";
-import { newestSkillSet, readSkillSet } from "./engine/skill-set.ts";
-import { skillsFor } from "./engine/skills-for.ts";
+import { fetchSkillSet, linkSkillSets, newestSkillSet } from "./engine/skill-set.ts";
 import { tick } from "./engine/tick.ts";
 import type { Trouble } from "./engine/trouble.ts";
 import { askedFrom } from "./engine/when-asked.ts";
@@ -36,10 +35,10 @@ export type Engine = {
 	readonly onGitHub: typeof readOnGitHub;
 	/** Whether the machine has room for another session. */
 	readonly room: typeof roomOf;
-	/** Sets of skills, and what a session gets of them. */
+	/** Sets of skills, and the links by which a session finds them. */
 	readonly newestSkillSet: typeof newestSkillSet;
-	readonly readSkillSet: typeof readSkillSet;
-	readonly skillsFor: typeof skillsFor;
+	readonly fetchSkillSet: typeof fetchSkillSet;
+	readonly linkSkillSets: typeof linkSkillSets;
 	/** Gets a session's folder ready. */
 	readonly setUp: typeof setUp;
 	/** What of a change in a folder a person looks at. */
@@ -59,8 +58,8 @@ export const ENGINE: Engine = {
 	onGitHub: readOnGitHub,
 	room: roomOf,
 	newestSkillSet,
-	readSkillSet,
-	skillsFor,
+	fetchSkillSet,
+	linkSkillSets,
 	setUp,
 	rulesTouched,
 	ruleText,

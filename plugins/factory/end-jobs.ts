@@ -74,7 +74,7 @@ export function removeJob(parts: Parts) {
 			const { session } = outcome.args;
 			tx.deleteWhere(rows.advice, (row) => eq(row.session, session));
 			for (const { run, factory, name } of await rows.runsOf(tx, session)) {
-				forgetRun(parts, tx, run);
+				tx.delete(rows.sessions, { run });
 				await unlink(parts, tx, { factory, name }, session);
 			}
 		},
@@ -218,12 +218,6 @@ export async function cleanUp(parts: Parts, tx: Tx): Promise<void> {
 	await endWaits(parts, tx, now);
 }
 
-/** The row of a run goes, and with it why it could not start. */
-function forgetRun({ rows }: Parts, tx: Tx, run: string): void {
-	tx.delete(rows.sessions, { run });
-	tx.delete(rows.skillWaits, { run });
-}
-
 async function removeDue(parts: Parts, tx: Tx, now: EpochMs): Promise<void> {
 	const { rows, jobs } = parts;
 	const days = new Map((await rows.everyFactory(tx)).map(({ factory, keepDays }) => [factory, keepDays]));
@@ -232,7 +226,7 @@ async function removeDue(parts: Parts, tx: Tx, now: EpochMs): Promise<void> {
 		if (isDue(row, days.get(row.factory), now))
 			tx.start(jobs.remove, { session, person, workspace, machine }, { key: session });
 		// One that was never made leaves only its row.
-		else if (session === NO_WORKSPACE && row.over !== NO_TIME) forgetRun(parts, tx, run);
+		else if (session === NO_WORKSPACE && row.over !== NO_TIME) tx.delete(rows.sessions, { run });
 	}
 }
 

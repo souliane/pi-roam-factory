@@ -11,6 +11,7 @@ import {
 	sleep,
 	type Tx,
 } from "@earendil-works/pi-roam/v1";
+import { wasTold } from "../shared/session-told.ts";
 import { type Ended, letGo } from "../shared/session-watch.ts";
 import { isAdvised } from "./advice-store.ts";
 import { placeOf } from "./endings.ts";
@@ -23,7 +24,7 @@ import { modelNow, modelThere } from "./model-wait.ts";
 import { whyNoSession } from "./no-session.ts";
 import { crashed, settingsOf } from "./rows.ts";
 import { isShippedTask } from "./schedule.ts";
-import { type Asked, type Desk, runSession } from "./session-run.ts";
+import { type Asked, type Desk, FACTORY, runSession } from "./session-run.ts";
 import { skillsReady } from "./skills-ready.ts";
 import { stepsOf } from "./step-members.ts";
 import { StepStore } from "./step-store.server.ts";
@@ -97,9 +98,11 @@ async function once(parts: Parts, run: string, desk: Desk, ctx: Own): Promise<Tr
 		if (!((await hasModel(parts, desk, ctx)) && (await folderReady(parts, run, ctx))))
 			return { kind: "ended", end: STOPPED };
 		const asked = await desk.read(ctx);
-		const skills = asked && (await skillsReady(parts, asked, ctx));
-		if (skills === undefined) return { kind: "ended", end: STOPPED };
-		return { kind: "ended", end: { ended: await runSession(parts.reach.host(), desk, skills, ctx), problem: "" } };
+		const session = asked?.row.session ?? NONE;
+		const isTold = session !== NONE && (await wasTold(session, FACTORY.plugin, ctx));
+		// What an agent was told stands: one that builds keeps the skills it began with.
+		if (asked !== undefined && !isTold) await skillsReady(parts, asked, ctx);
+		return { kind: "ended", end: { ended: await runSession(parts.reach.host(), desk, isTold, ctx), problem: "" } };
 	} catch (error) {
 		ctx.abortSignal?.throwIfAborted();
 		reportError("souliane.factory: a session could not be run", error, ctx);

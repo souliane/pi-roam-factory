@@ -1,8 +1,8 @@
 // The folders of a public repository's sessions, with real git: nothing gets out of them, and nothing of the machine's own in.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { signedOut } from "../../engine/kept-here.ts";
 import type { Task } from "../../engine/shapes.ts";
@@ -176,4 +176,33 @@ describe("rules above a session's folder", () => {
 			rmSync(above, { recursive: true });
 			await folderFor("code");
 		});
+
+	it("may be the links to the sets of skills, in the folder a review starts in, and nothing beside them", async () => {
+		const clone = new Clone(github.run, PUBLIC, github.clone);
+		const skills = join(dirname(clone.folderOf(ISSUE, "code")), ".agents/skills");
+		const links = join(skills, "~factory-sets");
+		const set = join(github.folder, ".factory-skills/acme~skills/1");
+		mkdirSync(links, { recursive: true });
+		await folderFor("code");
+		symlinkSync(set, join(links, "acme~skills"));
+		mkdirSync(join(links, ".new.left"));
+		writeFileSync(join(links, ".gitignore"), "*\n");
+		await folderFor("code");
+		await folderFor("review");
+
+		for (const [what, put] of [
+			["a skill", () => mkdirSync(join(skills, "own"))],
+			["a link to a set beside theirs", () => symlinkSync(set, join(skills, "beside"))],
+			["a link that leads elsewhere", () => symlinkSync(github.folder, join(links, "other"))],
+			["a folder among the links", () => mkdirSync(join(links, "own"))],
+		] as const) {
+			put();
+			await assert.rejects(folderFor("code"), /\.agents\/skills would reach the agent/, what);
+			for (const path of [join(skills, "own"), join(skills, "beside"), join(links, "other"), join(links, "own")])
+				rmSync(path, { recursive: true, force: true });
+		}
+		rmSync(links, { recursive: true });
+		symlinkSync(github.folder, links);
+		await assert.rejects(folderFor("code"), /would reach the agent/, "a link in the place of the links' folder");
+	});
 });

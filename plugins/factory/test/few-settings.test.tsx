@@ -17,11 +17,10 @@ afterEach(async () => {
 
 it("has the rows on its page that the list says", async () => {
 	// The fullest page: a place of its own, a set of skills, a private repository, and something that is not as shipped.
-	const skill = { name: "style", description: "How we write.", requires: [], problem: null, paths: ["*.md"] };
-	const set = { repository: "acme/skills", commit: "a".repeat(40), looking: false, failure: null, newer: null };
+	const set = { repository: "acme/skills", commit: "a".repeat(40) };
 	const repositories = [repository("acme/shop", { public: false })];
 	const settings = { ...SETTINGS, keepDays: 7 };
-	on = await shown(state({ skillSets: [{ ...set, skills: [skill] }], settings, repositories }), {
+	on = await shown(state({ skillSets: [set], settings, repositories }), {
 		part: "settings",
 		ownPlace: true,
 		address: `/w/pi/${PLACE}/t/${THING}/settings`,

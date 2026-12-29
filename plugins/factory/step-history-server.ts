@@ -16,7 +16,6 @@ export function serveStepHistory(host: FacetHost<PiRoamPrincipal>): void {
 			const store = self.get(FactoryStore, {});
 			const work = { factory: thing, name: repository.toLowerCase(), key };
 			const taken = self.liveQuery(store.history.of, work, { first: STEPS_MAX });
-			const given = self.liveQuery(store.given.of, work, { first: STEPS_MAX });
 			return {
 				// A finding can be a weakness: it is for those who answer the factory's cards, not for all who may look.
 				steps: self.derive([taken, givesTo(self, workspace, callerOfPrincipal(principal))], ([{ rows }, gives]) =>
@@ -24,7 +23,6 @@ export function serveStepHistory(host: FacetHost<PiRoamPrincipal>): void {
 						? rows
 						: rows.map((row) => ({ ...row, found: [] })),
 				),
-				given: self.derive([given], ([{ rows }]) => rows),
 			};
 		},
 		{ admit: (params, principal, self) => readersOf(self, params, principal) },

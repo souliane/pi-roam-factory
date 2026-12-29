@@ -74,12 +74,11 @@ export function StepList({
 function useInShort(tries: number): (step: StepSettings) => string {
 	const { t, locale } = useMessages(messages);
 	return (step) => {
-		const { model, thinking, minutes, skills } = withShipped(step);
+		const { model, thinking, minutes } = withShipped(step);
 		const set = [
 			...(model === null ? [] : [t("modelWith", model.model, thinking ?? "medium")]),
 			...(minutes === null ? [] : [lengthInWords(minutes, locale)]),
 			...(isDefault(step) ? [t("triesCount", tries)] : []),
-			...(skills ?? []),
 		];
 		return set.length === 0 ? t("stepAsAll") : set.join(" · ");
 	};

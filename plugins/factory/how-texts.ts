@@ -26,10 +26,6 @@ export const howTexts = {
 	historyGitHub: "GitHub",
 	historyFactory: "the factory",
 	historySession: "Its session",
-	givenTitle: "Skills its agents had",
-	givenRead: (names: string) => `Had to read: ${names}.`,
-	givenOffered: (names: string) => `Could look up: ${names}.`,
-	givenSet: (set: string, commit: string) => `${set} at ${commit}`,
 	howLink: "Steps",
 	howLinkOf: (name: string) => `Its steps: ${name}`,
 

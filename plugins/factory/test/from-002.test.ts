@@ -14,16 +14,14 @@ import {
 	query,
 	type RowOf,
 	str,
-	until,
 } from "@earendil-works/pi-roam/v1";
 import { openNodeSqliteDatabase } from "@earendil-works/pi-roam/v1/server";
-import { within } from "@earendil-works/pi-roam/v1/testing";
 import { all } from "../../shared/all.ts";
 import { onStore } from "../../shared/test/on-store.ts";
 import { Items, ItemsWithCheck } from "../item-tables.ts";
 import { factoryPlugin } from "../plugin.ts";
-import { FirstSkillSets, SkillSets } from "../skill-tables.ts";
-import { StepHistory } from "../step-history.ts";
+import { FirstSkillSets, SkillSets, SkillSetsWithPaths } from "../skill-tables.ts";
+import { FirstStepRows, StepRows, StepRowsWithSkills } from "../step-store.ts";
 import { Factories, FactoriesWithCheck, Questions } from "../tables.ts";
 import { issue, issues, nothing, SHOP, start, World } from "./kit.ts";
 import { factoryLine, itemLine, questionLine } from "./rows.ts";
@@ -52,10 +50,34 @@ function wish(number: number, state: string) {
 	return { ...line, item: { ...known, state, tries: 1, checked: "1a", groundwork: null } as OldItem };
 }
 
+const SET = {
+	factory: factoryLine().factory,
+	name: "acme/skills",
+	repository: "acme/skills",
+	place: 0,
+	commit: "a".repeat(40),
+	newer: "",
+	newerSkills: [],
+	look: "",
+	looking: false,
+	failure: "",
+};
+const STYLE = { name: "style", description: "", requires: [], path: "style/SKILL.md", tree: "t1", problem: null };
+/** What was set for a step, with a skill chosen for it. */
+const STEP = {
+	factory: factoryLine().factory,
+	step: "review",
+	model: null,
+	thinking: "low",
+	minutes: 30,
+	skills: ["style"],
+} as const;
+
 const old = defineFacet((host) => {
 	host.serve(Store, (_params, self) => {
 		const [factories, items] = [self.table(FactoriesWithCheck), self.table(ItemsWithCheck)];
 		const [questions, sets] = [self.table(Questions), self.table(FirstSkillSets)];
+		const steps = self.table(FirstStepRows);
 		return {
 			write: (ctx) =>
 				self.tx(async (tx) => {
@@ -64,20 +86,24 @@ const old = defineFacet((host) => {
 					tx.put(items, wish(8, "asked-to-build"));
 					tx.put(items, wish(9, "proposed"));
 					tx.put(questions, questionLine({ question: "q8", key: "acme/shop#8", card: "check" }));
-					const style = { name: "style", description: "", requires: [], path: "style/SKILL.md", tree: "t1" };
-					tx.put(sets, {
-						factory: factoryLine().factory,
-						name: "acme/skills",
-						repository: "acme/skills",
-						place: 0,
-						commit: "a".repeat(40),
-						skills: [{ ...style, problem: null }],
-						newer: "",
-						newerSkills: [],
-						look: "",
-						looking: false,
-						failure: "",
-					});
+					tx.put(sets, { ...SET, skills: [STYLE] });
+					tx.put(steps, { ...STEP, tries: 3, skills: [...STEP.skills] });
+					return null;
+				}, ctx),
+			look: async () => "",
+		};
+	});
+});
+
+/** The last version that carried skills itself. */
+const carrying = defineFacet((host) => {
+	host.serve(Store, (_params, self) => {
+		const [sets, steps] = [self.table(SkillSetsWithPaths), self.table(StepRowsWithSkills)];
+		return {
+			write: (ctx) =>
+				self.tx(async (tx) => {
+					tx.put(sets, { ...SET, skills: [{ ...STYLE, paths: ["*.css"] }] });
+					tx.put(steps, { ...STEP, skills: [...STEP.skills] });
 					return null;
 				}, ctx),
 			look: async () => "",
@@ -89,6 +115,7 @@ const now = defineFacet((host) => {
 	host.serve(Store, (_params, self) => {
 		const [factories, items] = [self.table(Factories), self.table(Items)];
 		const [questions, sets] = [self.table(Questions), self.table(SkillSets)];
+		const steps = self.table(StepRows);
 		return {
 			write: async () => null,
 			look: (_args, ctx) =>
@@ -102,9 +129,8 @@ const now = defineFacet((host) => {
 							"groundwork" in item,
 						]),
 						cards: (await all(tx.rows(questions, query(Questions)))).map(({ card }) => card),
-						paths: (await all(tx.rows(sets, query(SkillSets)))).flatMap((set) =>
-							set.skills.map((skill) => skill.paths),
-						),
+						sets: await all(tx.rows(sets, query(SkillSets))),
+						steps: await all(tx.rows(steps, query(StepRows))),
 					};
 					return JSON.stringify(found);
 				}, ctx),
@@ -112,27 +138,42 @@ const now = defineFacet((host) => {
 	});
 });
 
-it("opens what 0.0.2 stored, with the work it looked at waiting to be built", async () => {
+/** Writes a store with `before` and reads it with today's tables. */
+async function opened(before: typeof old): Promise<Record<string, unknown>> {
 	const folder = mkdtempSync(join(tmpdir(), "factory-from-002-"));
 	try {
 		const path = join(folder, "store.db");
-		await onStore(path, old, async (host) => (await host.get(Store, {}, context)).write(context));
-		const found = await onStore(path, now, async (host) =>
+		await onStore(path, before, async (host) => (await host.get(Store, {}, context)).write(context));
+		return await onStore(path, now, async (host) =>
 			JSON.parse(await (await host.get(Store, {}, context)).look({}, context)),
 		);
-		assert.deepEqual(found, {
-			factories: ["ask"],
-			items: [
-				["acme/shop#7", "found", 0, false],
-				["acme/shop#8", "found", 0, false],
-				["acme/shop#9", "proposed", 1, false],
-			],
-			cards: ["check"],
-			paths: [null],
-		});
 	} finally {
 		rmSync(folder, { recursive: true, force: true });
 	}
+}
+
+/** What is left of a set and of what a step had: the commit that was taken, and all but the skills. */
+const KEPT = {
+	sets: [{ factory: SET.factory, name: SET.name, repository: SET.repository, commit: SET.commit }],
+	steps: [{ factory: STEP.factory, step: "review", model: null, thinking: "low", minutes: 30 }],
+};
+
+it("opens what 0.0.2 stored, with the work it looked at waiting to be built", async () => {
+	assert.deepEqual(await opened(old), {
+		factories: ["ask"],
+		items: [
+			["acme/shop#7", "found", 0, false],
+			["acme/shop#8", "found", 0, false],
+			["acme/shop#9", "proposed", 1, false],
+		],
+		cards: ["check"],
+		...KEPT,
+	});
+});
+
+it("opens the sets and the steps of a version that carried skills itself", async () => {
+	const { sets, steps } = await opened(carrying);
+	assert.deepEqual({ sets, steps }, KEPT);
 });
 
 it("starts the next agent where one of its sessions waited or ended, and reads the work its line is about", async () => {
@@ -149,29 +190,16 @@ it("starts the next agent where one of its sessions waited or ended, and reads t
 			return busy.length === 2 && rows.some((row) => row.building !== null);
 		});
 
-		// As 0.0.2 left them, with the skills of the one at work, and those of one that had today's task.
+		// As 0.0.2 left them.
 		const store = await openNodeSqliteDatabase(join(world.server.dataDir, "server", "store.sqlite"));
-		const [sessions, had] = ["sessions", "session-skills"].map(
-			(n) => `"souliane.factory.store:souliane.factory.${n}"`,
-		);
+		const sessions = '"souliane.factory.store:souliane.factory.sessions"';
 		await store.exec(`UPDATE ${sessions} SET "task" = 'check'`);
 		await store.exec(`UPDATE ${sessions} SET "status" = 'ended' WHERE "key" = '${ended}'`);
-		for (const task of ["check", "code"])
-			await store.exec(`INSERT INTO ${had} SELECT '${task}', "factory", "name", "key", '${task}', 1, '[]', 1, 1
-				FROM ${sessions} WHERE "key" = '${atWork}'`);
 		await store.close();
 		await world.restart();
 
-		const work = { workspace: world.pi, thing: factory, repository: SHOP, key: atWork! };
-		const given = await world.as(async (ctx) =>
-			until((await ctx.get(StepHistory, work)).given, (list) => list.length > 0, within("the skills", ctx)),
-		);
-		assert.deepEqual(
-			given.map(({ task }) => task),
-			["code"],
-		);
 		const { text } = await world.with(factory, (held, ctx) => held.work!({ repository: SHOP, key: atWork! }, ctx));
-		assert.equal(text.match(/had to read/g)?.length, 1);
+		assert.match(text, /^\*\*Add a gift card\*\*/);
 
 		const next = begins.filter(({ key }) => key !== atWork);
 		world.says({ answer: { ...nothing, items, actions: next } }, { answer: { ...nothing, items } });

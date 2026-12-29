@@ -14,10 +14,11 @@ import {
 	takenStep,
 	timeOrNull,
 	unlabelledOf,
+	waitsOf,
 	warningsOf,
 } from "./rows.ts";
 import { Scores } from "./score-tables.ts";
-import { givenAt, type Parts } from "./store-parts.ts";
+import type { Parts } from "./store-parts.ts";
 import * as tables from "./tables.ts";
 import { ofFactory, ofWork, type Work } from "./whose.ts";
 
@@ -106,11 +107,6 @@ function boardReads({ self, rows }: Parts) {
 				of: (work: Work) => query(tables.TakenSteps).where(ofWork(work)),
 			},
 		),
-		given: self.queries(
-			rows.sessionSkills,
-			{ map: ({ run, task, at, skills }) => ({ run, task, at, skills }) },
-			{ of: givenAt },
-		),
 		board: self.queries(
 			rows.items,
 			{ map: boardLine },
@@ -148,7 +144,7 @@ function figureReads({ self, rows }: Parts) {
 		),
 		works: self.queries(
 			rows.items,
-			{ map: ({ factory, item, waits }) => ({ factory, state: item.state, waits: waits === "" ? null : waits }) },
+			{ map: ({ factory, item, waits }) => ({ factory, state: item.state, waits: waitsOf(waits) }) },
 			{
 				all: (_all: Record<never, never>) => query(Items),
 				of: ({ factory }: One) => query(Items).where(ofFactory(factory)),
