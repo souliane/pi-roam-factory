@@ -106,7 +106,8 @@ it: people install from `main`, and a new number is [rare](docs/plugins.md#what-
 
 - A change in behaviour comes with a test that fails without it.
 - `npm run coverage:some -- origin/main <your test files>` names the changed lines that none of them runs, in the time
-  these files take. The complete run turns red for a changed line that no test runs.
+  these files take: that is for the end, not for each step. The complete run turns red for a changed line that no test
+  runs.
 - What is sent to GitHub and read from it is compared whole, with a snapshot. Look at a changed snapshot before you
   accept it.
 - A stored shape changes only with a new version and a step from the old one.

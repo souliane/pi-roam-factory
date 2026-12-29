@@ -36,21 +36,36 @@ In this order:
 Only those your change touches: the whole suites run on GitHub's side. Your machine may be somebody's server, and a whole
 suite takes it over for half an hour.
 
-1. Find the test files that reach what you changed: `grep -rl <name of the file or function> plugins/*/test`. After a
-   change in `plugins/factory/engine/`, take all of `test/engine/*.test.ts`: they are quick.
-2. Run them at the top, all in one command, server and page tests of any plugin and of `scripts`:
+1. Find the test files that reach what you changed: `grep -rl <name of the file or function> plugins/*/test`. Take some
+   ten at most: where more reach it, those nearest to the change. GitHub runs all the others.
+2. While you build, run only the one test file at hand, plain, without coverage. From the plugin's folder:
 
    ```sh
-   nice -n 19 npm run coverage:some -- origin/main plugins/<plugin>/test/<file>.test.ts [more files]
+   timeout 600 nice -n 19 node --import @earendil-works/pi-roam/v1/testing/register --test test/<file>.test.ts
+   ```
+
+   A page test (`.test.tsx`) takes `testing/page` in place of `testing/register`. For one test alone, put
+   `--test-name-pattern="<words of its name>"` before the file: after it, Node ignores it and runs them all.
+3. Once, before you hand in, run the files of step 1 with coverage, at the top, all in one command, server and page
+   tests of any plugin and of `scripts`:
+
+   ```sh
+   timeout 600 nice -n 19 npm run coverage:some -- origin/main plugins/<plugin>/test/<file>.test.ts [more files]
    ```
 
    It also names each line changed since `origin/main` that none of them ran: a pull request turns red for a line no test
    runs, so give such a line a test, or name the file that has it. And it names a test file whose process doesn't end by
    itself.
-3. `nice -n 19 npm run check` at the top, once, before you hand in.
-4. A browser test only when your change is about what it shows, and only that file, with `PI_ROAM_BROWSER_TESTS=1` and
+4. `nice -n 19 npm run check` at the top, once, before you hand in.
+5. A browser test only when your change is about what it shows, and only that file, with `PI_ROAM_BROWSER_TESTS=1` and
    `CHROMIUM_BIN`. If there is no Chromium, say so.
+
+Ten minutes are the most for a test run: each gets `timeout 600` in front. What isn't through by then is ended, not
+started again, and named in the pull request: "not run to its end here: …". GitHub runs it.
 
 Never `npm test`, `npm run coverage`, `npm run browser` or `npm run mutation`: a pull request's checks do that, and a
 run each week. A red check on your pull request names the file; repeat that one alone. Say in what you hand in which
 files you ran, and what you didn't.
+
+When you review, run the tests the change brings, and what you doubt. Not all of it again: the author's list says what
+ran, and GitHub runs the rest. That fewer tests ran is no finding, and no reason to send a change back.
