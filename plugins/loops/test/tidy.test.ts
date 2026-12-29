@@ -142,6 +142,7 @@ it("what a loop is sure of becomes an issue in a run, and not in an answer, whic
 	const wish = { suggestion: "Fix it", words: "", by: "Dana", name: "Bug hunt", about };
 	const answer = wishText(wish, { isNew: true, text: null, folder: undefined });
 	assert.match(answer, /write the issue and set that label/);
+	assert.match(answer, /in plain words without Markdown: the card shows them as they are/);
 	assert.doesNotMatch(answer, /What you are sure of|A loop opened this issue/);
 });
 

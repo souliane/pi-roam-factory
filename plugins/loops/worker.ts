@@ -54,7 +54,7 @@ export default defineFacet((_host, self) => {
 					name: HAND_IN,
 					description:
 						"Hands in your result. Call it once, as your last step; a second call replaces the first. `title`: one line " +
-						"with the most important thing. `text`: the result, in Markdown; it is kept as a document and a person is " +
+						"with the most important thing, in plain words without Markdown. `text`: the result, in Markdown; it is kept as a document and a person is " +
 						"told. `nothing_new: true` when there is nothing worth telling: then nobody is told and `text` may be empty. " +
 						"`suggestions`: up to three things the person may want next, for exactly this result, in the words they " +
 						'would say to you, such as "Fix the first one": a tap sends one to you. Each is one line of at most 80 ' +
