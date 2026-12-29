@@ -81,7 +81,7 @@ async function whyNoLabel(run: RunProgram, repository: Repository, label: string
 	}
 }
 
-export async function protectionWarnings(run: RunProgram, repository: Repository): Promise<readonly Warn[]> {
+async function protectionWarnings(run: RunProgram, repository: Repository): Promise<readonly Warn[]> {
 	if ((await protectionOf(run, repository)) !== "missing") return [];
 	const text =
 		`The branch ${repository.defaultBranch} of ${repository.name} is not protected on GitHub: ` +

@@ -150,12 +150,27 @@ export const RepositoriesWithPictures = evolveTable(RepositoriesWithSetup, (t) =
  * Version 4, about the last failure of its setup: why, when (0: it works) and at which commit of the default branch; and
  * the ticket by which an agent repairs it (`""`: none does).
  */
-export const Repositories = evolveTable(RepositoriesWithPictures, (t) =>
+export const RepositoriesWithRepair = evolveTable(RepositoriesWithPictures, (t) =>
 	t
 		.add("setupCause", str({ default: "" }))
 		.add("setupFailedAt", int<EpochMs>({ default: NO_TIME }))
 		.add("setupBase", str({ default: "" }))
 		.add("setupRepair", str<TicketId>({ default: none() })),
+);
+
+/**
+ * Version 5: the check alone asks whether the default branch is protected. What a loop said of it, the one warning that
+ * leads to the branches' settings, goes: a loop that is off would keep it for ever.
+ */
+export const Repositories = evolveTable(RepositoriesWithRepair, (t) =>
+	t.rows(({ warnings }) => ({
+		warnings: Object.fromEntries(
+			Object.entries(warnings).map(([mark, said]) => [
+				mark,
+				mark === "check" ? said : said.filter(({ url }) => !url?.endsWith("/settings/branches")),
+			]),
+		),
+	})),
 );
 
 /** A repository's row. */

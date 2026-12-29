@@ -40,6 +40,7 @@ import {
 	Loops,
 	Questions,
 	Repositories,
+	RepositoriesWithRepair,
 	Sessions,
 	TakenSteps,
 } from "../tables.ts";
@@ -295,6 +296,52 @@ it("opens the counts that version 2 stored", async () => {
 			(await host.get(Store, {}, context)).read({}, context),
 		);
 		assert.deepEqual(rows, [{ ...scored, count: counted }]);
+	} finally {
+		rmSync(folder, { recursive: true, force: true });
+	}
+});
+
+it("drops what a loop said of a branch's protection, which the check alone says now", async () => {
+	const url = "https://github.com/acme/shop";
+	const unprotected = { text: "The branch main of acme/shop is not protected.", url: `${url}/settings/branches` };
+	const approval = { text: "acme/shop demands an approval by somebody else.", url: `${url}/pull/12` };
+	const noClone = { text: "The clone isn't there, so finished work can't be cleaned up." };
+	const machine = [{ text: "The agents work as you on this machine." }];
+	const said = {
+		check: [unprotected],
+		code: [unprotected],
+		review: [noClone, unprotected],
+		ship: [unprotected, approval],
+		machine,
+	};
+	const folder = mkdtempSync(join(tmpdir(), "factory-store-"));
+	const repositories = (table: typeof RepositoriesWithRepair | typeof Repositories) =>
+		defineFacet((host) => {
+			host.serve(Store, (_params, self) => {
+				const rows = self.table(table as typeof RepositoriesWithRepair);
+				return {
+					write: (ctx) =>
+						self.tx(async (tx) => {
+							tx.put(rows, repositoryLine({ warnings: said }));
+							return null;
+						}, ctx),
+					read: (_args, ctx) =>
+						self.tx(
+							async (tx) => [...(await tx.page(rows, query(table as typeof RepositoriesWithRepair), 10)).items],
+							ctx,
+						),
+				};
+			});
+		});
+	try {
+		const path = join(folder, "store.db");
+		const before = repositories(RepositoriesWithRepair);
+		await onStore(path, before, async (host) => (await host.get(Store, {}, context)).write(context));
+		const rows = await onStore(path, repositories(Repositories), async (host) =>
+			(await host.get(Store, {}, context)).read({}, context),
+		);
+		const warnings = { check: [unprotected], code: [], review: [noClone], ship: [approval], machine };
+		assert.deepEqual(rows, [repositoryLine({ warnings })]);
 	} finally {
 		rmSync(folder, { recursive: true, force: true });
 	}

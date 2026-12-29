@@ -22,6 +22,9 @@
 
 ### Changed
 
+- A look no longer asks GitHub whether the default branch is protected, which hardly ever changes: the check of the
+  repository asks that. So looks take less of what GitHub allows in an hour. A protection that somebody takes away is
+  told up to a day later than before.
 - **More agents at work at once where the machine has room:** the next one starts half a minute after the one before, no
   longer two minutes. What an agent may still need of memory and disk is counted from its start, as before.
 - A repository in which nothing is open is looked at once an hour, no longer every 15 minutes. A new issue or pull
