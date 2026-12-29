@@ -88,7 +88,7 @@ describe("a reader who may only look", () => {
 		assert.deepEqual(controls(part("view", "board")), ["More about acme/shop #12", "Done 1"]);
 		await page.user.click(await page.screen.findByRole("tab", { name: "Loops" }));
 		await waitFor(() => assert.equal(part("loop", "code").textContent?.includes("On"), true));
-		assert.deepEqual(controls(part("view", "loops")), []);
+		await waitFor(() => assert.deepEqual(controls(part("view", "loops")), []));
 	});
 });
 
