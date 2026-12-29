@@ -164,7 +164,7 @@ function whatRepairsDidNotSolve(about: Case): string {
 	if (!hadAllItsRepairs(about) && about.item.setupFails !== null)
 		return "Its setup failed once more before its review, and its repair changed nothing. It works on the branch it goes to.";
 	if (hadAllItsConflicts(about))
-		return `It conflicted with ${pullOf(about).base} again after ${MOST_CONFLICT_REPAIRS} repairs of nothing else.`;
+		return `It clashed again and again with what others merged or what goes before it, after ${MOST_CONFLICT_REPAIRS} repairs of nothing else.`;
 	if (!hadAllItsRepairs(about)) return `Its repair left the commit as it was${again}${why}.`;
 	const all =
 		roundsSoFar(about) >= MOST_ROUNDS ? `${MOST_ROUNDS} rounds of repairs` : `${MOST_REPAIRS} repairs in all`;

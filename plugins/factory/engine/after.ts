@@ -3,6 +3,7 @@
 import { type Case, itPassedOnceAndIsLookedAtTwice, pullOf, verdictOf } from "./case.ts";
 import {
 	aWordIsNew,
+	isMarkedAsAClash,
 	itsRepairsAreOver,
 	lacksRepairAfter,
 	MOST_CONFLICT_REPAIRS,
@@ -80,7 +81,7 @@ export function asideAfter({ to, and, event, said }: Taken, about: Case): Left {
 		asideAt: to === "aside" ? mainNow : null,
 		lacksRepair: lacksRepairAfter(to, isARefusal(event), about),
 		resumedAt: and.includes("go on after others repaired it") ? item.head : item.resumedAt,
-		conflictAt: conflictAfter(to, and, about),
+		conflictAt: conflictAfter(to, and, event, about),
 		conflictRepairs: conflictRepairsAfter(to, and, event, about),
 		broughtUpFrom: broughtUpAfter(and, event, about),
 		alsoAsked: isAskedAbout ? alsoAside.map(({ key }) => key) : null,
@@ -107,9 +108,29 @@ function broughtUpAfter(and: readonly Deed[], event: Event, about: Case): string
 	return wasRepaired || isFresh ? null : about.item.broughtUpFrom;
 }
 
-function conflictAfter(to: State, and: readonly Deed[], about: Case): string | null {
-	if (to === "fixing") return onlyItsConflictIsToRepair(about) ? about.mainNow : null;
-	return isAFreshStart(and) ? null : about.item.conflictAt;
+/** With these the factory's own look adds what it found to work that isn't on GitHub yet. */
+const FOUND_BY_ITSELF: readonly Event[] = ["a text must not go onto GitHub", "it can never be sent"];
+
+/**
+ * Of a pull request: the default branch as its last repair began, if that was for nothing but a conflict. Of what isn't on
+ * GitHub yet: its own commit, from its clash until something else is found in it.
+ */
+function conflictAfter(to: State, and: readonly Deed[], event: Event, about: Case): string | null {
+	const { conflictAt, unsent } = about.item;
+	// What was found here before and is still open stands beside the clash.
+	if (event === "it conflicts with what goes before it") return unsent?.found.length === 1 ? unsent.commit : null;
+	const isMarked = isMarkedAsAClash(about.item);
+	// Only a mark goes by what is found: a pull request still knows where the default branch was.
+	if (isMarked && (and.includes("keep the review here") || FOUND_BY_ITSELF.includes(event))) return null;
+	if (to === "fixing") return conflictToRepair(about);
+	// Trying it again, also after a yes, changes nothing about what its commit clashes with.
+	return isAFreshStart(and) && !isMarked ? null : conflictAt;
+}
+
+/** As a repair begins; `null`: it is for more than a conflict. */
+function conflictToRepair(about: Case): string | null {
+	if (!onlyItsConflictIsToRepair(about)) return null;
+	return isMarkedAsAClash(about.item) ? about.item.conflictAt : about.mainNow;
 }
 
 function conflictRepairsAfter(to: State, and: readonly Deed[], event: Event, about: Case): number {

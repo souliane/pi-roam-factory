@@ -70,8 +70,16 @@ export function roundsSoFar(about: Case): number {
 
 export function onlyItsConflictIsToRepair(about: Case): boolean {
 	const pull = pullOf(about);
-	const isApart = pull.mergeState === "conflict" || pull.mergeState === "behind";
-	return isApart && everythingIsRepairedOrAnswered({ ...about, thing: { ...pull, mergeState: "clean" } });
+	const isMarked = isMarkedAsAClash(about.item);
+	const isApart = isMarked || pull.mergeState === "conflict" || pull.mergeState === "behind";
+	// All that was found in a marked one is the clash itself.
+	const besides = { ...pull, mergeState: "clean" as const, threads: isMarked ? [] : pull.threads };
+	return isApart && everythingIsRepairedOrAnswered({ ...about, thing: besides });
+}
+
+/** GitHub says nothing of what isn't there yet, so its own commit marks its clash. Two that are missing are not the same. */
+export function isMarkedAsAClash({ conflictAt, unsent }: Pick<Item, "conflictAt" | "unsent">): boolean {
+	return conflictAt !== null && conflictAt === unsent?.commit;
 }
 
 /** No repair was handed it yet, and there may be one. */
