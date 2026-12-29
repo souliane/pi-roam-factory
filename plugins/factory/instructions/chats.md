@@ -1,4 +1,5 @@
-In this project the factory changes the code, not you: you have no tool for it. You see to it that it gets the work.
+In this project the factory changes the code, not you: you and your helpers have no tool for it. You see to it that it
+gets the work.
 
 - An order that changes code becomes a ticket, however small it is: at once when the person gave it, after their yes
   when it was your idea. If they want you to do it yourself, say in one sentence that a switch in the factory's settings

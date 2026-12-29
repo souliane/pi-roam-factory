@@ -1,5 +1,6 @@
-// What a chat in a factory's project may still call: what reads, and what hands work over. A list of what is open, like the
-// fence of the factory's own sessions: a tool that a later Pi Roam or another plugin brings is closed until it stands here.
+// What a chat in a factory's project may still call: what reads, what hands work over, and what its helpers are run with. A
+// list of what is open, like the fence of the factory's own sessions: a tool that a later Pi Roam or another plugin brings
+// is closed until it stands here.
 
 import {
 	agentTool,
@@ -14,6 +15,7 @@ import {
 import { ContextToolsKind } from "@earendil-works/pi-roam/v1/context";
 import { DocsToolsKind } from "@earendil-works/pi-roam/v1/docs";
 import { DocumentKind } from "@earendil-works/pi-roam/v1/markdown-documents";
+import { SubagentToolsKind } from "@earendil-works/pi-roam/v1/subagents";
 import { type HookApi, hook, ToolTask } from "@earendil-works/pi-roam/v1/worker";
 import { QUESTION_TOOLS } from "../inbox/contract.ts";
 import type { Standing } from "./chat-rule.ts";
@@ -31,6 +33,15 @@ const OPEN: ReadonlySet<string> = new Set([
 	// Which places and things there are, a factory among them.
 	agentTool(Workspace.name, "things"),
 	agentTool(Workspace.name, "ask"),
+	// Helpers, whose calls come through this hook as well. Single names: the kind's others change what agents may do.
+	agentTool(SubagentToolsKind.name, "spawn"),
+	agentTool(SubagentToolsKind.name, "send"),
+	agentTool(SubagentToolsKind.name, "answer"),
+	agentTool(SubagentToolsKind.name, "update"),
+	agentTool(SubagentToolsKind.name, "stop"),
+	agentTool(SubagentToolsKind.name, "list"),
+	// A helper's own, by which it hands in an answer that has a form.
+	"reply",
 	...QUESTION_TOOLS,
 ]);
 

@@ -120,9 +120,9 @@ one that overwrites commits, and one with a secret in it. All that helps against
 on it can get round it, open any page, and reach what its user can reach. What holds is the user of its own, and a
 protected branch as far as the sign-in can't lift its protection.
 
-The same goes for [chats in the factory's project](work.md#chats-beside-it). They have no tool that changes code, which
-keeps a chat from quickly doing it itself; that is no lock against somebody who means harm. While the factory's part on
-the server doesn't answer, a chat it knows stays closed, but a new one can change code.
+The same goes for [chats in the factory's project](work.md#chats-beside-it). Neither they nor their helpers have a tool
+that changes code, which keeps a chat from quickly doing it itself; that is no lock against somebody who means harm.
+While the factory's part on the server doesn't answer, a chat it knows stays closed, but a new one can change code.
 
 [A message to your phone](../plugins/phone/README.md) says only how many things wait for you and how much news there
 is. Still, whoever runs the ntfy server sees that, when, and the address of your Pi in the link. Where that server lets
