@@ -7,7 +7,6 @@ import { cleanUp, putAwayDone, recheck } from "./end-jobs.ts";
 import { REPAIR_BRANCH_PREFIX } from "./engine/things.ts";
 import { machineOf } from "./engine-call.ts";
 import { repairKeys } from "./folder-setup.ts";
-import { clearTheLook } from "./gone-look.ts";
 import type { ItemLine } from "./item-tables.ts";
 import { holdUps, Patience, type Room } from "./room.ts";
 import { dueLoops, leaderOf, type Mending, placeKey, startable, waitingAt } from "./schedule.ts";
@@ -25,7 +24,6 @@ const DAY_MS = 24 * 60 * 60_000;
 /** Runs until the store ends. */
 export function keepGoing(parts: Parts): void {
 	parts.self.onLive(async (ctx) => {
-		await parts.tx((tx) => clearTheLook(parts, tx), ctx);
 		const patience = new Patience();
 		for (let cleaned = NO_TIME; ; await parts.pulse.next(LOOK_MS, ctx)) {
 			await parts.tx((tx) => startTicks(parts, tx), ctx);

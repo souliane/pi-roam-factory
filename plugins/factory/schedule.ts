@@ -5,6 +5,7 @@ import { compareText, type EpochMs, epochPlus, equal, NO_TIME, NO_WORKSPACE } fr
 import { pauseAfter } from "../shared/pause-after.ts";
 import type { Glance } from "./engine/glance.ts";
 import { type Loop, loopOf, MOST_AGENTS, type Task } from "./engine/shapes.ts";
+import { INSTRUCTIONS } from "./instructions.generated.ts";
 import type { ItemLine } from "./item-tables.ts";
 import { type Agent, NEW_AGENT, type Room, type UnderWay, unfilled, type Waiting } from "./room.ts";
 import type { FactoryLine, LoopLine, LoopRunLine, RepositoryLine, SessionLine } from "./tables.ts";
@@ -134,6 +135,11 @@ const ORDER: readonly Task[] = ["ship", "second", "review", "code"];
 /** Whether `loop` is one of the shipped ones, which the engine runs. */
 export function isShippedLoop(loop: string): loop is Loop {
 	return loop === "code" || loop === "review" || loop === "ship";
+}
+
+/** Whether there is an instruction for `task`: a session of another one, as 0.0.2 had it, is only stopped. */
+export function isShippedTask(task: string): boolean {
+	return INSTRUCTIONS[task] !== undefined;
 }
 
 /** What a waiting session waits for (`ItemLine.waits`). */
