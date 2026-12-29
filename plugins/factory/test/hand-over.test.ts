@@ -1,9 +1,9 @@
 // Chats in a factory's project hand their work to it, on a real server with the scripted model: they lose every tool that
 // could change code, whichever way they call it, and the factory's own sessions lose none.
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import {
 	BACKGROUND_CONTEXT,
 	type Ctx,
@@ -22,20 +22,22 @@ import { type LoopsId, LoopsKind } from "../../loops/contract.ts";
 import { ChatRule } from "../chat-rule.ts";
 import { type FactoryId, FactoryKind } from "../contract.ts";
 import { FactoryPlace } from "../place.ts";
-import { bash, CLOSED, chatIn, type Factory, isKeptAsAChat, projectWithAFactory, script } from "./in-a-project.ts";
-import { ask, issue, nothing, resultsOf, SHOP, type Step, start, World } from "./kit.ts";
+import {
+	bash,
+	CLOSED,
+	chatIn,
+	type Factory,
+	isKeptAsAChat,
+	projectWithAFactory,
+	script,
+	shopForEachTest,
+} from "./in-a-project.ts";
+import { ask, issue, nothing, resultsOf, SHOP, type Step, start, type World } from "./kit.ts";
 
 let world: World;
 let folder: string;
-beforeEach(async () => {
-	world = await World.open();
-	folder = join(world.clones, "shop");
-	mkdirSync(folder);
-	writeFileSync(join(folder, "cart.py"), "TOTAL = 0\n");
-});
-afterEach(async () => {
-	assert.deepEqual(world?.server.errors, []);
-	await world?.close();
+shopForEachTest((opened, shop) => {
+	[world, folder] = [opened, shop];
 });
 
 const location = () => ({ machine: world.machine, folder: folder as TypedPath });

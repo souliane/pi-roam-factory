@@ -1,28 +1,21 @@
 // The helpers of a chat in a factory's project, on a real server with the scripted model: the chat starts them and hears
 // from them, and what writes or runs is closed to them as to it. The guard alone keeps that so.
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import { type SessionId, type TypedPath, until } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { AgentConversation } from "@earendil-works/pi-roam/v1/sessions";
 import { callsAnswer, ROOT_CONVERSATION, within } from "@earendil-works/pi-roam/v1/testing";
 import type { ConversationView } from "@earendil-works/pi-roam/v1/web";
-import { CLOSED, chatIn, isKeptAsAChat, projectWithAFactory, script } from "./in-a-project.ts";
-import { resultsOf, type Step, textOf, World } from "./kit.ts";
+import { CLOSED, chatIn, isKeptAsAChat, projectWithAFactory, script, shopForEachTest } from "./in-a-project.ts";
+import { resultsOf, type Step, textOf, type World } from "./kit.ts";
 
 let world: World;
 let folder: string;
-beforeEach(async () => {
-	world = await World.open();
-	folder = join(world.clones, "shop");
-	mkdirSync(folder);
-	writeFileSync(join(folder, "cart.py"), "TOTAL = 0\n");
-});
-afterEach(async () => {
-	assert.deepEqual(world?.server.errors, []);
-	await world?.close();
+shopForEachTest((opened, shop) => {
+	[world, folder] = [opened, shop];
 });
 
 const location = () => ({ machine: world.machine, folder: folder as TypedPath });

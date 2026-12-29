@@ -1,5 +1,9 @@
 // A project of the person's with a factory in it, as most people have it: there chats hand their work to the factory.
 
+import assert from "node:assert/strict";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, beforeEach } from "node:test";
 import {
 	BACKGROUND_CONTEXT,
 	type SessionId,
@@ -17,10 +21,26 @@ import { within } from "@earendil-works/pi-roam/v1/testing";
 import type { EntryRecord } from "@earendil-works/pi-roam/v1/web";
 import { type FactoryId, FactoryKind } from "../contract.ts";
 import { wasAChat } from "../stored-standing.ts";
-import { SHOP, type Step, type World } from "./kit.ts";
+import { SHOP, type Step, World } from "./kit.ts";
 
 export type Factory = { readonly workspace: WorkspaceId; readonly factory: FactoryId };
 export type Location = { readonly machine: MachineId; readonly folder: TypedPath };
+
+/** Gives each test of the calling file a world of its own, with the person's shop in a folder. */
+export function shopForEachTest(opened: (world: World, folder: string) => void): void {
+	let world: World | undefined;
+	beforeEach(async () => {
+		world = await World.open();
+		const folder = join(world.clones, "shop");
+		mkdirSync(folder);
+		writeFileSync(join(folder, "cart.py"), "TOTAL = 0\n");
+		opened(world, folder);
+	});
+	afterEach(async () => {
+		assert.deepEqual(world?.server.errors, []);
+		await world?.close();
+	});
+}
 
 export function projectWithAFactory(world: World, location: Location): Promise<Factory> {
 	return world.as(async (ctx) => {
