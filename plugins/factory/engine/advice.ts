@@ -1,15 +1,13 @@
 // Who answers a question of an agent at work: another agent that has no part in it, or a person. The program decides that,
 // and in doubt it is a person. The other agent may answer how something is built, tested, named or arranged inside this
-// repository, and nothing else.
+// repository, and what the product does where a text says it. The program looks for the words of that text itself, so two
+// agents can't agree on what nobody wrote.
 
 import { git } from "./gh.ts";
-import { marksIn } from "./look-twice.ts";
+import { visibleText } from "./marks.ts";
 import type { RunProgram } from "./run.ts";
-import { LOOK_TWICE, sensitiveIn } from "./sensitive.ts";
-import { Trouble } from "./trouble.ts";
-import type { ChangedFile } from "./weakened.ts";
 
-/** What a question is about, as the one who asks says it. Only the first may go to an agent. */
+/** What a question is about, as the one who asks says it. Only the first two may go to an agent. */
 export const ABOUT = [
 	"how it is built",
 	"what the product does",
@@ -21,12 +19,26 @@ export const ABOUT = [
 ] as const;
 export type About = (typeof ABOUT)[number];
 
+/** What settles a question, as the one that answers says it. */
+export const SETTLED_BY = ["how it is built here", "a written text says it", "only a person can"] as const;
+export type SettledBy = (typeof SETTLED_BY)[number];
+
 /** Another agent answers so many for one piece of work: whoever needs a third has work that a person should look at. */
 export const MOST_ANSWERED = 2;
 
 /** One sign is missed easily, as the key was that got out: so the words are looked at, too. */
 const TELLING: readonly (readonly [what: string, ...signs: readonly RegExp[]])[] = [
-	["money", /\b(pay\w*|paid|prices?|fees?|costs?|invoices?|refunds?)\b/i],
+	[
+		"spending money",
+		/\b(may|can|could|shall|should|will|would|must) (you|i|we) (\w+ )?(buy|purchase|rent|subscribe|upgrade)\b/i,
+		/\b(budgets?|billing|top(s|ped|ping)?[- ]up)\b/i,
+		/\b(larger|bigger|paid) (\w+ )?(plans?|accounts?)\b/i,
+	],
+	[
+		"a new package",
+		/\b(new|another|extra) (packages?|dependency|dependencies|library|libraries)\b/i,
+		/\b(add(s|ed|ing)?|install(s|ed|ing)?|(brings?|bringing|brought) in) (\S+ ){0,3}\S*\b(packages?|dependency|dependencies|library|libraries)\b/i,
+	],
 	[
 		"deleting something",
 		/\b((delete|erase|wipe|purge|truncate)[sd]?|deleting|deletion|erasing|wiping|purging|truncating|overwrit(es?|ing|ten))\b/i,
@@ -68,7 +80,7 @@ export function whyAPersonAnswers(
 	{ about, text }: Question,
 	{ touched, answered }: { readonly touched: readonly string[]; readonly answered: number },
 ): string | null {
-	if (about !== "how it is built") return `it is about this: ${about}`;
+	if (about !== "how it is built" && about !== "what the product does") return `it is about this: ${about}`;
 	const told = TELLING.find(([, ...signs]) => signs.some((sign) => sign.test(text)));
 	if (told !== undefined) return `it speaks of ${told[0]}`;
 	const [rule] = touched;
@@ -76,28 +88,59 @@ export function whyAPersonAnswers(
 	return answered >= MOST_ANSWERED ? `${MOST_ANSWERED} questions of this work were answered already` : null;
 }
 
-/** The files of the change in `folder`, committed or not, that decide who is asked or that the repository marked. */
+/**
+ * Whether what another agent says may be taken. `isFound`: the words it handed in stand where it said. What the code does
+ * is no rule for what the product does.
+ */
+export function mayBeTaken(about: About, by: SettledBy, isFound: boolean): boolean {
+	if (by === "a written text says it") return isFound;
+	return by === "how it is built here" && about === "how it is built";
+}
+
+/** The files of the change in `folder`, committed or not, that run by themselves or say who is asked. */
 export async function rulesTouched(run: RunProgram, folder: string, base: string): Promise<readonly string[]> {
 	const from = (await git(run, folder, "merge-base", `refs/remotes/origin/${base}`, "HEAD")).trim();
 	const changed = await git(run, folder, "diff", "--name-only", "--no-renames", "-z", from, "--");
 	const fresh = await git(run, folder, "ls-files", "--others", "--exclude-standard", "-z");
-	const names = `${changed}${fresh}`.split("\0").filter(Boolean);
-	const marked = sensitiveIn(names.map(asChanged), await marksOf(run, folder, base));
-	return [...new Set([...names.filter((name) => RULES.test(name)), ...marked])];
+	return [...new Set(`${changed}${fresh}`.split("\0").filter((name) => RULES.test(name)))];
 }
 
-async function marksOf(run: RunProgram, folder: string, base: string): Promise<readonly string[]> {
-	const at = `refs/remotes/origin/${base}`;
-	const listed = await git(run, folder, "ls-tree", "--name-only", at, "--", LOOK_TWICE);
-	if (listed.trim() === "") return [];
-	try {
-		return marksIn(Buffer.from(await git(run, folder, "show", `${at}:${LOOK_TWICE}`))).patterns;
-	} catch (error) {
-		if (!(error instanceof Trouble)) throw error;
-		return ["*"];
-	}
+/** The files that are rules of a repository: no code and no test. */
+const RULE_FILE = /^(agents\.md|contributing\.md|readme(\.(md|rst|txt))?|docs\/.+\.(md|mdx|rst|txt|adoc))$/i;
+
+/**
+ * A rule file as it stands on the branch the work goes to, never as the folder of the work has it: else an agent could
+ * write itself a rule. `null`: the file is no rule.
+ */
+export async function ruleText(run: RunProgram, folder: string, base: string, file: string): Promise<string | null> {
+	return RULE_FILE.test(file) ? git(run, folder, "show", `refs/remotes/origin/${base}:${file}`) : null;
 }
 
-function asChanged(name: string): ChangedFile {
-	return { name, status: "modified", previousName: null, changes: 0, patch: null };
+/**
+ * Whether `words` are whole sentences or lines of one of `texts`, since a few letters stand everywhere. Spaces, line ends,
+ * a final full stop and what a text hides don't count.
+ */
+export function isWrittenIn(words: string, texts: readonly string[]): boolean {
+	const wanted = sentencesIn(words).join(" ");
+	if (wanted === "") return false;
+	const spaced = wanted.replace(/[.[\]{}()*+?^$|\\]/g, "\\$&").replaceAll(" ", "[ \n]");
+	const whole = new RegExp(`^${spaced}$`, "m");
+	return texts.some((text) => whole.test(sentencesIn(text).join("\n")));
+}
+
+/** Where a line begins that isn't the rest of the one before: after a blank one, at a list, a heading or a table. */
+const BREAKS = /\n[ \t]*\n|\n(?=[ \t]*(?:[-*+] |\d+[.)] |#{1,6} |\|))|(?<=^[ \t]*(?:#{1,6} |\|).*)\n/m;
+/** What makes a line one of a list or a heading, and is none of its words. */
+const MARKER = /^\s*(?:(?:[-*+]|\d+[.)]|#{1,6}) +(?:\[[ x]\] +)?)?/i;
+/** Between two sentences. A small letter goes on with the one before, as after “e.g.”. */
+const BETWEEN = /(?<=[.!?]["'”’)\]*_`]*) (?=[^\p{Ll}])/u;
+
+function sentencesIn(text: string): readonly string[] {
+	return visibleText(text)
+		.replace(/\r\n?/g, "\n")
+		.replace(/^[ \t]*>[ \t]?/gm, "")
+		.split(BREAKS)
+		.flatMap((block) => block.replace(MARKER, "").replace(/\s+/g, " ").trim().split(BETWEEN))
+		.map((sentence) => sentence.replace(/\.$/, ""))
+		.filter((sentence) => sentence !== "");
 }

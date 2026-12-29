@@ -38,6 +38,7 @@ const shipped: Engine = {
 	skillsFor: ENGINE.skillsFor,
 	setUp: async (_run, folder, goesTo) => (setsUp ? ENGINE.setUp(github.run, folder, goesTo) : { kind: "none" }),
 	rulesTouched: ENGINE.rulesTouched,
+	ruleText: ENGINE.ruleText,
 	askedFrom: ({ since }) => since,
 };
 beforeEach(async () => {

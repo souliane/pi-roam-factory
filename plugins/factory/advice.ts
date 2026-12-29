@@ -20,7 +20,7 @@ import {
 	union,
 } from "@earendil-works/pi-roam/v1";
 import { FactoryId } from "./contract.ts";
-import { ABOUT } from "./engine/advice.ts";
+import { ABOUT, SETTLED_BY } from "./engine/advice.ts";
 import { messages } from "./messages.ts";
 import { factoryPlugin } from "./plugin.ts";
 
@@ -49,25 +49,42 @@ export const QuestionKind = factoryPlugin.thing("question", {
 	},
 });
 
-/** What the other agent says. */
-export const Advice = obj({
+const SAID = {
 	/** What to do, in one or two sentences. */
 	answer: str({ min: 1, max: 2000 }),
 	why: str({ min: 1, max: 2000 }),
 	/** The file, the line of a document or the words of the task that show it. */
 	place: str({ min: 1, max: 500 }),
-	/** Whether the question and the answer are about nothing but how something is built, tested, named or arranged here. */
+};
+/** The question in one plain sentence, where a person has to answer it. */
+const FOR_PERSON = opt(union([str({ min: 1, max: 1000 }), nul()]));
+
+/** What the other agent said, as it is kept. */
+export const Advice = obj({
+	...SAID,
+	/** Whether it may be taken as it is: how it is built by its word, what a text says once its words were found. */
 	only_how_it_is_built: bool(),
-	/** The question in one plain sentence, where a person has to answer it. */
-	for_person: opt(union([str({ min: 1, max: 1000 }), nul()])),
+	for_person: FOR_PERSON,
 });
 export type Advice = Static<typeof Advice>;
 
+/** What the other agent hands in: the server makes what is kept of it (`advice-written.ts`). */
+export const HandedAdvice = obj({
+	...SAID,
+	settled_by: oneOf(...SETTLED_BY),
+	/** What a written text says, as it stands there. */
+	words: opt(union([str({ min: 1, max: 400 }), nul()])),
+	/** Where it stands: “the issue”, “the ticket” or a file. */
+	where: opt(union([str({ min: 1, max: 80 }), nul()])),
+	for_person: FOR_PERSON,
+});
+export type HandedAdvice = Static<typeof HandedAdvice>;
+
 /** In the session that was started to answer: hands the answer in. */
 export const AdviceKind = factoryPlugin.thing("advice", {
-	version: 1,
+	version: 2,
 	input: obj({}),
-	methods: { handIn: method(Advice) },
+	methods: { handIn: method(HandedAdvice) },
 	ticks: { report: { label: messages.message("tickReport"), for: "agents", gives: ["handIn"], atLeast: editor } },
 });
 

@@ -10,7 +10,7 @@ import { comes } from "../../shared/test/comes.ts";
 import type { FactoryId } from "../contract.ts";
 import type { SetUp } from "../engine/provision.ts";
 import { PAUSE_MS, roomIn } from "../room.ts";
-import { type BoardLine, issue, issues, nothing, SHOP, start, World } from "./kit.ts";
+import { type BoardLine, issue, issues, nothing, SHOP, start, startThatAsks, World } from "./kit.ts";
 
 /** What each agent's program holds beside what Node takes for itself. */
 const HELD = 100 * 1024 * 1024;
@@ -169,8 +169,6 @@ it("starts a review beside a build whose setup runs for ten minutes", async () =
 it("tells the engine which agents wait for a person, and how many folders the disk has room for", async () => {
 	world.engine.machineRoom = { kind: "free", disk: 6 * 1024 * 1024 };
 	const code = 'return await tools.souliane__inbox__questions__ask({ question: "Which one?" });';
-	// There a person is asked at once.
-	world.engine.isPublic = true;
 	const factory = await world.factory([{ tool: "codemode", input: { code } }, "Done."]);
 	const [build] = issues(7);
 	const review = issue({ key: `${SHOP}#12`, kind: "pull", number: 12, state: "reviewing", branch: null });
@@ -178,7 +176,7 @@ it("tells the engine which agents wait for a person, and how many folders the di
 	const folder = `${world.clones}/12/tree`;
 	mkdirSync(folder, { recursive: true });
 	// Reviewing is off, so the review only waits, however much room there is.
-	const actions = [start(build!, { folder: world.clones }), start(review, { task: "review", folder })];
+	const actions = [startThatAsks(build!, { folder: world.clones }), start(review, { task: "review", folder })];
 	world.says({ answer: { ...nothing, items, actions } }, { answer: { ...nothing, items } });
 	await world.only(factory, "code");
 	const isSo = (rows: readonly BoardLine[]) =>

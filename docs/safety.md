@@ -66,8 +66,9 @@ those see it there who may answer the factory's cards, and no chat's agent is to
 what to change.
 
 The agents there get less, too: no skills from a set that isn't public, and nothing you wrote in Pi for the factory's
-own place. Your own text for a step still counts, so keep private things out of it. If an `AGENTS.md` or a folder with
-skills lies above the clones, no agent starts, and the Board names the file.
+own place. That holds for the agent that [answers another one's question](what-it-does.md#its-agents-questions) as well.
+Your own text for a step still counts, so keep private things out of it. If an `AGENTS.md` or a folder with skills lies
+above the clones, no agent starts, and the Board names the file.
 
 **It holds against mistakes and is no lock.** An agent runs as the user who is signed in, and one that is set on it
 finds that sign-in and a way to push. A user of its own keeps your home folder away from it, not the sign-in. [A sign-in
@@ -162,6 +163,8 @@ Tests hold all of this, but they play GitHub and the model. So watch it the firs
   list itself wasn't tried.
 - **An agent that answers another one's question in your place:** where the one that asks names its question wrongly,
   and a second try when the model fails. Plain questions were answered, also with Pi stopped in between.
+- **The same agent on what the product does:** whether it says that a text settles a question only where it does. The
+  program finds the words; that they answer the question is for the review to see.
 - **A review that says a comment of yours is met:** when somebody edits that comment while the review runs. Conditions,
   half of a wish and an ironic remark were left open when it was tried.
 - **Finished work that goes out together:** more than three pieces at once, a ticket among them, a pull request that

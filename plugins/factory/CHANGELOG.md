@@ -69,10 +69,12 @@
   resolves them. One that waits for something or for you, or asks, stays open, as far as its words show that in English
   or German, and so does one that you wrote on after the review began, or under which somebody without write access
   wrote, too. A condition in other words the reviewer has to notice: write "wait" where a comment must stay.
-- **Another agent answers the agents' questions first**, in a private repository. Most were about how to build something, in
-  words only the code explains. Now a fresh agent that only reads answers what is about building, testing, naming or
-  arranging, and its answer stands in the pull request under "Decided on the way". What is about the product, money,
-  access, other people, deleting, publishing or the rules of who is asked still comes to you, and in doubt it does, too.
+- **Another agent answers the agents' questions first.** Most were about how to build something, in words only the code
+  explains. Now a fresh agent that only reads answers what is about building, testing, naming or arranging, and what the
+  product does, with how an amount is worked out or shown, where the issue, your ticket or a rule of the repository says
+  it: the program looks for those words there itself. Its answer stands in the pull request under "Decided on the way". A
+  new package, access, deleting, spending money, other people, publishing, a merge, checking less and who is asked still
+  come to you, and in doubt it does, too.
 - Before a card asks "Shall an agent try once more?" a fresh agent does. It is told why the others failed, and goes another
   way or asks you in one sentence what only you can decide. The card names every reason now, not the last one alone. A red
   default branch still asks as soon as before.

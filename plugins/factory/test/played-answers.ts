@@ -114,6 +114,9 @@ export class PlayedAnswers implements Engine {
 	/** What a change touches that a person looks at. */
 	touched: readonly string[] = [];
 	readonly rulesTouched: Engine["rulesTouched"] = async () => this.touched;
+	/** The rule files of a repository, by branch and name, such as `main:AGENTS.md`. */
+	rules: Readonly<Record<string, string>> = {};
+	readonly ruleText: Engine["ruleText"] = async (_run, _folder, base, file) => this.rules[`${base}:${file}`] ?? null;
 	readonly askedFrom: Engine["askedFrom"] = ({ since }) => since + this.waitsBeforeCards;
 
 	/** What GitHub says of an issue or a pull request. */

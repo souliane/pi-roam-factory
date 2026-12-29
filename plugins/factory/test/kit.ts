@@ -324,6 +324,12 @@ export function start(item: Item, change: Partial<Start> & Pick<Start, "folder">
 	};
 }
 
+/** A start whose agent asks a person at once, as in a last try: any other asks another agent first. */
+export function startThatAsks(item: Item, change: Parameters<typeof start>[1]): Start {
+	const begin = start(item, change);
+	return { ...begin, facts: { ...begin.facts, last_try: true } };
+}
+
 /** The engine's question about `item`. */
 export function ask(item: Item, change: Partial<Ask> = {}): Ask {
 	return {
