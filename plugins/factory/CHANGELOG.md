@@ -101,6 +101,10 @@
   you press still goes at once. You read "GitHub asks for a pause (rate limit). Factory tries again by itself." and no
   longer the end of GitHub's long message, which said nothing about that. The notice on a repository now fits every
   such case: "GitHub wants to be asked less often for now, so Factory looks for news less often until that is over."
+- A check whose machine was lost, or never came, is a failure to GitHub like a failed test. The agent that was to repair
+  it found nothing and asked you how to start it again. Now it starts that run once more, commits nothing and asks
+  nothing. Not on the default branch, where a run may deliver, and not in a public repository, where it has no sign-in
+  and only says which check it was. An instruction of your own for repairing doesn't have this.
 - A finished piece that isn't on GitHub yet no longer steps aside because others merged. In a private repository each
   repair for nothing but such a clash counted as if its review had found a mistake, so after six a card asked, with the
   reason that comments on it were still open. Now it counts as for a pull request on GitHub: as none of the three rounds

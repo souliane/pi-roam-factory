@@ -28,6 +28,12 @@ from GitHub; don't open comments by people who can't write to the repository.
 - **A failing check:** read its log to the first real error and make it fail on your machine too. Say in one sentence
   why it fails before you change anything. If it fails on the default branch as well, this pull request isn't the cause:
   say so and stop. A check that passes the second time has a cause too.
+- **A check that got no machine, or lost it before it was through,** says nothing about the change: its log breaks off,
+  or a step has no end. Commit nothing for it. Start its run once more (`gh run rerun <run> --failed`): only for this
+  pull request, only where `gh run view <run> --json attempt` says 1, and never on the default branch, where a run may
+  be a delivery that would go out twice. Say in an answer with `thread` null which check lost its machine, and whether
+  it runs again. Never ask a person to start a check or a machine, also where you can't start it, as without a sign-in.
+  A check that ran and failed is none of these, also when it fails only now and then.
 - **A conflict:** find out what each side wanted, merge the default branch into yours and keep both. Then run the test
   files that reach what either side changed around it: a clean merge can still be wrong.
 - **A finding:** reproduce it. If it is right, look for the same mistake elsewhere in this change. If it is wrong,
