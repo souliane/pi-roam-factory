@@ -180,6 +180,8 @@ Tests hold all of this, but they play GitHub and the model. So watch it the firs
   check, and a link in the place of a whole folder weren't tried.
 - **Smaller things:** "Do this first" and "On hold" for a whole ticket, a card with more to say than fits on it, and a
   setup that fails among what waits for you.
+- **The ready-made loop that tidies issues:** no model has run the text with which it closes and changes issues itself.
+  Watch its first run.
 
 Sets of skills were tried with a real agent in two small repositories: it had read what was required before it worked,
 and followed it. When one that a step always reads was missing, only that work waited, and the page said which.

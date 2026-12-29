@@ -147,6 +147,8 @@ it("what a loop is sure of becomes an issue in a run, and not in an answer, whic
 		/Where the docs promise what the code doesn't do, open nothing: hand it in, since which of the two/,
 	);
 	assert.match(brief, /exactly this line: “A loop opened this issue, and no person has read it\. Check first/);
+	// Else what loops find piles up unread.
+	assert.match(brief, /While ten open issues begin with it, open no further one, and hand in what you found\./);
 	const about = { title: "T", said: "", document: "" as RunLine["document"] };
 	const wish = { suggestion: "Fix it", words: "", by: "Dana", name: "Bug hunt", about };
 	const answer = wishText(wish, { isNew: true, text: null, folder: undefined });

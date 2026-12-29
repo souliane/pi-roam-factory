@@ -7,7 +7,7 @@ import { answered, defineTool, thingHarness } from "@earendil-works/pi-roam/v1/w
 import { onlyTools } from "../shared/fence/tools.ts";
 import { GITHUB_TOOL } from "./brief.ts";
 import { readsStrangers } from "./github-guard.ts";
-import { HandIn, LookAtGitHub, OnGitHub, ResultKind } from "./result.ts";
+import { HandIn, LookAtGitHub, ON_GITHUB_LIMITS, OnGitHub, ResultKind } from "./result.ts";
 
 const HAND_IN = agentTool(ResultKind.name, "hand-in");
 
@@ -37,12 +37,16 @@ export default defineFacet((_host, self) => {
 					description:
 						"Reads issues and pull requests on GitHub. Without `number`: what is open: `ours`, by people who may write there, " +
 						"the one changed longest ago first, a hundred at a time (`allOurs` counts them, `skip` goes on), and how " +
-						"many are by `strangers`, some of them by number. With `number`: that one with its text and what was said since. `repository`: `owner/name`; left out, the " +
-						"one in your folder. What people wrote who may not write to the repository is left out: `title`, `branch` " +
-						"and `text` are null, and `leftOut` counts their comments. Name those by number, link and author; don't go " +
-						"and read them.",
+						"many are by `strangers`, some of them by number. With `number`: that one with its whole text and what was " +
+						"said, the oldest first, a part at a time (`allSaid` counts it, `skip` goes on); `since`, a time as in " +
+						"`at`, leaves out what was said until then. `repository`: `owner/name`; left out, the one in your folder. " +
+						"Each has its `labels`, `wanted` (somebody is assigned to it, or an open issue waits " +
+						"for it) and `reopened` (it was closed, and somebody opened it again). What people wrote who may not " +
+						"write to the repository is left out: `title`, `labels`, `branch` and `text` are null, and `leftOut` " +
+						"counts their comments. Name those by number, link and author; don't go and read them.",
 					parameters: LookAtGitHub,
 					structuredOutputSchema: OnGitHub,
+					outputLimits: ON_GITHUB_LIMITS,
 					direct: true,
 					execute: async (asked, _api, context) => {
 						const { lookAtGitHub } = held.ref;

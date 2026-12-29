@@ -153,7 +153,10 @@ for real](safety.md#what-nobody-has-tried-yet).
 - Leaves the result as a document with a notice in the Inbox, and says "nothing new" only on its line
 - Takes an answer on that notice, by a tap on a suggestion or in your own words, has the session of that run go on with
   it, and brings what came of it as a card
-- Opens an issue by itself for what it is sure of, in a private repository, and asks about the rest
+- Opens an issue by itself for what it is sure of, in a private repository, and asks about the rest; none while ten
+  such issues are open
+- Comes with a loop that tidies the issues of a private repository once a day: closes the done and the double ones, and
+  keeps ten open beside those in hand, the others on one list
 - Makes up once for the times that passed while the server was down
 
 ## Seeing and changing
@@ -165,6 +168,7 @@ for real](safety.md#what-nobody-has-tried-yet).
 - Tells any session of yours how it stands, when you ask or write `@Factory`
 - Lets a chat in its project write a ticket for several repositories, read a piece of work whole, have it tried again
   and stop its agent
+- Has such a chat give you a line for the issue “Later”, instead of a ticket, for an idea that nobody ordered
 - Shows in the status line on every page what is at work, what waits for you and what failed
 - Pauses all of it from the command menu on any page
 - Shows what differs from the shipped settings, and takes all of it back at once after it has asked

@@ -47,6 +47,12 @@ const LISTED = {
 	title: union([str(), nul()]),
 	/** Of a pull request of ours whose branch is in the repository itself. */
 	branch: union([str(), nul()]),
+	/** The names of its labels; `null` as for `title`. */
+	labels: union([arr(str()), nul()]),
+	/** Somebody is assigned to it, or an open issue waits for it. */
+	wanted: bool(),
+	/** It was closed, and somebody opened it again. */
+	reopened: bool(),
 };
 const Listed = obj(LISTED);
 export type Listed = Static<typeof Listed>;
@@ -66,8 +72,10 @@ const Read = obj({
 	...LISTED,
 	state: str(),
 	text: union([str(), nul()]),
-	/** What people who may write there said since, the newest last. */
+	/** What people who may write there said, the newest last: after `since`, from `skip` on, as much as fits. */
 	said: arr(obj({ author: str(), at: str(), text: str() })),
+	/** How much of that there is after `since`. */
+	allSaid: int(),
 	/** How many comments and reviews by others there are. */
 	leftOut: int(),
 });
@@ -79,10 +87,18 @@ export const LookAtGitHub = obj({
 		str({ max: 140, pattern: "^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]*[A-Za-z0-9_-][A-Za-z0-9._-]*$" }),
 	),
 	number: opt(int({ min: 1 })),
-	/** How many of ours to leave out at the beginning. */
+	/** How many to leave out at the beginning: of ours, or with `number` of what was said. */
 	skip: opt(int({ min: 0 })),
+	/** With `number`: only what was said after this time, written as the `at` of a comment. */
+	since: opt(str({ max: 20, pattern: "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$" })),
 });
 export type LookAtGitHub = Static<typeof LookAtGitHub>;
+
+/**
+ * The most the tool answers, in bytes: a text and a comment as long as GitHub takes them, 65,536 characters of up to
+ * four bytes each. At Pi's own limit of 50,000 the end of a long text would be cut off.
+ */
+export const ON_GITHUB_LIMITS = { maxBytes: 600_000 } as const;
 
 /** What it gets, without the words of people who may not write there (`github-texts.ts`). */
 export const OnGitHub = obj({ repository: str(), open: union([Open, nul()]), one: union([Read, nul()]) });
@@ -90,7 +106,7 @@ export type OnGitHub = Static<typeof OnGitHub>;
 
 /** In a session of a loop: takes its result. A later one replaces it until the session's run ended. */
 export const ResultKind = loopsPlugin.thing("result", {
-	version: 3,
+	version: 4,
 	input: obj({}),
 	methods: { handIn: method(HandIn), lookAtGitHub: method(LookAtGitHub, OnGitHub) },
 	ticks: {

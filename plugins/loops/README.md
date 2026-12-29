@@ -17,11 +17,18 @@ session does it, knows its last results, and hands in what it found.
 - **What it is sure of becomes an issue by itself,** in a private repository with a label that hands issues to a
   factory: what it saw happen or read in the code, with a clear repair, and an update that closes a security hole which
   the check of the lock file names, without a new package. At most three in a run, and the first line says that a loop
-  opened it and no person has read it. The rest asks you on the card, and so does what the docs promise and the code
-  doesn't do: which of the two is right is yours to say. `Issues: never` in its instruction turns that off.
+  opened it and no person has read it; while ten such issues are open, a loop opens no further one. The rest asks you on
+  the card, and so does what the docs promise and the code doesn't do: which of the two is right is yours to say.
+  `Issues: never` in its instruction turns that off.
 - **Ready-made loops** to start from: a press review, and for a repository an architecture review, a bug hunt, tidying
   issues, docs still right, package updates and forgotten branches. Each is off until you switch it on, and its text is
-  yours to change. As they come, those for a repository are told to change, close, delete and merge nothing.
+  yours to change. As they come, those for a repository are told to change, close, delete and merge nothing, but for the
+  one that tidies issues.
+- **Tidying issues,** once a day. In a private repository it closes what is done, naming the change and after the check
+  that the issue describes, and what is double, after it added to the older one's text what only the newer one says. At
+  most ten issues stay open that nobody has in hand: each other one gets its line on a pinned issue “Later” and is closed
+  as not planned. A new idea is a comment there, which the next run puts on the list. In a public repository it only
+  proposes.
 
 ## What it can reach
 
@@ -44,6 +51,12 @@ before you tap it: the button shows the whole of it, and exactly that is sent.
 What a loop may open an issue for is a rule in words, no lock: an agent may get it wrong, or be talked into it by what
 it reads. The issue counts as yours, so no card asks about it. Where your factory merges by itself, such a finding can
 reach the default branch without a person. With "Ask me" you see it before the merge.
+
+That the loop which tidies issues closes and changes only what it should is such a rule, too. It is told to change no
+file, branch or pull request, and to leave alone what is in hand, what somebody opened again, what speaks of wrong money,
+lost data, security or a deadline, and a fault that looks repaired but whose check it couldn't run, which it asks you
+about. What it does to an issue can be taken back: a closed issue is opened again with one press, and its text stands as
+it was; what an older one said before something was added to it is in its edit history.
 
 ## What is kept
 

@@ -99,7 +99,8 @@ export const messages = loopsPlugin.messages({
 		bugHunt: "Bug hunt",
 		bugHuntLine: "Uses what a repository makes like a person and tells what broke, with the steps, once a week.",
 		tidyIssues: "Tidy issues",
-		tidyIssuesLine: "Doubles, done ones and unclear ones among the open issues, once a week. It only proposes.",
+		tidyIssuesLine:
+			"Closes done and double issues and moves the rest to one list, once a day. In a public repository it only proposes.",
 		docsCheck: "Docs still right",
 		docsCheckLine: "Each sentence in README and docs that is no longer true, with the right one, once a week.",
 		packageUpdates: "Package updates",

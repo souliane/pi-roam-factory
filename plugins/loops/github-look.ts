@@ -46,7 +46,7 @@ export async function lookAtGitHub(desk: Desk, asked: LookAtGitHub, ctx: Own): P
 	};
 	return asked.number === undefined
 		? { repository, open: await openOnes(ask, repository, asked.skip), one: null }
-		: { repository, open: null, one: await oneOf(ask, repository, asked.number) };
+		: { repository, open: null, one: await oneOf(ask, repository, asked.number, asked) };
 }
 
 /** The repository in the folder the session works in. */

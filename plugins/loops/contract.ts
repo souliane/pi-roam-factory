@@ -198,6 +198,9 @@ type OnDays = Extract<WhenInput, { kind: "days" }>;
 
 const WORKDAYS: OnDays = { kind: "days", days: ["mon", "tue", "wed", "thu", "fri"], at: "07:00" };
 
+/** Every day, at an hour that no weekly one has. */
+const EVERY_NIGHT: OnDays = { kind: "days", days: [...WEEKDAYS], at: "04:00" };
+
 /** Once a week in the night to `day`, each at another hour: so they don't work side by side. */
 function weekly(day: Weekday, at: string): OnDays {
 	return { kind: "days", days: [day], at };
@@ -208,7 +211,7 @@ export const LOOP_TEMPLATES = [
 	{ template: "press-review", when: WORKDAYS },
 	{ template: "architecture-review", when: weekly("mon", "01:00") },
 	{ template: "bug-hunt", when: weekly("tue", "01:00") },
-	{ template: "tidy-issues", when: weekly("wed", "01:00") },
+	{ template: "tidy-issues", when: EVERY_NIGHT },
 	{ template: "docs-check", when: weekly("thu", "01:00") },
 	{ template: "package-updates", when: weekly("fri", "01:00") },
 	{ template: "forgotten-branches", when: weekly("sat", "01:00") },

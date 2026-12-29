@@ -13,6 +13,15 @@
 
 ### Changed
 
+- **The ready-made loop "Tidy issues" tidies, once a day.** In a private repository it closes what is done or double and
+  keeps at most ten issues open that nobody has in hand; the others get a line on a pinned issue "Later", where new ideas
+  are comments. In a public one it only proposes, as before. It is a rule in words, no lock: a closed issue is opened
+  again with one press. A loop you have keeps its text. For the new one, press **Change** on it and put in [the new
+  text](templates/tidy-issues.md): that keeps its time, its folder and its last results. To have it daily, choose every
+  day there, too, and an hour of its own; a new one comes with 04:00.
+- While ten issues that loops opened are open, a loop opens no further one and hands in what it found.
+- The tool a loop reads GitHub with also says each one's labels, whether somebody is assigned to it or an open issue waits
+  for it, and whether it was opened again.
 - **In a private repository a loop opens issues by itself for what it is sure of,** where a label hands them to a
   factory: what it saw happen or read in the code, with a clear repair, and an update that closes a security hole which
   the check of the lock file names, without a new package. At most three in a run; the rest asks you on the card. Where
@@ -23,6 +32,8 @@
 
 ### Fixed
 
+- The tool a loop reads GitHub with cut off the end of a long issue, or of many comments on it. Now the text comes whole,
+  and the comments a part at a time, or only those since a time.
 - In a session whose run was over, such as after "Talk about it", the agent could no longer read issues and pull
   requests. Now it can, still without the texts of people without write access.
 - The card of a result can't be put away in its first two seconds: when a card goes, the Inbox shows the next one by

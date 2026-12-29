@@ -6,7 +6,7 @@ import { ASK_TOOL } from "../../inbox/contract.ts";
 import { moduleOf } from "../../shared/test/module-of.ts";
 import { briefOf } from "../brief.ts";
 import { SENT_BACK } from "../engine/facts.ts";
-import { INSTRUCTIONS } from "../instructions.generated.ts";
+import { CHATS, INSTRUCTIONS, STRANGER_REVIEW } from "../instructions.generated.ts";
 import { instructionsModule } from "../instructions.ts";
 import { CodeKind, ReviewKind, SecondReviewKind, ShipKind } from "../reports.ts";
 import { byOutsider, issueTextsIn, withIssueTexts } from "../session-facts.ts";
@@ -131,7 +131,15 @@ it("a person's words stand outside what is fenced as data, each quoted whole, an
 
 describe("the shipped instructions", () => {
 	it("are instructions/*.md (else: npm run instructions)", async () => {
-		assert.deepEqual((await moduleOf(await instructionsModule())).INSTRUCTIONS, INSTRUCTIONS);
+		const made = await moduleOf(await instructionsModule());
+		assert.deepEqual([made.INSTRUCTIONS, made.STRANGER_REVIEW, made.CHATS], [INSTRUCTIONS, STRANGER_REVIEW, CHATS]);
+	});
+
+	it("have a chat answer an idea that nobody ordered with its line for “Later”", () => {
+		const told = CHATS.replaceAll(/\s+/g, " ");
+		assert.match(told, /An idea that nobody ordered is never an issue and never a ticket\./);
+		assert.match(told, /its line for “Later” in your answer, what and why not now/);
+		assert.match(told, /whoever wants to keep it puts it there as a comment/);
 	});
 
 	it("name no tool that isn't there", () => {

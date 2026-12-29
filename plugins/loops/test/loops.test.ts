@@ -118,6 +118,19 @@ describe("a run", () => {
 		});
 	});
 
+	it("gets a long issue whole from that tool, as long as a text on GitHub can be", async () => {
+		const read = { tool: "souliane__loops__result__github", input: { repository: "acme/shop", number: 2 } };
+		await playedGitHub(
+			async () => {
+				const at = await world.loop([read, handIn({ title: "T", text: "t" }), "Done."]);
+				const { session } = await world.ran(at);
+				const entries = await world.transcript(session!, "its work", (now) => resultsOf(now).length > 1);
+				assert.match(resultsOf(entries)[0]!, /the last line.*"leftOut":0/);
+			},
+			`${"x".repeat(65_000)} the last line`,
+		);
+	});
+
 	it("with nothing new says so on its line, and nowhere else", async () => {
 		const at = await world.loop([handIn({ title: "Nothing today", text: "", nothing_new: true }), "Done."]);
 		const { failure, results } = await world.ran(at);

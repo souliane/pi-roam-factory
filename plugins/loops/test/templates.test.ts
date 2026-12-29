@@ -3,11 +3,38 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { moduleOf } from "../../shared/test/module-of.ts";
 import { LOOP_TEMPLATES } from "../contract.ts";
+import { readsStrangers } from "../github-guard.ts";
 import { TEMPLATES } from "../templates.generated.ts";
 import { templatesModule } from "../templates.ts";
 
 it("are in the plugin as they were written (else: npm run templates)", async () => {
 	assert.deepEqual((await moduleOf(await templatesModule())).TEMPLATES, TEMPLATES);
+});
+
+it("tidies every day, at an hour that no other ready-made loop has", () => {
+	const { when } = LOOP_TEMPLATES.find(({ template }) => template === "tidy-issues")!;
+	assert.equal(when.days.length, 7);
+	const others = LOOP_TEMPLATES.filter(({ template }) => template !== "tidy-issues").map((each) => each.when.at);
+	assert.ok(!others.includes(when.at), when.at);
+});
+
+it("the one that tidies does so in a private repository only, and writes the line before it closes", () => {
+	const text = TEMPLATES["tidy-issues"]!.replaceAll(/\s+/g, " ");
+	assert.match(text, /says private, do it yourself\. Everywhere else change nothing/);
+	assert.match(text, /its line in “Later” first\. Then close it as “not planned”/);
+	// A link to an issue in a closing comment is refused by the shell, which lets a number through.
+	assert.match(text, /name an issue or a pull request by its number/);
+	assert.ok(readsStrangers('gh issue close 5 --comment "Done by https://github.com/acme/shop/pull/3"'));
+	assert.ok(!readsStrangers('gh issue close 5 --reason "not planned" --comment "See #3 and #12"'));
+});
+
+it("the one that tidies changes nothing but issues, and leaves a fault that only looks repaired to the person", () => {
+	const text = TEMPLATES["tidy-issues"]!.replaceAll(/\s+/g, " ");
+	// Its shell lets a pull request be closed or merged, and its folder may hold work that isn't committed.
+	assert.match(text, /change anything but issues: no file of the repository, no branch, no pull request/);
+	assert.match(text, /Never switch the branch of the folder you work in: run a check in a copy of the default branch/);
+	assert.match(text, /Leave open,.* a fault that looks repaired in the code but whose check you couldn't run/);
+	assert.match(text, /whose check you couldn't run, which you hand in for the person to decide/);
 });
 
 for (const { template } of LOOP_TEMPLATES)

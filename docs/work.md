@@ -105,6 +105,9 @@ off in the settings. That holds for all chats of the project, not for a single o
 project keeps its tools, whatever the switch says. When the factory lives in Pi itself and not in a project, chats stay
 as they are.
 
+An idea that nobody ordered becomes no ticket and no issue: the chat gives you its line for the pinned issue “Later”,
+which you put there as a comment if you want to keep it.
+
 ## A loop of your own
 
 That is a [plugin of its own](../plugins/loops/README.md), which comes with Factory and works without it too. A loop has
@@ -118,6 +121,8 @@ switched on.
 
 Ready-made ones come along, off until you switch them on: the [press
 review](../plugins/loops/templates/press-review.md), with the subjects and sources as two short lists for you to change,
-and six for a repository, such as a bug hunt or a look at whether its docs are still right. Those six are told to
-change, close, delete and merge nothing. In a private repository a loop gives the factory [what it is sure
-of](../plugins/loops/README.md#what-it-does) as an issue by itself. Each of the seven has run with a real model.
+and six for a repository, such as a bug hunt or a look at whether its docs are still right. Five of those are told to
+change, close, delete and merge nothing; the one that tidies issues closes and changes them itself where the repository
+is private. In a private repository a loop also gives the factory [what it is sure
+of](../plugins/loops/README.md#what-it-does) as an issue by itself. Each of the seven has run with a real model, the one
+that tidies only with its earlier text, which proposed and changed nothing.

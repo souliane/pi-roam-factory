@@ -4,14 +4,16 @@
 // too.
 
 import { fieldsOf } from "../shared/json.ts";
-import type { Listed, Open, Read } from "./result.ts";
+import type { Listed, LookAtGitHub, Open, Read } from "./result.ts";
 
 /** Asks GitHub's REST API; a list comes whole, all pages in one. Rejects with GitHub's words. */
 export type AskGitHub = (path: string, how?: "list") => Promise<unknown>;
 
-/** Pi cuts an answer at some 50,000 characters: so many titles fit. */
+/** So many titles at a time: an answer of some 50,000 characters. */
 const OURS_MAX = 100;
 const STRANGERS_MAX = 30;
+/** So much of what was said at a time, in bytes of its JSON; a longer comment comes alone. */
+const SAID_BYTES = 40_000;
 
 export async function openOnes(ask: AskGitHub, repository: string, skip = 0): Promise<Open> {
 	const people = new People(ask, repository);
@@ -30,8 +32,13 @@ export async function openOnes(ask: AskGitHub, repository: string, skip = 0): Pr
 	};
 }
 
-/** One of them with its text and what was said about it, open or not. */
-export async function oneOf(ask: AskGitHub, repository: string, number: number): Promise<Read> {
+/** One of them with its text and what was said about it, open or not; of that, what came after `since`, from `skip` on. */
+export async function oneOf(
+	ask: AskGitHub,
+	repository: string,
+	number: number,
+	{ since, skip = 0 }: Pick<LookAtGitHub, "since" | "skip"> = {},
+): Promise<Read> {
 	const people = new People(ask, repository);
 	const at = `repos/${repository}`;
 	const one = thingIn(await ask(`${at}/issues/${number}`));
@@ -45,13 +52,27 @@ export async function oneOf(ask: AskGitHub, repository: string, number: number):
 	for (const each of spoken)
 		if (await people.wrote(each)) said.push({ author: authorOf(each), at: dateOf(each), text: textIn(each.body) });
 		else leftOut += 1;
+	const newer = said
+		.filter(({ text, at }) => text !== "" && (since === undefined || at > since))
+		.sort((a, b) => a.at.localeCompare(b.at));
 	return {
 		...(await shown(people, one, pull, repository)),
 		state: pull?.merged === true ? "merged" : textIn(one.state),
 		text: (await people.wrote(one)) ? textIn(one.body) : null,
-		said: said.filter(({ text }) => text !== "").sort((a, b) => a.at.localeCompare(b.at)),
+		said: firstPartOf(newer.slice(skip)),
+		allSaid: newer.length,
 		leftOut,
 	};
+}
+
+/** As many from the beginning as fit into one answer, and one at least. */
+function firstPartOf(said: Read["said"]): Read["said"] {
+	let left = SAID_BYTES;
+	const over = said.findIndex((each) => {
+		left -= Buffer.byteLength(JSON.stringify(each));
+		return left < 0;
+	});
+	return over < 0 ? said : said.slice(0, Math.max(over, 1));
 }
 
 async function shown(people: People, one: Thing, pull: Thing | undefined, repository: string): Promise<Listed> {
@@ -67,7 +88,19 @@ async function shown(people: People, one: Thing, pull: Thing | undefined, reposi
 		updated: textIn(one.updated_at),
 		title: isOurs ? textIn(one.title) : null,
 		branch: isOurs && isIn(repository, pull) ? textIn(fieldsOf(pull?.head).ref) : null,
+		labels: isOurs ? labelsOf(one) : null,
+		wanted: isWanted(one),
+		reopened: one.state_reason === "reopened",
 	};
+}
+
+function labelsOf({ labels }: Thing): string[] {
+	return Array.isArray(labels) ? labels.map((label) => textIn(fieldsOf(label).name)) : [];
+}
+
+/** `blocking` counts the open issues that wait for it. */
+function isWanted({ assignees, issue_dependencies_summary: summary }: Thing): boolean {
+	return (Array.isArray(assignees) && assignees.length > 0) || Number(fieldsOf(summary).blocking) > 0;
 }
 
 /** Whether the branch of `pull` is in the repository itself, not in a fork. */

@@ -22,6 +22,8 @@
 
 ### Changed
 
+- A chat in the factory's project makes no ticket and no issue out of an idea that nobody ordered: it gives you its line
+  for the pinned issue "Later", which you put there as a comment if you want to keep it.
 - **More agents at work at once where the machine has room:** the next one starts half a minute after the one before, no
   longer two minutes. What an agent may still need of memory and disk is counted from its start, as before.
 - A repository in which nothing is open is looked at once an hour, no longer every 15 minutes. A new issue or pull
