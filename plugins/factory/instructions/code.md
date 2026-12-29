@@ -19,7 +19,6 @@ open comments, or other issues, by people who can't write to the repository.
    settings and a test database or port of your own, since another agent may be testing now; never a live service.
 5. Give every command a time limit (`timeout 600 …`): one that never ends would hold up everything.
    Without one it is ended after 15 minutes, and after 45 in any case.
-6. Run the test files of the place once before you change anything, by name, so that you know what was already red.
 
 ## Understand
 
@@ -53,6 +52,11 @@ and mention it at the end.
    or all browser tests, not even to be sure, nor because the repository asks for it: GitHub runs them once you hand in,
    and here they slow every other agent down. What turns red there comes back as a small repair. Only where no workflow
    runs the tests, run them all, once, at the end. Lint and types as the repository says.
+   Is a test you didn't write red after your change, and you don't see why? Run that one against the state before it:
+   commit all you have, put the sources back (`git checkout <merge base> -- <source files>`), run it, and take yours
+   again (`git reset --hard HEAD`; then `git status` shows nothing changed). Don't name files that are new with your
+   change, or git puts back nothing: they stay where they are. If the test can't run like that, that is an answer too.
+   What was red already isn't yours: say so in the pull request.
 6. Take a picture of each page you changed, 390 and 1280 pixels wide, with test data, in the browser of the repository's
    tests, one in `PATH`, or Playwright's own; if there is none, say so and never search the disk for one. Look at it as a person would who
    knows nothing of the change: no hole, nothing cut off or covered, not crowded or uneven, no harder to read than before.
