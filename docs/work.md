@@ -6,8 +6,10 @@ Give an open issue the label `factory`. When somebody wrote it who can't write t
 text first, and no agent reads it before your yes.
 
 A pull request from a branch of the repository gets repaired and merged like the factory's own when you give it the same
-label. Updates by Dependabot are reviewed and merged without one. In a public repository a card asks you before an agent
-tries one, since that runs the new packages. Every other pull request is only reviewed.
+label. Updates by Dependabot are reviewed and merged without one. A card asks you before an agent tries one, since that
+runs the new packages. Every other pull request is only reviewed.
+
+A change that may bring a new package [asks you before the merge](settings.md#what-always-asks), also with "By itself".
 
 The pull request comes later than you may expect: the work is reviewed on your machine first, and repaired there. Until
 then the Board says "Built, not on GitHub". In a private repository one of the factory's pull requests is open at a

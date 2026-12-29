@@ -281,7 +281,7 @@ async function hour(
 			const from = github.calls.length;
 			await glance(github.run, { repositories: names, label: "factory" });
 			spent.graphql += spentBy(github, from).graphql;
-			return new Map(names.map((name) => [name, { code: shows, review: shows, ship: shows }]));
+			return new Map(names.map((name) => [name, { code: shows, review: shows, ship: shows, unlabelled: 0 }]));
 		},
 		look: async ({ name, loop }) => {
 			spent.graphql += cost[loop].graphql;
@@ -347,7 +347,7 @@ async function looksWithLittleLeft({ hasNews = false, waits = false }): Promise<
 		isLittle: true,
 		glance: async () => {
 			shows += hasNews ? 1 : 0;
-			return new Map(TEN.map((name) => [name, { code: shows, review: shows, ship: shows }]));
+			return new Map(TEN.map((name) => [name, { code: shows, review: shows, ship: shows, unlabelled: 0 }]));
 		},
 		look: async ({ name, loop }) => {
 			looks += 1;

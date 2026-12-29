@@ -111,6 +111,7 @@ query($pull: ID!) {
 const GLANCED = `
 fragment glanced on Repository {
   defaultBranchRef { target { ... on Commit { oid statusCheckRollup { state contexts { totalCount } } } } }
+  open: issues(states: OPEN) { totalCount }
   issues(states: OPEN, labels: [$label], first: 50, orderBy: {field: UPDATED_AT, direction: DESC}) {
     totalCount
     nodes { number updatedAt }

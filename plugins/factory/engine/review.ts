@@ -256,7 +256,7 @@ function whatItWeakens({ item, isSecondLook, verdict: { reasons } }: ReviewToPos
 	const lines = item.weakened.map(
 		(what, i) => `- ${what} ${reasons[i] ? `Reason: ${reasons[i]}` : "No reason found."}`,
 	);
-	return ["What it changes about its own checks:", "", ...lines].join("\n");
+	return ["What it changes about its own checks or packages:", "", ...lines].join("\n");
 }
 
 function asList(title: string, findings: readonly Finding[]): string {

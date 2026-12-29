@@ -1,6 +1,6 @@
 // A public repository's pull request that came of what was read here: what goes over to it, and how it is repaired.
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it, type TestContext } from "node:test";
 import { OurShop } from "./our-shop.ts";
 import { by, HEAD_1, HEAD_2, OUTSIDER } from "./played-github.ts";
 import { FOUND, PASSED, PublicShop } from "./public-shop.ts";
@@ -28,7 +28,7 @@ describe("what its review found goes over to its pull request", () => {
 		const card = actions.find(({ type }) => type === "ask");
 		assert.match(
 			card?.type === "ask" ? card.text : "",
-			/It touches its own checks.*\n- It deletes the tests in test\/cart\.py\./,
+			/It touches its own checks.*\n- It deletes the tests in test\/cart\.py\. The review: They tested what is gone\.$/,
 		);
 	});
 
@@ -159,6 +159,94 @@ describe("a pull request that is on GitHub already", () => {
 		await shop.finish("ship", 12, { answers: [] });
 
 		assert.equal(shop.item(12).state, "aside");
+	});
+});
+
+describe("a pull request whose repair is held here and that stepped aside", () => {
+	/** #12, on GitHub with a red check; its repair brought no commit, so it lies aside. */
+	async function aside(test: TestContext, { isFoundWanting = false } = {}) {
+		const shop = new PublicShop(test);
+		const pull = shop.addPull();
+		if (isFoundWanting) {
+			await shop.tick("review");
+			await shop.finish("review", 12, FOUND);
+		}
+		shop.setChecks(pull, "FAILURE");
+		await shop.tick("ship");
+		shop.written = null;
+		await shop.finish("ship", 12, { answers: [] });
+		await shop.tick("ship");
+		const { state, lacksRepair, unsent } = shop.item(12);
+		assert.deepEqual([state, lacksRepair, unsent?.commit], ["aside", true, HEAD_1]);
+		return { shop, pull };
+	}
+
+	it("is read here as soon as its check is green on the same commit, and then asks to be merged", async (t) => {
+		const { shop, pull } = await aside(t);
+		shop.setChecks(pull, "SUCCESS");
+		await shop.tick("ship");
+		assert.deepEqual([shop.item(12).state, shop.item(12).resumedAt], ["built", HEAD_1]);
+
+		assert.equal(startOf(await shop.tick("review")).task, "review");
+		await shop.finish("review", 12, PASSED);
+		await shop.tick("ship");
+		assert.deepEqual([shop.item(12).state, shop.sent], ["asked-to-merge", []]);
+	});
+
+	it("waits while its check runs or is red", async (t) => {
+		const { shop, pull } = await aside(t);
+		for (const state of ["PENDING", "FAILURE"]) {
+			shop.setChecks(pull, state);
+			await shop.tick("ship");
+			assert.equal(shop.item(12).state, "aside", state);
+		}
+	});
+
+	it("stays there with a finding still open, green check or not", async (t) => {
+		const { shop, pull } = await aside(t, { isFoundWanting: true });
+		shop.setChecks(pull, "SUCCESS");
+		await shop.tick("ship");
+
+		assert.equal(shop.item(12).state, "aside");
+	});
+});
+
+describe("what stepped aside before it was on GitHub", () => {
+	/** #7, built and never sent: every repair of it left a finding open. */
+	async function aside(test: TestContext) {
+		const shop = new PublicShop(test);
+		await shop.build();
+		for (let nth = 0; nth < 12 && shop.item(7).state !== "aside"; nth++) {
+			await shop.tick("review");
+			if (shop.item(7).state === "reviewing") await shop.finish("review", 7, FOUND);
+			await shop.tick("ship");
+			shop.written = `repair ${nth}`;
+			if (shop.item(7).state === "fixing") await shop.finish("ship", 7, { answers: [] });
+		}
+		assert.deepEqual([shop.item(7).state, shop.item(7).lacksRepair], ["aside", true]);
+		return shop;
+	}
+
+	it("waits also with nothing left to repair, since it has no checks", async (t) => {
+		const shop = await aside(t);
+		shop.items = shop.items.map((item) =>
+			item.unsent === null ? item : { ...item, unsent: { ...item.unsent, found: [] } },
+		);
+		await shop.tick("ship");
+
+		assert.equal(shop.item(7).state, "aside");
+	});
+
+	it("is no error where somebody's pull request for its issue is open", async (t) => {
+		const shop = await aside(t);
+		const closes = { number: 7, repository: { nameWithOwner: "acme/shop" } };
+		shop.addPull({
+			headRefName: "by-hand",
+			closingIssuesReferences: { pageInfo: { hasNextPage: false }, nodes: [closes] },
+		});
+		await shop.tick("review");
+
+		assert.equal(shop.item(7).state, "aside");
 	});
 });
 

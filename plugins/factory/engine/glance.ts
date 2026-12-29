@@ -14,7 +14,10 @@ const AT_ONCE = 10;
 const LITTLE = 0.2;
 
 /** By loop, what it goes by: where that differs, field by field, there is news for it. */
-export type Glance = Readonly<Record<Loop, unknown>>;
+export type Glance = Readonly<Record<Loop, unknown>> & {
+	/** How many open issues are without the label. No loop goes by it, so a new one costs no look. */
+	readonly unlabelled: number;
+};
 
 export type Glanced = {
 	/** Little is left of GitHub's allowance, so it wants to be asked less often. */
@@ -77,6 +80,7 @@ function glanceOf(repository: Answer): Glance {
 		code: [base, issues, listed(pulls, (pull) => pull.at("number").number)],
 		review: listed(pulls, ofAReview),
 		ship: [base, listed(pulls, allOfAPull)],
+		unlabelled: repository.at("open", "totalCount").number - issues[0],
 	};
 }
 

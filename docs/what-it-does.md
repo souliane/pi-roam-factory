@@ -106,10 +106,10 @@ for real](safety.md#what-nobody-has-tried-yet).
   or `.factory`, or the agents' tools and skills. Where it touches tests, the settings of checks or the rules in
   `AGENTS.md`, a second agent first says in a private repository whether less is checked afterwards; the card comes
   where that is so, or where it isn't sure
+- Asks before the merge when a change may bring a new package, or changes where packages come from
 - Takes checks for done only once every workflow of the commit is, so one that waits for a person's release on GitHub
   holds the merge
-- Reviews and merges updates by Dependabot that change nothing but packages like its own, in a public repository after
-  your yes
+- Reviews and merges updates by Dependabot that change nothing but packages like its own, after your yes to each
 - Has GitHub bring a pull request of its own up to date that lacks nothing but the newest commits of its target
 - Merges nothing more while the default branch is red, and has an agent repair it, without a question
 - Says so when GitHub demands somebody else's approval, and leaves the merge to them
@@ -170,6 +170,7 @@ for real](safety.md#what-nobody-has-tried-yet).
 ## Seeing and changing
 
 - Shows on the Board what waits for you, what is at work, what waits for GitHub and what is done, each with its reason
+- Says below the Board how many open issues of each repository don't have its label, and so are no work for it
 - Shows how it works, step by step, from the table the engine uses
 - Shows what each piece of work went through, step by step, and which skills each of its agents had
 - Counts what became of the work, this month beside the one before

@@ -420,6 +420,6 @@ describe("what waits for green checks for safety's sake", () => {
 			assert.equal(shop.item(12).note, WAITS);
 
 			shop.setChecks(pull, "SUCCESS");
-			assert.deepEqual(kinds(await shop.tick("review")), [where === "a private" ? "start" : "ask"]);
+			assert.deepEqual(kinds(await shop.tick("review")), ["ask"]);
 		});
 });

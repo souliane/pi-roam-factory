@@ -1,8 +1,8 @@
 // What a review says to the owner alone, and how long that holds.
 
-import { type Case, itPassedOnce, verdictOf } from "./case.ts";
+import { anAgentMaySettleItsChecks, type Case, itPassedOnce, verdictOf } from "./case.ts";
 import { DONE, type Finding, type Item, privateFindings, type State, type Step, type Verdict } from "./shapes.ts";
-import { doubted } from "./weakened.ts";
+import { doubted, explained } from "./weakened.ts";
 
 /** Each review says anew what isn't for the public. Until the next one, what the last one said stays. */
 export function toldAfter(
@@ -30,11 +30,18 @@ export function toldAfter(
 	return { weakened, secret, told: to === "found" && !itPassedOnce(about) ? null : told, forPerson };
 }
 
-/** Where a second look finds that nothing is checked less, that is settled, and no person is asked. Else they are told why. */
+/**
+ * Where a second look finds that nothing is checked less, that is settled, and no person is asked. Else they are told why.
+ * Where no second agent has a say, the review's reason stands with each, for the card.
+ */
 function weakenedAfter(about: Case): readonly string[] {
-	const { weakened } = about.item;
-	const checks = verdictOf(about)?.checks ?? [];
-	if (checks.length === 0) return weakened;
+	const { weakened, state } = about.item;
+	const { checks = [], reasons = [] } = verdictOf(about) ?? {};
+	if (checks.length === 0) {
+		// Once: the review's run is still at hand for the steps that follow in the same look.
+		if (state !== "reviewing" || anAgentMaySettleItsChecks(about)) return weakened;
+		return weakened.map((each, i) => (reasons[i] ? explained(each, reasons[i]) : each));
+	}
 	if (!checks.some(({ isLess }) => isLess)) return [];
 	return weakened.map((each, i) => (checks[i]?.isLess ? doubted(each, checks[i].why) : each));
 }

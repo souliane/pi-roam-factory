@@ -44,6 +44,7 @@ and mention it at the end.
 ## Build
 
 1. Take the smallest solution that solves the whole of it: no extra options, no package without a need you can name.
+   Take first what the language and the repository have, and no version of a package that is younger than seven days.
 2. Write a test for each behaviour that is asked for, and see it fail without your change. Test the edges: nothing,
    one, the exact limit, a refusal.
 3. Change every place that has to change: code, texts, documentation. Leave each at least as clean as it was.

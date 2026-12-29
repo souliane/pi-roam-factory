@@ -28,6 +28,11 @@
 	}
 }
 
+/* What the Board only tells, below all its lanes. */
+.numbers {
+	margin-block-start: var(--semantic-dimension-space-gap-large);
+}
+
 .cards {
 	display: flex;
 	flex-direction: column;

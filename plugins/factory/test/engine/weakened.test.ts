@@ -3,13 +3,10 @@ import assert from "node:assert/strict";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { type ChangedFile, whatIsWeakened } from "../../engine/weakened.ts";
+import { whatIsWeakened } from "../../engine/weakened.ts";
 import { git, openOrigin, pushBranch } from "./played-git.ts";
+import { changed as file } from "./samples.ts";
 import { kinds, PASS, Shop } from "./shop.ts";
-
-function file(name: string, patch: string | null = null, change: Partial<ChangedFile> = {}): ChangedFile {
-	return { name, status: "modified", previousName: null, changes: 1, patch, ...change };
-}
 
 const LINK = "@@ -0,0 +1 @@\n+../AGENTS.md\n\\ No newline at end of file";
 
@@ -238,8 +235,8 @@ describe("what weakens a check", () => {
 	});
 
 	for (const name of ["package-lock.json", "uv.lock", "pnpm-lock.yaml", "bun.lockb", "go.sum"])
-		it(`is not a big ${name}`, () => {
-			assert.deepEqual(whatIsWeakened([file(name, null, { changes: 4000 })], false), []);
+		it(`is not a big ${name} in an update`, () => {
+			assert.deepEqual(whatIsWeakened([file(name, null, { changes: 4000 })], true), []);
 		});
 
 	it("is not a text for people that speaks of one", () => {

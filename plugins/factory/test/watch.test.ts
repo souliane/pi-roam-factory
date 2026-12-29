@@ -52,7 +52,7 @@ describe("what only GitHub knows", () => {
 		await glances(1);
 		assert.deepEqual(looks(), ["code"], "a glance that shows the same is no news");
 
-		world.engine.shows = { code: 1, review: 0, ship: 0 };
+		world.engine.shows = { ...world.engine.shows, code: 1 };
 		await world.run(factory, "code", "another look", ({ lastRunAt }) => lastRunAt! > first.lastRunAt!);
 		assert.deepEqual(looks(), ["code", "code"]);
 	});
@@ -86,6 +86,72 @@ describe("what only GitHub knows", () => {
 	});
 });
 
+describe("the open issues without the label", () => {
+	const said = (count: number) => `Open issues without the label in ${SHOP}: ${count}`;
+
+	const shows = (unlabelled: number) => {
+		world.engine.shows = { ...world.engine.shows, unlabelled };
+	};
+
+	const row = (factory: FactoryId) => world.with(factory, async (held) => (await held.repositories!.value)[0]!);
+
+	const says = (factory: FactoryId, line: string | null) =>
+		comes(`the repository to say ${line}`, async () => (await row(factory)).unlabelled === line);
+
+	/** A factory whose repository has 12 of them, after its first look. */
+	async function havingTwelve(): Promise<FactoryId> {
+		shows(12);
+		const factory = await world.factory([]);
+		await world.only(factory, "code");
+		await world.run(factory, "code", "its first look", ran);
+		await says(factory, said(12));
+		return factory;
+	}
+
+	it("are counted in a sentence of their own, which is no warning and no news for a loop", async () => {
+		const factory = await havingTwelve();
+		assert.deepEqual((await row(factory)).warnings, []);
+		shows(11);
+		await says(factory, said(11));
+		shows(0);
+		await says(factory, null);
+		await glances(1);
+		assert.deepEqual(looks(), ["code"]);
+	});
+
+	for (const [trouble, what] of [
+		["isSilent", "doesn't answer"],
+		["isHidden", "doesn't show the repository"],
+	] as const)
+		it(`keep their number while GitHub ${what}`, async () => {
+			const factory = await havingTwelve();
+			shows(3);
+			world.engine[trouble] = true;
+			await glances(2);
+			assert.equal((await row(factory)).unlabelled, said(12));
+			world.engine[trouble] = false;
+			await says(factory, said(3));
+		});
+
+	it("have no sentence once all loops are off", async () => {
+		const factory = await havingTwelve();
+		await world.with(factory, (held, ctx) => held.choosePreset!({ preset: "off" }, ctx));
+		await says(factory, null);
+		assert.deepEqual(looks(), ["code"]);
+	});
+
+	it("are said beside a pause that GitHub asks for, and go with the loops during it", async () => {
+		world.engine.isAllowanceLow = true;
+		const factory = await havingTwelve();
+		assert.deepEqual(
+			(await row(factory)).warnings.map(({ text }) => text),
+			[ASKED_LESS],
+		);
+		await world.with(factory, (held, ctx) => held.choosePreset!({ preset: "off" }, ctx));
+		await says(factory, null);
+	});
+});
+
 describe("where GitHub refuses for having been asked too much", () => {
 	const [BAKERY, BOOKS] = ["acme/bakery", "acme/books"];
 	const ALL = [SHOP, BAKERY, BOOKS];
@@ -112,7 +178,7 @@ describe("where GitHub refuses for having been asked too much", () => {
 		const before = looks().length;
 
 		// News everywhere, and checks that are old enough to be repeated, while it still holds back.
-		world.engine.shows = { code: 1, review: 0, ship: 0 };
+		world.engine.shows = { ...world.engine.shows, code: 1 };
 		world.pass(5.2 * 60_000);
 		await glances(2);
 		assert.ok(looks().length <= before + 1, `${looks().length - before} looks`);
@@ -183,7 +249,7 @@ describe("a repository in which nothing is open", () => {
 
 	it("is looked at once in an hour, and at once where a glance shows news", async () => {
 		assert.equal(await first(), 60);
-		world.engine.shows = { code: 1, review: 0, ship: 0 };
+		world.engine.shows = { ...world.engine.shows, code: 1 };
 		await comes("another look", () => looks().length === 2);
 	});
 

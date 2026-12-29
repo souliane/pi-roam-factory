@@ -82,6 +82,8 @@ GitHub runs the same commands for every pull request.
 - **Few settings:** first ask whether the code can decide it, or whether one good value is enough. Every row people see and
   every key of `factory.json` is counted in `scripts/quality/settings.txt`, read from the drawn pages and the schema. A
   longer list needs a line in the commit for each new one: `Setting: <its name there>: <why, and which one went>`.
+- **Packages:** a new name in `package-lock.json` needs its reason too, in a line `Weakens: package-lock.json: <why>`.
+  So does a line in a `requirements` file, or a change of a settings file for packages, such as `.npmrc`.
 - **Nothing unwired:** no text that nobody says, and no script that nobody starts. What is for later comes later.
 - **Lines:** a commit that grows the product by more than 300 lines, tests aside, says in a line
   `Grows: <what people get for it>`. The whole has a ceiling, the number in `scripts/quality/most-lines.txt`, and it
