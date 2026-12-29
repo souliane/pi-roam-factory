@@ -141,6 +141,11 @@ it("what a loop is sure of becomes an issue in a run, and not in an answer, whic
 		/Else what you are sure of becomes an issue, without asking, if `gh repo view --json visibility`/,
 	);
 	assert.match(brief, /goes before “Issues: no” in your instruction, and before nothing else it forbids/);
+	// Else a loop takes the docs for the wrong side, and its issue takes the promise out before anybody was asked.
+	assert.match(
+		brief,
+		/Where the docs promise what the code doesn't do, open nothing: hand it in, since which of the two/,
+	);
 	assert.match(brief, /exactly this line: “A loop opened this issue, and no person has read it\. Check first/);
 	const about = { title: "T", said: "", document: "" as RunLine["document"] };
 	const wish = { suggestion: "Fix it", words: "", by: "Dana", name: "Bug hunt", about };
