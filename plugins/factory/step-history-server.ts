@@ -6,7 +6,7 @@ import { FactoryStore } from "./own.server.ts";
 import { readersOf } from "./readers.ts";
 import { StepHistory } from "./step-history.ts";
 
-/** More steps than one piece of work takes: at most three rounds of a few tries each. */
+/** More steps than one piece of work takes: its repairs are limited, and each has a few tries. */
 const STEPS_MAX = 1000;
 
 export function serveStepHistory(host: FacetHost<PiRoamPrincipal>): void {

@@ -99,7 +99,7 @@ for real](safety.md#what-nobody-has-tried-yet).
 - Repairs what a review found without waiting for the checks; one that turns red during the review goes into the same
   repair
 - Keeps the text of its own pull requests right, when a repair changes what they do or a review finds it wrong
-- Stops after three repairs in a row that no review let pass, tries again later, and then asks; after six in all it asks
+- Stops after five repairs in a row that no review let pass, tries again later, and then asks; after six in all it asks
   at once
 - Merges exactly the reviewed commit, after a yes or by itself
 - Asks before the merge, whatever the rule, when there are no checks, or when the change touches anything in `.github/`

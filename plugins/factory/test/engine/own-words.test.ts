@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it, type TestContext } from "node:test";
+import { MOST_ROUNDS } from "../../engine/case-repairs.ts";
 import { saysSomething } from "../../engine/own-words.ts";
 import type { Card, TickOutput } from "../../engine/shapes.ts";
 import { OurShop } from "./our-shop.ts";
@@ -211,24 +212,24 @@ describe("words on the card that asks to merge", () => {
 		assert.equal(mergesOf(shop), 0);
 	});
 
-	it("are repaired also after three rounds, and their repair counts as none", async (t) => {
+	it("are repaired also after all its rounds, and their repair counts as none", async (t) => {
 		const shop = new Shop(t);
 		const pull = shop.addPull();
 		await shop.tick("review");
 		await shop.finish("review", 12, CHANGES);
-		for (const digit of ["3", "4", "5"]) {
+		for (let round = 1; round <= MOST_ROUNDS; round++) {
 			await shop.tick("ship");
-			shop.push(pull, digit.repeat(40));
+			shop.push(pull, String(round + 2).repeat(40));
 			await shop.finish("ship", 12);
 			await shop.tick("review");
-			await shop.finish("review", 12, digit === "5" ? PASS : CHANGES);
+			await shop.finish("review", 12, round === MOST_ROUNDS ? PASS : CHANGES);
 		}
-		assert.equal(shop.item(12).rounds, 3);
+		assert.equal(shop.item(12).rounds, MOST_ROUNDS);
 		await shop.tick("ship");
 
 		assert.deepEqual(kinds(await say(shop, 12, "merge", WORDS)), ["start"]);
 
-		shop.push(pull, "6".repeat(40));
+		shop.push(pull, String(MOST_ROUNDS + 3).repeat(40));
 		await shop.finish("ship", 12);
 		assert.equal(shop.item(12).rounds, 0);
 		await shop.tick("review");

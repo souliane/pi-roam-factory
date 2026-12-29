@@ -1,8 +1,9 @@
-// How many repairs a pull request gets: three in a row without a review that passed, and six in all until a person has a say.
+// How many repairs a pull request gets: in a row without a review that passed, and in all until a person has a say.
 import assert from "node:assert/strict";
 import { describe, it, type TestContext } from "node:test";
+import { MOST_ROUNDS } from "../../engine/case-repairs.ts";
 import { OWNER, type PlayedPull } from "./played-github.ts";
-import { CHANGES, PASS, Shop } from "./shop.ts";
+import { CHANGES, kinds, PASS, Shop } from "./shop.ts";
 
 const WORD = "Please round it to cents.";
 
@@ -41,11 +42,38 @@ async function untilNothingStarts(shop: Shop, pull: PlayedPull, { verdict, redAf
 }
 
 describe("the repairs of a pull request", () => {
-	it("are three where no review passes", async (t) => {
+	it(`are ${MOST_ROUNDS} where no review passes`, async (t) => {
 		const { shop, pull } = ours(t);
 
-		assert.equal(await untilNothingStarts(shop, pull, { verdict: CHANGES }), 3);
-		assert.match(shop.item(12).note, /^After 3 rounds of repairs it still isn't ready/);
+		assert.equal(await untilNothingStarts(shop, pull, { verdict: CHANGES }), MOST_ROUNDS);
+		assert.match(shop.item(12).note, new RegExp(`^After ${MOST_ROUNDS} rounds of repairs it still isn't ready`));
+	});
+
+	it("end in the merge, never aside and with no card, where a review passes after four or after the last", async (t) => {
+		for (const found of [4, MOST_ROUNDS]) {
+			const { shop, pull } = ours(t);
+			for (let repairs = 0; repairs < found; repairs++) {
+				await shop.tick("review");
+				await shop.finish("review", 12, CHANGES);
+				assert.deepEqual(kinds(await shop.tick("ship")), ["start"], `repair ${repairs + 1} of ${found}`);
+				pushed(shop, pull, repairs);
+				await shop.finish("ship", 12, { answers: [] });
+			}
+			await shop.tick("review");
+			await shop.finish("review", 12, PASS);
+
+			assert.deepEqual(kinds(await shop.tick("ship")), []);
+			assert.equal(pull.ended, "merged");
+		}
+	});
+
+	it("leave one in all: it is tried again by itself once main has moved, and no card comes before", async (t) => {
+		const { shop, pull } = ours(t);
+		await untilNothingStarts(shop, pull, { verdict: CHANGES });
+		assert.deepEqual((await shop.tick("ship")).actions, []);
+		shop.setMain("SUCCESS", "e".repeat(40));
+
+		assert.deepEqual(kinds(await shop.tick("ship")), ["start"]);
 	});
 
 	it("begin anew with a review that passed, and are six in all", async (t) => {
@@ -181,7 +209,7 @@ describe("a person's word on a line", () => {
 			await shop.tick("ship");
 
 			const { state, rounds, repairs } = shop.item(12);
-			assert.deepEqual([state, rounds, repairs], ["fixing", 0, 4]);
+			assert.deepEqual([state, rounds, repairs], ["fixing", 0, MOST_ROUNDS + 1]);
 		}
 	});
 

@@ -34,7 +34,7 @@ export function isTheLastTry({ item, settings }: Pick<Case, "item" | "settings">
 }
 
 /** In a row, without a review that passed. */
-export const MOST_ROUNDS = 3;
+export const MOST_ROUNDS = 5;
 /**
  * In all, whatever passed or was written in between, until somebody answers a card or puts it first in Pi. On GitHub
  * nothing tells a person from an agent signed in as them, and two agents could answer each other for ever.

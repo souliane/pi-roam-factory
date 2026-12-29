@@ -1,6 +1,7 @@
 // Several pull requests of the factory's at once: what the merge of one does to the others.
 import assert from "node:assert/strict";
 import { describe, it, type TestContext } from "node:test";
+import { MOST_ROUNDS } from "../../engine/case-repairs.ts";
 import type { PlayedPull } from "./played-github.ts";
 import { CHANGES, kinds, PASS, Shop } from "./shop.ts";
 
@@ -9,10 +10,13 @@ const BEHIND = { mergeable: "MERGEABLE", mergeStateStatus: "BEHIND" };
 const FITS = { mergeable: "MERGEABLE", mergeStateStatus: "CLEAN" };
 
 const commit = (digit: number | string) => String(digit).repeat(40);
+/** A commit of main's, another for each `nth`. */
+const onMain = (nth: number) => String(nth).padStart(40, "d");
+const AFTER_ITS_ROUNDS = new RegExp(`^After ${MOST_ROUNDS} rounds of repairs`);
 
 /** Somebody else's change gets into main, which #12 then no longer fits. */
 function mergeAnother(shop: Shop, pull: PlayedPull, digit: number, what: Partial<PlayedPull> = CONFLICT): void {
-	shop.setMain("SUCCESS", commit("cdef"[digit - 3] ?? "0"));
+	shop.setMain("SUCCESS", onMain(digit));
 	Object.assign(pull, what);
 }
 
@@ -87,49 +91,52 @@ describe("a pull request while others are merged", () => {
 		assert.equal(shop.item(12).state, "found");
 	});
 
-	it("steps aside when three repairs leave the conflict though main stood still", async (t) => {
+	it("steps aside when repair after repair leaves the conflict though main stood still", async (t) => {
 		const { shop, pull } = await reviewed(t);
 		mergeAnother(shop, pull, 3);
 		assert.deepEqual(kinds(await shop.tick("ship")), ["start"]);
 		const came: string[] = [];
-		for (const digit of [3, 4, 5]) {
-			shop.push(pull, commit(digit));
+		for (let nth = 0; nth < MOST_ROUNDS; nth++) {
+			shop.push(pull, commit(nth + 3));
 			came.push(...kinds(await shop.finish("ship", 12)));
 		}
 
-		assert.deepEqual(came, ["start", "start"]);
-		assert.equal(shop.item(12).whyAside, "After 3 rounds of repairs it still isn't ready: it conflicts with main.");
+		assert.deepEqual(came, new Array(MOST_ROUNDS - 1).fill("start"));
+		assert.equal(
+			shop.item(12).whyAside,
+			`After ${MOST_ROUNDS} rounds of repairs it still isn't ready: it conflicts with main.`,
+		);
 	});
 
-	it("still steps aside after three rounds of findings, with a merge of another in between", async (t) => {
+	it("still steps aside after its rounds of findings, with a merge of another in between", async (t) => {
 		const { shop, pull } = await reviewed(t, CHANGES);
-		for (const digit of [3, 4]) {
+		for (let digit = 3; digit < MOST_ROUNDS + 2; digit++) {
 			await repair(shop, pull, digit);
 			await review(shop, CHANGES);
 		}
 		for (const thread of pull.reviewThreads.nodes) thread.isResolved = true;
 		pull.own.nodes = [];
-		mergeAnother(shop, pull, 5);
-		await repair(shop, pull, 5);
+		mergeAnother(shop, pull, MOST_ROUNDS + 2);
+		await repair(shop, pull, MOST_ROUNDS + 2);
 		await review(shop, CHANGES);
-		await repair(shop, pull, 6);
+		await repair(shop, pull, MOST_ROUNDS + 3);
 		await review(shop, CHANGES);
 
 		assert.deepEqual(kinds(await shop.tick("ship")), []);
-		assert.match(shop.item(12).whyAside ?? "", /^After 3 rounds of repairs/);
+		assert.match(shop.item(12).whyAside ?? "", AFTER_ITS_ROUNDS);
 	});
 
-	it("steps aside after three rounds in which it had findings, too, however often main moves", async (t) => {
+	it("steps aside after its rounds in which it had findings, too, however often main moves", async (t) => {
 		const { shop, pull } = await reviewed(t, CHANGES);
-		for (const digit of [3, 4, 5]) {
+		for (let digit = 3; digit < MOST_ROUNDS + 3; digit++) {
 			mergeAnother(shop, pull, digit);
 			await repair(shop, pull, digit);
 			await review(shop, CHANGES);
 		}
-		mergeAnother(shop, pull, 6);
+		mergeAnother(shop, pull, MOST_ROUNDS + 3);
 
 		assert.deepEqual(kinds(await shop.tick("ship")), []);
-		assert.match(shop.item(12).whyAside ?? "", /^After 3 rounds of repairs/);
+		assert.match(shop.item(12).whyAside ?? "", AFTER_ITS_ROUNDS);
 	});
 
 	it("is repaired for a new conflict though its last repair only answered and left the commit as it was", async (t) => {
@@ -148,15 +155,15 @@ describe("a pull request while others are merged", () => {
 		Object.assign(pull, { baseRefName: "release", baseRef: { target: { oid: commit(7) } } });
 		mergeAnother(shop, pull, 3);
 		assert.deepEqual(kinds(await shop.tick("ship")), ["start"]);
-		for (const digit of [3, 4, 5]) {
-			shop.setMain("SUCCESS", commit("def"[digit - 3] ?? "0"));
+		for (let digit = 3; digit < MOST_ROUNDS + 3; digit++) {
+			shop.setMain("SUCCESS", onMain(digit + 1));
 			shop.push(pull, commit(digit));
 			await shop.finish("ship", 12);
 		}
 
 		assert.equal(
 			shop.item(12).whyAside,
-			"After 3 rounds of repairs it still isn't ready: it conflicts with release.",
+			`After ${MOST_ROUNDS} rounds of repairs it still isn't ready: it conflicts with release.`,
 		);
 	});
 

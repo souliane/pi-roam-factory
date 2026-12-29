@@ -1,6 +1,7 @@
 // What a pull request needs until it is merged.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { MOST_ROUNDS } from "../../engine/case-repairs.ts";
 import { by, COLLEAGUE, HEAD_2, nodes, OUTSIDER, OWNER, type PlayedPull, said } from "./played-github.ts";
 import { CHANGES, kinds, PASS, Shop } from "./shop.ts";
 
@@ -132,11 +133,11 @@ describe("a repair", () => {
 		assert.equal(shop.item(12).tries, 1);
 	});
 
-	it("is followed by at most two more, then it steps aside and says what is open", async (t) => {
+	it("is followed by more, as many as may come in a row, then it steps aside and says what is open", async (t) => {
 		const { shop, pull } = await reviewed(t, CHANGES);
-		for (const digit of ["3", "4", "5"]) {
+		for (let digit = 3; digit < MOST_ROUNDS + 3; digit++) {
 			assert.deepEqual(kinds(await shop.tick("ship")), ["start"]);
-			shop.push(pull, digit.repeat(40));
+			shop.push(pull, String(digit).repeat(40));
 			await shop.finish("ship", 12);
 			await shop.tick("review");
 			await shop.finish("review", 12, CHANGES);
@@ -145,7 +146,7 @@ describe("a repair", () => {
 		assert.deepEqual(kinds(await shop.tick("ship")), []);
 		assert.equal(
 			shop.item(12).whyAside,
-			"After 3 rounds of repairs it still isn't ready: comments on it are still open.",
+			`After ${MOST_ROUNDS} rounds of repairs it still isn't ready: comments on it are still open.`,
 		);
 	});
 

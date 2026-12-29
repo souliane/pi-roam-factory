@@ -1,6 +1,7 @@
 // A pull request whose setup fails on its own branch only: nobody could run its tests, so it is repaired first.
 import assert from "node:assert/strict";
 import { it } from "node:test";
+import { MOST_ROUNDS } from "../../engine/case-repairs.ts";
 import { kinds, Shop } from "./shop.ts";
 
 it("a repair comes before the review where the setup fails on that branch only, and is told why", async (t) => {
@@ -84,7 +85,7 @@ it("a second try begins although the setup works in the folder by now: a repair 
 it("a setup that fails after each of all its repairs ends with the sentence about the rounds", async (t) => {
 	const shop = new Shop(t);
 	const pull = shop.addPull();
-	for (let round = 0; round <= 3; round += 1) {
+	for (let round = 0; round <= MOST_ROUNDS; round += 1) {
 		await shop.tick("review");
 		await shop.finish("review", 12, null, { ended: "failed", setupFails: BROKE_IT });
 		await shop.tick("ship");
@@ -93,5 +94,5 @@ it("a setup that fails after each of all its repairs ends with the sentence abou
 		await shop.finish("ship", 12, { answers: [] });
 	}
 	assert.equal(shop.item(12).state, "aside");
-	assert.match(shop.item(12).note, /^After 3 rounds of repairs it still isn't ready/);
+	assert.match(shop.item(12).note, new RegExp(`^After ${MOST_ROUNDS} rounds of repairs it still isn't ready`));
 });

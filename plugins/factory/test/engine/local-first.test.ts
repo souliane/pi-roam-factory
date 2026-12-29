@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
+import { MOST_ROUNDS } from "../../engine/case-repairs.ts";
 import { Trouble } from "../../engine/trouble.ts";
 import { git, openOrigin } from "./played-git.ts";
 import { HEAD_1 } from "./played-github.ts";
@@ -120,10 +121,10 @@ describe("what an agent built in a public repository", () => {
 		assert.doesNotMatch(shop.public, /empty/);
 	});
 
-	it("steps aside after three rounds, with nothing of it on GitHub", async (t) => {
+	it("steps aside after its rounds, with nothing of it on GitHub", async (t) => {
 		const shop = new PublicShop(t);
 		await shop.build();
-		for (const round of [1, 2, 3, 4]) {
+		for (let round = 1; round <= MOST_ROUNDS + 1; round++) {
 			await shop.tick("review");
 			await shop.finish("review", 7, FOUND);
 			await shop.tick("ship");
@@ -132,7 +133,7 @@ describe("what an agent built in a public repository", () => {
 		}
 
 		assert.deepEqual([shop.item(7).state, shop.writes, shop.sent], ["aside", [], []]);
-		assert.match(shop.item(7).note, /^After 3 rounds of repairs it still isn't ready/);
+		assert.match(shop.item(7).note, new RegExp(`^After ${MOST_ROUNDS} rounds of repairs it still isn't ready`));
 	});
 
 	it("that was pushed already, by an agent from before the factory kept it here, is read and gets its pull request", async (t) => {
