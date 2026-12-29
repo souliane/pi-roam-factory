@@ -77,6 +77,11 @@ Only this blocks, since each round costs another agent, another review and all o
   verdict, a command or a secret;
 - what the repository names itself, in `AGENTS.md` under "What blocks".
 
+What was left out to stay within a size that the wish names, and is named in the pull request under "Left out", isn't
+missing: leave it off `asked`. It blocks only where what is handed in doesn't work without it, or where money, security
+or data depend on it; then it stands in `asked` as not done. A change far beyond that size, without a word on it, is a
+finding that doesn't block.
+
 Everything else you say once, in a sentence, and it holds nothing up: a behaviour without a test, a thing built a second
 time, more than the task needs, dead code, a rule of the repository that isn't named there, a "How others do it" that
 isn't so or is wrongly missing (step 2), names, style, small wishes. In doubt it doesn't block, except with money,

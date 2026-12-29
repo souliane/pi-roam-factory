@@ -170,6 +170,34 @@ describe("the shipped instructions", () => {
 			assert.ok(told.includes(words), words);
 	});
 
+	it("have a coding agent stop adding once its change outgrows a size the task names, and say what it left", () => {
+		const told = INSTRUCTIONS.code!.replaceAll(/\s+/g, " ");
+		for (const words of [
+			"Does the task say how large the change may get, or what it reckons with?",
+			"`git add` new files, then `git diff --stat <merge base>`; tests don't count",
+			"beyond the most that is named, or beyond twice what is reckoned with, stop adding",
+			"hand in the part that helps most and works by itself",
+			'under "Left out" in the pull request what is missing, what each would have cost, and why it can wait',
+			"no reason to write denser code or to leave out a test",
+			"Where what is left out is what the task is for, hand in what works all the same",
+			'say that first under "Left out"; ask nobody',
+			'is each thing done, or named under "Left out"',
+		])
+			assert.ok(told.includes(words), words);
+	});
+
+	it("have a review pass what was left out for such a size, unless what is handed in needs it", () => {
+		const told = INSTRUCTIONS.review!.replaceAll(/\s+/g, " ");
+		for (const words of [
+			'within a size that the wish names, and is named in the pull request under "Left out", isn\'t missing',
+			"leave it off `asked`",
+			"blocks only where what is handed in doesn't work without it, or where money, security or data depend on it",
+			"then it stands in `asked` as not done",
+			"A change far beyond that size, without a word on it, is a finding that doesn't block.",
+		])
+			assert.ok(told.includes(words), words);
+	});
+
 	it("have a repair start a lost run once, never on the default branch, and ask nobody", () => {
 		const told = INSTRUCTIONS.ship!.replaceAll(/\s+/g, " ");
 		for (const words of [

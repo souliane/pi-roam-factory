@@ -3,7 +3,9 @@
 ## An issue
 
 Give an open issue the label `factory`. When somebody wrote it who can't write to the repository, a card shows you the
-text first, and no agent reads it before your yes.
+text first, and no agent reads it before your yes. Say in it how large the change may get, if you care: what is left out
+for that stands under "Left out" in the pull request, and doesn't come back by itself once the merge has closed the
+issue.
 
 A pull request from a branch of the repository gets repaired and merged like the factory's own when you give it the same
 label. Updates by Dependabot are reviewed and merged without one. In a public repository a card asks you before an agent

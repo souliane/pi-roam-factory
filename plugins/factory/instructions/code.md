@@ -44,6 +44,12 @@ and mention it at the end.
 ## Build
 
 1. Take the smallest solution that solves the whole of it: no extra options, no package without a need you can name.
+   Does the task say how large the change may get, or what it reckons with? After about half the work, see how large
+   yours is (`git add` new files, then `git diff --stat <merge base>`; tests don't count). When it goes beyond the most
+   that is named, or beyond twice what is reckoned with, stop adding: hand in the part that helps most and works by
+   itself, and name under "Left out" in the pull request what is missing, what each would have cost, and why it can
+   wait. A size is no reason to write denser code or to leave out a test. Where what is left out is what the task is
+   for, hand in what works all the same and say that first under "Left out"; ask nobody.
 2. Write a test for each behaviour that is asked for, and see it fail without your change. Test the edges: nothing,
    one, the exact limit, a refusal.
 3. Change every place that has to change: code, texts, documentation. Leave each at least as clean as it was.
@@ -61,8 +67,9 @@ and mention it at the end.
    tests, one in `PATH`, or Playwright's own; if there is none, say so and never search the disk for one. Look at it as a person would who
    knows nothing of the change: no hole, nothing cut off or covered, not crowded or uneven, no harder to read than before.
    If what was asked for makes the page worse, don't build it: say so and ask (Stop and ask).
-7. Go through your list: is each thing done? Then read the whole diff as a stranger would, and take out what isn't
-   needed. Take out as well what your change makes needless: an old way, a helper, an option, a test of what is gone.
+7. Go through your list: is each thing done, or named under "Left out" (1)? Then read the whole diff as a stranger
+   would, and take out what isn't needed. Take out as well what your change makes needless: an old way, a helper, an
+   option, a test of what is gone.
 
 ## Hand it in
 
