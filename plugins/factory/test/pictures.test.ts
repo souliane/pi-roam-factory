@@ -38,7 +38,7 @@ import { FactoryView } from "../view-route.ts";
 import { Album } from "./pictures/album.ts";
 import { basket } from "./pictures/basket.ts";
 import { changed, chosenModel, modelsPlugin } from "./pictures/models.ts";
-import { question, type Scene, SEEN, TICKET, told } from "./pictures/story.ts";
+import { question, type Scene, SEEN, told } from "./pictures/story.ts";
 
 const SCHEMES = ["light", "dark"] as const;
 const SIZES = [
@@ -163,19 +163,6 @@ class Walk {
 		await browser.settled(shows);
 	}
 
-	/** Writes the ticket, up to the press that starts it. */
-	async writeTicket(): Promise<void> {
-		const { browser } = this.#page;
-		const form = "[data-factory-new-ticket]";
-		await this.open("start", "app", "[data-factory-lane]");
-		await this.press("Write a ticket", form);
-		await browser.type(`${form} input`, TICKET.title);
-		await browser.type(`${form} textarea`, TICKET.text);
-		await this.press("All (3)", `${form} [role=radio][data-checked]`);
-		// A caret that blinks would be in one picture and not in the next.
-		await browser.evaluate("document.activeElement?.blur()");
-	}
-
 	/** What the screen shows now, once every picture on it is there; nothing on it is wider than the screen. */
 	async taken(name: string): Promise<Buffer> {
 		const { browser } = this.#page;
@@ -208,7 +195,6 @@ class Walk {
 /** Each picture by its name, and the way to it. */
 const PICTURES: Readonly<Record<string, (walk: Walk) => Promise<unknown>>> = {
 	board: (walk) => walk.open("asking", "app", "[data-factory-item]"),
-	ticket: (walk) => walk.writeTicket(),
 	question: async (walk) => {
 		await walk.open("asking", "app", "[data-factory-item]");
 		await walk.press(

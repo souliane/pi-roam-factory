@@ -149,8 +149,9 @@ passed, what came back, and what it cost as far as the providers say. It is no g
 
 ## From the command menu
 
-On any page: **Write a ticket…** and **Factory: pause all…**.
+On any page: **Factory: pause all…**.
 
 ## From a session
 
-Ask the agent in any session how the factory stands, or write `@Factory` in a message.
+Ask the agent in any session how the factory stands, or write `@Factory` in a message. A chat in the factory's project
+also writes [a ticket](work.md#a-ticket-for-many-repositories) when you tell it to.

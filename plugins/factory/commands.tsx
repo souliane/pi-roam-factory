@@ -1,13 +1,11 @@
-// Two commands for wherever a person is in Pi: write a ticket, and pause the factory. They are about the factory used
-// last on this device, and there only for who may do it. A pick closes the command menu before it runs, so each opens
-// its sheet from here.
+// A command for wherever a person is in Pi: pause the factory. It is about the one used last on this device, and there only
+// for who may do it. A pick closes the command menu before it runs, so its question opens from here.
 
 import type { FacetSelf } from "@earendil-works/pi-roam/v1";
 import {
 	type Command,
 	ConfirmSheet,
 	command,
-	EditSquareIcon,
 	type Held,
 	PublishedWithChangesIcon,
 	pageHold,
@@ -21,14 +19,7 @@ import { FactoryKind } from "./contract.ts";
 import { FactoriesSeen, type Factory, type Seen } from "./factories-seen.tsx";
 import { useLastFactory } from "./last-factory.ts";
 import { messages } from "./messages.ts";
-import { TICKET_READ, ticketFor, useTicketSheet } from "./new-ticket.tsx";
 import { factoryPlugin } from "./plugin.ts";
-
-const WriteTicket: Command = {
-	id: factoryPlugin.id("write-ticket"),
-	title: messages.message("commandTicket"),
-	icon: EditSquareIcon,
-};
 
 const PauseAll: Command = {
 	id: factoryPlugin.id("pause-all"),
@@ -36,9 +27,8 @@ const PauseAll: Command = {
 	icon: PublishedWithChangesIcon,
 };
 
-/** Declares both, and keeps them ready for the page's life. */
+/** Declares it, and keeps it ready for the page's life. */
 export function factoryCommands(self: FacetSelf): void {
-	command(self, WriteTicket);
 	command(self, PauseAll);
 	pageHold(self, FactoryCommandsHold);
 }
@@ -52,7 +42,7 @@ function OfLastFactory({ factories }: Seen) {
 	return factory === undefined ? null : <OfFactory factory={factory} key={factory.thing} />;
 }
 
-const READ = [...TICKET_READ, "preset"] as const;
+const READ = ["preset"] as const;
 
 function OfFactory({ factory: { workspace, thing, name } }: { readonly factory: Factory }) {
 	const hold = useHeld(FactoryKind.contract, { workspace, thing }, READ);
@@ -66,19 +56,10 @@ function Handlers({
 	readonly held: Held<typeof FactoryKind.contract, typeof READ>;
 	readonly name: string;
 }) {
-	const { t } = useMessages(messages);
 	const [pausing, setPausing] = useState(false);
-	const ticket = ticketFor(held);
-	const ticketSheet = useTicketSheet(ticket, t("writeTicketIn", name));
 	const may = held.data.preset === "off" ? undefined : held.can.switch;
-	useCommand(WriteTicket, ticket === undefined ? undefined : ticketSheet.open);
 	useCommand(PauseAll, may === undefined ? undefined : () => setPausing(true));
-	return (
-		<>
-			{ticketSheet.shown}
-			{pausing && may !== undefined ? <Pause may={may} name={name} onClose={() => setPausing(false)} /> : null}
-		</>
-	);
+	return pausing && may !== undefined ? <Pause may={may} name={name} onClose={() => setPausing(false)} /> : null;
 }
 
 function Pause({

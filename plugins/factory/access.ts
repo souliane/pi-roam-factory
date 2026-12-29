@@ -3,9 +3,6 @@
 import type { Access } from "@earendil-works/pi-roam/v1/web";
 import type { FactoryKind } from "./contract.ts";
 
-/** Writing a ticket. */
-export type MayWrite = Access<typeof FactoryKind.contract, "write">;
-
 /** Switching loops and presets, running a loop now, checking a repository, ending a ticket. */
 export type MaySwitch = Access<typeof FactoryKind.contract, "switch">;
 

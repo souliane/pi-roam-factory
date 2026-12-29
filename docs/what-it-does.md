@@ -160,9 +160,10 @@ for real](safety.md#what-nobody-has-tried-yet).
 - Shows what each piece of work went through, step by step, and which skills each of its agents had
 - Counts what became of the work, this month beside the one before
 - Tells any session of yours how it stands, when you ask or write `@Factory`
-- Lets a chat in its project read a piece of work whole, have it tried again and stop its agent
+- Lets a chat in its project write a ticket for several repositories, read a piece of work whole, have it tried again
+  and stop its agent
 - Shows in the status line on every page what is at work, what waits for you and what failed
-- Pauses all of it, or writes a ticket, from the command menu on any page
+- Pauses all of it from the command menu on any page
 - Shows what differs from the shipped settings, and takes all of it back at once after it has asked
 - Saves its settings and texts as files, and reads them in after showing what would change
 - Has a model, how hard it thinks and a time limit of its own for each step

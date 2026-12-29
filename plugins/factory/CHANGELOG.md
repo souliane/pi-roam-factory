@@ -10,6 +10,11 @@
 
 ### Removed
 
+- **The form "Write a ticket", its button and its command.** Tell a chat in the factory's project what you want and for
+  which repositories, and its agent writes the ticket. Tickets themselves stay as they are, also those written before.
+- What was left of the cards with which version 0.0.2 asked about settings from a repository. Whoever still has 0.0.2
+  installs 0.0.6 first, which takes the open ones back: after this one they can't be answered or declined, and stay
+  until 90 days are over. An answered one shows a bare name in the Inbox's history in place of its text.
 - **Dictation, the plugin with the two buttons beside Send** that wrote what you said and read answers aloud. The next
   update takes it away. Whoever wants to keep it doesn't update: every commit before this has it, version 0.0.6 too, but
   only together with the Factory of that time. A speech server that you set up for it runs on until you stop it, and its

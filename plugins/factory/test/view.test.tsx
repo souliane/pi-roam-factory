@@ -102,7 +102,6 @@ describe("what stands in the way", () => {
 	it("no repository yet", async () => {
 		const { page } = await open(state({ repositories: [], runs: [] }));
 		await page.screen.findByText(/No repository is on the list yet/);
-		assert.ok(page.screen.queryByRole("button", { name: "Write a ticket" }) === null);
 	});
 
 	it("a failed check, checked again by a press", async () => {
@@ -209,7 +208,7 @@ describe("what stands in the way", () => {
 describe("the Board", () => {
 	it("says what will show up here while it is empty", async () => {
 		const { page } = await open(state());
-		await page.screen.findByText(/Write a ticket, or label an issue "factory"/);
+		await page.screen.findByText(/Label an issue "factory", or have a chat write a ticket/);
 	});
 
 	it("says that it looks until the first look is done, never that nothing is there", async () => {
@@ -375,63 +374,6 @@ describe("the Board", () => {
 		await page.screen.findByText(/Pull requests that are open stay open/);
 		await page.user.click(page.screen.getAllByRole("button", { name: "Stop this ticket" }).at(-1)!);
 		await waitFor(() => assert.deepEqual(sent(), [["closeTicket", { ticket: TICKET }]]));
-	});
-});
-
-describe("a new ticket", () => {
-	const repositories = [repository(), repository("acme/search"), repository("acme/stock", { public: false })];
-	const write = async (title: string, text: string) => {
-		await press("Write a ticket");
-		const { page } = on!;
-		await page.user.type(await page.screen.findByRole("textbox", { name: "What should be different?" }), title);
-		await page.user.type(page.screen.getByRole("textbox", { name: /^What to do, and how/ }), text);
-	};
-
-	it("goes to all public repositories at once", async () => {
-		const { page, sent } = await open(state({ repositories }));
-		await write("Move to Python 3.14", "The tests pass on it.");
-		assert.equal(((await button("Start")) as HTMLButtonElement).disabled, true, "nothing is chosen yet");
-		await page.user.click(page.screen.getByText("All public ones (2)"));
-		await page.screen.findByText("Starts in 2 repositories, as there is room.");
-		await press("Start");
-		await waitFor(() =>
-			assert.deepEqual(sent(), [
-				["createTicket", { title: "Move to Python 3.14", text: "The tests pass on it.", repositories: "public" }],
-			]),
-		);
-		await waitFor(() => assert.ok(document.querySelector("[data-factory-new-ticket]") === null, "the sheet closed"));
-	});
-
-	it("goes to the chosen repositories", async () => {
-		const { page, sent } = await open(state({ repositories }));
-		await write("A", "B");
-		await page.user.click(page.screen.getByText("acme/stock"));
-		await press("Start");
-		await waitFor(() =>
-			assert.deepEqual(sent(), [["createTicket", { title: "A", text: "B", repositories: ["acme/stock"] }]]),
-		);
-	});
-
-	it("asks for no repository when there is one, and says that coding is off", async () => {
-		const { page, sent } = await open(state({ loops: loops(["review"]), preset: "reviews" }));
-		await write("A", "B");
-		await page.screen.findByText("Coding is off, so this waits until you switch it on.");
-		await press("Start");
-		await waitFor(() =>
-			assert.deepEqual(sent(), [["createTicket", { title: "A", text: "B", repositories: ["acme/shop"] }]]),
-		);
-	});
-
-	it("keeps what was typed when it is refused", async () => {
-		await open(state(), { refuse: true });
-		await write("A", "B");
-		await press("Start");
-		await waitFor(() => assert.ok(document.querySelector("[data-factory-new-ticket] [data-error-line]") !== null));
-		assert.equal(
-			((await on!.page.screen.findByRole("textbox", { name: "What should be different?" })) as HTMLInputElement)
-				.value,
-			"A",
-		);
 	});
 });
 

@@ -10,6 +10,7 @@ import {
 	BACKGROUND_CONTEXT as context,
 	defineFacet,
 	EpochMs,
+	evolveTable,
 	int,
 	json,
 	map,
@@ -136,20 +137,24 @@ const counted = {
 	ending: "merged",
 	ended: ago(5),
 	cameBack: null,
+	rounds: 3,
+	idleRounds: 1,
+	firstPassed: false,
+	cost: 0.5,
+} as const satisfies Count;
+
+/** What nothing read, and was counted all the same: `reviews` in version 1, the rest in version 2, too. */
+const uncounted = {
 	waitingSince: null,
 	waited: 60_000,
 	cards: 1,
 	tries: 2,
-	rounds: 3,
-	idleRounds: 1,
 	findings: 4,
-	firstPassed: false,
-	cost: 0.5,
 	models: { code: { model: "m-1", effort: "high" }, review: null },
-} as const satisfies Count;
+};
 
 /** Version 1 of the counts for the score, as 0.0.2 wrote them: with how many reviews there were. */
-const FirstCount = obj({
+const FIRST_COUNT = {
 	repository: str(),
 	kind: str(),
 	number: union([int(), nul()]),
@@ -172,13 +177,17 @@ const FirstCount = obj({
 	firstPassed: union([bool(), nul()]),
 	cost: num(),
 	models: map(union([obj({ model: str(), effort: str() }), nul()])),
-});
+};
+const FirstCount = obj(FIRST_COUNT);
 const FirstScores = factoryPlugin.table("scores", {
 	version: 1,
 	columns: { factory: FactoryId, name: str(), key: str(), count: json(FirstCount, { version: 1 }) },
 	key: ["factory", "name", "key"],
 });
 const scored = { factory: THING, name: SHOP, key: `${SHOP}#8` };
+/** Version 2: without the number of reviews. */
+const { reviews: _reviews, ...SECOND_COUNT } = FIRST_COUNT;
+const SecondScores = evolveTable(FirstScores, (t) => t.json("count", json(obj(SECOND_COUNT), { version: 2 })));
 
 const old = defineFacet((host) => {
 	host.serve(Store, (_params, self) => {
@@ -201,7 +210,7 @@ const old = defineFacet((host) => {
 					tx.put(questions, questionV1);
 					tx.put(repositories, repositoryV1);
 					tx.put(steps, stepV1);
-					tx.put(scores, { ...scored, count: { ...counted, reviews: 3 } });
+					tx.put(scores, { ...scored, count: { ...counted, ...uncounted, reviews: 3 } });
 					tx.put(loops, loopV1);
 					return null;
 				}, ctx),
@@ -254,6 +263,38 @@ it("opens what version 1 stored", async () => {
 			{ ...stepV1, words: "" },
 			loopV2,
 		]);
+	} finally {
+		rmSync(folder, { recursive: true, force: true });
+	}
+});
+
+it("opens the counts that version 2 stored", async () => {
+	const folder = mkdtempSync(join(tmpdir(), "factory-store-"));
+	const counts = (table: typeof SecondScores | typeof Scores) =>
+		defineFacet((host) => {
+			host.serve(Store, (_params, self) => {
+				const scores = self.table(table as typeof SecondScores);
+				return {
+					write: (ctx) =>
+						self.tx(async (tx) => {
+							tx.put(scores, { ...scored, count: { ...counted, ...uncounted } });
+							return null;
+						}, ctx),
+					read: (_args, ctx) =>
+						self.tx(
+							async (tx) => [...(await tx.page(scores, query(table as typeof SecondScores), 10)).items],
+							ctx,
+						),
+				};
+			});
+		});
+	try {
+		const path = join(folder, "store.db");
+		await onStore(path, counts(SecondScores), async (host) => (await host.get(Store, {}, context)).write(context));
+		const rows = await onStore(path, counts(Scores), async (host) =>
+			(await host.get(Store, {}, context)).read({}, context),
+		);
+		assert.deepEqual(rows, [{ ...scored, count: counted }]);
 	} finally {
 		rmSync(folder, { recursive: true, force: true });
 	}

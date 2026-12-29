@@ -21,7 +21,6 @@ import { FactorySettings, SETTINGS_READ } from "./factory-settings.tsx";
 import { FactoryScreen, VIEW_READ } from "./factory-view.tsx";
 import { mentionFactory } from "./mention-page.ts";
 import { messages } from "./messages.ts";
-import { OldQuestion } from "./old-question.ts";
 import { FactoryPlace } from "./place.ts";
 import { FactoryQuestion } from "./question.ts";
 import { QuestionCard, QuestionLine } from "./question-card.tsx";
@@ -65,7 +64,5 @@ export default defineFacet((_host, self) => {
 	self.contribute(StatusParts, FACTORY_PART);
 	const form = { icon: HowToVoteIcon, description: QuestionLine, keepDraft: true };
 	requestForm(self, FactoryQuestion, QuestionCard, form);
-	// With no form at all, Pi Roam says that this page can't show the card.
-	requestForm(self, OldQuestion, () => null, { icon: HowToVoteIcon });
 	mentionFactory(self);
 });

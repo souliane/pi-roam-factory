@@ -251,6 +251,25 @@ describe("a chat in a factory's project", () => {
 		assert.equal(existsSync(join(folder, "no.txt")), false);
 	});
 
+	it("writes one ticket for several repositories, and each gets its line on the Board", async () => {
+		const { workspace, factory } = await inAProject();
+		const repositories = [SHOP, "acme/stock"];
+		await world.with(factory, (held, ctx) => held.addRepository!({ repository: "acme/stock" }, ctx));
+		const ticket = { factory, title: "Move to Python 3.14", text: "Raise it wherever it is named.", repositories };
+		await chat(workspace, [
+			script(`return await tools.souliane__factory__factory__create_ticket(${JSON.stringify(ticket)});`),
+			"Done.",
+		]);
+
+		const lines = await world.board(factory, "a line in each", ({ length }) => length === 2);
+
+		assert.deepEqual(new Set(lines.map(({ repository }) => repository)), new Set(repositories));
+		const { rows } = await world.with(factory, (held, ctx) => until(held.tickets!, () => true, ctx));
+		const [{ ticket: id, title, repositories: named }, ...more] = rows as [(typeof rows)[number]];
+		assert.deepEqual([title, named, more], [ticket.title, repositories, []]);
+		for (const line of lines) assert.deepEqual([line.kind, line.title, line.ticket], ["ticket", ticket.title, id]);
+	});
+
 	it("that was at work before loses them, too, and gets them back with the setting", async () => {
 		const { workspace, factory } = await inAProject();
 		await world.with(factory, (held, ctx) => held.changeSettings!({ chatsHandOver: false }, ctx));

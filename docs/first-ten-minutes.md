@@ -15,7 +15,8 @@ You have [a factory](install.md), and it is at work. If you chose **Off**, pick 
 
    ![The card that asks whether to merge](pictures/question-desktop-light.png)
 
-4. Then write a ticket for two repositories, and watch both on the Board.
+4. Then have [a ticket for two repositories](work.md#a-ticket-for-many-repositories) written: tell a chat in the
+   factory's project what you want in which two, and watch both on the Board.
 
 **Working** runs all three loops, **Reviews only** just that one, and **Off** starts nothing new, your own loops
 included. An agent already at work goes on until you stop it.

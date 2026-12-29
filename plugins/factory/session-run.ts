@@ -53,7 +53,7 @@ export type Asked = {
 export type Desk = WatchDesk & {
 	/** What to start with; `undefined`: its repository or its factory is gone. */
 	readonly read: (ctx: Ctx<PiRoamPrincipal>) => Promise<Asked | undefined>;
-	readonly made: (session: SessionId, step: Asked["step"], ctx: Ctx<PiRoamPrincipal>) => Promise<unknown>;
+	readonly made: (session: SessionId, ctx: Ctx<PiRoamPrincipal>) => Promise<unknown>;
 };
 
 /**
@@ -71,7 +71,7 @@ export async function runSession(
 	let { session } = asked.row;
 	if (session === NO_WORKSPACE) {
 		session = await makeSession(host, newSession(asked), ctx);
-		await desk.made(session, asked.step, ctx);
+		await desk.made(session, ctx);
 	}
 	const { person, workspace } = asked.factory;
 	await giveName(host, { person, title: asked.row.title, run: asked.row.run }, session, ctx);

@@ -22,11 +22,7 @@ import { FactoryId } from "./contract.ts";
 import type { Item } from "./engine/shapes.ts";
 import { factoryPlugin } from "./plugin.ts";
 
-/**
- * The counts of one piece of work: an issue, a ticket or a pull request, each its own. The page shows no `waited`,
- * `cards`, `tries`, `findings` and `models`: they are kept for the factory's look back at its own work, since nobody can
- * count them afterwards; gone with 0.0.5 if nothing reads them by then.
- */
+/** The counts of one piece of work, an issue, a ticket or a pull request, each its own, as version 1 had them. */
 const FIRST_COUNT = {
 	repository: str(),
 	kind: str<Item["kind"]>(),
@@ -41,9 +37,7 @@ const FIRST_COUNT = {
 	ended: union([EpochMs, nul()]),
 	/** When merged work was taken up again; `null`: never. */
 	cameBack: union([EpochMs, nul()]),
-	/** Since when it waits for a person; `null`: it doesn't. */
 	waitingSince: union([EpochMs, nul()]),
-	/** How long it waited for a person before that, in milliseconds. */
 	waited: int(),
 	cards: int(),
 	tries: int(),
@@ -56,12 +50,20 @@ const FIRST_COUNT = {
 	firstPassed: union([bool(), nul()]),
 	/** In US dollars; 0: not known. */
 	cost: num(),
-	/** By task, the model of its newest session; `null`: the one its place had. */
 	models: map(union([obj({ model: str(), effort: str<ModelChoice["thinking"]>() }), nul()])),
 };
 const FirstCount = obj(FIRST_COUNT);
 
-const { reviews: _reviews, ...COUNT } = FIRST_COUNT;
+const { reviews: _reviews, ...SECOND_COUNT } = FIRST_COUNT;
+const {
+	waitingSince: _waitingSince,
+	waited: _waited,
+	cards: _cards,
+	tries: _tries,
+	findings: _findings,
+	models: _models,
+	...COUNT
+} = SECOND_COUNT;
 export const Count = obj(COUNT);
 
 /** The counts of one piece of work (see `Count`). */
@@ -74,14 +76,19 @@ const FirstScores = factoryPlugin.table("scores", {
 });
 
 /** Version 2: the number of reviews, which nothing read, is no longer counted. */
-export const Scores = evolveTable(FirstScores, (t) =>
+const SecondScores = evolveTable(FirstScores, (t) => t.json("count", json(obj(SECOND_COUNT), { version: 2 })));
+
+/** Version 3: nor is what else nothing read. It is given what any version before stored. */
+export const Scores = evolveTable(SecondScores, (t) =>
 	t.json(
 		"count",
 		json(Count, {
-			version: 2,
+			version: 3,
 			migrate: (old) => {
-				// biome-ignore lint/nursery/noUnsafeTypeAssertion: what the version before stored
-				const { reviews, ...count } = old as Static<typeof FirstCount>;
+				// biome-ignore lint/nursery/noUnsafeTypeAssertion: what a version before stored
+				const { reviews, waitingSince, waited, cards, tries, findings, models, ...count } = old as Static<
+					typeof FirstCount
+				>;
 				return count;
 			},
 		}),

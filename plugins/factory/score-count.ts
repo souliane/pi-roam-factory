@@ -1,20 +1,18 @@
 // What one tick adds to the counts of a repository's work: a pure function from the rows before and after it. It counts
-// on the way, since tries and rounds begin again from zero and nobody can read them off a finished item.
+// on the way, since rounds begin again from zero and nobody can read them off a finished item.
 
 import type { EpochMs } from "@earendil-works/pi-roam/v1";
 import { fits } from "../shared/json.ts";
 import { isDone } from "./endings.ts";
-import { CARDS } from "./engine/flow.ts";
 import type { ItemLine } from "./item-tables.ts";
 import { KeptReview } from "./reports.ts";
 import type { Count, ScoreLine } from "./score-tables.ts";
-import type { SessionLine } from "./tables.ts";
 import type { After, Before, Told } from "./ticks.ts";
 
 /** A tick's end: the rows before it, what it writes, and what it was told. */
 export type Ticked = {
 	readonly before: Pick<Before, "items" | "sessions">;
-	readonly after: Pick<After, "items" | "gone" | "asks">;
+	readonly after: Pick<After, "items" | "gone">;
 	readonly told: Told;
 	readonly now: EpochMs;
 };
@@ -54,7 +52,7 @@ function countedRow(
 		: [{ factory: row.factory, name: row.name, key: row.key, count }];
 }
 
-/** Whether no field changed. A tick never touches the models, so they are the same object. */
+/** Whether no field changed. */
 function isSame(count: Count, before: Count): boolean {
 	const old = new Map<string, unknown>(Object.entries(before));
 	return Object.entries(count).every(([field, value]) => value === old.get(field));
@@ -63,7 +61,7 @@ function isSame(count: Count, before: Count): boolean {
 /** The line of work that is no longer listed, unless it had ended. */
 function gone(line: ScoreLine | undefined, now: EpochMs): ScoreLine[] {
 	if (line === undefined || line.count.ended !== null) return [];
-	return [{ ...line, count: { ...paused(line.count, now), ending: "closed", ended: now } }];
+	return [{ ...line, count: { ...line.count, ending: "closed", ended: now } }];
 }
 
 /** The counts of work seen for the first time, `was` its row if there was one before. */
@@ -81,16 +79,10 @@ function first({ item, repository }: ItemLine, was: ItemLine | undefined, now: E
 		ending: "",
 		ended: null,
 		cameBack: null,
-		waitingSince: null,
-		waited: 0,
-		cards: 0,
-		tries: 0,
 		rounds: 0,
 		idleRounds: 0,
-		findings: 0,
 		firstPassed: null,
 		cost: 0,
-		models: {},
 	};
 }
 
@@ -99,30 +91,17 @@ function next(count: Count, row: ItemLine, was: ItemLine | undefined, ticked: Ti
 	const rounds = rise(was?.item.rounds, item.rounds);
 	const isIdle = was?.item.state === "fixing" && was.item.head === item.head;
 	return {
-		...paused(count, ticked.now),
+		...count,
 		number: item.number,
 		title: item.title,
 		url: item.url,
 		branch: item.branch,
 		...endOf(count, row, ticked.now),
-		waitingSince: waitsForAPerson(row) ? ticked.now : null,
-		cards: count.cards + ticked.after.asks.filter(({ key }) => key === row.key).length,
-		tries: count.tries + rise(was?.item.tries, item.tries),
 		rounds: count.rounds + rounds,
 		idleRounds: count.idleRounds + (isIdle ? rounds : 0),
-		...reviewed(count, reviewsOf(row.key, ticked)),
+		firstPassed: count.firstPassed ?? firstVerdict(row.key, ticked),
 		cost: Math.max(count.cost, row.cost),
 	};
-}
-
-/** `count` with the time it has waited until `now` added up. */
-function paused(count: Count, now: EpochMs): Count {
-	const { waitingSince, waited } = count;
-	return waitingSince === null ? count : { ...count, waitingSince: null, waited: waited + now - waitingSince };
-}
-
-function waitsForAPerson({ item, waits }: ItemLine): boolean {
-	return CARDS[item.state] !== undefined || waits === "answer";
 }
 
 function endOf(count: Count, row: ItemLine, now: EpochMs): Pick<Count, "ending" | "ended" | "cameBack"> {
@@ -138,26 +117,11 @@ function rise(from: number | undefined, to: number): number {
 	return Math.max(0, to - (from ?? 0));
 }
 
-type Reviewed = Pick<Count, "findings" | "firstPassed">;
-
-function reviewed({ findings, firstPassed }: Reviewed, reports: readonly Report[]): Reviewed {
-	return {
-		findings: reports.reduce((sum, report) => sum + report.findings, findings),
-		firstPassed: firstPassed ?? reports[0]?.passed ?? null,
-	};
-}
-
-type Report = { readonly passed: boolean; readonly findings: number };
-
-/** What the reviews of `key` said that this tick heard of. */
-function reviewsOf(key: string, { before, told }: Ticked): Report[] {
-	return before.sessions
-		.filter((row) => row.key === key && row.task === "review" && told.sessions.includes(row.run))
-		.flatMap(reportOf);
-}
-
-/** A review's report; none when it handed in nothing. */
-function reportOf({ report }: SessionLine): Report[] {
-	const said: unknown = report === "" ? undefined : JSON.parse(report);
-	return fits(KeptReview, said) ? [{ passed: said.verdict === "pass", findings: said.findings.length }] : [];
+/** Whether the first review of `key` that this tick heard of passed; `null`: none that handed something in. */
+function firstVerdict(key: string, { before, told }: Ticked): boolean | null {
+	const reviews = before.sessions.filter(
+		(row) => row.key === key && row.task === "review" && told.sessions.includes(row.run) && row.report !== "",
+	);
+	const said = reviews.map(({ report }): unknown => JSON.parse(report)).find((each) => fits(KeptReview, each));
+	return fits(KeptReview, said) ? said.verdict === "pass" : null;
 }

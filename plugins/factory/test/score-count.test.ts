@@ -35,22 +35,17 @@ type Step = Partial<Pick<Ticked, "told">> & {
 	readonly minute: number;
 	readonly row?: ItemLine;
 	readonly sessions?: Ticked["before"]["sessions"];
-	readonly asks?: number;
 };
 
 /** The counts after `steps`, each a tick that leaves the row so. */
 function countsAfter(steps: readonly Step[], first?: ItemLine): ScoreLine | undefined {
 	let lines: ScoreLine[] = [];
 	let before = first === undefined ? [] : [first];
-	for (const { minute, row, sessions = [], asks = 0, told } of steps) {
+	for (const { minute, row, sessions = [], told } of steps) {
 		const items = row === undefined ? [] : [row];
 		const changed = counted(lines, {
 			before: { items: before, sessions },
-			after: {
-				items,
-				gone: row === undefined ? before.map(({ key }) => key) : [],
-				asks: Array.from({ length: asks }, () => ({ key: KEY }) as never),
-			},
+			after: { items, gone: row === undefined ? before.map(({ key }) => key) : [] },
 			told: told ?? { sessions: [], questions: [] },
 			now: at(minute),
 		});
@@ -89,7 +84,7 @@ describe("the counts of a piece of work", () => {
 			{ minute: 30, row: pull("found", 30, { rounds: 1, head: "bbb" }) },
 			{ minute: 31, row: pull("reviewing", 31, { rounds: 1, head: "bbb" }) },
 			{ minute: 40, row: pull("ready", 40, { rounds: 1, head: "bbb" }), ...report("pass", 0) },
-			{ minute: 41, row: pull("asked-to-merge", 41, { rounds: 1, head: "bbb" }), asks: 1 },
+			{ minute: 41, row: pull("asked-to-merge", 41, { rounds: 1, head: "bbb" }) },
 			{ minute: 71, row: pull("merging", 71, { rounds: 1, head: "bbb" }) },
 			{ minute: 72, row: pull("merged", 72, { rounds: 1, head: "bbb" }, { cost: 0.5 }) },
 		]);
@@ -104,27 +99,11 @@ describe("the counts of a piece of work", () => {
 			ending: "merged",
 			ended: at(72),
 			cameBack: null,
-			waitingSince: null,
-			waited: 30 * 60_000,
-			cards: 1,
-			tries: 0,
 			rounds: 1,
 			idleRounds: 0,
-			findings: 2,
 			firstPassed: false,
 			cost: 0.5,
-			models: {},
 		});
-	});
-
-	it("keep the tries that a success sets back to zero", () => {
-		const { tries } = count([
-			{ minute: 0, row: pull("found", 0) },
-			{ minute: 5, row: pull("found", 5, { tries: 1 }) },
-			{ minute: 9, row: pull("found", 9, { tries: 0 }) },
-			{ minute: 12, row: pull("found", 12, { tries: 1 }) },
-		]);
-		assert.equal(tries, 2);
 	});
 
 	it("know a round whose repair left the commit as it was", () => {
@@ -137,13 +116,17 @@ describe("the counts of a piece of work", () => {
 		assert.deepEqual([rounds, idleRounds], [2, 1]);
 	});
 
-	it("count a session's own question as waiting for a person", () => {
-		const { waited } = count([
-			{ minute: 0, row: pull("fixing", 0, {}, { waits: "answer" }) },
-			{ minute: 20, row: pull("fixing", 0) },
-			{ minute: 90, row: pull("found", 90) },
-		]);
-		assert.equal(waited, 20 * 60_000);
+	it("know how the first review ended, whatever the next one says", () => {
+		const passed = (...reports: readonly object[]) =>
+			count([
+				{ minute: 0, row: pull("reviewing", 0) },
+				...reports.map((each) => ({ minute: 5, row: pull("found", 5), ...each })),
+			]).firstPassed;
+		const nothing = { ...report("pass", 0), sessions: [{ ...report("pass", 0).sessions[0]!, report: "" }] };
+		assert.deepEqual(
+			[passed(), passed(nothing), passed(nothing, report("pass", 0), report("changes", 1))],
+			[null, null, true],
+		);
 	});
 
 	it("say that work under way before is known only in part", () => {

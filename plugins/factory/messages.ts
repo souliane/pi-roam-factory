@@ -37,7 +37,6 @@ export const messages = factoryPlugin.messages({
 		reviewOver: "This session's work is over: nothing more is taken from it.",
 		// A question's title in the Inbox.
 		cardTitle: "The factory asks",
-		oldQuestion: "Settings from a repository",
 		noPicture: "At most 24 views of pages, each a PNG, JPEG or WebP of at most 3 MB.",
 		factoryGone: "This factory is gone.",
 		pictureGone: "This picture is no longer kept.",

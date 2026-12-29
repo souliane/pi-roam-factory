@@ -29,16 +29,10 @@ function merged(ended: ReturnType<typeof noon>, change: Partial<Count> = {}): Sc
 		ending: "merged",
 		ended,
 		cameBack: null,
-		waitingSince: null,
-		waited: 0,
-		cards: 0,
-		tries: 0,
 		rounds: 0,
 		idleRounds: 0,
-		findings: 0,
 		firstPassed: true,
 		cost: 0,
-		models: {},
 		...change,
 	};
 	return { factory: THING, name: SHOP, key: `${SHOP}#${number}`, count };

@@ -13,7 +13,6 @@ import { useRemembered } from "./last-factory.ts";
 import look from "./look.module.css";
 import { Loops } from "./loops.tsx";
 import { messages } from "./messages.ts";
-import { NewTicket, ticketFor } from "./new-ticket.tsx";
 import styles from "./pages.module.css";
 import { ScorePage } from "./score-page.tsx";
 import { PauseNotice, SetupNotices } from "./setup-notices.tsx";
@@ -66,7 +65,6 @@ function Factory(props: Shown) {
 	const { workspace, thing, held, route } = props;
 	const { t } = useMessages(messages);
 	const links = useLinks();
-	const ticket = ticketFor(held);
 	const hasLoops = useHasLoops(workspace);
 	const settingsHref = links.href({ kind: "thing", workspace, thing }, { kind: "settings" });
 	return (
@@ -78,7 +76,6 @@ function Factory(props: Shown) {
 		>
 			<Top data={props.data} hasLoops={hasLoops} held={held} part={route.value} settingsHref={settingsHref} />
 			<div className={styles.head}>
-				{ticket === undefined ? null : <NewTicket ticket={ticket} />}
 				<ButtonLink hierarchy="tertiary" href={settingsHref} iconStart={<SettingsIcon />}>
 					{t("settings")}
 				</ButtonLink>

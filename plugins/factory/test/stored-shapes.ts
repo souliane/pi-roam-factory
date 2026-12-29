@@ -5,8 +5,6 @@ import * as advice from "../advice.ts";
 import * as contract from "../contract.ts";
 import * as items from "../item-tables.ts";
 import * as jobs from "../jobs.ts";
-import { OldCards } from "../old-cards.ts";
-import * as oldQuestion from "../old-question.ts";
 import { Pictures } from "../picture-store.ts";
 import { FactoryPlace } from "../place.ts";
 import * as question from "../question.ts";
@@ -26,14 +24,12 @@ export const shapes = () =>
 		advice,
 		contract,
 		question,
-		oldQuestion,
 		jobs,
 		reports,
 		scores,
 		tables,
 		items,
 		{
-			OldCards,
 			SkillSets,
 			SkillLook,
 			SessionSkills,

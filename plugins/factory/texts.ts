@@ -48,7 +48,6 @@ export const pageTexts = {
 	startAppSetting: "Start app",
 
 	// The commands in the command menu.
-	commandTicket: "Write a ticket…",
 	commandPause: "Factory: pause all…",
 
 	// The presets and what each does.
@@ -107,7 +106,7 @@ export const pageTexts = {
 	emptyReader: "All loops are off. Once one is on, tickets, issues and pull requests show up here.",
 	emptyPulls: "Open a pull request, and it shows up here with what the factory does about it.",
 	emptyIssues: (label: string) =>
-		`Write a ticket, or label an issue "${label}", and it shows up here with what the factory does about it.`,
+		`Label an issue "${label}", or have a chat write a ticket, and it shows up here with what the factory does about it.`,
 	// A line's links: short, so that they fit one row of a phone; a screen reader gets the whole name.
 	onGitHub: "GitHub",
 	onGitHubOf: (name: string) => `On GitHub: ${name}`,
@@ -176,24 +175,6 @@ export const pageTexts = {
 	showRepositories: (count: number) => `How it went in ${count} repositories`,
 
 	// A ticket.
-	writeTicket: "Write a ticket",
-	writeTicketIn: (factory: string) => `Write a ticket: ${factory}`,
-	ticketLine: "One task, worked on in each repository you choose, with a pull request in each.",
-	ticketTitle: "What should be different?",
-	ticketTitleExample: "Move to Python 3.14",
-	ticketText: "What to do, and how one sees that it is done",
-	ticketWhere: "In which repositories?",
-	ticketAll: (count: number) => `All (${count})`,
-	ticketPublic: (count: number) => `All public ones (${count})`,
-	ticketChosen: "Choose",
-	ticketNoneChosen: "Choose at least one repository.",
-	ticketStarts: (repositories: number) =>
-		repositories === 1 ? "Starts in 1 repository." : `Starts in ${repositories} repositories, as there is room.`,
-	ticketCodingOff: "Coding is off, so this waits until you switch it on.",
-	ticketPrivate: "Your text stays here; the pull requests say it in their own words.",
-	ticketMissing: "Write a title and what to do.",
-	ticketTooLong: "The text may have 20,000 characters at most.",
-	ticketSend: "Start",
 	ticketStop: "Stop this ticket",
 	ticketStopQuestion: "Stop this ticket?",
 	ticketStopWarning: "Nothing new starts for it. Pull requests that are open stay open.",

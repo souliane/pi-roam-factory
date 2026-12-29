@@ -23,7 +23,6 @@ import { Work } from "./jobs.ts";
 import { modelNow, modelThere } from "./model-wait.ts";
 import { whyNoSession } from "./no-session.ts";
 import { crashed, settingsOf } from "./rows.ts";
-import { noteModel } from "./score-note.ts";
 import { type Asked, type Desk, runSession } from "./session-run.ts";
 import { skillsReady } from "./skills-ready.ts";
 import { stepsOf } from "./step-members.ts";
@@ -168,11 +167,7 @@ function deskOf(parts: Parts, run: string): Desk {
 		awaits: (own) => withRow(own, false, (tx, row) => isAdvised(parts, tx, row)),
 		chosen: (own) => modelNow({ read }, own),
 		model: (own) => modelThere(parts, { read, halted }, own),
-		made: (session, { model }, own) =>
-			withRow(own, undefined, async (tx, row) => {
-				await noteModel(tx, rows.scores, row, model);
-				await made(parts, tx, row, session);
-			}),
+		made: (session, own) => withRow(own, undefined, (tx, row) => made(parts, tx, row, session)),
 		asks: async (asking, own) => {
 			await withRow(own, undefined, (tx, { factory, name, key }) => {
 				tx.update(rows.sessions, { run }, { asking });

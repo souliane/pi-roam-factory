@@ -18,12 +18,14 @@ nothing private into it.
 
 ## A ticket for many repositories
 
-You want a newer Python in all your public repositories. You write it down once:
+You want a newer Python in all your public repositories. You say it once, to a chat in the factory's project:
 
-> **Move to Python 3.14.** Raise it wherever the repository names a version, and repair what breaks.
+> Write a ticket for all public repositories: move to Python 3.14. Raise it wherever the repository names a version, and
+> repair what breaks.
 
-and choose "all public ones". Each repository gets an agent, a branch and a pull request of its own, and the Board shows
-them together. A repository without Python says "nothing to do here". Trouble in one doesn't hold up the others.
+Its agent writes the ticket. Name the repositories instead, or say "all", if you want others. Each repository gets an
+agent, a branch and a pull request of its own, and the Board shows them together. A repository without Python says
+"nothing to do here". Trouble in one doesn't hold up the others.
 
 Your ticket's text isn't posted; each pull request says in its own words what was done and why. The repositories are
 worked on side by side, so a change that has to wait for another repository isn't for a ticket.
