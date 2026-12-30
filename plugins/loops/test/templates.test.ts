@@ -1,14 +1,76 @@
 // The instructions of the ready-made loops: what is shipped is what was written, and each keeps the promises of them all.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readdir, readFile } from "node:fs/promises";
 import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
 import { moduleOf } from "../../shared/test/module-of.ts";
 import { LOOP_TEMPLATES } from "../contract.ts";
 import { readsStrangers } from "../github-guard.ts";
-import { TEMPLATES } from "../templates.generated.ts";
+import { FORMER, TEMPLATES } from "../templates.generated.ts";
 import { templatesModule } from "../templates.ts";
+import { lacking } from "./marks.ts";
+
+const HERE = new URL("../", import.meta.url);
+const git = (...args: string[]) => execFileSync("git", args, { cwd: fileURLToPath(HERE), encoding: "utf8" });
 
 it("are in the plugin as they were written (else: npm run templates)", async () => {
-	assert.deepEqual((await moduleOf(await templatesModule())).TEMPLATES, TEMPLATES);
+	const made = await moduleOf(await templatesModule());
+	assert.deepEqual([made.TEMPLATES, made.FORMER], [TEMPLATES, FORMER]);
+});
+
+it("are marked, and what main said of them is kept (else: what this says)", async () => {
+	const left = git("merge-base", "HEAD", "origin/main").trim();
+	const onMain = git("ls-tree", "--name-only", left, "templates/");
+	const read = (path: string) => readFile(new URL(path, HERE), "utf8");
+	const all = await readdir(new URL("templates/former/", HERE));
+	const inOrder = all.toSorted((a, b) => a.localeCompare(b, "en", { numeric: true }));
+	for (const { template } of LOOP_TEMPLATES) {
+		const path = `templates/${template}.md`;
+		const mine = inOrder.filter((file) => file.startsWith(`${template}.`));
+		const former = await Promise.all(mine.map((file) => read(`templates/former/${file}`)));
+		const main = onMain.includes(path) ? git("show", `${left}:./${path}`) : undefined;
+		assert.equal(lacking(template, await read(path), former, main), undefined);
+	}
+});
+
+it("show no mark, neither as they are nor as they were", () => {
+	const former = Object.values(FORMER).flatMap((each) => each.map(({ text }) => text));
+	for (const text of [...Object.values(TEMPLATES), ...former]) assert.ok(!text.includes("<!--"), text);
+});
+
+describe("a ready-made text", () => {
+	const one = "<!-- Text 1 -->\none\n";
+	const two = "<!-- Text 2. Does more by itself than text 1: no -->\ntwo\n";
+	const three = (mark: string) => `${mark}three\n`;
+	const next = /begin with <!-- Text 3\. Does more by itself than text 2: yes --> or with <!-- Text 3\. .*: no -->\.$/;
+
+	it("changed with its mark as it was is told to keep main's, and the mark it needs now", () => {
+		const said = lacking("x", two.replace("two", "three"), [one], two);
+		assert.match(said!, /git show origin\/main:plugins\/loops\/templates\/x\.md > .*templates\/former\/x\.2\.md/);
+		assert.match(said!, /with <!-- Text 3\. Does more by itself than text 2: yes --> or with .*: no -->, and run/);
+	});
+
+	for (const [what, mark] of [
+		["with the old number", "<!-- Text 2. Does more by itself than text 1: no -->\n"],
+		["without yes or no", "<!-- Text 3. Does more by itself than text 2 -->\n"],
+		["without a mark", ""],
+	] as const)
+		it(`kept and changed, but ${what}, is told what is missing`, () => {
+			assert.match(lacking("x", three(mark), [one, two], two)!, next);
+		});
+
+	it("is told so of an older one's mark, too", () => {
+		const said = lacking("x", two, ["one\n"], two);
+		assert.equal(said, "templates/former/x.1.md has to begin with <!-- Text 1 -->.");
+	});
+
+	it("lacks nothing when unchanged, new, or changed with all it needs", () => {
+		assert.equal(lacking("x", two, [one], two), undefined);
+		assert.equal(lacking("x", one, [], undefined), undefined);
+		const marked = three("<!-- Text 3. Does more by itself than text 2: yes -->\n");
+		assert.equal(lacking("x", marked, [one, two], two), undefined);
+	});
 });
 
 it("tidies every day, at an hour that no other ready-made loop has", () => {

@@ -24,6 +24,14 @@ session does it, knows its last results, and hands in what it found.
   issues, docs still right, package updates and forgotten branches. Each is off until you switch it on, and its text is
   yours to change. As they come, those for a repository are told to change, close, delete and merge nothing, but for the
   one that tidies issues.
+- **They keep up by themselves.** After an update, a ready-made loop whose text nobody changed takes the newer one.
+  Paragraphs you added stay where they stood, and its time, model, folder, name and switch stay as they are. A changed
+  word within a paragraph keeps a text as it is, while an added paragraph doesn't. The loop then says that there is a
+  newer text, and **Put the newer text here**, under **Change**, puts it into the field, in place of all of yours; yours
+  runs until you press **Save**. Nothing is said where the only paragraph you changed is the one that is newer.
+- **A text that does more by itself waits for your press,** also where nobody changed yours. So a "Tidy issues" from when
+  it only proposed stays as it is until you take the newer text: that one closes and changes issues by itself in private
+  repositories.
 - **Tidying issues,** once a day. In a private repository it closes what is done, naming the change and after the check
   that the issue describes, and what is double, after it added to the older one's text what only the newer one says. At
   most ten issues stay open that nobody has in hand: each other one gets its line on a pinned issue “Later” and is closed

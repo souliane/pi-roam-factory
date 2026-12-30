@@ -1,3 +1,4 @@
+<!-- Text 4. Does more by itself than text 3: no -->
 # Tidy issues
 
 Keep the open issues of this repository few and clear. Where `gh repo view --json visibility` says private, do it

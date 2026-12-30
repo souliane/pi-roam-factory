@@ -22,6 +22,7 @@ import { IN_CODING } from "./coding-link.ts";
 import type { Loop } from "./contract.ts";
 import styles from "./loops.module.css";
 import { messages } from "./messages.ts";
+import { newerOf } from "./newer.ts";
 import { ReachNote } from "./reach-note.tsx";
 import { WhenWords } from "./when-words.tsx";
 
@@ -42,6 +43,7 @@ export function LoopSection({
 }: Reader & { readonly loop: Loop; readonly unsaved: boolean; readonly onEdit: () => void }) {
 	const { t, locale } = useMessages(messages);
 	const { name, running, waits, lastRunAt, nextRunAt, failure } = loop;
+	const says = newerOf(loop.instruction)?.says;
 	return (
 		<section aria-label={name} data-loop={loop.loop}>
 			<RowList>
@@ -74,6 +76,7 @@ export function LoopSection({
 						<Notice.Title>{withoutIds(failure.text)}</Notice.Title>
 					</Notice.Root>
 				)}
+				{says === undefined ? null : <Text className={styles.quiet}>{t(says)}</Text>}
 				<Results loop={loop} workspace={workspace} />
 				{unsaved ? <Text className={styles.quiet}>{t("unsaved")}</Text> : null}
 				<Acts loop={loop} may={may} mayConfigure={mayConfigure} onEdit={onEdit} />

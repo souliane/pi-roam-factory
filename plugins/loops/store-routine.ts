@@ -4,6 +4,7 @@
 
 import { type EpochMs, epochNow, NO_TIME, type Tx, uuidv7 } from "@earendil-works/pi-roam/v1";
 import { none } from "../shared/none.ts";
+import { newerOf } from "./newer.ts";
 import { keyOf, type Parts } from "./store-parts.ts";
 import type { LoopLine, RunLine } from "./tables.ts";
 import { nextTime } from "./times.ts";
@@ -18,6 +19,7 @@ const TIDY_MS = 600_000;
 export function keepGoing(parts: Parts): void {
 	const { self, pulse, tx } = parts;
 	self.onLive(async (ctx) => {
+		await tx((own) => takeNewer(parts, own), ctx);
 		for (let tidiedAt = 0; ; await pulse.next(LOOK_MS, ctx)) {
 			await tx((own) => startDue(parts, own), ctx);
 			if (epochNow() - tidiedAt < TIDY_MS) continue;
@@ -25,6 +27,14 @@ export function keepGoing(parts: Parts): void {
 			tidiedAt = epochNow();
 		}
 	});
+}
+
+/** Before the first look, so right after an update: the newer ready-made text, where a loop takes it unasked. */
+async function takeNewer({ rows }: Parts, tx: Tx): Promise<void> {
+	for (const line of await rows.everyLoop(tx)) {
+		const newer = newerOf(line.instruction);
+		if (newer && !newer.says) tx.update(rows.loops, keyOf(line), { instruction: newer.text });
+	}
 }
 
 /** Starts every loop whose time has come. One that waits for an answer until then is ended first. */

@@ -10,7 +10,7 @@ import type { ComponentProps } from "react";
 import { deviceZone } from "../../shared/when.ts";
 import { LOOP_TEMPLATES, type Loop, LoopsKind, type NewLoop } from "../contract.ts";
 import { NewsCard } from "../news-card.tsx";
-import { TEMPLATES } from "../templates.generated.ts";
+import { FORMER, TEMPLATES } from "../templates.generated.ts";
 import { controls, DEVICE, type Shown, shown, VIEWER } from "./page-kit.tsx";
 import { ago, DOCUMENT, loop, NEW_LOOP, SESSION } from "./sample.ts";
 
@@ -246,6 +246,53 @@ describe("changing one", () => {
 		);
 		await waitFor(formClosed);
 		assert.ok(page.screen.queryByText("Changed, not saved yet.") === null);
+	});
+});
+
+describe("a loop with an older ready-made text", () => {
+	const older = (name: string) => FORMER[name]![0]!.text.trim();
+	const field = async () => ((await textbox("What the agent does each time")) as HTMLTextAreaElement).value;
+	const PUT = "Put the newer text here";
+
+	for (const [what, name, instruction, says] of [
+		[
+			"that somebody changed",
+			"bug-hunt",
+			older("bug-hunt").replace("a person would", "a customer would"),
+			"There is a newer text. This one was changed, so it stays.",
+		],
+		[
+			"from before it did more by itself",
+			"tidy-issues",
+			older("tidy-issues"),
+			"There is a newer text. It does more by itself than yours: read it first.",
+		],
+	] as const)
+		it(`says so under one ${what}, and takes the newer one only by the button and Save`, async () => {
+			const today = TEMPLATES[name]!.trim();
+			const { page, sent, set } = await open([loop({ instruction })]);
+			await page.screen.findByText(says);
+			await press("Change: Press review");
+			await press(PUT);
+			assert.equal(await field(), today);
+			assert.ok(page.screen.queryByRole("button", { name: PUT }) === null);
+			page.back();
+			await page.screen.findByText("Changed, not saved yet.");
+			assert.deepEqual(sent(), [], "nothing is changed before Save");
+			await press("Change: Press review");
+			await press("Save");
+			const change = { instruction: today };
+			await waitFor(() => assert.deepEqual(sent(), [["changeLoop", { loop: "l1", change }]]));
+			set([loop({ instruction: today })]);
+			await waitFor(() => assert.ok(page.screen.queryByText(says) === null));
+		});
+
+	it("says nothing about a text of one's own, and offers no button", async () => {
+		const { page } = await open([loop()]);
+		await press("Change: Press review");
+		await textbox("What the agent does each time");
+		assert.ok(page.screen.queryByRole("button", { name: PUT }) === null);
+		assert.ok(page.screen.queryByText(/^There is a newer text/) === null);
 	});
 });
 

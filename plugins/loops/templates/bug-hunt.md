@@ -1,3 +1,4 @@
+<!-- Text 2. Does more by itself than text 1: no -->
 # Bug hunt
 
 Use what this repository makes the way a person would, and find what doesn't work.

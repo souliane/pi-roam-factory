@@ -122,6 +122,10 @@ it: people install from `main`, and a new number is [rare](docs/plugins.md#what-
 - Examples use the made-up shop `acme/shop`. No real names, servers or tokens.
 - After a change in `instructions/`, run `npm run instructions`: it puts the texts into the plugin's code. After one in
   `plugins/factory/engine/in-page.ts`, or of axe-core's version, run `npm run page-script`.
+- Whoever changes a ready-made loop's text in `plugins/loops/templates/` sets the mark in its first line: the next
+  number, and whether the agent does more by itself than before, yes also where it only may. The text as `main` has it
+  goes into `templates/former/` (a test says how), then run `npm run templates`. The section below says what such loops
+  then do otherwise: those whose text nobody changed take it by themselves.
 - What a user would notice is said in the pull request's text, in a section `## Changelog`, the last of what you write
   there. Each line is one thing: the plugin, the kind (Added, Changed, Removed, Fixed or Security) and what somebody
   notices, that is what it is for them, what is otherwise than before, and what to do:

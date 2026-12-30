@@ -1,3 +1,4 @@
+<!-- Text 2. Does more by itself than text 1: no -->
 # Architecture review
 
 Look at this repository as a whole, the way no single change shows it, and name what costs the most to live with.

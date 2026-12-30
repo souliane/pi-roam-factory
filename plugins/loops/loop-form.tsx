@@ -10,6 +10,7 @@ import { WEEKDAYS } from "./contract.ts";
 import { type Draft, lacks } from "./draft.ts";
 import styles from "./loops.module.css";
 import { messages } from "./messages.ts";
+import { newerOf } from "./newer.ts";
 import { ReachNote } from "./reach-note.tsx";
 
 const MINUTES = [15, 30, 60, 120, 240, 720, 1440, 10_080];
@@ -83,6 +84,7 @@ type Part = { readonly draft: Draft; readonly change: (part: Partial<Draft>) => 
 /** The loop's name and what its agent is told. */
 function Words({ draft, change }: Part) {
 	const { t } = useMessages(messages);
+	const newer = newerOf(draft.instruction);
 	return (
 		<>
 			<Field.Root>
@@ -102,6 +104,11 @@ function Words({ draft, change }: Part) {
 					value={draft.instruction}
 				/>
 			</Field.Root>
+			{newer === undefined ? null : (
+				<Button hierarchy="secondary" onClick={() => change({ instruction: newer.text })}>
+					{t("putNewer")}
+				</Button>
+			)}
 		</>
 	);
 }

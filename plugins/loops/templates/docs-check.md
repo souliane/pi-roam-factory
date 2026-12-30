@@ -1,3 +1,4 @@
+<!-- Text 1 -->
 # Docs still right
 
 Compare what this repository says about itself with what it does.

@@ -18,7 +18,7 @@ import {
 import { REPOSITORY } from "../../shared/test/repository.ts";
 import { LoopsKind, type NewLoop } from "../contract.ts";
 import { LoopStore } from "../own.server.ts";
-import { TEMPLATES } from "../templates.generated.ts";
+import { FORMER, TEMPLATES } from "../templates.generated.ts";
 
 const PICTURES = process.env.FACTORY_PICTURES;
 
@@ -30,6 +30,13 @@ const LOOPS: NewLoop[] = [
 		on: true,
 	},
 	{ name: "Prices of our competitors", when: { kind: "every", minutes: 240 }, instruction: "Compare the prices." },
+	// Two with an older ready-made text: one only offered today's, and one somebody changed.
+	{ name: "Tidy issues", when: { kind: "every", minutes: 1440 }, instruction: FORMER["tidy-issues"]?.[0]?.text ?? "" },
+	{
+		name: "Hunt the shop for bugs",
+		when: { kind: "every", minutes: 1440 },
+		instruction: (FORMER["bug-hunt"]?.[0]?.text ?? "").replace("a person would", "a customer would"),
+	},
 ];
 
 const SIZES = { phone: PHONE, desktop: DESKTOP } as const;
@@ -63,9 +70,28 @@ it("fits a phone and a desktop, light and dark", { skip: BROWSER_SKIP, timeout: 
 				await browser.size(viewport);
 				await browser.colorScheme(scheme);
 				await page.open(at);
-				await browser.wait(`document.querySelectorAll("[data-loop]").length === 2`);
+				await browser.wait(`document.querySelectorAll("[data-loop]").length === 4`);
 				await browser.settled("[data-loops]");
 				await picture(`loops-${size}-${scheme}`);
+				for (const [at, name] of ["Tidy issues", "Hunt the shop for bugs"].entries()) {
+					await browser.evaluate(
+						`document.querySelector('section[aria-label="${name}"]').scrollIntoView({ block: "center" })`,
+					);
+					await browser.wait(
+						`document.querySelector('section[aria-label="${name}"]').innerText.includes("newer text")`,
+					);
+					await picture(`newer-line-${at + 1}-${size}-${scheme}`);
+				}
+
+				await browser.click(`[aria-label="Change: Tidy issues"]`);
+				await browser.settled("[data-loop-form]");
+				await browser.evaluate(
+					`[...document.querySelectorAll("[data-loop-form] button")].find((each) => each.textContent === "Put the newer text here").scrollIntoView({ block: "center" })`,
+				);
+				await browser.settled("[data-loop-form]");
+				await picture(`newer-button-${size}-${scheme}`);
+				await page.open(at);
+				await browser.settled("[data-loops]");
 
 				await browser.evaluate(
 					`[...document.querySelectorAll("[data-loops] button")].find((each) => each.textContent.includes("Ready-made loops")).click()`,
@@ -98,7 +124,7 @@ it("fits a phone and a desktop, light and dark", { skip: BROWSER_SKIP, timeout: 
 		await browser.settled("[data-loop-form]");
 		await picture("ready-made-picked");
 		await press("Save");
-		await browser.wait(`document.querySelectorAll("[data-loop]").length === 3`);
+		await browser.wait(`document.querySelectorAll("[data-loop]").length === 5`);
 		await browser.wait(`document.querySelector("[data-loop-form], [data-loop-template]") === null`);
 		await browser.wait(`document.body.innerText.includes('Saved: "Bug hunt"')`);
 		await browser.evaluate(

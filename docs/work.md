@@ -143,7 +143,9 @@ and six for a repository, such as a bug hunt or a look at whether its docs are s
 change, close, delete and merge nothing; the one that tidies issues closes and changes them itself where the repository
 is private. In a private repository a loop also gives the factory [what it is sure
 of](../plugins/loops/README.md#what-it-does) as an issue by itself. Each of the seven has run with a real model, the one
-that tidies only with its earlier text, which proposed and changed nothing.
+that tidies only with its earlier text, which proposed and changed nothing. A later version may bring a better text: a
+loop whose text you didn't change [takes it by itself](../plugins/loops/README.md#what-it-does), unless the newer one
+does more by itself.
 
 A factory adds one by itself, [Look back](what-it-does.md#looking-back), which is on: once a day it looks for why
 something keeps going wrong in the factory's own work. Switch it off if you don't want it. The preset Off switches it
