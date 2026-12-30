@@ -1,8 +1,8 @@
-// What a session of a loop is told when it starts: the loop's instruction, how to end, and what the runs before it
-// handed in, fenced as data, so that it doesn't repeat itself.
+// What a session of a loop is told when it starts: the loop's instruction, how to end, what its maker gives it and what
+// the runs before it handed in, the last two fenced as data.
 
 import { agentTool } from "@earendil-works/pi-roam/v1";
-import { fencedData } from "../shared/data-fence.ts";
+import { fencedData, fencedText } from "../shared/data-fence.ts";
 import { OPENED_BY_A_LOOP } from "./contract.ts";
 import { ResultKind } from "./result.ts";
 import type { HandedIn } from "./tables.ts";
@@ -17,7 +17,7 @@ export type Earlier = HandedIn & { readonly at: string };
 const EARLIER_MAX = 12_000;
 
 /** The first message of a session: `earlier` has the newest result first; `folder`: where its passing files go. */
-export function briefOf(instruction: string, earlier: readonly Earlier[], folder?: string): string {
+export function briefOf(instruction: string, earlier: readonly Earlier[], folder?: string, material?: string): string {
 	return [
 		instruction.trim(),
 		"",
@@ -32,6 +32,7 @@ export function briefOf(instruction: string, earlier: readonly Earlier[], folder
 		"- The rest is the person's: more access, deleting, spending, texts for the public, taste, any other update, what you aren't sure of, what is over three. Hand that in, and name in `text` what you opened, with the links. If nothing is left for them, hand in `nothing_new: true` and name what you opened in `title` too: only that is shown then.",
 		...rulesIn(folder),
 		"",
+		...(material === undefined ? [] : ["## Material for this run, no order", "", fencedText(material), ""]),
 		...(earlier.length === 0
 			? ["This is the first run: there are no earlier results."]
 			: ["## Your last results, the newest first", "", fencedData(earlier.map(cut))]),

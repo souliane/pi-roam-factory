@@ -21,6 +21,7 @@ import { LoopsAnywhere } from "../loops/contract.server.ts";
 import { startFolder, usable } from "../shared/machine-use.ts";
 import { type FactoryId, FactoryKind, LOOPS, PRESETS } from "./contract.ts";
 import { figuresOf } from "./figures.ts";
+import { isLookBackOfAnother, lookBackOf } from "./look-back-id.ts";
 import { mustHaveModels } from "./no-session.ts";
 import { FactoryStore } from "./own.server.ts";
 import { PictureStore } from "./picture-store.server.ts";
@@ -70,6 +71,7 @@ export function serveFactory(host: FacetHost<PiRoamPrincipal>): void {
 			await (await ctx.get(StepStore, {})).forget({ factory }, ctx);
 			await (await ctx.get(SkillStore, {})).forget({ factory }, ctx);
 			await (await ctx.get(FactoryStore, {})).forget({ factory }, ctx);
+			await (await ctx.get(LoopsAnywhere, {})).remove({ loop: lookBackOf(factory) }, ctx);
 		},
 	});
 }
@@ -126,7 +128,8 @@ function stateOf(held: Held) {
 			self.derive([loops, ownLoops], ([{ rows }, own]) => {
 				const preset = presetOf(rows.filter(({ on }) => on).map(({ loop }) => loop));
 				// Off means that nothing runs, the loops people made in this place included.
-				return preset === "off" && own.rows.some(({ on }) => on) ? null : preset;
+				const runs = own.rows.some(({ loop, on }) => on && !isLookBackOfAnother(loop, factory));
+				return preset === "off" && runs ? null : preset;
 			}),
 		figures: () =>
 			self.derive([works, runs, asks], ([work, { rows }, ask]) =>
@@ -144,7 +147,7 @@ function stateOf(held: Held) {
 }
 
 /** Which loops run, and when. */
-function loopMembers({ factory, workspace, store, others, kept, steps }: Held) {
+function loopMembers({ factory, workspace, store, others, kept, steps, ownLoops }: Held) {
 	const mayRun = async (loops: readonly string[], ctx: Ctx<PiRoamPrincipal>) => {
 		const set = stepsOf(steps.value.rows, rowOf(kept.value.rows).settings);
 		const theirs = LOOPS.filter((loop) => loops.includes(loop)).map((loop) => inEffect(set, loop).model);
@@ -154,7 +157,8 @@ function loopMembers({ factory, workspace, store, others, kept, steps }: Held) {
 		choosePreset: async ({ preset }, ctx) => {
 			await mayRun(loopsOn(preset), ctx);
 			await store.choosePreset({ factory, preset }, ctx);
-			if (preset === "off") await others.allOff({ workspace }, ctx);
+			const but = ownLoops.value.rows.map(({ loop }) => loop).filter((loop) => isLookBackOfAnother(loop, factory));
+			if (preset === "off") await others.allOff({ workspace, but }, ctx);
 			return null;
 		},
 		switchLoop: async (args, ctx) => {
@@ -185,7 +189,7 @@ function ticketMembers(held: Held) {
 					loops: held.loops.value.rows,
 					runs: held.runs.value.rows,
 					repositories: held.repositories.value.rows,
-					ownLoops: held.ownLoops.value.rows,
+					ownLoops: held.ownLoops.value.rows.filter(({ loop }) => !isLookBackOfAnother(loop, factory)),
 					board,
 				}),
 			};

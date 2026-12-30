@@ -56,8 +56,9 @@ type Held = Reference<typeof LoopsKind.contract>;
 
 /** A server with lists of loops right in Pi. */
 export class World extends PiWorld {
-	static async open(): Promise<World> {
-		return new World(await opened());
+	/** `more`: the folders of further plugins, written below the root. */
+	static async open(more?: (root: string) => readonly string[]): Promise<World> {
+		return new World(await opened(more));
 	}
 
 	/** A new list, with `loops` in it. */

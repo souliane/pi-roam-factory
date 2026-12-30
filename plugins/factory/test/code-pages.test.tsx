@@ -11,7 +11,7 @@ import { filesOf } from "../code-files.ts";
 import { SHIPPED } from "../shipped.ts";
 import { unzipped, zipped } from "../zip.ts";
 import { SONNET, withModels } from "./models-kit.ts";
-import { type Shown, type State, shown, state, VIEWER } from "./page-kit.tsx";
+import { type Shown, type State, shown, state, THING, VIEWER } from "./page-kit.tsx";
 import { loops, repository, SETTINGS } from "./sample.ts";
 
 let on: Shown | undefined;
@@ -115,6 +115,20 @@ describe("a factory as files", () => {
 		const whole = await saved();
 		assert.deepEqual(whole.repositories, ["acme/shop"]);
 		assert.ok(!("privateWords" in whole.settings));
+	});
+
+	it("is saved without the Look back of another factory in the same place", async () => {
+		const look = (factory: string) => ownLoop({ loop: `look-back-${factory}` as OwnLoop["loop"], name: "Look back" });
+		const { page } = await open(shipped(), { own: [look("other"), look(THING), ownLoop()] });
+		await press(/^Save as files/);
+		const link = await page.screen.findByRole<HTMLAnchorElement>("link", { name: "Save" });
+		const bytes = Uint8Array.from(atob(link.href.split(",")[1]!), (char) => char.charCodeAt(0));
+		const [factory] = (await unzipped(bytes))!;
+		const { ownLoops } = JSON.parse(factory!.text) as { ownLoops: { name: string }[] };
+		assert.deepEqual(
+			ownLoops.map(({ name }) => name),
+			["Look back", "Press review"],
+		);
 	});
 
 	it("is read in: what would change shows first, and merging by itself is asked about", async () => {

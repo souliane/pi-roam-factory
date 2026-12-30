@@ -38,6 +38,8 @@ export type Asked = {
 	readonly loop: LoopLine;
 	/** What the runs before it handed in, the newest first. */
 	readonly earlier: readonly Earlier[];
+	/** What the plugin that made the loop gives this run (`LoopFeed`). */
+	readonly material?: string | undefined;
 };
 
 /** What a run needs of the store. */
@@ -89,12 +91,13 @@ type To = { readonly session: SessionId; readonly isNew: boolean; readonly folde
 
 /** Gives the session the loop's instruction, or what a person answered on a card, as that person's message. */
 async function tellWork(
-	{ run, loop, earlier }: Asked,
+	{ run, loop, earlier, material }: Asked,
 	{ session, isNew, folder }: To,
 	ctx: Ctx<PiRoamPrincipal>,
 ): Promise<void> {
 	const { wish, person, workspace } = run;
-	if (wish === undefined) return tell(session, briefOf(loop.instruction, earlier, folder), run.run, LOOPS, ctx);
+	if (wish === undefined)
+		return tell(session, briefOf(loop.instruction, earlier, folder, material), run.run, LOOPS, ctx);
 	const { document } = wish.about;
 	// biome-ignore lint/plugin: a document that somebody deleted is told as gone.
 	const text = isNew && document !== "" ? await textOf(workspace, document, ctx).catch(() => null) : null;

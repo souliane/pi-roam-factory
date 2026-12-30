@@ -181,6 +181,19 @@ for real](safety.md#what-nobody-has-tried-yet).
   keeps ten open beside those in hand, the others on one list
 - Makes up once for the times that passed while the server was down
 
+## Looking back
+
+- Gives each factory one more loop, "Look back", once it has a machine, one of its loops is on and a model is there. It
+  is on by itself, at 05:30 in the server's time zone, and costs one run of a model on a day with something to look at.
+  To stop it, switch it off. Deleted, it doesn't come back, and it goes with its factory
+- Counts without a model what went round or was put aside, what somebody did by hand from outside (gone and back within
+  an hour, a push to one of its branches, "Try again"), and which cards were for nothing. It starts no run when nothing
+  new did
+- Has an agent name two causes at most, with the pieces that show each and the smallest remedy. It opens no issue by
+  itself
+- Lists nothing of a public repository where the factory has a private one, nothing that somebody without write access
+  wrote, and of a ticket no words
+
 ## Seeing and changing
 
 - Shows on the Board what waits for you, what is at work, what waits for GitHub and what is done, each with its reason

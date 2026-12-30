@@ -24,6 +24,9 @@ export async function instructionsModule(): Promise<string> {
 		"/** What a chat in the factory's project is told; nobody edits it. */",
 		`export const CHATS = ${JSON.stringify(await textOf("chats"))};`,
 		"",
+		'/** What a factory\'s loop "Look back" is told when it is made. */',
+		`export const LOOK_BACK = ${JSON.stringify((await textOf("look-back")).trim())};`,
+		"",
 	].join("\n");
 }
 

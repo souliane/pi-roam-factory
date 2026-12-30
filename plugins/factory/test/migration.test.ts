@@ -85,7 +85,13 @@ const {
 	madeAt: _made,
 	...sessionV1
 } = sessionLine();
-const { pause: _pause, pausedUntil: _until, chatsHandOver: _chats, ...sinceTheFirst } = factoryLine();
+const {
+	pause: _pause,
+	pausedUntil: _until,
+	chatsHandOver: _chats,
+	gaveLookBack: _gave,
+	...sinceTheFirst
+} = factoryLine();
 // Version 1 had the number of agents at once, which a person set.
 const factoryV1 = { ...sinceTheFirst, agents: 7 };
 

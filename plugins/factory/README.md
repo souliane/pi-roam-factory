@@ -22,7 +22,9 @@ a loop is due, for each repository
 ```
 
 Loops of your own are the plugin [Loops](../loops/README.md): the factory shows those of its place, and its Off switches
-them off too.
+them off too. One of them it adds by itself, [Look back](../../docs/what-it-does.md#looking-back): each of its runs is
+given a list counted from the steps of the work ([`look-back.ts`](look-back.ts)). Another factory's Look back in the same
+place is none of it: not counted, switched off or saved ([`look-back-id.ts`](look-back-id.ts)).
 
 If the engine fails for a repository, nothing is stored for it, the loop shows the sentence it gave beside that
 repository, and it tries again: after one minute, then two, then four, and never later than after five. What only a

@@ -2,11 +2,8 @@
 // passes every question on to `globalThis.playedEngine`. The server runs in the test's process, so what the engine says
 // can change at any time and lasts across a restart.
 
-import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { smallPlugin } from "../../shared/test/small-plugin.ts";
 import type { Engine } from "../engine-call.ts";
-
-const NAME = "test.played-engine";
 
 const SERVER = `
 import { defineFacet, plugin } from "@earendil-works/pi-roam/v1";
@@ -35,16 +32,7 @@ export default defineFacet((_host, self) => {
 
 /** Writes the plugin below `root`; answers its folder. */
 export function playedEnginePlugin(root: string): string {
-	const folder = join(root, "played-engine");
-	mkdirSync(folder, { recursive: true });
-	const about = { name: NAME, version: "0.0.0", title: "Played engine", description: "Plays the engine in a test." };
-	writeFileSync(join(folder, "plugin.json"), JSON.stringify(about));
-	writeFileSync(
-		join(folder, "plugin.ts"),
-		`import { plugin } from "@earendil-works/pi-roam/v1";\nexport const playedEnginePlugin = plugin("${NAME}");\n`,
-	);
-	writeFileSync(join(folder, "server.ts"), SERVER);
-	return folder;
+	return smallPlugin(root, "test.played-engine", "Plays the engine", SERVER);
 }
 
 /** Has every question answered by `engine` from now on. */

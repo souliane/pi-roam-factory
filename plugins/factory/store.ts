@@ -4,11 +4,13 @@
 // else writes its tables.
 
 import type { FacetHost, Implementation, PiRoamPrincipal } from "@earendil-works/pi-roam/v1";
+import { LoopFeeds } from "../loops/contract.server.ts";
 import { adviseJob } from "./advice-job.ts";
 import { adviceMembers, answers } from "./advice-store.ts";
 import { chatMembers } from "./chat-server.ts";
 import { archiveJob, removeJob } from "./end-jobs.ts";
 import { hearJob } from "./hear-job.ts";
+import { lookBackFeed } from "./look-back-server.ts";
 import { lookForReview } from "./look-for-review.ts";
 import { checkJob, findJob } from "./look-jobs.ts";
 import { FactoryStore } from "./own.server.ts";
@@ -41,6 +43,7 @@ export function serveStore(host: FacetHost<PiRoamPrincipal>): void {
 			withdraw: withdrawJob(parts),
 			work: workJob(parts),
 		} satisfies Parts["jobs"]);
+		self.contribute(LoopFeeds, lookBackFeed(parts));
 		keepGoing(parts);
 		watchGitHub(parts);
 		return {

@@ -136,6 +136,7 @@ function newFactory(factory: FactoryId): Omit<FactoryLine, "workspace" | "person
 		found: [],
 		pause: "",
 		pausedUntil: NO_TIME,
+		gaveLookBack: false,
 	};
 }
 

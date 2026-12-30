@@ -8,6 +8,7 @@ import { REPAIR_BRANCH_PREFIX } from "./engine/things.ts";
 import { machineOf } from "./engine-call.ts";
 import { repairKeys } from "./folder-setup.ts";
 import type { ItemLine } from "./item-tables.ts";
+import { giveLookBack } from "./look-back-server.ts";
 import { holdUps, Patience, type Room } from "./room.ts";
 import { dueLoops, leaderOf, type Mending, placeKey, startable, waitingAt } from "./schedule.ts";
 import { checkAgain } from "./store-acts.ts";
@@ -34,6 +35,7 @@ export function keepGoing(parts: Parts): void {
 			await parts.tx((tx) => cleanUp(parts, tx), ctx);
 			await parts.tx((tx) => recheck(parts, tx), ctx);
 			await parts.tx((tx) => checkOnceADay(parts, tx), ctx);
+			await giveLookBack(parts, ctx);
 			cleaned = epochNow();
 		}
 	});

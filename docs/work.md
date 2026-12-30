@@ -144,3 +144,8 @@ change, close, delete and merge nothing; the one that tidies issues closes and c
 is private. In a private repository a loop also gives the factory [what it is sure
 of](../plugins/loops/README.md#what-it-does) as an issue by itself. Each of the seven has run with a real model, the one
 that tidies only with its earlier text, which proposed and changed nothing.
+
+A factory adds one by itself, [Look back](what-it-does.md#looking-back), which is on: once a day it looks for why
+something keeps going wrong in the factory's own work. Switch it off if you don't want it. The preset Off switches it
+off, too, and then it stays off until you switch it on again. Where two factories share a place, each one's Off leaves
+the other's Look back as it is.

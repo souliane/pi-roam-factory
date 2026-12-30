@@ -7,13 +7,18 @@ import {
 	type Ctx,
 	type FacetHost,
 	forbidden,
+	type Implementation,
+	idOf,
 	invalid,
 	type PersonId,
 	type PiRoamPrincipal,
+	type Reference,
 	SelectionList,
+	ThingsList,
+	until,
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
-import { Things, thingServer } from "@earendil-works/pi-roam/v1/server";
+import { makeThing, Things, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { eachChange } from "../shared/each-change.ts";
 import { usable } from "../shared/machine-use.ts";
 import { LoopsAnywhere } from "./contract.server.ts";
@@ -78,14 +83,39 @@ export function serveLoops(host: FacetHost<PiRoamPrincipal>): void {
 			await (await ctx.get(LoopStore, {})).forget({ list }, ctx);
 		},
 	});
-	host.serve(LoopsAnywhere, (_params, self) => {
-		const { here, allOff, started } = self.get(LoopStore, {});
-		return { of: here, allOff, started };
-	});
+	host.serve(LoopsAnywhere, (_params, self) => anywhere(self.get(LoopStore, {})));
 	host.serve(Whereabouts, (_params, self) => {
 		self.onLive(followLists);
 		return {};
 	});
+}
+
+/** What another plugin's server code may ask and do, over the store. */
+function anywhere(store: Reference<typeof LoopStore>): Implementation<typeof LoopsAnywhere, Ctx<PiRoamPrincipal>> {
+	const { here, allOff, started, remove } = store;
+	return {
+		of: here,
+		allOff,
+		started,
+		remove,
+		add: async ({ workspace, person, loop, make }, ctx) => {
+			if (!(await store.hasModel({ workspace }, ctx))) return false;
+			const list = await firstList(workspace, person, ctx);
+			const kept = await placed(make, workspace, { kind: "person", person }, ctx);
+			await store.add({ list, loop, workspace, person, ...kept }, ctx);
+			return true;
+		},
+	};
+}
+
+/** The first list right in `workspace`; where there is none, one that is made in `person`'s name. */
+async function firstList(workspace: WorkspaceId, person: PersonId, ctx: Ctx<PiRoamPrincipal>): Promise<LoopsId> {
+	const { list } = await ctx.get(ThingsList, { workspace, kind: LoopsKind.name, from: "here" });
+	const [there] = (await until(list, () => true, ctx)).rows;
+	const found = there && idOf(LoopsKind, there);
+	if (found !== undefined) return found;
+	const made = { workspace, name: "Loops", input: {}, by: { kind: "person", person } } as const;
+	return (await makeThing(await ctx.get(Things, {}), LoopsKind, made, ctx)).thing;
 }
 
 /** A new loop as it is kept: its zone and its folder checked, for `caller`. */

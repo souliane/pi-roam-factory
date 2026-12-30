@@ -88,6 +88,7 @@ export function factoryLine(change: Partial<FactoryLine> = {}): FactoryLine {
 		found: [],
 		pause: "",
 		pausedUntil: NO_TIME,
+		gaveLookBack: false,
 		...change,
 	};
 }

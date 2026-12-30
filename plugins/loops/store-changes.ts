@@ -45,10 +45,11 @@ export function listChanges(parts: Parts): Pick<Members, "make" | "allOff" | "fo
 	return {
 		make: ({ list, workspace }, ctx) =>
 			change(async (tx) => tx.put(rows.lists, { list, workspace, keepDays: KEEP_DAYS }), ctx),
-		allOff: ({ workspace }, ctx) =>
+		allOff: ({ workspace, but }, ctx) =>
 			change(async (tx) => {
 				const there = query(LoopRows).where((row) => eq(row.workspace, workspace));
-				for (const line of await all(tx.rows(rows.loops, there))) setOn(parts, tx, line, false);
+				for (const line of await all(tx.rows(rows.loops, there)))
+					if (!but.includes(line.loop)) setOn(parts, tx, line, false);
 			}, ctx),
 		forget: ({ list }, ctx) =>
 			change(async (tx) => {
@@ -69,11 +70,13 @@ export function loopChanges(parts: Parts): Pick<Members, "add" | "change" | "swi
 	const { rows } = parts;
 	const change = changing(parts);
 	return {
-		add: async ({ location, ...given }, ctx) => {
-			const loop = newId();
+		add: async ({ location, loop = newId(), ...given }, ctx) => {
 			const line = { ...given, ...NEW_LOOP, loop, location: location ?? null };
 			const nextRunAt = given.on ? firstTime(given.when) : NO_TIME;
-			await change(async (tx) => tx.put(rows.loops, { ...line, nextRunAt }), ctx);
+			await change(async (tx) => {
+				const isThere = (await rows.everyLoop(tx)).some((each) => each.loop === loop);
+				if (!isThere) tx.put(rows.loops, { ...line, nextRunAt });
+			}, ctx);
 			return { loop };
 		},
 		change: ({ list, loop, ...set }, ctx) =>
@@ -91,7 +94,8 @@ export function loopChanges(parts: Parts): Pick<Members, "add" | "change" | "swi
 			}, ctx),
 		remove: ({ list, loop }, ctx) =>
 			change(async (tx) => {
-				const line = await tx.get(rows.loops, { list, loop });
+				const all = await rows.everyLoop(tx);
+				const line = all.find((each) => each.loop === loop && (list === undefined || each.list === list));
 				if (line !== undefined) await drop(parts, tx, line);
 			}, ctx),
 	};

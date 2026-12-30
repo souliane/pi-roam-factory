@@ -22,6 +22,7 @@ import { MachineConnections } from "@earendil-works/pi-roam/v1/server/environmen
 import { all } from "../shared/all.ts";
 import { Pulse } from "../shared/pulse.ts";
 import type { removeSession } from "../shared/session-end.ts";
+import { type LoopFeed, LoopFeeds } from "./contract.server.ts";
 import type { LoopId, LoopsId } from "./contract.ts";
 import type * as jobs from "./jobs.ts";
 import { messages } from "./messages.ts";
@@ -45,6 +46,7 @@ export type Parts = {
 	readonly pulse: Pulse;
 	readonly host: () => ServerRuntime["host"];
 	readonly machines: () => Parameters<typeof removeSession>[1];
+	readonly feeds: () => readonly LoopFeed[];
 	/** A job starts another only once it runs, when all of them are there. */
 	readonly jobs: () => Handles;
 	readonly tx: <T>(fn: (tx: Tx) => Promise<T>, ctx: Context) => Promise<T>;
@@ -54,12 +56,14 @@ export type Parts = {
 export function openParts(self: StoreSelf<PiRoamPrincipal>, jobs: () => Handles): Parts {
 	const runtime = self.registry(ServerRuntime);
 	const machines = self.registry(MachineConnections);
+	const feeds = self.registry(LoopFeeds);
 	return {
 		self,
 		rows: openRows(self),
 		pulse: new Pulse(),
 		host: () => runtime.value.host,
 		machines: () => machines.value,
+		feeds: () => feeds.value,
 		jobs,
 		tx: (fn, ctx) => self.tx(fn, ctx),
 	};

@@ -73,5 +73,9 @@ and a document you changed, renamed or moved.
 ## For other plugins
 
 `contract.web.ts` has `LoopsAt`, which draws a place's loops on any page, and `useLoopsAt`, which reads and changes
-them. On the server, `LoopsAnywhere` (`contract.server.ts`) lists a place's loops and switches them all off.
-`contract.text.ts` says in words when a loop runs.
+them. On the server, `LoopsAnywhere` (`contract.server.ts`) lists a place's loops, switches them off (all, or all but
+some), and adds or removes one. `contract.text.ts` says in words when a loop runs.
+
+A plugin that added a loop can give each of its runs a text that the session reads as data: it contributes a `read` to
+the registry `LoopFeeds` (`contract.server.ts`). Where `read` says that there is nothing, there is no run: no session,
+the last results stay, and only its time is noted.

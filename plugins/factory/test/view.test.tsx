@@ -5,6 +5,7 @@ import { afterEach, describe, it } from "node:test";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import { ids } from "@earendil-works/pi-roam/v1/testing";
 import { waitFor, within } from "@testing-library/dom";
+import type { Loop as OwnLoop } from "../../loops/contract.ts";
 import { loop as ownLoop } from "../../loops/test/sample.ts";
 import { STATES } from "../engine/shapes.ts";
 import { ASKS_FOR_A_PAUSE } from "../engine/trouble.ts";
@@ -41,6 +42,13 @@ describe("a factory without a repository", () => {
 		const { page } = await open(empty(), { part: "loops", own: [ownLoop()] });
 		await page.screen.findByText("Press review");
 		await waitFor(() => assert.equal(document.querySelectorAll("[data-factory-notice]").length, 0));
+	});
+
+	it("still asks for one where the only loop is a Look back, which nobody made", async () => {
+		const look = ownLoop({ loop: "look-back-other" as OwnLoop["loop"], name: "Look back" });
+		const { page } = await open(empty(), { part: "loops", own: [look] });
+		await page.screen.findByText("Look back");
+		await waitFor(() => assert.equal(document.querySelectorAll("[data-factory-notice]").length, 1));
 	});
 });
 

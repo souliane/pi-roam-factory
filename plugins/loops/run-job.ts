@@ -1,12 +1,12 @@
 // The job of one run: its session, then its document, then what the loop's line says about it.
 
-import { type EpochMs, epochNow, epochPlus, NO_TIME, type Tx } from "@earendil-works/pi-roam/v1";
+import { type EpochMs, epochNow, epochPlus, NO_TIME, NO_WORKSPACE, type Tx } from "@earendil-works/pi-roam/v1";
 import { pauseAfter } from "../shared/pause-after.ts";
 import type { Ended } from "../shared/session-watch.ts";
 import { LOOP_GONE, toldOf } from "./answer.ts";
 import { keepResult } from "./document.ts";
 import { type CardArgs, Run } from "./jobs.ts";
-import { type Desk, lastWords, runLoop } from "./run.ts";
+import { type Asked, type Desk, lastWords, runLoop } from "./run.ts";
 import { insisting, keyOf, type Own, type Parts, wordsOf } from "./store-parts.ts";
 import type { LoopLine, RunLine, Told } from "./tables.ts";
 import { nextTime } from "./times.ts";
@@ -46,9 +46,15 @@ export function runJob(parts: Parts) {
 /** Runs the session and keeps what it handed in. */
 async function work(parts: Parts, run: string, ctx: Own): Promise<End> {
 	const { rows, tx } = parts;
-	const desk = deskOf(parts, run);
 	let ended: Ended = "failed";
 	try {
+		const look = async () => materialFor(parts, await deskOf(parts, run, undefined).read(ctx), ctx);
+		const material = await insisting(look, ctx);
+		if (material === null) {
+			await insisting(() => tx((own) => passOver(parts, own, run), ctx), ctx);
+			return { ended: "finished", problem: "" };
+		}
+		const desk = deskOf(parts, run, material);
 		ended = await insisting(() => runLoop(parts.host(), desk, ctx), ctx);
 		await insisting(async () => {
 			const row = await tx((own) => own.get(rows.runs, { run }), ctx);
@@ -63,8 +69,26 @@ async function work(parts: Parts, run: string, ctx: Own): Promise<End> {
 	}
 }
 
-/** What `run.ts` asks of the store for run `run`. */
-function deskOf({ rows, tx, machines }: Parts, run: string): Desk {
+/** What a feed gives a run of the loop's own that has no session yet (`LoopFeed.read`). */
+async function materialFor({ feeds }: Parts, asked: Asked | undefined, ctx: Own): Promise<string | null | undefined> {
+	if (asked?.run.session !== NO_WORKSPACE || asked.run.wish !== undefined) return;
+	const { loop, workspace, lastRunAt: since } = asked.loop;
+	const given = await Promise.all(feeds().map((feed) => feed.read({ loop, workspace, since }, ctx)));
+	return given.find((each) => each !== undefined);
+}
+
+/** A run with nothing to do leaves none behind: only its time is noted. */
+async function passOver({ rows }: Parts, tx: Tx, run: string): Promise<void> {
+	const row = await tx.get(rows.runs, { run });
+	const line = row && (await tx.get(rows.loops, keyOf(row)));
+	tx.delete(rows.runs, { run });
+	if (line?.run !== run) return;
+	const at = epochNow();
+	tx.update(rows.loops, keyOf(line), { run: "", lastRunAt: at, nextRunAt: nextRunOf(line, false, at) });
+}
+
+/** What `run.ts` asks of the store for run `run`; `material`: what a feed gave it. */
+function deskOf({ rows, tx, machines }: Parts, run: string, material: string | undefined): Desk {
 	/** Does `act` to the run's row, if it is still there; answers `gone` else. */
 	const withRow = <T>(own: Own, gone: T, act: (tx: Tx, row: RunLine) => T | Promise<T>) =>
 		tx(async (at) => {
@@ -83,7 +107,7 @@ function deskOf({ rows, tx, machines }: Parts, run: string): Desk {
 		read: (own) =>
 			withRow(own, undefined, async (at, row) => {
 				const loop = await at.get(rows.loops, keyOf(row));
-				return loop && { run: row, loop, earlier: await earlierOf(at, loop) };
+				return loop && { run: row, loop, earlier: await earlierOf(at, loop), material };
 			}),
 		made: (session, machine, own) =>
 			withRow(own, undefined, async (at, row) => {

@@ -11,6 +11,7 @@ import { FactoryHead } from "./factory-head.tsx";
 import { HowPage } from "./how-it-works.tsx";
 import { useRemembered } from "./last-factory.ts";
 import look from "./look.module.css";
+import { isLookBack } from "./look-back-id.ts";
 import { Loops } from "./loops.tsx";
 import { messages } from "./messages.ts";
 import styles from "./pages.module.css";
@@ -64,7 +65,7 @@ function Factory(props: Shown) {
 	const { workspace, thing, held, route } = props;
 	const { t } = useMessages(messages);
 	const links = useLinks();
-	const hasLoops = useHasLoops(workspace);
+	const hasLoops = useHasLoops(workspace, (loop) => !isLookBack(loop));
 	const settingsHref = links.href({ kind: "thing", workspace, thing }, { kind: "settings" });
 	return (
 		<Stack

@@ -85,7 +85,10 @@ export const FactoriesWithCheck = evolveTable(FactoriesWithChats, (t) => t.add("
 export const FactoriesWithoutCheck = evolveTable(FactoriesWithCheck, (t) => t.drop("check"));
 
 /** Version 6: nobody sets how many agents work at once any more: the machine's room says. */
-export const Factories = evolveTable(FactoriesWithoutCheck, (t) => t.drop("agents"));
+export const FactoriesByRoom = evolveTable(FactoriesWithoutCheck, (t) => t.drop("agents"));
+
+/** Version 7: whether it was given its loop "Look back". */
+export const Factories = evolveTable(FactoriesByRoom, (t) => t.add("gaveLookBack", bool({ default: false })));
 
 /** A factory's row. */
 export type FactoryLine = RowOf<ColumnsOf<typeof Factories>>;

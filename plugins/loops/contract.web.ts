@@ -67,7 +67,7 @@ export function useLoopsAt(workspace: WorkspaceId): LoopsHere | undefined {
 	};
 }
 
-/** Whether somebody made a loop right in `workspace`. */
-export function useHasLoops(workspace: WorkspaceId): boolean {
-	return useHeldLists(workspace)?.some(({ data }) => data.loops.length > 0) ?? false;
+/** Whether a loop right in `workspace` is one that `counts`. */
+export function useHasLoops(workspace: WorkspaceId, counts: (loop: LoopId) => boolean): boolean {
+	return useHeldLists(workspace)?.some(({ data }) => data.loops.some(({ loop }) => counts(loop))) ?? false;
 }

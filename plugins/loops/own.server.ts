@@ -1,7 +1,18 @@
 // The store as the plugin's own server code calls it (`LoopStore`). It checks no caller: the kinds over it are held by
 // those the things layer let in, and check what a caller may do beyond that (`loops-server.ts`).
 
-import { bool, method, obj, opt, PersonId, queries, SessionId, str, WorkspaceId } from "@earendil-works/pi-roam/v1";
+import {
+	arr,
+	bool,
+	method,
+	obj,
+	opt,
+	PersonId,
+	queries,
+	SessionId,
+	str,
+	WorkspaceId,
+} from "@earendil-works/pi-roam/v1";
 import { Location } from "@earendil-works/pi-roam/v1/harness";
 import { LocationOrNull, ModelChoiceOrNull } from "@earendil-works/pi-roam/v1/sessions";
 import { Loop, LoopId, LoopsId, When } from "./contract.ts";
@@ -25,6 +36,8 @@ export const LoopStore = loopsPlugin.local("store", {
 		add: method(
 			obj({
 				list: LoopsId,
+				/** Its id; left out: a new one. One that a list has already stays as it is. */
+				loop: opt(LoopId),
 				workspace: WorkspaceId,
 				person: PersonId,
 				name: str(),
@@ -49,10 +62,11 @@ export const LoopStore = loopsPlugin.local("store", {
 			}),
 		),
 		switch: method(obj({ ...ONE, on: bool() })),
-		/** Switches every loop of the lists in `workspace` off. */
-		allOff: method(obj({ workspace: WorkspaceId })),
+		/** Switches every loop of the lists in `workspace` off, but those in `but`. */
+		allOff: method(obj({ workspace: WorkspaceId, but: arr(LoopId) })),
 		run: method(obj(ONE)),
-		remove: method(obj(ONE)),
+		/** `list` left out: from whichever list has it. */
+		remove: method(obj({ list: opt(LoopsId), loop: LoopId })),
 		/** Forgets a list and its loops, and stops what runs. Safe to repeat. */
 		forget: method(obj({ list: LoopsId })),
 		/** Notes where a list is now. */

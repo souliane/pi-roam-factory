@@ -21,6 +21,7 @@ import { AsFiles } from "./code-rows.tsx";
 import type { FactoryKind, Settings } from "./contract.ts";
 import { GeneralRows } from "./general-rows.tsx";
 import look from "./look.module.css";
+import { isLookBackOfAnother } from "./look-back-id.ts";
 import { MergeRule } from "./merge-rule.tsx";
 import { messages } from "./messages.ts";
 import { Repositories } from "./repositories.tsx";
@@ -44,7 +45,8 @@ export function FactorySettings({
 	const links = useLinks();
 	const { settings, loops, repositories, catalog, steps, skillSets } = held.data;
 	const loaded = useLoopsAt(workspace);
-	const own = loaded ?? NO_LOOPS;
+	const there = loaded ?? NO_LOOPS;
+	const own = { ...there, loops: there.loops.filter(({ loop }) => !isLookBackOfAnother(loop, thing)) };
 	const now = { ...held.data, ownLoops: own.loops };
 	const may = readOnly ? undefined : held.can.configure;
 	return (
