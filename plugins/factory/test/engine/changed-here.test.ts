@@ -93,3 +93,33 @@ it("gives each file its own lines, also behind a file that becomes a symlink or 
 		"It changes `d_price.csv`, which this repository always asks about:\n-item,1\n+item,2",
 	]);
 });
+
+it("cuts a patch after a real line break only, not after what a file or a name can hold that looks like one", async (t) => {
+	const github = new PlayedGitHub();
+	t.after(() => github.remove());
+	const work = openOrigin(github);
+	const write = (name: string, text: string) => writeFileSync(join(work, name), text);
+	// With this setting git writes such a name as it is, in the lines above those of the file.
+	git(work, "config", "core.quotePath", "false");
+	write("VERSION", "1.4.0\n");
+	git(work, "add", ".");
+	git(work, "commit", "--quiet", "-m", "Before");
+	git(work, "push", "--quiet", "origin", "HEAD:main");
+	const note = "a\rdiff --git x\u2029diff --git y\u2028diff --git z\u2028@@ -1 +1 @@";
+	write("NOTES.md", `${note}\n1.4.1\n`);
+	write("N\u2028@@ ", "n\n");
+	write("VERSION", "9.0.0\n");
+	git(work, "add", ".");
+	git(work, "commit", "--quiet", "-m", "After");
+
+	const files = await changedHere(github.run, work, { base: "main", head: git(work, "rev-parse", "HEAD") });
+
+	assert.deepEqual(
+		files.map(({ name, patch }) => [name, patch]),
+		[
+			["NOTES.md", `@@ -0,0 +1,2 @@\n+${note}\n+1.4.1`],
+			["N\u2028@@ ", "@@ -0,0 +1 @@\n+n"],
+			["VERSION", "@@ -1 +1 @@\n-1.4.0\n+9.0.0"],
+		],
+	);
+});

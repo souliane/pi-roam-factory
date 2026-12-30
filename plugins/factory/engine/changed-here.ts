@@ -18,7 +18,10 @@ export async function changedHere(
 	const since = builtOn ?? (await git(run, folder, "merge-base", `refs/remotes/origin/${base}`, head)).trim();
 	const plain = ["--no-color", "--no-ext-diff", "--no-textconv", "--find-renames", since, head, "--"];
 	const names = namesIn(await git(run, folder, "diff", "--name-status", "-z", ...plain));
-	const patches = (await git(run, folder, "diff", "--patch", ...plain)).split(/^(?=diff --git )/m).filter(Boolean);
+	// Without `m`: it ends a line also at a bare `\r`, U+2028 or U+2029, which a line or a name of a change can hold.
+	const patches = (await git(run, folder, "diff", "--patch", ...plain))
+		.split(/(?<=\n)(?=diff --git )/)
+		.filter(Boolean);
 	return names.map(({ status, name, previousName, blocks }) => {
 		const parts = patches.splice(0, blocks).map(linesIn);
 		const lines = parts.includes(null) ? null : parts.filter(Boolean).join("\n");
@@ -56,8 +59,8 @@ function namesIn(listed: string): readonly Named[] {
 
 /** `null`: it is no text, or too much of it. Empty: only its name or its mode changed. */
 function linesIn(patch: string): string | null {
-	const from = patch.search(/^@@ /m);
-	if (from < 0) return /^Binary files /m.test(patch) ? null : "";
+	const from = patch.search(/(?<=\n)@@ /);
+	if (from < 0) return /\nBinary files /.test(patch) ? null : "";
 	return patch.length > LONGEST ? null : patch.slice(from).trimEnd();
 }
 
