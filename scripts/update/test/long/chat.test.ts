@@ -19,8 +19,8 @@ import {
 	testModelProvider,
 	testServer,
 } from "@earendil-works/pi-roam/v1/testing";
-import { Repository, run, SHELF } from "./github.ts";
-import { environment, SCRIPT, SLOW, SOURCE, SYSTEMD, until } from "./kit.ts";
+import { Repository, run, SHELF } from "../github.ts";
+import { environment, SCRIPT, SLOW, SOURCE, SYSTEMD, until } from "../kit.ts";
 
 const root = mkdtempSync(join(tmpdir(), "update-chat-"));
 // The server, its workers and what their agents run get this process's environment.

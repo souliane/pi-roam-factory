@@ -1,6 +1,7 @@
-// Runs every test and says what they leave out (`npm run coverage`): the whole must reach the limits in .c8rc.json and
-// `FUNCTIONS`, and every line a change adds must run at least once. The change is the one since `BASE` (a commit; without it only the
-// whole is judged), or the one in the file `CHANGE`, as `git diff --unified=0` writes it, where there is no git.
+// Runs every test but those of `test:update` and says what they leave out (`npm run coverage`): the whole must reach the
+// limits in .c8rc.json and `FUNCTIONS`, and every line a change adds must run at least once. The change is the one since
+// `BASE` (a commit; without it only the whole is judged), or the one in the file `CHANGE`, as `git diff --unified=0`
+// writes it, where there is no git.
 
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";

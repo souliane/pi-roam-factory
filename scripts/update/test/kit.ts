@@ -16,6 +16,7 @@ import {
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { it } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { type Ran, Repository, run, SHELF } from "./github.ts";
@@ -210,6 +211,30 @@ export async function isBack(pi: MadePi, first: string): Promise<void> {
 		pi.kept().filter((name) => /back|aside|part|lock/.test(name)),
 		[],
 	);
+}
+
+/** A state that does not run, why the update then says it failed, and what else its case sets up. */
+type Failure = {
+	readonly what: string;
+	readonly state: string;
+	readonly why: RegExp;
+	readonly prepare?: (pi: MadePi) => void;
+};
+
+/** Declares the case of such a state: Pi runs the old one again, with its data. */
+export function bringsBack({ what, state, why, prepare }: Failure): void {
+	it(`brings the old one back with its data where the new commit ${what}`, SLOW, async () => {
+		const { pi, first, next } = await waiting(state);
+		prepare?.(pi);
+		const said = await updated(pi, next);
+		assert.match(said, /The update failed\. /);
+		assert.match(said, why);
+		assert.match(said, new RegExp(`Back: Pi runs ${first} again, with the data from before\\. The copy lies at `));
+		// Pi's journal holds a sign-in link, and so does what that migration threw.
+		assert.match(readFileSync(join(pi.root, "pi-roam.service.journal"), "utf8"), /sign-in/);
+		assert.doesNotMatch(said, /sign-in/);
+		await isBack(pi, first);
+	});
 }
 
 function endGroup(group: number): void {

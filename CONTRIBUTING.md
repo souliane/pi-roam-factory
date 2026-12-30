@@ -39,11 +39,12 @@ npm run hooks:install     # once for a clone: the checks run before each commit,
 | `npm run check` | types, lint, who imports whom, nothing copied, nothing unused, every link and picture; seconds |
 | `npm run quality` | the same, and files, spelling, workflows and secrets: what runs before a commit, over everything |
 | `npm run gate` | says whether the branch you are on may be merged into `main` |
-| `npm run coverage` | all tests, and whether they reach enough; many minutes |
+| `npm run coverage` | all tests but those of `test:update`, and whether they reach enough; many minutes |
 | `npm run coverage:some -- <base> <test files>` | these test files, and each line changed since `<base>` that none of them runs |
 | `npm run quick` | the engine's tests and those that name a file changed since `origin/main`; says which it left out |
 | `npm run browser` | the tests that need a real browser, with `CHROMIUM_BIN`; everywhere else they are skipped. Before each publishing |
-| `npm run mutation` | breaks the riskiest code on purpose and counts what no test notices; every Monday by itself |
+| `npm run test:update` | the long tests of `scripts/update/`, which start a Pi, stop it and cut it off; minutes |
+| `npm run mutation` | breaks the riskiest code on purpose and counts what no test notices, then runs `test:update`; every Monday by itself |
 | `npm run packages` | known holes, signatures, and nothing newer than a week |
 | `npm run lock` | makes `package-lock.json` anew after a change in a `package.json`, without what is newer than a week |
 | `npm run site` | builds these texts as a site into `.site/public`; needs [uv](https://docs.astral.sh/uv/) |
@@ -107,6 +108,8 @@ it: people install from `main`, and a new number is [rare](docs/plugins.md#what-
 ## Before you open a pull request
 
 - A change in behaviour comes with a test that fails without it.
+- Whoever changes something in `scripts/update/` runs `npm run test:update` once before handing in, and names the
+  result in the pull request.
 - `npm run coverage:some -- origin/main <your test files>` names the changed lines that none of them runs, in the time
   these files take: that is for the end, not for each step. The complete run turns red for a changed line that no test
   runs.

@@ -5,8 +5,8 @@ import assert from "node:assert/strict";
 import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, it } from "node:test";
-import { SHELF } from "./github.ts";
-import { closeAll, isBack, type MadePi, PI_ROAM, SLOW, updated, waiting } from "./kit.ts";
+import { SHELF } from "../github.ts";
+import { closeAll, isBack, type MadePi, PI_ROAM, SLOW, updated, waiting } from "../kit.ts";
 
 afterEach(closeAll);
 

@@ -2,11 +2,11 @@
 // not run.
 
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, it } from "node:test";
-import { run, SHELF } from "./github.ts";
-import { closeAll, isBack, type MadePi, PI_ROAM, SCRIPT, SLOW, updated, waiting } from "./kit.ts";
+import { run, SHELF } from "../github.ts";
+import { bringsBack, closeAll, isBack, type MadePi, PI_ROAM, SCRIPT, SLOW, updated, waiting } from "../kit.ts";
 
 afterEach(closeAll);
 
@@ -23,7 +23,6 @@ const silence = (pi: MadePi) => writeFileSync(join(pi.root, "silent"), "");
 
 const FAILURES = [
 	{ what: "can't be built", state: SHELF.unbuildable, why: /Not loaded: souliane\.shelf\.\n(.*\n)*.*server\.ts:\d+:/ },
-	{ what: "has a migration that throws", state: SHELF.unopenable, why: /Its data did not open\./ },
 	{
 		what: "can't be installed",
 		state: SHELF.newer,
@@ -53,19 +52,7 @@ describe("an update of a Pi that is a service", () => {
 		assert.doesNotMatch((await pi.update([next])).out, /The last update/);
 	});
 
-	for (const { what, state, why, prepare } of FAILURES)
-		it(`brings the old one back with its data where the new commit ${what}`, SLOW, async () => {
-			const { pi, first, next } = await waiting(state);
-			prepare?.(pi);
-			const said = await updated(pi, next);
-			assert.match(said, /The update failed\. /);
-			assert.match(said, why);
-			assert.match(said, new RegExp(`Back: Pi runs ${first} again, with the data from before\\. The copy lies at `));
-			// Pi's journal holds a sign-in link, and so does what that migration threw.
-			assert.match(readFileSync(join(pi.root, "pi-roam.service.journal"), "utf8"), /sign-in/);
-			assert.doesNotMatch(said, /sign-in/);
-			await isBack(pi, first);
-		});
+	for (const failure of FAILURES) bringsBack(failure);
 
 	it("reads the log file, not the journal, where the service runs `pi-roam start`", SLOW, async () => {
 		const { pi, first, next } = await waiting(SHELF.unopenable);
