@@ -19,8 +19,8 @@ export function loopOf(task: Task): Loop {
 	return task === "second" ? "review" : task;
 }
 
-/** No more agents than this work at once, over all repositories, however much room there is. */
-export const MOST_AGENTS = 10;
+/** No more sessions than this wait in line for one loop in one repository: each gets a folder. */
+export const MOST_WAITING = 10;
 
 /** The states a piece of work moves through. */
 export const STATES = [
@@ -258,8 +258,10 @@ export type TickInput = {
 	readonly first: readonly string[];
 	/** The keys of the work a person put on hold: nothing begins for it, and it isn't merged without their yes. */
 	readonly onHold: readonly string[];
-	/** The keys of the work whose agent waits for a person's answer: it takes no place meanwhile. */
+	/** The keys of the work whose agent waits for a person's answer: nobody knows how long that takes. */
 	readonly asking?: readonly string[];
+	/** The keys of the work whose agent works, also one that waits for a person: it stands in no line. */
+	readonly working?: readonly string[];
 	/** What the person called things in Pi, for a public repository: none of it gets there (`known-here.ts`). */
 	readonly names?: readonly string[];
 	/**

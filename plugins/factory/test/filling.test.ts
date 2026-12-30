@@ -132,6 +132,18 @@ it("has two agents at work on a machine that says nothing about its memory, and 
 	assert.equal(await world.made(), 2);
 });
 
+it("has one agent at work on a machine that others keep busy, and says why no second", async () => {
+	world.engine.machineRoom = roomIn("memory 8000000\ncpus 8\nload-1 19.2\nload-5 12.31\ndisk 90000000\n");
+	const factory = await threeWishes();
+
+	await filled(factory, 1, /^load over 7 on 8 processors, 1 agent at work there$/);
+	await holding(1);
+	world.pass(60 * 60_000);
+	await pause(6000);
+
+	assert.equal(await world.made(), 1);
+});
+
 it("starts a review beside a build whose setup runs for ten minutes", async () => {
 	let finish = () => {};
 	const long = new Promise<SetUp>((resolve) => {
@@ -187,8 +199,8 @@ it("tells the engine which agents wait for a person, and how many folders the di
 
 	const { input } = world.asked().at(-1)!;
 	assert.deepEqual(
-		[input.asking, input.folders],
-		[[`${SHOP}#7`], { most: 3, why: "6.0 GB of disk free" }],
+		[input.working, input.asking, input.folders],
+		[[`${SHOP}#7`], [`${SHOP}#7`], { most: 3, why: "6.0 GB of disk free" }],
 		"the one that asks has no folder left to fill, and the one that is off starts no time soon",
 	);
 });

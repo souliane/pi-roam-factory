@@ -168,9 +168,10 @@ for real](safety.md#what-nobody-has-tried-yet).
   repositories
 - Looks less often and repeats no failed check while GitHub says that little is left of that allowance or refuses,
   and says so
-- Starts as many agents as their machine can carry, one after the other and ten at most over all repositories: the
-  repair of a red default branch before all, then repairs, then reviews, then new work
-- Waits while the machine is short of memory, disk or processors, and says so
+- Starts as many agents as their machine can carry, one after the other: the repair of a red default branch before
+  all, then repairs, then reviews, then new work
+- Begins no further agent while the machine is short of memory or disk, or its load leaves no processor free, and says
+  so; where none works, the load holds nobody up
 - Never has two agents at one piece of work or on one branch
 - Ends an agent's command after 15 minutes, or after the time it asks for, 45 at most, and refuses one that plainly
   waits for GitHub's checks

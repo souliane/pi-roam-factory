@@ -183,7 +183,6 @@ const working = (number: number, change: Partial<AtWork> = {}): AtWork => ({
 	name: "acme/shop",
 	key: `acme/shop#${number}`,
 	branch: null,
-	asking: false,
 	...change,
 });
 
@@ -227,20 +226,17 @@ describe("the sessions that find a place", () => {
 		assert.deepEqual(chosen(rows, [], [on("m1"), on("m1", other), on("m2", third)], loops), ["r1", "r3"]);
 	});
 
-	it("are ten at most over all machines, those that wait for a person not counted", () => {
+	it("have no limit of their own: more than ten are at work where the machines have the room", () => {
 		const each = Array.from({ length: 12 }, (_, index) => ids.thing(`t${index + 10}`, FactoryKind));
 		const rows = each.map((id, index) => row(`r${index + 10}`, { factory: id }));
 		const machines = each.map((id, index) => on(`m${index}`, id));
 		const loops = each.map((id) => ({ factory: id, loop: "code", on: true }));
-		assert.equal(chosen(rows, [], machines, loops).length, 10);
-		assert.deepEqual(chosen(rows, atWork(9), machines, loops), ["r10"], "one place left");
-		assert.deepEqual(chosen(rows, atWork(10), machines, loops), []);
-		const asking = [...atWork(9), working(7, { asking: true })];
-		assert.deepEqual(chosen(rows, asking, machines, loops), ["r10"]);
+		assert.equal(chosen(rows, [], machines, loops).length, 12);
+		assert.deepEqual(chosen([row("r1")], atWork(40)), ["r1"]);
 	});
 
 	it("are never at a piece of work, or on a branch, that another one is at", () => {
-		const busy = [working(7, { branch: "factory/7-x" }), working(8, { asking: true })];
+		const busy = [working(7, { branch: "factory/7-x" }), working(8)];
 		const rows = [
 			row("r1", { key: "acme/shop#7", task: "review" }),
 			row("r2", { task: "ship", branch: "factory/7-x" }),
@@ -277,8 +273,8 @@ describe("the order and the reasons of what waits", () => {
 	type Turns = Parameters<typeof startable>[4]["turns"];
 	const loops = ["code", "review", "ship"].map((loop) => ({ factory, loop, on: loop !== "review" }));
 	const rows = [row("r1"), row("r2", { task: "review" }), row("r3", { task: "ship" }), row("r4", { task: "ship" })];
-	const all = ({ of = on("m1"), full = new Map<string, string>(), turns = new Map() as Turns, busy = atWork(0) }) => {
-		const { now, later } = startable(rows, busy, [of], loops, { ...FREE, full, turns });
+	const all = ({ of = on("m1"), full = new Map<string, string>(), turns = new Map() as Turns }) => {
+		const { now, later } = startable(rows, [], [of], loops, { ...FREE, full, turns });
 		return [now.map((each) => each.run), later.map(({ row: each, waits }) => `${each.run} ${waits}`)];
 	};
 
@@ -288,7 +284,8 @@ describe("the order and the reasons of what waits", () => {
 			["r3", "hold"],
 		]);
 		assert.deepEqual(all({ turns }), [["r1"], ["r3 hold", "r4 busy", "r2 off"]]);
-		assert.deepEqual(all({ turns, busy: atWork(10) }), [[], ["r1 place", "r3 hold", "r4 place", "r2 off"]]);
+		const paused = on("m1", factory, at(1_000_001));
+		assert.deepEqual(all({ turns, of: paused }), [[], ["r1 place", "r3 hold", "r4 place", "r2 off"]]);
 	});
 
 	it("is repairs, then reviews, then new work, the oldest first", () => {
@@ -299,7 +296,8 @@ describe("the order and the reasons of what waits", () => {
 		const main = row("r9");
 		const order = (turns: Turns, more: readonly ReturnType<typeof row>[] = []) => {
 			const all = [...rows, ...more, main];
-			const { now, later } = startable(all, atWork(10), [on("m1")], loops, { ...FREE, turns, leader: "r9" });
+			const full = new Map([[factory, "1.2 GB of disk free"]]);
+			const { now, later } = startable(all, [], [on("m1")], loops, { ...FREE, full, turns, leader: "r9" });
 			assert.deepEqual(now, []);
 			return later.map(({ row: each }) => each.run);
 		};

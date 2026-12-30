@@ -122,6 +122,7 @@ async function toTell(
 		.filter(isShippedLoop);
 	const answers = (await rows.questionsAt(tx, at)).filter((each) => each.loop === loop && isAnswered(each));
 	const sessions = await rows.sessionsAt(tx, at);
+	const working = sessions.filter((each) => each.status === "working");
 	const ended = sessions.filter((each) => loopOf(each.task) === loop && each.status === "ended");
 	const lines = await rows.itemsAt(tx, at);
 	const keysWith = (turn: ItemLine["turn"]) => lines.filter((line) => line.turn === turn).map(({ key }) => key);
@@ -144,7 +145,8 @@ async function toTell(
 			items: lines.map(({ item }) => item),
 			first: keysWith("first"),
 			onHold: keysWith("hold"),
-			asking: sessions.filter((each) => each.status === "working" && each.asking).map(({ key }) => key),
+			working: working.map(({ key }) => key),
+			asking: working.filter((each) => each.asking).map(({ key }) => key),
 			tickets: await ticketsFor(rows, tx, at, repository.setupRepair),
 			answers: answers.flatMap(cardAnswer),
 			runs: ended.map(engineRun),

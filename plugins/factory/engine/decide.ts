@@ -39,7 +39,7 @@ import {
 	judges,
 	type Loop,
 	loopOf,
-	MOST_AGENTS,
+	MOST_WAITING,
 	type PullToOpen,
 	type ReviewToPost,
 	type Run,
@@ -417,20 +417,20 @@ export class Decision {
 	}
 
 	/**
-	 * In this repository alone, so that no long queue is begun: over all of them the plugin counts (`schedule.ts`). Each
-	 * loop has a count of its own, so that builds that wait for room hold no review back, and one whose agent waits for a
-	 * person takes no place. And no folder is made that the disk has no room for.
+	 * So that no long queue is begun: how many work at once is the plugin's to say, by their machine. Each loop has a
+	 * count of its own, so that builds that wait for room hold no review back. And no folder is made that the disk has no
+	 * room for.
 	 */
 	#roomFor(item: Item): Pick<Case, "freeAgents" | "freeCards" | "noFolder" | "fullLine"> {
-		const { loop, asking = [], folders } = this.#given;
+		const { loop, working = [], folders } = this.#given;
 		const others = [...this.items.values()].filter(({ key }) => key !== item.key);
-		const takesAPlace = ({ key, state }: Item) => {
+		const isWaiting = ({ key, state }: Item) => {
 			const task = TASKS[state];
-			return task !== undefined && loopOf(task) === loop && !asking.includes(key);
+			return task !== undefined && loopOf(task) === loop && !working.includes(key);
 		};
 		const begun = this.actions.filter(({ type }) => type === "start").length;
 		return {
-			freeAgents: MOST_AGENTS - [...others, item].filter(takesAPlace).length,
+			freeAgents: MOST_WAITING - [...others, item].filter(isWaiting).length,
 			freeCards: MOST_OUTSIDER_CARDS - others.filter(({ state }) => state === "asked").length,
 			noFolder: folders !== undefined && begun >= folders.most ? folders.why : "",
 			fullLine: whyNotBegun(item, others, { given: this.#given, seen: this.#seen }),

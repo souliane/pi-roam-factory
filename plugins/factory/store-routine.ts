@@ -9,7 +9,7 @@ import { machineOf } from "./engine-call.ts";
 import { repairKeys } from "./folder-setup.ts";
 import type { ItemLine } from "./item-tables.ts";
 import { giveLookBack } from "./look-back-server.ts";
-import { holdUps, Patience, type Room } from "./room.ts";
+import { holdUps, type Room } from "./room.ts";
 import { dueLoops, leaderOf, type Mending, placeKey, startable, waitingAt } from "./schedule.ts";
 import { checkAgain } from "./store-acts.ts";
 import type { Parts } from "./store-parts.ts";
@@ -25,11 +25,10 @@ const DAY_MS = 24 * 60 * 60_000;
 /** Runs until the store ends. */
 export function keepGoing(parts: Parts): void {
 	parts.self.onLive(async (ctx) => {
-		const patience = new Patience();
 		for (let cleaned = NO_TIME; ; await parts.pulse.next(LOOK_MS, ctx)) {
 			await parts.tx((tx) => startTicks(parts, tx), ctx);
 			const rooms = await roomsOf(parts, ctx);
-			await parts.tx((tx) => startSessions(parts, tx, rooms, patience), ctx);
+			await parts.tx((tx) => startSessions(parts, tx, rooms), ctx);
 			await putAwayDone(parts, ctx);
 			if (epochNow() < cleaned + CLEAN_MS) continue;
 			await parts.tx((tx) => cleanUp(parts, tx), ctx);
@@ -60,21 +59,15 @@ async function startTicks({ rows, jobs, looks }: Parts, tx: Tx): Promise<void> {
 }
 
 /** Starts the waiting sessions that find a place, and says of every other what it waits for. */
-async function startSessions(
-	parts: Parts,
-	tx: Tx,
-	rooms: ReadonlyMap<string, Room>,
-	patience: Patience,
-): Promise<void> {
+async function startSessions(parts: Parts, tx: Tx, rooms: ReadonlyMap<string, Room>): Promise<void> {
 	const { rows, jobs } = parts;
 	// A factory whose machine wasn't asked yet, since its work came a moment ago, waits for the next pass.
 	const waiting = (await rows.sessionsThat(tx, "waiting")).filter(({ factory }) => rooms.has(factory));
 	const busy = [...(await rows.sessionsThat(tx, "working")), ...(await rows.sessionsThat(tx, "halting"))];
 	const factories = await rows.everyFactory(tx);
 	const now = epochNow();
-	// Also when nothing waits: whom processors hold up is counted from one pass to the next.
-	const full = holdUps(waitingAt(rooms, factories, busy, now), patience, now);
 	if (waiting.length === 0) return;
+	const full = holdUps(waitingAt(rooms, factories, busy, now), now);
 	const failing = (await rows.everyRepository(tx)).filter(({ setupUntil }) => setupUntil > now);
 	const held = new Map<string, ReadonlySet<string>>();
 	for (const each of failing) held.set(placeKey(each), await repairKeys(parts, tx, each));

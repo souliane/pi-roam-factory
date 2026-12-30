@@ -1,9 +1,12 @@
-// How long a queue of sessions a repository gets: ten for each loop. How many of them work at once is the plugin's to say.
+// How long a queue of sessions a repository gets: ten that wait for each loop. How many work is the plugin's to say.
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { CHANGES, kinds, Shop } from "./shop.ts";
 
-it("starts no more than ten sessions for a repository, so that no long queue is begun", async (t) => {
+/** The keys of the work whose session the plugin would have taken from the line by now. */
+const begun = (shop: Shop) => shop.items.filter(({ state }) => state === "building").map(({ key }) => key);
+
+it("lets no more than ten sessions for a repository wait, so that no long queue is begun", async (t) => {
 	const shop = new Shop(t);
 	shop.addWishes(11);
 
@@ -26,16 +29,21 @@ it("starts a review though ten builds work or wait: what is nearest to its end i
 	assert.deepEqual(kinds(await shop.tick("review")), ["start"]);
 });
 
-it("holds up nothing for ten agents that wait for a person's answer", async (t) => {
+it("counts those that wait, never those at work: more than ten are begun for one repository", async (t) => {
 	const shop = new Shop(t);
-	shop.addWishes(11);
+	shop.addWishes(22);
 	await shop.tick("code");
 	assert.equal(shop.item(30).note, "Waits for a free agent.");
 
-	shop.room = { asking: shop.items.filter(({ state }) => state === "building").map(({ key }) => key) };
+	shop.room = { working: begun(shop).slice(0, 1) };
+	assert.deepEqual(kinds(await shop.tick("code")), ["start"], "one is at work, so nine of ten wait");
 
-	assert.deepEqual(kinds(await shop.tick("code")), ["start"]);
-	assert.equal(shop.item(30).state, "building");
+	shop.room = { working: begun(shop) };
+	assert.deepEqual(
+		kinds(await shop.tick("code")),
+		Array.from({ length: 10 }, () => "start"),
+	);
+	assert.equal(shop.item(41).note, "Waits for a free agent.", "ten wait: no eleventh folder");
 });
 
 it("makes no more folders than the disk has room for, and says so with the figure", async (t) => {

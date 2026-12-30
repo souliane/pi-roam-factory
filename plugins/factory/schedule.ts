@@ -4,7 +4,7 @@
 import { compareText, type EpochMs, epochPlus, equal, NO_TIME, NO_WORKSPACE } from "@earendil-works/pi-roam/v1";
 import { pauseAfter } from "../shared/pause-after.ts";
 import type { Glance } from "./engine/glance.ts";
-import { type Loop, loopOf, MOST_AGENTS, type Task } from "./engine/shapes.ts";
+import { type Loop, loopOf, type Task } from "./engine/shapes.ts";
 import { INSTRUCTIONS } from "./instructions.generated.ts";
 import type { ItemLine } from "./item-tables.ts";
 import { type Agent, NEW_AGENT, type Room, type UnderWay, unfilled, type Waiting } from "./room.ts";
@@ -242,14 +242,14 @@ function agentsOn(
 }
 
 /** A session that works, or is still being stopped. */
-export type AtWork = Pick<SessionLine, "name" | "key" | "branch" | "asking">;
+export type AtWork = Pick<SessionLine, "name" | "key" | "branch">;
 
 /**
  * The waiting sessions that start now: the repair of a red default branch that leads, what a person wants first, then
- * repairs, then reviews, then new work, the oldest first in each. At most `MOST_AGENTS` work at once over every factory here, those that wait for a person's answer not
- * counted, and a machine gets one of them now, since the next waits until that one shows in its figures. No two are at
- * one piece of work or branch. One waits while its factory pauses or its machine is full (`full`), one on hold until that
- * is taken back, and one of a loop that is off until it is on, unless a person ran it by hand.
+ * repairs, then reviews, then new work, the oldest first in each. A machine gets one of them now, since the next waits
+ * until that one shows in its figures. No two are at one piece of work or branch. One waits while its factory pauses or
+ * its machine is full (`full`), one on hold until that is taken back, and one of a loop that is off until it is on, unless
+ * a person ran it by hand.
  */
 export function startable(
 	waiting: readonly SessionLine[],
@@ -260,7 +260,6 @@ export function startable(
 ): Starts {
 	const known = new Map(factories.map((each) => [each.factory, each]));
 	const on = new Set(loops.filter((loop) => loop.on).map(({ factory, loop }) => `${factory} ${loop}`));
-	const working = atWork.filter(({ asking }) => !asking).length;
 	const isRunning = (row: SessionLine) => (known.get(row.factory)?.pausedUntil ?? Number.POSITIVE_INFINITY) <= now;
 	const chosen: SessionLine[] = [];
 	const later: Starts["later"][number][] = [];
@@ -271,7 +270,7 @@ export function startable(
 		const mayNot = whyNotYet(row, on, { held, turns });
 		if (mayNot !== undefined) return mayNot;
 		if (isTaken(row, [...atWork, ...chosen])) return "taken";
-		if (!isRunning(row) || working + chosen.length >= MOST_AGENTS) return "place";
+		if (!isRunning(row)) return "place";
 		return full.has(row.factory) || started.has(machineOf(row)) ? "busy" : undefined;
 	};
 	for (const row of inOrder(waiting, turns, leader)) {

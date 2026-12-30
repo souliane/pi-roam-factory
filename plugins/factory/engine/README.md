@@ -365,9 +365,9 @@ stateDiagram-v2
   is ever due: nothing begins, nothing is asked and nothing is merged by itself. What runs or was asked already goes on.
 - **A verdict** counts only from a run the plugin recorded as a review of exactly this head. The hidden mark in a posted
   review only keeps it from being posted twice.
-- **Long queues:** each loop has at most ten sessions for a repository, at work or waiting; one whose agent waits for a
-  person's answer is not counted. How many of them work at once is for the plugin to say, by the machine. A session's
-  folder is made only while the plugin says that the disk has room for it.
+- **Long queues:** each loop has at most ten sessions for a repository that wait for their turn; those at work are not
+  counted. How many work at once is for the plugin to say, by the machine. A session's folder is made only while the
+  plugin says that the disk has room for it.
 - **The line of finished work** (`line.ts`): in a private repository one pull request of the factory's is on its way at a
   time. One that a person has to let in holds it, however long that takes; one that waits for them for anything else holds
   nobody up. So does the only one in repair, unless the default branch is red. Where another of the factory's was merged

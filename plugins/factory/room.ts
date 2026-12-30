@@ -1,9 +1,10 @@
-// Whether a machine has room for one more session: its free memory and disk, and how short it is of memory and processors,
-// as Linux tells it (`/proc/pressure`). The load average says nothing here: it counts programs that give way to others.
-// An agent mostly waits for its model, so processors that others keep busy hold a session up for some minutes only
-// (`Patience`). And a machine gets one agent after the other, so that not all begin at the same time (`holdUps`).
-// It reads long before its tests take their memory, and its packages reach the disk after it began: so what has to be free
-// grows with the agents at work.
+// Whether a machine has room for one more session: its free memory and disk, how short it is of memory, and its load,
+// as Linux tells them (`/proc`). The load counts all programs of the machine that run or wait for a processor or the
+// disk, also those that give way to others: the factory gives way to them, too. Tests run in bursts, and between two of
+// them processors are free while the next one is on its way: so the load of the last minute is asked, and that of the
+// last five. And a machine gets one agent after the other, so that not all begin at the same time (`holdUps`). It reads
+// long before its tests take their memory, and its packages reach the disk after it began: so what has to be free grows
+// with the agents at work.
 
 import { type Context, type EpochMs, epochPlus } from "@earendil-works/pi-roam/v1";
 import type { MachineHost } from "@earendil-works/pi-roam/v1/server/environments";
@@ -21,12 +22,8 @@ const SHARE_MAX_KB = 2 * 1024 * 1024;
 const FOLDER_KB = 1024 * 1024;
 const FILLS_MS = 10 * 60_000;
 
-/** So much of the last minute something had to wait for memory, or for a processor: full, in per cent. */
+/** So much of the last minute something had to wait for memory: full, in per cent. */
 const MEMORY_SHORT = 20;
-const PROCESSORS_SHORT = 60;
-
-/** How long processors alone hold a session up, on a machine where none of ours works. */
-const PATIENCE_MS = 10 * 60_000;
 
 /** How long after one agent the next may begin. What is set aside for each keeps memory and disk free, not this pause. */
 export const PAUSE_MS = 30_000;
@@ -39,7 +36,7 @@ export const NEW_AGENT = "the agent before has just begun";
 const UNTOLD = `it doesn't say how much memory is free, so ${UNTOLD_AGENTS} agents work there at most`;
 
 /** Why a machine is too full for another session; `text` is in words, with the figure. */
-export type Full = { readonly of: "memory" | "disk" | "processors"; readonly text: string };
+type Full = { readonly of: "memory" | "disk" | "processors"; readonly text: string };
 
 /** What a machine says is free, in KB and in files; `share`: the memory one agent may come to need. Left out: not told. */
 type Figures = {
@@ -52,13 +49,14 @@ type Figures = {
 /** What a machine says of its room. `untold`: nothing speaks against one more, but not how much memory is free. */
 export type Room = Figures & ({ readonly kind: "free" | "untold" } | ({ readonly kind: "full" } & Full));
 
-/** Prints a name and a figure on each line: KB, files, processors, and per cent of the last minute. Untold: left out. */
+/** Prints a name and a figure on each line: KB, files, processors, load, and per cent of the last minute. Untold: left out. */
 const PROBE = [
 	"sed -n 's/^MemTotal: *\\([0-9]*\\).*/memory-total \\1/p; s/^MemAvailable: *\\([0-9]*\\).*/memory \\1/p' /proc/meminfo 2>/dev/null",
 	"nproc 2>/dev/null | sed 's/^/processors /'",
-	"for of in memory cpu; do",
-	'sed -n "s/^some .*avg60=\\([0-9.]*\\).*/$of-short \\1/p" /proc/pressure/$of 2>/dev/null',
-	"done",
+	// All processors of the machine: the load is that of the whole one, also where `nproc` counts fewer, as in a container.
+	"grep -c '^cpu[0-9]' /proc/stat 2>/dev/null | sed 's/^/cpus /'",
+	'awk \'{print "load-1", $1; print "load-5", $2}\' /proc/loadavg 2>/dev/null',
+	"sed -n 's/^some .*avg60=\\([0-9.]*\\).*/memory-short \\1/p' /proc/pressure/memory 2>/dev/null",
 	'df -Pk "$1" | awk \'NR==2 {print "disk", $4}\'',
 	// A file system that counts none, or a `df` that names its columns otherwise, tells nothing.
 	'df -Pi "$1" 2>/dev/null | awk \'NR==1 {told = $2 == "Inodes"} NR==2 && told && $2 > 0 {print "inodes", $4}\'',
@@ -106,39 +104,31 @@ function fullnessIn(figures: ReadonlyMap<string, number>): Full | undefined {
 	const disk = figures.get("disk") ?? Number.POSITIVE_INFINITY;
 	const inodes = figures.get("inodes") ?? Number.POSITIVE_INFINITY;
 	const memoryShort = figures.get("memory-short") ?? 0;
-	const processorsShort = figures.get("cpu-short") ?? 0;
 	if (memory < MEMORY_MIN_KB) return { of: "memory", text: `${gigabytes(memory)} of memory free` };
 	if (disk < DISK_MIN_KB) return { of: "disk", text: `${gigabytes(disk)} of disk free` };
 	if (inodes < INODES_MIN) return { of: "disk", text: inodesFree(inodes) };
 	if (memoryShort > MEMORY_SHORT) return { of: "memory", text: `short of memory ${tens(memoryShort)} of the time` };
-	if (processorsShort > PROCESSORS_SHORT)
-		return { of: "processors", text: `short of processors ${tens(processorsShort)} of the time` };
-	return undefined;
+	return loadedIn(figures);
+}
+
+/** One processor stays free, and half of a small machine is used: at that line, by either load, it is full. */
+function loadedIn(figures: ReadonlyMap<string, number>): Full | undefined {
+	const processors = figures.get("cpus");
+	if (!processors) return undefined;
+	const line = Math.max(processors / 2, processors - 1);
+	const five = figures.get("load-5") ?? 0;
+	if (Math.max(five, figures.get("load-1") ?? 0) < line) return undefined;
+	// A load itself would make a new line of the Board at nearly every look. So what is said is what it is over: `line`,
+	// doubled as often as the load of the last five minutes has it.
+	let over = line;
+	while (five >= 2 * over) over *= 2;
+	const on = `${processors} processor${processors === 1 ? "" : "s"}`;
+	return { of: "processors", text: `load over ${over} on ${on}` };
 }
 
 const gigabytes = (kilobytes: number) => `${(kilobytes / 1024 / 1024).toFixed(1)} GB`;
 const tens = (percent: number) => `${Math.round(percent / 10) * 10} %`;
 const inodesFree = (count: number) => `${Math.floor(count / 1000) * 1000} inodes free on its disk`;
-
-/** Since when whom waits for processors alone: after some minutes they hold nobody up any more. */
-export class Patience {
-	#since: ReadonlyMap<string, EpochMs> = new Map();
-
-	/**
-	 * Of everyone who waits now and finds their machine `full`, those it still holds up. `crowded`: those with an agent of
-	 * ours at work there, which may be what keeps the processors busy: they hold up as long as they are short.
-	 */
-	held(
-		full: ReadonlyMap<string, Full>,
-		now: EpochMs,
-		crowded: ReadonlySet<string> = new Set(),
-	): ReadonlyMap<string, string> {
-		const busy = [...full].filter(([who, { of }]) => of === "processors" && !crowded.has(who)).map(([who]) => who);
-		this.#since = new Map(busy.map((who) => [who, this.#since.get(who) ?? now]));
-		const isOver = (who: string) => epochPlus(this.#since.get(who) ?? now, PATIENCE_MS) <= now;
-		return new Map([...full].filter(([who]) => !isOver(who)).map(([who, { text }]) => [who, text]));
-	}
-}
 
 /** One at work: since when it was taken on, or, once it has its session, since that was made. */
 export type Agent = { readonly since: EpochMs; readonly isMade: boolean };
@@ -147,24 +137,24 @@ export type Agent = { readonly since: EpochMs; readonly isMade: boolean };
 export type Waiting = { readonly room: Room; readonly agents: readonly Agent[] };
 
 /** Of everyone who waits, why their machine gets no further agent now, in words; no entry: it may get one. */
-export function holdUps(
-	waiting: ReadonlyMap<string, Waiting>,
-	patience: Patience,
-	now: EpochMs,
-): ReadonlyMap<string, string> {
-	const full = new Map<string, Full>();
-	const crowded = new Set<string>();
-	for (const [who, { room, agents }] of waiting) {
-		if (room.kind === "full") full.set(who, room);
-		if (agents.length > 0) crowded.add(who);
-	}
-	const tooFull = patience.held(full, now, crowded);
+export function holdUps(waiting: ReadonlyMap<string, Waiting>, now: EpochMs): ReadonlyMap<string, string> {
 	const held = new Map<string, string>();
 	for (const [who, each] of waiting) {
-		const why = tooFull.get(who) ?? tooTight(each, now) ?? tooSoon(each, now);
+		const why = tooFull(each) ?? tooTight(each, now) ?? tooSoon(each, now);
 		if (why !== undefined) held.set(who, why);
 	}
 	return held;
+}
+
+/**
+ * Why its machine takes nobody on. A load holds up no first one, or a busy neighbour could stop all work for good; and
+ * it says how much of it may be ours.
+ */
+function tooFull({ room, agents }: Waiting): string | undefined {
+	if (room.kind !== "full") return undefined;
+	if (room.of !== "processors") return room.text;
+	if (agents.length === 0) return undefined;
+	return `${room.text}, ${agents.length} agent${agents.length === 1 ? "" : "s"} at work there`;
 }
 
 /**

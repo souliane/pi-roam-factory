@@ -1,19 +1,21 @@
 exports[`a machine is full when its memory, its disk or its processors are, and never when it says nothing 1`] = `
 {
-  "room": {
+  "room, whatever its programs waited for a processor": {
     "kind": "free",
     "memory": 8000000,
     "disk": 90000000
   },
-  "exactly at the limit": {
-    "kind": "free",
-    "memory": 8000000,
-    "disk": 90000000
-  },
-  "processors": {
+  "the load of the last minute at the line": {
     "kind": "full",
     "of": "processors",
-    "text": "short of processors 80 % of the time",
+    "text": "load over 7 on 8 processors",
+    "memory": 8000000,
+    "disk": 90000000
+  },
+  "the load of the last five at the line": {
+    "kind": "full",
+    "of": "processors",
+    "text": "load over 7 on 8 processors",
     "memory": 8000000,
     "disk": 90000000
   },
@@ -44,6 +46,11 @@ exports[`a machine is full when its memory, its disk or its processors are, and 
     "text": "2.0 GB of disk free",
     "memory": 8000000,
     "disk": 2100000
+  },
+  "a load without its processors": {
+    "kind": "free",
+    "memory": 8000000,
+    "disk": 90000000
   },
   "Linux that keeps no pressure": {
     "kind": "free",

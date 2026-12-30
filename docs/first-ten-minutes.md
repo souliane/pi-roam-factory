@@ -4,9 +4,9 @@ You have [a factory](install.md), and it is at work. If you chose **Off**, pick 
 
 1. In one repository, write a small, clear issue, a change of a few lines, and give it the label `factory`.
 2. Within some minutes an agent builds it, and another one reviews it on your machine. Then the factory opens the pull
-   request. On a busy machine the first agent may [wait for ten minutes](settings.md#how-many-agents-work-at-once), or
-   until there is room for it; its line on the Board says why. You can open the session behind any line, read along, and
-   write to the agent. **More**, then **Steps** shows what happened to it so far.
+   request. On a machine that is short of memory or disk, the first agent waits [until there is room for
+   it](settings.md#how-many-agents-work-at-once); its line on the Board says why. You can open the session behind any
+   line, read along, and write to the agent. **More**, then **Steps** shows what happened to it so far.
 3. When the checks are green and the review found nothing that blocks, its line on the Board stands under "Waiting for
    you". Read the pull request, then press **Answer** there, or wait for the card in your Inbox, which comes [up to
    twenty minutes later](work.md#when-a-card-comes). Answer with a button, or by writing what you want changed first. A

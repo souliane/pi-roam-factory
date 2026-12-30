@@ -60,15 +60,22 @@ issue](work.md#an-issue) says how to get past it.
 
 ## How many agents work at once
 
-There is no setting for it. Factory starts as many as the machine they work on can carry, ten at most, over all
-repositories. An agent that waits for your answer takes no place.
+There is no setting for it. Factory starts as many as the machine they work on can carry, over all repositories. An
+agent that waits for your answer takes no place.
 
-It looks at the free memory and disk, and at how long programs wait for memory and processors. It starts one agent after
-the other, the next one half a minute after the one before began. That one hardly shows in those figures by then, so
-what it may still need of memory and disk is counted from its start, as below; the processors show it after about a
-minute. A repository's long setup holds up nobody. Processors that only others keep busy hold the first one up for ten
-minutes at most. On a machine that doesn't say how much memory is free, such as a Mac, two work at once. A line of the
-Board that waits says why, with the figure.
+It looks at the free memory and disk, at how long programs wait for memory, and at the machine's load. It starts one
+agent after the other, the next one half a minute after the one before began. That one hardly shows in those figures by
+then, so what it may still need of memory and disk is counted from its start, as below; the load shows it after about a
+minute. A repository's long setup holds up nobody. On a machine that doesn't say how much memory is free, such as a Mac,
+two work at once. A line of the Board that waits says why, with the figure.
+
+**One processor stays free:** nobody new begins while the load of the last minute, or of the last five, is at the number
+of the machine's processors less one, or over it; with one or two processors, at half of them. So 7 of 8, 3 of 4, 1 of
+2. The load is that of the whole machine, also inside a container, and counts every program that runs or waits for a
+processor or the disk, also one that gives way to others. So a single command with eight workers on two processors holds
+the next agent up for as long as it runs, and after a burst of tests it takes some minutes until one begins. An agent
+that works is never stopped for it. The waiting line says what the load is over, so that it holds still: that limit,
+doubled as often as the load of the last five minutes has it, such as "load over 14 on 8 processors".
 
 What has to be free grows with the agents at work, since an agent reads for a while before its tests take their memory:
 
@@ -78,7 +85,8 @@ What has to be free grows with the agents at work, since an agent reads for a wh
   or that began in the last ten minutes. A folder for new work is made only while the disk has that room, and none with
   fewer than 40,000 inodes free.
 
-Where no agent works, one starts while 1 GB of memory and 3 GB of disk are free.
+Where no agent works on a machine, one starts however high its load is, so that a busy neighbour can't stop all work:
+it takes 1 GB of free memory and 3 GB of free disk.
 
 ## Steps
 

@@ -57,7 +57,7 @@ export class Shop extends PlayedGitHub {
 	first: readonly string[] = [];
 	onHold: readonly string[] = [];
 	/** What the plugin says of agents that wait for a person, and of the room on the disk. */
-	room: Pick<TickInput, "asking" | "folders"> = {};
+	room: Pick<TickInput, "asking" | "folders" | "working"> = {};
 	loopsOn: readonly Loop[] = ["code", "review", "ship"];
 
 	/** `realGit`: folders are made for real, from `openOrigin`. */
