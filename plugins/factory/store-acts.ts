@@ -106,6 +106,9 @@ export function retire({ rows }: Parts, tx: Tx, sessions: readonly SessionLine[]
 	}
 }
 
+/** What a question about no agent's work has besides its text. */
+export const NOT_ANSWERED = { answer: "", words: "", status: "", session: NONE, request: NO_REQUEST } as const;
+
 /** Asks `row`'s question, on a card of its own. */
 export function putQuestion({ rows, jobs }: Parts, tx: Tx, row: QuestionLine): void {
 	tx.put(rows.questions, row);

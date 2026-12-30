@@ -7,7 +7,7 @@ import { ASKS_FOR_A_PAUSE, NOBODY_SIGNED_IN } from "./engine/trouble.ts";
 import type { EngineFailure } from "./engine-kept.ts";
 import { SIGN_IN } from "./question-keys.ts";
 import { SIGN_IN_CARD } from "./sign-in-card.ts";
-import { NONE, putQuestion, takeBack } from "./store-acts.ts";
+import { NOT_ANSWERED, putQuestion, takeBack } from "./store-acts.ts";
 import type { Parts } from "./store-parts.ts";
 import type { QuestionLine, RepositoryLine } from "./tables.ts";
 import { NO_REQUEST } from "./ticks.ts";
@@ -40,11 +40,7 @@ export async function noteSignIn(
 		wordsDecide: true,
 		...SIGN_IN_CARD,
 		links: [],
-		answer: "",
-		words: "",
-		status: "",
-		session: NONE,
-		request: NO_REQUEST,
+		...NOT_ANSWERED,
 	});
 }
 

@@ -4,7 +4,7 @@ import { and, eq, inArray, query } from "@earendil-works/pi-roam/v1";
 import type { FactoryId } from "./contract.ts";
 import { INSTRUCTIONS } from "./instructions.generated.ts";
 import { Items } from "./item-tables.ts";
-import { SETUP, SIGN_IN } from "./question-keys.ts";
+import { MORE, MORE_TOLD, SETUP, SIGN_IN } from "./question-keys.ts";
 import {
 	boardLine,
 	catalogOf,
@@ -131,7 +131,7 @@ function boardReads({ self, rows }: Parts) {
 
 /** The open questions that no piece of work on the Board stands for. */
 const ABOUT_NO_WORK = query(tables.Questions).where((row) =>
-	and(eq(row.answer, ""), inArray(row.key, [SETUP, SIGN_IN])),
+	and(eq(row.answer, ""), inArray(row.key, [SETUP, SIGN_IN, MORE, MORE_TOLD])),
 );
 
 /** The figures over all of it. */

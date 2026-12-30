@@ -12,8 +12,9 @@ import {
 	uuidv7,
 } from "@earendil-works/pi-roam/v1";
 import { Question, Withdraw } from "./jobs.ts";
+import { lookAgain } from "./more.ts";
 import { answered } from "./question-answer.ts";
-import { SIGN_IN } from "./question-keys.ts";
+import { isMore, putAt, SIGN_IN } from "./question-keys.ts";
 import { answerOf, raise, type Said, type ToAsk, withdraw } from "./question-run.ts";
 import { refused } from "./refused.ts";
 import { putQuestion } from "./store-acts.ts";
@@ -32,7 +33,9 @@ export function questionJob(parts: Parts) {
 		run: async ({ question }, ctx) => {
 			for (let failed = 1; ; failed += 1) {
 				try {
-					return { answer: await askedOnce(parts, question, ctx) };
+					const answer = await askedOnce(parts, question, ctx);
+					await lookAgain(parts, question, answer, ctx);
+					return { answer };
 				} catch (error) {
 					ctx.abortSignal?.throwIfAborted();
 					reportError("souliane.factory: a question could not be asked; tried again", error, ctx);
@@ -48,8 +51,10 @@ export function questionJob(parts: Parts) {
 			if (outcome.kind === "failed") return putQuestion(parts, tx, row);
 			const { answer } = outcome.result;
 			if (answer === null) {
-				// Nobody answered: that is no answer, so it is asked again, on a new card.
+				// Nobody answered: that is no answer, so it is asked again, on a new card. What a chat asked for, a chat
+				// asks for again.
 				tx.delete(rows.questions, { question });
+				if (isMore(row)) return;
 				return putQuestion(parts, tx, { ...row, question: uuidv7(), request: NO_REQUEST });
 			}
 			await answered(parts, tx, row, { answer, words: row.words });
@@ -141,8 +146,8 @@ async function toAsk(
 	const since = putAt(question);
 	// Ids never go back in time, the machine's clock may: then nobody knows how long it has waited.
 	const isLost = since > epochNow() + AGAIN_MS;
-	// It is on its card already.
-	if (row.request !== NO_REQUEST) return { row, factory, from: 0 };
+	// It is on its card already, or somebody in a chat waits for it.
+	if (row.request !== NO_REQUEST || isMore(row)) return { row, factory, from: 0 };
 	// Later, not never: a question that isn't asked any more ends its job, as if somebody had answered.
 	if (!(await rows.hasLoopOn(tx, row.factory))) return { row, factory, from: epochNow() + LONGEST_MS };
 	// Nothing goes on without it.
@@ -156,11 +161,6 @@ async function toAsk(
 		since,
 	});
 	return { row, factory, from };
-}
-
-/** A question's id says when it was made: it is a UUID of version 7. */
-function putAt(question: string): number {
-	return Number.parseInt(question.replaceAll("-", "").slice(0, 12), 16);
 }
 
 /** The job that takes one card back. */

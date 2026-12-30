@@ -19,6 +19,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { Location, ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { Answerer, AskedFirst, Decided, HandedAdvice } from "./advice.ts";
+import { Wanted } from "./chat-rule.ts";
 import {
 	Catalog,
 	FactoryId,
@@ -119,12 +120,14 @@ export const FactoryStore = factoryPlugin.local("store", {
 		work: method(obj({ ...ONE, ...WORK_ASKED }), obj({ text: str() })),
 		tryAgain: method(obj({ ...ONE, ...WORK_ASKED })),
 		stop: method(obj({ ...ONE, ...WORK_ASKED })),
+		/** Asks a person whether it may do more than before. */
+		askFor: method(obj({ ...ONE, wanted: Wanted }), obj({ text: str() })),
 		/** The projects whose factory wants chats to hand their work over. */
 		handingOver: method(obj({}), arr(WorkspaceId)),
 		/** Whom a factory works for, and where it is; `null`: it is gone. */
 		whose: method(obj(ONE), union([obj({ person: PersonId, workspace: WorkspaceId }), nul()])),
 		/** Where the factories are. */
-		places: method(obj({}), arr(obj({ workspace: WorkspaceId }))),
+		places: method(obj({}), arr(obj({ ...ONE, workspace: WorkspaceId }))),
 		/** Notes where a factory is now; its new sessions go there. */
 		placed: method(obj({ ...ONE, workspace: WorkspaceId })),
 		/** Whether session `session` is the factory's own: a loop started it, or it answers a question of one of those. */

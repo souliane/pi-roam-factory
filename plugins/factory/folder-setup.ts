@@ -24,10 +24,9 @@ import { SETUP } from "./question-keys.ts";
 import type { Said } from "./question-run.ts";
 import { byOutsider, factsOf, withFact } from "./session-facts.ts";
 import { AGAIN, REPAIR, repairTicket, setupCard, WITHOUT } from "./setup-card.ts";
-import { NONE, putQuestion, takeBack, tellSoon, writeTicket } from "./store-acts.ts";
+import { NONE, NOT_ANSWERED, putQuestion, takeBack, tellSoon, writeTicket } from "./store-acts.ts";
 import type { At, Parts } from "./store-parts.ts";
 import type { QuestionLine, RepositoryLine, SessionLine } from "./tables.ts";
-import { NO_REQUEST } from "./ticks.ts";
 
 /** How long nothing starts in a repository after its setup failed; then it is tried again. */
 const HOLD_MS = 30 * 60_000;
@@ -171,11 +170,7 @@ async function holdUp(
 		wordsDecide: true,
 		...setupCard(repository.repository, { ...done, at: now }, before),
 		links: [],
-		answer: "",
-		words: "",
-		status: "",
-		session: NONE,
-		request: NO_REQUEST,
+		...NOT_ANSWERED,
 	});
 }
 

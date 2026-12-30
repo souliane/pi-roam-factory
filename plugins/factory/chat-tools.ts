@@ -1,18 +1,26 @@
-// The tools with which a chat looks after the factory's work: a ticket, one piece of it whole, another try, a stop.
+// The tools with which a chat looks after the factory's work: a ticket, one piece of it whole, another try, a stop,
+// and a card for what the factory itself may do.
 
 import {
 	agentTool,
 	arr,
 	type Context,
 	type Ctx,
+	forbidden,
 	obj,
+	opt,
+	type PersonId,
 	type PiRoamPrincipal,
 	str,
 	Workspace,
 } from "@earendil-works/pi-roam/v1";
-import { chord } from "@earendil-works/pi-roam/v1/worker";
+import { inputAuthor } from "@earendil-works/pi-roam/v1/harness";
+import { chord, type ToolExecutionApi } from "@earendil-works/pi-roam/v1/worker";
 import { answered, defineTool, getThingWith } from "@earendil-works/pi-roam/v1/worker/harness";
+import { ChatRule, WANTED } from "./chat-rule.ts";
 import { FactoryId, FactoryKind, NEW_TICKET, RepositoryName, TicketId, WORK_ASKED } from "./contract.ts";
+
+const PAGE = 100;
 
 type Held = Awaited<ReturnType<typeof getThingWith<typeof FactoryKind, "write">>>;
 
@@ -20,9 +28,9 @@ const WHICH =
 	"`number`: of the issue or the pull request; or `key`, as `work` tells it, for work that has no number yet.";
 const PARAMETERS = obj({ factory: FactoryId, ...WORK_ASKED });
 
-/** `souliane__factory__factory__create_ticket`, `…__work`, `…__try_again` and `…__stop`. */
+/** `souliane__factory__factory__create_ticket`, `…__work`, `…__try_again`, `…__stop` and `…__ask_for`. */
 export function chatTools() {
-	return [createTicket(), workTool(), tryAgainTool(), stopTool()];
+	return [createTicket(), workTool(), tryAgainTool(), stopTool(), askForTool()];
 }
 
 /** Asks a factory something in the name of the chat's agent; refused to one that may not write to it. */
@@ -95,4 +103,46 @@ function createTicket() {
 		execute: async ({ factory, ...ticket }, _api, context) =>
 			answered(await ask(factory, context, (held, ctx) => held.createTicket(ticket, ctx))),
 	});
+}
+
+/** `souliane__factory__factory__ask_for`: a card that asks a person whether the factory may do more. */
+function askForTool() {
+	return defineTool({
+		name: "ask-for",
+		description:
+			"Asks the person, with a card, whether a factory of theirs may do more than before; their yes there makes it, and " +
+			'you can\'t. One of the two: `merge: "by-itself"`, it merges without asking them; or `repository`, `owner/name`, ' +
+			"one more for its list. Only when the person ordered it. Works in every chat, whatever your role in the factory. " +
+			"`factory` only where they have several: the refusal names them. Answers `{ text }`.",
+		parameters: obj({ factory: opt(FactoryId), ...WANTED }),
+		structuredOutputSchema: obj({ text: str() }),
+		scope: "main",
+		execute: async ({ factory, ...wanted }, api, context) => {
+			const person = await lastPerson(api, context);
+			if (person === undefined) throw forbidden("souliane.factory: no person wrote in this chat");
+			const asked = { person, wanted, ...(factory === undefined ? {} : { factory }) };
+			return answered(
+				await chord(async (ctx) => {
+					const worker = ctx.principal;
+					if (worker?.kind !== "worker") throw forbidden("souliane.factory: only a session's agent asks");
+					return (await ctx.get(ChatRule, { session: worker.session })).askFor(asked, ctx);
+				}, context),
+			);
+		},
+	});
+}
+
+/** Who wrote the newest message of a person in the calling conversation: Pi notes it, no agent can. */
+function lastPerson(
+	api: Pick<ToolExecutionApi, "commit" | "conversationId">,
+	context: Context,
+): Promise<PersonId | undefined> {
+	const query = { conversationId: api.conversationId, order: "descending" } as const;
+	return api.commit(async (tx) => {
+		for (let page = await tx.scanEntries(query, PAGE); ; page = await tx.scanEntries(query, PAGE, page.next)) {
+			const author = page.items.map(inputAuthor).find((each) => each?.kind === "person");
+			if (author?.kind === "person") return author.person;
+			if (page.next === undefined) return undefined;
+		}
+	}, context);
 }

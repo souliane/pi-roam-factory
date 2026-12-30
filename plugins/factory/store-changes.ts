@@ -4,6 +4,7 @@
 import { type Context, epochNow, type Implementation, NO_TIME, type Tx } from "@earendil-works/pi-roam/v1";
 import { type FactoryId, LOOPS, type Settings } from "./contract.ts";
 import type { FactoryStore } from "./own.server.ts";
+import { isMore } from "./question-keys.ts";
 import { refused } from "./refused.ts";
 import { chosenOf, loopsOn, settingsOf } from "./rows.ts";
 import { forgetScores } from "./score-note.ts";
@@ -16,6 +17,7 @@ import {
 	goOn,
 	list,
 	NEW_REPOSITORY,
+	takeBack,
 	tellSoon,
 	unlist,
 	writeTicket,
@@ -54,7 +56,10 @@ export function factoryChanges(parts: Parts): Pick<Members, "make" | "forget" | 
 		change: ({ factory, change: { location: _typed, ...rest }, moved }, ctx) =>
 			change(parts, factory, (own, row) => changed(parts, own, row, { ...rest, ...moved }), ctx),
 		places: (_none, ctx) =>
-			tx(async (own) => (await rows.everyFactory(own)).map(({ workspace }) => ({ workspace })), ctx),
+			tx(
+				async (own) => (await rows.everyFactory(own)).map(({ factory, workspace }) => ({ factory, workspace })),
+				ctx,
+			),
 		placed: ({ factory, workspace }, ctx) =>
 			tx(async (own) => {
 				const row = await own.get(rows.factories, { factory });
@@ -95,6 +100,8 @@ async function made(
 async function forgotten(parts: Parts, tx: Tx, factory: FactoryId): Promise<null> {
 	const { rows } = parts;
 	for (const { name } of await rows.repositoriesOf(tx, factory)) await unlist(parts, tx, { factory, name });
+	// It may be about a repository that isn't on the list.
+	for (const row of await rows.questionsOf(tx, factory)) if (isMore(row)) await takeBack(parts, tx, row);
 	for (const { loop } of await rows.loopsOf(tx, factory)) tx.delete(rows.loops, { factory, loop });
 	for (const { ticket } of await rows.ticketsOf(tx, factory)) tx.delete(rows.tickets, { factory, ticket });
 	await forgetScores(tx, rows.scores, factory);
@@ -102,7 +109,7 @@ async function forgotten(parts: Parts, tx: Tx, factory: FactoryId): Promise<null
 	return null;
 }
 
-async function changed(parts: Parts, tx: Tx, row: FactoryLine, set: Partial<FactoryLine>): Promise<Settings> {
+export async function changed(parts: Parts, tx: Tx, row: FactoryLine, set: Partial<FactoryLine>): Promise<Settings> {
 	const { factory } = row;
 	if (Object.keys(set).length > 0) tx.update(parts.rows.factories, { factory }, set);
 	// Something may be right now that wasn't: look at once, and tell what still isn't.
@@ -138,6 +145,25 @@ function newFactory(factory: FactoryId): Omit<FactoryLine, "workspace" | "person
 		pausedUntil: NO_TIME,
 		gaveLookBack: false,
 	};
+}
+
+/** One more repository on the list. */
+export async function addedTo(
+	parts: Parts,
+	tx: Tx,
+	{ factory, found, location }: FactoryLine,
+	{ repository, folder }: { readonly repository: string; readonly folder?: string | undefined },
+): Promise<null> {
+	const { rows } = parts;
+	const name = repository.toLowerCase();
+	if ((await tx.get(rows.repositories, { factory, name })) !== undefined) throw refused("twice");
+	const own = folderFor(repository, await rows.everyRepository(tx), factory);
+	const shown = found.find((each) => each.repository.toLowerCase() === name)?.public ?? null;
+	const loops = await rows.loopsOf(tx, factory);
+	const located = location !== null;
+	list(parts, tx, { factory, repository, folder: folder ?? own, shown }, { loops, located });
+	if (shown === null && located) findAgain(parts, tx, factory);
+	return null;
 }
 
 /** The loops: which run, when, and with what instruction. */
@@ -258,22 +284,7 @@ export function repositoryChanges(
 				ctx,
 			),
 		addRepository: ({ factory, repository, folder }, ctx) =>
-			change(
-				parts,
-				factory,
-				async (tx, { found, location }) => {
-					const name = repository.toLowerCase();
-					if ((await tx.get(rows.repositories, { factory, name })) !== undefined) throw refused("twice");
-					const own = folderFor(repository, await rows.everyRepository(tx), factory);
-					const shown = found.find((each) => each.repository.toLowerCase() === name)?.public ?? null;
-					const loops = await rows.loopsOf(tx, factory);
-					const located = location !== null;
-					list(parts, tx, { factory, repository, folder: folder ?? own, shown }, { loops, located });
-					if (shown === null && located) findAgain(parts, tx, factory);
-					return null;
-				},
-				ctx,
-			),
+			change(parts, factory, (tx, row) => addedTo(parts, tx, row, { repository, folder }), ctx),
 		removeRepository: ({ factory, repository }, ctx) =>
 			change(
 				parts,

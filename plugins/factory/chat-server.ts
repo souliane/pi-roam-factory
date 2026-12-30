@@ -7,6 +7,7 @@ import { type FactoryId, isInReview, type WorkAsked } from "./contract.ts";
 import { YES } from "./engine/cards.ts";
 import { askEngine } from "./engine-call.ts";
 import type { ItemLine } from "./item-tables.ts";
+import { askForMore } from "./more.ts";
 import { whyOf } from "./names.ts";
 import type { FactoryStore } from "./own.server.ts";
 import { answered } from "./question-answer.ts";
@@ -20,7 +21,7 @@ import { NO_REQUEST } from "./ticks.ts";
 import { sameWork, turned, waitsForACard } from "./turn-server.ts";
 import { workText } from "./work-text.ts";
 
-type Members = Pick<Implementation<typeof FactoryStore>, "work" | "tryAgain" | "stop" | "handingOver">;
+type Members = Pick<Implementation<typeof FactoryStore>, "work" | "tryAgain" | "stop" | "askFor" | "handingOver">;
 type Asked = WorkAsked & { readonly factory: FactoryId };
 
 export function chatMembers(parts: Parts): Members {
@@ -31,6 +32,8 @@ export function chatMembers(parts: Parts): Members {
 				return all.filter(({ chatsHandOver }) => chatsHandOver).map(({ workspace }) => workspace);
 			}, ctx),
 		work: async (asked, ctx) => ({ text: await workOf(parts, asked, ctx) }),
+		askFor: ({ factory, wanted }, ctx) =>
+			parts.reach.host().root((own) => askForMore(parts, factory, wanted, own), ctx),
 		tryAgain: (asked, ctx) => parts.tx((tx) => tryAgain(parts, tx, asked), ctx),
 		stop: (asked, ctx) => stop(parts, asked, ctx),
 	};

@@ -123,6 +123,11 @@ to change code themselves, switch **Chats here hand their work to Factory** off 
 chats of the project, not for a single one. A loop of your own that runs in the project keeps its tools, whatever the
 switch says. When the factory lives in Pi itself and not in a project, chats stay as they are.
 
+Any chat of yours, in whatever project, can also ask for two changes of the factory itself: that it merges by itself, and
+one more repository for its list. A card in your Inbox then says what would change, in the program's own words, and only
+your **Yes** there makes it. It holds for what the card showed, and for a day; if something changed meanwhile, nothing is
+done and a second card says why. After a **No** the same isn't asked again for a day.
+
 An idea that nobody ordered becomes no ticket and no issue: the chat gives you its line for the pinned issue “Later”,
 which you put there as a comment if you want to keep it.
 

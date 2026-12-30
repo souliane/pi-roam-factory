@@ -60,7 +60,7 @@ export async function raise({ row, factory }: ToAsk, ctx: Ctx<PiRoamPrincipal>):
 }
 
 /** What a factory's place and its machine are called; the card comes without a name, too. */
-async function namesOf({ workspace, location }: FactoryLine, ctx: Ctx<PiRoamPrincipal>): Promise<Names> {
+export async function namesOf({ workspace, location }: FactoryLine, ctx: Ctx<PiRoamPrincipal>): Promise<Names> {
 	const things = await ctx.get(Things, {});
 	const callerKey = callerKeyOf({ kind: "server" });
 	const nameOf = async (thing: ThingId | WorkspaceId) => {

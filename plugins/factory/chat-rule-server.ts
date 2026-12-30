@@ -4,9 +4,11 @@
 import {
 	allow,
 	type Ctx,
+	callerKeyOf,
 	constant,
 	deny,
 	type FacetHost,
+	type PersonId,
 	type PiRoamPrincipal,
 	type SessionId,
 	ThingsList,
@@ -17,7 +19,8 @@ import {
 import { ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
 import { LoopsAnywhere } from "../loops/contract.server.ts";
 import { ChatRule, type Standing } from "./chat-rule.ts";
-import { FactoryKind } from "./contract.ts";
+import { type FactoryId, FactoryKind } from "./contract.ts";
+import { notAsked } from "./more.ts";
 import { FactoryStore } from "./own.server.ts";
 
 type Own = Ctx<PiRoamPrincipal>;
@@ -27,7 +30,14 @@ export function serveChatRule(host: FacetHost<PiRoamPrincipal>): void {
 		ChatRule,
 		({ session }, _principal, _admitted, self) => {
 			const runtime = self.registry(ServerRuntime);
-			return { standing: (_args, ctx) => runtime.value.host.root((own) => standingOf(session, own), ctx) };
+			return {
+				standing: (_args, ctx) => runtime.value.host.root((own) => standingOf(session, own), ctx),
+				askFor: ({ person, factory, wanted }, ctx) =>
+					runtime.value.host.root(async (own) => {
+						const which = await factoryOf(session, person, factory, own);
+						return (await own.get(FactoryStore, {})).askFor({ factory: which, wanted }, own);
+					}, ctx),
+			};
 		},
 		{
 			admit: ({ session }, principal) =>
@@ -51,8 +61,38 @@ async function standingOf(session: SessionId, ctx: Own): Promise<Standing> {
 	const store = await ctx.get(FactoryStore, {});
 	const wanting = await store.handingOver({}, ctx);
 	if (!projects.some((place) => wanting.includes(place))) return "free";
-	const loops = await ctx.get(LoopsAnywhere, {});
-	return (await store.started({ session }, ctx)) || (await loops.started({ session }, ctx)) ? "free" : "chat";
+	return (await isStarted(session, ctx)) ? "free" : "chat";
+}
+
+/** Whether a factory or a loop started `session`. */
+async function isStarted(session: SessionId, ctx: Own): Promise<boolean> {
+	const [store, loops] = [await ctx.get(FactoryStore, {}), await ctx.get(LoopsAnywhere, {})];
+	return (await store.started({ session }, ctx)) || (await loops.started({ session }, ctx));
+}
+
+/** The factory a chat asks for more: one whose settings the person who wrote there may change, whatever its agent may. */
+async function factoryOf(session: SessionId, person: PersonId, asked: FactoryId | undefined, ctx: Own) {
+	if (await isStarted(session, ctx)) throw notAsked("Only a person's chat asks for this.");
+	const theirs = await factoriesOf(person, ctx);
+	const [first, ...others] = asked === undefined ? theirs : theirs.filter(({ factory }) => factory === asked);
+	if (first === undefined) throw notAsked("There is no such factory whose settings this person may change.");
+	if (others.length === 0) return first.factory;
+	const names = theirs.map(({ factory, name, place }) => `“${name}” in “${place}”: ${factory}`);
+	throw notAsked(`Which \`factory\`? Ask the person if they didn't say.\n${names.join("\n")}`);
+}
+
+/** The factories whose settings `person` may change now. */
+async function factoriesOf(person: PersonId, ctx: Own) {
+	const things = await ctx.get(Things, {});
+	const callerKey = callerKeyOf({ kind: "person", person });
+	const found: { factory: FactoryId; name: string; place: string }[] = [];
+	for (const { factory, workspace } of await (await ctx.get(FactoryStore, {})).places({}, ctx)) {
+		const own = await things.answerOf({ workspace, thing: factory, callerKey }, ctx);
+		if (own?.ticks.includes("configure") !== true) continue;
+		const place = await things.answerOf({ workspace, thing: workspace, callerKey }, ctx);
+		found.push({ factory, name: own.name, place: place?.name ?? "" });
+	}
+	return found;
 }
 
 /** The places with a factory that `session` is in, the nearest first; Pi itself is none. */
