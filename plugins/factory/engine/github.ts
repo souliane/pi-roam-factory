@@ -278,9 +278,9 @@ export async function merge(
 
 /**
  * Has GitHub merge into it what is new on the branch it goes to, if `head` is still its newest commit. False: it has all
- * of that, or GitHub won't, for a conflict, a rule or a moment's trouble.
+ * of that. A `Trouble`: GitHub won't, for a conflict, a rule or a moment's trouble.
  */
-export async function gotWhatIsNew(run: RunProgram, repository: string, pull: Pull): Promise<boolean> {
+export async function gotWhatIsNew(run: RunProgram, repository: string, pull: Pull): Promise<boolean | Trouble> {
 	const range = `${encodeURIComponent(pull.base)}...${pull.head}`;
 	try {
 		const compared = await askRest(run, `repos/${repository}/compare/${range}`);
@@ -290,7 +290,7 @@ export async function gotWhatIsNew(run: RunProgram, repository: string, pull: Pu
 		return true;
 	} catch (error) {
 		if (!(error instanceof Trouble)) throw error;
-		return false;
+		return error;
 	}
 }
 

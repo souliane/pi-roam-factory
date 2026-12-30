@@ -174,7 +174,7 @@ Tests hold all of this, but they play GitHub and the model. So watch it the firs
 
 - **Work that steps aside:** that it is tried again by itself hours later, or once the default branch has moved on, and
   one card for several such pieces.
-- **A pull request that GitHub brings up to date** before an agent starts.
+- **A pull request that GitHub brings up to date** before an agent starts, or before its merge.
 - **Your own words on a card:** on each kind of card, and while an agent works on the same pull request.
 - **How many agents work at once,** now that no setting says it: on a machine that fills up, and on a small one.
 - **Finished sessions that leave the list of chats,** over days, with one of them open in several pages.

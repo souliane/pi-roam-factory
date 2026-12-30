@@ -39,8 +39,12 @@ for real](safety.md#what-nobody-has-tried-yet).
   check is repaired first, and a stranger's pull request and an update by Dependabot wait for green checks
 - Waits for the new checks before it reviews a red pull request that it brought up to date, an hour at most
 - Reviews and repairs its own work on your machine, before any of it is on GitHub, and sends exactly what passed
-- Has one of its pull requests open at a time in a private repository. What is finished meanwhile goes out together in the
-  next one, up to five pieces of work, a commit each
+- Has one of its pull requests on its way at a time in a private repository. What is finished meanwhile goes out
+  together in the next one, up to five pieces of work, a commit each
+- Sends what is finished past one of its pull requests that is being repaired. Two in repair hold it back, and so does a
+  red default branch
+- Keeps back a finished piece that was repaired to fit onto one of its open pull requests, until that one is merged or
+  closed
 - Keeps the others back however long a person has to let that one in: a draft, one that needs an approval, or one whose
   card asks "Merge?" where you are asked before each merge
 - Repairs what doesn't fit onto the pull request before it while that one is still checked
@@ -132,6 +136,8 @@ for real](safety.md#what-nobody-has-tried-yet).
   holds the merge
 - Reviews and merges updates by Dependabot that change nothing but packages like its own, after your yes to each
 - Has GitHub bring a pull request of its own up to date that lacks nothing but the newest commits of its target
+- Has GitHub bring a pull request of its own up to date before the merge, once, where another of its own was merged while
+  it was open, in a private repository
 - Merges nothing more while the default branch is red, and has an agent repair it, without a question
 - Says so when GitHub demands somebody else's approval, and leaves the merge to them
 - Merges no pull request of its own that changes nothing any more: a card asks whether to close it

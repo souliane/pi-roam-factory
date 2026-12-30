@@ -52,6 +52,7 @@ export class PublicShop extends Shop {
 					empty: pieces.map(({ key }) => key).filter((key) => isOne(this.empty, key)),
 				};
 			},
+			builtOnOpen: async () => [],
 			clashesWithBase: async (_run, _place, _base, pieces) => {
 				this.tried.push(pieces.map(({ key }) => Number(key.split("#")[1])));
 				return pieces

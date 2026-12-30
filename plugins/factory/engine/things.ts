@@ -115,6 +115,7 @@ export type Pull = {
 	readonly remarks: readonly Remark[];
 	readonly answers: readonly Comment[];
 	readonly editedAt: string | null;
+	readonly openedAt?: string;
 	/** Why the factory leaves it alone. */
 	readonly leftAlone: string | null;
 };

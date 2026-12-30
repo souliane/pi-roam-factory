@@ -268,6 +268,7 @@ function whatIsToBeRepaired({ item: { sentBack, setupFails } }: Case): string {
 function whatReadyWaitsFor(about: Case): string {
 	const pull = pullOf(about);
 	if (!pull.ours) return "The review passed. It isn't the factory's own, so a person merges it.";
+	if (isBeingBroughtUp(about)) return whatFindingsWaitFor(about);
 	// What was read before this review was posted says nothing about its comments yet. Of its checks it does.
 	const isFresh = verdictOf(about) !== null;
 	const hindrances = isFresh ? [whatItsChecksHold(pull)].filter(Boolean) : hindrancesOf(about);

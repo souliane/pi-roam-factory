@@ -52,8 +52,8 @@ doesn't ask for its packages here: you were asked before an agent tried it, in e
 
 ### What holds finished work back
 
-In a private repository one of the factory's pull requests is open at a time. While you have to let it in, the finished
-work behind it waits: it is a draft, it needs an approval, or, with "Ask me" or `ask **`, its card asks "Merge?". With
+In a private repository one of the factory's pull requests is on its way at a time; one that is being repaired holds
+nobody up. While you have to let it in, the finished work behind it waits: it is a draft, it needs an approval, or, with "Ask me" or `ask **`, its card asks "Merge?". With
 "By itself" such a card is about that one change, and holds nobody up. While five finished pieces wait, nothing new is
 begun in that repository; in a public one five open cards that ask "Merge?" count the same. There is no setting for it: [an
 issue](work.md#an-issue) says how to get past it.

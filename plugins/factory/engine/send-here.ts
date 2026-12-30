@@ -1,13 +1,14 @@
 // What the factory itself does with work that isn't on GitHub yet: makes the one commit a reviewer reads, and sends exactly
 // that. No session pushes, opens a pull request or answers a comment in a public repository.
 
+import { privateFor } from "./behind.ts";
 import { broughtBy, changedHere } from "./changed-here.ts";
-import { type Decision, privateFor } from "./decide.ts";
+import type { Decision } from "./decide.ts";
 import { refusalOf } from "./flow.ts";
 import { openPull, rewriteText } from "./github.ts";
 import { asItWouldBe, handedIn, sumOf, withCommit, withMore } from "./here.ts";
 import { type KnownHere, knownHere } from "./known-here.ts";
-import type { Conflict, clashesWithBase, Joined, joinPieces, Landing, Piece } from "./landing.ts";
+import type { builtOnOpen, Conflict, clashesWithBase, Joined, joinPieces, Landing, Piece } from "./landing.ts";
 import { pieceOf } from "./line.ts";
 import type * as oneCommit from "./one-commit.ts";
 import type { No, Rules } from "./one-commit.ts";
@@ -25,6 +26,7 @@ import type { Clone } from "./worktree.ts";
 export type Hands = Pick<typeof oneCommit, "makeCommit" | "whyNotToSend" | "sendCommit"> & {
 	readonly joinPieces: typeof joinPieces;
 	readonly clashesWithBase: typeof clashesWithBase;
+	readonly builtOnOpen: typeof builtOnOpen;
 };
 
 /** How the note of a clash begins. Only the newest one counts: its commit to merge holds what an older one asked for. */
@@ -119,6 +121,20 @@ export class Sender {
 			// What GitHub acts on by itself is asked about before the merge of a private repository.
 			else if (no !== null && no.kind !== "asks") this.heldBack(item, no);
 		});
+	}
+
+	/** Without those repaired onto work that an open pull request of the factory's has: they wait. `open`: as for `join`. */
+	async withoutBuiltOnOpen(items: readonly Item[], open: string | null): Promise<readonly Item[]> {
+		const { run, hands, seen } = this.#desk;
+		const pulls = seen.pulls.filter(({ openedByFactory }) => openedByFactory);
+		if (pulls.length === 0 || items.length === 0) return items;
+		// Where that can't be looked at, none goes.
+		let waiting: readonly string[] = items.map(({ key }) => key);
+		await this.stoppedByAny(items, async () => {
+			const onto = { base: seen.repository.defaultBranch, open };
+			waiting = await hands.builtOnOpen(run, this.#place(), onto, pulls, items.flatMap(pieceOf));
+		});
+		return items.filter(({ key }) => !waiting.includes(key));
 	}
 
 	/** `open`: the branch of the one that goes before them. */

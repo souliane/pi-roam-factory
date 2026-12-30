@@ -1,18 +1,19 @@
 // One tick: look at GitHub, decide, do what the engine does itself, and hand the rest to the plugin.
 
+import { privateFor } from "./behind.ts";
 import { runCancelledAgain } from "./cancelled.ts";
 import { itsChecksAllowAReview } from "./case.ts";
 import { isPublishedHere } from "./case-here.ts";
 import { broughtBy, changedHere, otherWorkBelow, stillChanged, unreadableIn } from "./changed-here.ts";
 import { logsOf } from "./check-logs.ts";
 import { cleanUp } from "./cleanup.ts";
-import { Decision, type MergeToDo, privateFor, type Unposted } from "./decide.ts";
+import { Decision, type MergeToDo, type Unposted } from "./decide.ts";
 import { refusalOf, TASKS } from "./flow.ts";
 import { gitMustBeNewEnough } from "./gh.ts";
 import { closePull, gotWhatIsNew, merge, openPull, readChangedFiles, readPullNow } from "./github.ts";
 import { keyOf } from "./identity.ts";
 import { signedOut } from "./kept-here.ts";
-import { clashesWithBase, joinPieces } from "./landing.ts";
+import { builtOnOpen, clashesWithBase, joinPieces } from "./landing.ts";
 import { ruleIn } from "./lessons.ts";
 import { look } from "./look.ts";
 import { readMarks } from "./look-twice.ts";
@@ -60,7 +61,7 @@ export async function tick(
 	run: RunProgram,
 	given: TickInput,
 	wait: Wait = fiveSeconds,
-	hands: Hands = { joinPieces, clashesWithBase, makeCommit, sendCommit, whyNotToSend },
+	hands: Hands = { joinPieces, clashesWithBase, builtOnOpen, makeCommit, sendCommit, whyNotToSend },
 ): Promise<TickOutput> {
 	await gitMustBeNewEnough(run);
 	if (given.runs.some(({ task }) => task === "code" || task === "ship")) await wait();
@@ -181,18 +182,19 @@ class Tick {
 		}
 	}
 
-	/** Where that isn't all it lacks, an agent repairs it, in this same look. */
+	/** Where nothing is to be waited for, a repair begins or the merge goes on in this same look. A no stops a merge. */
 	async #bringUpToDate(): Promise<void> {
 		const { bringUps, items, log } = this.#decision;
 		for (const before of bringUps) {
 			const pull = this.#things.get(before.key);
 			if (pull === undefined || !isPull(pull)) continue;
-			if (await gotWhatIsNew(this.#run, this.#seen.repository.name, pull)) {
-				log.push(`${nameOf(before)}: GitHub merges what is new on ${pull.base} into it.`);
-				continue;
+			const got = await gotWhatIsNew(this.#run, this.#seen.repository.name, pull);
+			if (got === true) log.push(`${nameOf(before)}: GitHub merges what is new on ${pull.base} into it.`);
+			else if (got && before.state === "ready") this.#refused(before, got);
+			else {
+				items.set(before.key, { ...before, broughtUpFrom: "" });
+				this.#step("Shipping is due", before);
 			}
-			items.set(before.key, { ...before, broughtUpFrom: "" });
-			this.#step("Shipping is due", before);
 		}
 	}
 

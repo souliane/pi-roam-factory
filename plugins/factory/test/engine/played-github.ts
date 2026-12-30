@@ -9,7 +9,7 @@ import { NOT_STARTED, type Program, QUIET, type Ran, TOOK_TOO_LONG } from "../..
 import { commitWith, type PlayedCommit } from "./played-checks.ts";
 import { git } from "./played-git.ts";
 import { glanceAnswer } from "./played-glance.ts";
-import { type PlayedBlocker, restIssue, withRefusals } from "./played-issues.ts";
+import { type PlayedBlocker, restIssue, restPull, withRefusals } from "./played-issues.ts";
 import { asGhGivesIt } from "./played-log.ts";
 import { answerIn, commentOn, dated, type Edited } from "./played-threads.ts";
 
@@ -110,6 +110,8 @@ export class PlayedGitHub {
 
 	viewer = OWNER;
 	pageSize = 50;
+	/** What GitHub's clock says when a pull request is opened. */
+	clockSays = "2026-12-22T09:00:00Z";
 	/** What GitHub says is left of the hour's allowance. */
 	allowance = { limit: 5000, remaining: 5000 };
 	/** By its number: when a pull request or an issue was last changed, where a test says. */
@@ -201,6 +203,7 @@ export class PlayedGitHub {
 	addPull({ number = 12, ...values }: Partial<PlayedPull> = {}): PlayedPull {
 		const pull: PlayedPull = {
 			...by(OWNER, "Closes #7"),
+			createdAt: this.clockSays,
 			number,
 			title: "Add a gift card",
 			url: `https://github.com/acme/shop/pull/${number}`,
@@ -485,16 +488,4 @@ function the<T>(things: ReadonlyMap<number, T>, number: string): T {
 	const thing = things.get(Number(number));
 	if (thing === undefined) throw refused("gh: Not Found (HTTP 404)");
 	return thing;
-}
-
-function restPull({ number, author, ended, endedAt, headRefOid, isCrossRepository }: PlayedPull): unknown {
-	return {
-		state: ended === null ? "open" : "closed",
-		merged: ended === "merged",
-		merged_at: ended === "merged" ? endedAt : null,
-		closed_at: ended === null ? null : endedAt,
-		number,
-		user: author && { login: author.login },
-		head: { sha: headRefOid, repo: { full_name: isCrossRepository ? "somebody/shop" : "acme/shop" } },
-	};
 }

@@ -1,13 +1,14 @@
-// The line of finished work: in a private repository one pull request of the factory's is open at a time, and what is
-// finished meanwhile goes out together in the next one. In any repository nothing new is begun while much of it waits.
+// The line of finished work: in a private repository one pull request of the factory's is on its way at a time, beside one
+// in repair, and what is finished meanwhile goes out together. In any repository nothing new is begun while much of it waits.
 
 import { onlyAPersonHelpsIt, waitsToBeLetIn } from "./hindrances.ts";
 import { keyOf } from "./identity.ts";
 import { newItem } from "./item.ts";
 import type { Piece } from "./landing.ts";
+import { isRed } from "./red-main.ts";
 import { EVERY_MERGE } from "./sensitive.ts";
 import type { Item, Seen, State, TickInput } from "./shapes.ts";
-import type { Pull } from "./things.ts";
+import { BRANCH_PREFIX, type Pull } from "./things.ts";
 import { HOUR, MINUTE } from "./time.ts";
 
 /** So many pieces of work go out together: a red check has to be looked for in all of them. */
@@ -18,18 +19,20 @@ const STANDS_AFTER = 6 * HOUR;
 const SHOWN_WITHIN = 10 * MINUTE;
 
 const MOVES: readonly State[] = ["found", "reviewing", "second-look", "findings", "fixing", "ready", "merging"];
+const isInRepair = (i: Item) => i.state === "fixing" || (i.state === "findings" && i.broughtUpFrom !== i.head);
+export const isAMergeOfOurs = ({ state, branch }: Item) => state === "merged" && branch?.startsWith(BRANCH_PREFIX);
 
 type Known = {
-	readonly given: Pick<TickInput, "now" | "onHold" | "first" | "asking" | "loopsOn" | "settings">;
+	readonly given: Pick<TickInput, "now" | "onHold" | "first" | "asking" | "loopsOn" | "settings" | "items">;
 	readonly seen: Pick<Seen, "pulls" | "repository">;
 	readonly items: ReadonlyMap<string, Item>;
 };
 
 /**
- * What of the factory's is on its way to a merge, and so holds back what is finished here. What a person only has to let in
- * counts however long that takes; what waits for them for anything else holds nobody up.
+ * What of the factory's is on its way to a merge, `all` of it, and what `holding` back finished work. What a person only has
+ * to let in holds however long; what waits for them otherwise doesn't, nor the only one an agent has or gets for a repair.
  */
-export function onTheirWay({ given, seen: { pulls, repository }, items }: Known): readonly Item[] {
+export function onTheirWay({ given, seen: { pulls, repository }, items }: Known) {
 	// On hold, or its agent asked a person something: nobody knows how long that takes.
 	const waits = new Set([...given.onHold, ...(given.asking ?? [])]);
 	const isYoung = ({ since }: Item, ms: number) => Date.parse(given.now) - Date.parse(since) < ms;
@@ -50,13 +53,16 @@ export function onTheirWay({ given, seen: { pulls, repository }, items }: Known)
 			const key = `${repository.name}#${pull.number}`;
 			return { pull, item: items.get(key) ?? newItem(key, pull, given.now) };
 		})
-		.filter(({ pull, item }) => !waits.has(item.key) && (isAtTheDoor(pull, item) || isMoving(pull, item)))
-		.map(({ item }) => item);
+		.filter(({ item }) => !waits.has(item.key));
+	const [one, two] = open.filter(({ item }) => isInRepair(item));
+	const moving = open.filter(({ pull, item }) => isAtTheDoor(pull, item) || isMoving(pull, item));
 	const isShown = ({ branch }: Item) => own.some((pull) => pull.branch === branch);
 	const sent = [...items.values()].filter(
 		(item) => item.state === "proposed" && !isShown(item) && isYoung(item, SHOWN_WITHIN),
 	);
-	return [...open, ...sent];
+	const all = [...moving.map(({ item }) => item), ...sent];
+	const isHeld = two || isRed(given.items, repository);
+	return { all, holding: all.filter((item) => isHeld || item !== one?.item || isAtTheDoor(one.pull, item)) };
 }
 
 /** What was read here and passed, in the order in which it did. */

@@ -5,7 +5,7 @@
 import { git } from "./gh.ts";
 import { type Ask, GITHUB, type Outbox, openOutbox, type Place } from "./outbox.ts";
 import type { Ran, RunProgram } from "./run.ts";
-import { LANDING_PREFIX } from "./things.ts";
+import { LANDING_PREFIX, type Pull } from "./things.ts";
 import { Trouble } from "./trouble.ts";
 
 const JOIN_MS = 120_000;
@@ -81,6 +81,33 @@ export async function clashesWithBase(
 		conflicts.push({ key, onto: outbox.base, files: set.files });
 	}
 	return conflicts;
+}
+
+/**
+ * The keys of those of `pieces` that were repaired onto work which one of `pulls` still has, and neither `base` nor the one
+ * on `open` does. Set onto those without it they may clash, and their repair, which has it, would hand it in as theirs. A
+ * commit that is set onto another one is a new one, so it is known by its author, its time and its words.
+ */
+export async function builtOnOpen(
+	run: RunProgram,
+	place: Place,
+	{ base, open }: { readonly base: string; readonly open: string | null },
+	pulls: readonly Pick<Pull, "branch" | "head">[],
+	pieces: readonly Piece[],
+): Promise<readonly string[]> {
+	const { ask, base: newest } = await openOutbox(run, place, base);
+	const beyondBase = async (commits: readonly string[]) => {
+		if (commits.length === 0) return [];
+		const log = await ask("log", "--no-show-signature", "--format=%ae %at %s", ...commits, "--not", newest);
+		return log.split("\n").filter(Boolean);
+	};
+	const under = await Promise.all(pieces.map(({ commit }) => beyondBase([`${commit}^@`])));
+	if (under.every((each) => each.length === 0)) return [];
+	// By their commits: a branch may be gone a moment before GitHub's list says so.
+	await ask("fetch", "--quiet", "--no-tags", GITHUB, ...pulls.map(({ head }) => head));
+	const here = await beyondBase(pulls.filter(({ branch }) => branch === open).map(({ head }) => head));
+	const there = (await beyondBase(pulls.map(({ head }) => head))).filter((each) => !here.includes(each));
+	return pieces.filter((_, at) => under[at]?.some((each) => there.includes(each))).map(({ key }) => key);
 }
 
 async function isIn(ask: Ask, base: string, commit: string): Promise<boolean> {

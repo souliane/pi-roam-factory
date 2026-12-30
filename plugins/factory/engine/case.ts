@@ -65,6 +65,7 @@ export type Case = {
 	readonly goesBefore: Item | null;
 	/** How many finished pieces wait behind this one; 0: none, or it holds nobody up. */
 	readonly waitingBehind: number;
+	readonly ourMerges: readonly Item[];
 };
 
 export type Question = (about: Case) => boolean;
@@ -463,8 +464,15 @@ export function itIsOursAndAnAgentMayStart(about: Case): boolean {
 
 export function itMayBeMerged(about: Case): boolean {
 	const pull = pullOf(about);
-	const wasReviewed = about.item.head === pull.head;
-	return pull.ours && wasReviewed && pull.mergeState === "clean" && hindrancesOf(about).length === 0;
+	const isAsReviewed = about.item.head === pull.head && !isBeingBroughtUp(about);
+	return pull.ours && isAsReviewed && pull.mergeState === "clean" && hindrancesOf(about).length === 0;
+}
+
+/** Its checks may have run without a merge. Not while GitHub is at it, and asked again only while its head stands. */
+export function itMayLackAMerge(about: Case): boolean {
+	const { head, openedByFactory, openedAt = "" } = pullOf(about);
+	const isStale = openedByFactory && about.ourMerges.some(({ since }) => Date.parse(since) > Date.parse(openedAt));
+	return isStale && !about.isPublic && (about.item.broughtUpFrom ?? head) === head && itMayBeMerged(about);
 }
 
 export function itMayBeMergedWithoutAsking(about: Case): boolean {

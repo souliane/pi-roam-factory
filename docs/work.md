@@ -17,14 +17,23 @@ runs the new packages. Every other pull request is only reviewed.
 A change that may bring a new package [asks you before the merge](settings.md#what-always-asks), also with "By itself".
 
 The pull request comes later than you may expect: the work is reviewed on your machine first, and repaired there. Until
-then the Board says "Built, not on GitHub". In a private repository one of the factory's pull requests is open at a
-time: the others wait, and up to five go out together in the next one, a commit each. If you are asked before a merge,
+then the Board says "Built, not on GitHub". In a private repository one of the factory's pull requests is on its way at
+a time: the others wait, and up to five go out together in the next one, a commit each. If you are asked before a merge,
 one yes is for all in it. One you gave "Do this first" goes out at once. In a public one [nothing private is to get
 out](safety.md#what-gets-into-a-public-repository), but the text of your issue is public from the start, so write
 nothing private into it.
 
+One that is being repaired holds nobody up: what is finished goes out beside it. Once that repair is back to its review,
+both count, and nothing more goes out before one of them is merged. Two in repair at once hold the others back, and so
+does a red default branch. Work that was repaired to fit onto one of them waits until that one is merged or closed.
+
+Where another one of the factory's pull requests was merged while one was open, that one's checks may have run without
+it. So before it is merged, GitHub merges what is new on the default branch into it, once, and it is checked and reviewed
+anew. A card "Merge?" comes after that; one that was up already stays, and its yes counts.
+
 What you have to let in holds the others back, however long it takes: a draft, one that needs somebody's approval, and,
-if you are asked before each merge, one whose card asks "Merge?". One that waits for something else holds nobody up: a
+if you are asked before each merge, one whose card asks "Merge?". A draft and one that needs an approval do so also
+while they are repaired. One that waits for something else holds nobody up: a
 comment that you have to resolve, say, or your answer to its agent's question. Neither does one on hold. So a draft that
 you forgot holds back all that is finished in its repository, and only the Board says so: put it on hold, and the others
 go on.

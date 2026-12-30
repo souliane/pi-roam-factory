@@ -59,7 +59,7 @@ query($owner: String!, $name: String!, $viewer: String!, $after: String) {
     pullRequests(states: OPEN, first: 25, after: $after, orderBy: {field: CREATED_AT, direction: ASC}) {
       pageInfo { hasNextPage endCursor }
       nodes {
-        id number title url body lastEditedAt isDraft isCrossRepository authorAssociation
+        id number title url body createdAt lastEditedAt isDraft isCrossRepository authorAssociation
         author { __typename login }
         headRepositoryOwner { login }
         headRefOid headRefName baseRefName

@@ -76,6 +76,7 @@ export async function pullIn(
 		remarks: remarksOn(head, node.at("own", "nodes").list, opinions, answers),
 		answers: await commentsIn(answers, people),
 		editedAt: node.at("lastEditedAt").maybe?.text ?? null,
+		openedAt: node.at("createdAt").text,
 		leftAlone: whyLeftAlone(node, threads),
 	};
 }

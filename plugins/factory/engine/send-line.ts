@@ -1,6 +1,7 @@
-// Sends what is finished in a private repository: all that fits together in one pull request, once none of the factory's is on
-// its way any more. What doesn't fit goes back to be repaired at once, on top of what goes before it. Until the open one
-// passed its review, what waits is held against the default branch alone.
+// Sends what is finished in a private repository: all that fits together in one pull request, once none of the factory's
+// holds it back any more. What doesn't fit goes back to be repaired at once, on top of what goes before it. Until the open one
+// passed its review, what waits is held against the default branch alone. What was repaired onto one that is still open
+// waits for that one.
 
 import type { Decision } from "./decide.ts";
 import { type Joined, landingOf } from "./landing.ts";
@@ -23,17 +24,19 @@ export class Line {
 
 	async go(first: readonly string[], onHold: readonly string[]): Promise<void> {
 		const line = finishedIn(this.#decision.items.values(), onHold);
-		const onTheirWay = this.#decision.onTheirWay();
+		const { all, holding } = this.#decision.onTheirWay();
 		// After a stop in between its own pull request is open already: the rest of its way out is still to be gone.
-		const isOut = (item: Item) => onTheirWay.some(({ branch }) => branch === item.branch);
+		const isOut = (item: Item) => all.some(({ branch }) => branch === item.branch);
 		const goesAtOnce = (item: Item) => first.includes(item.key) || isOut(item);
-		for (const item of line.filter(goesAtOnce)) await this.#send([item]);
+		const free = (items: readonly Item[], onto: string | null) => this.#sender.withoutBuiltOnOpen(items, onto);
+		for (const item of await free(line.filter(goesAtOnce), null)) await this.#send([item]);
 		const others = line.filter((item) => !goesAtOnce(item));
-		const [open, another] = onTheirWay;
-		if (open === undefined) await this.#send(nextOf(others));
-		// With several open from before nobody knows which is merged first, so nothing is made to fit onto one.
-		else if (another !== undefined || !hasPassed(open)) await this.#sender.sendBackWhatClashes(others);
-		else if (isThroughItsReview(open) && open.branch !== null) await this.#makeFit(others, open.branch);
+		const [open] = holding;
+		if (open === undefined) await this.#send(nextOf(await free(others, null)));
+		// With several open nobody knows which is merged first, so nothing is made to fit onto one.
+		else if (all.length > 1 || !hasPassed(open)) await this.#sender.sendBackWhatClashes(others);
+		else if (isThroughItsReview(open) && open.branch !== null)
+			await this.#makeFit(await free(others, open.branch), open.branch);
 	}
 
 	/** What waits is made to fit while the open one waits for its checks. */

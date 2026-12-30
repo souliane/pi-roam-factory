@@ -78,6 +78,7 @@ function caseOf(about: About, state: WorkState, pull: Partial<Pull>, freeAgents:
 		isFirst: false,
 		goesBefore: null,
 		waitingBehind: 0,
+		ourMerges: [],
 		mayAskAboutAside: true,
 		freeAgents,
 		noFolder: "",

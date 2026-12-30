@@ -30,8 +30,8 @@ things different:
 - **GitHub's checks begin only after the review.** When a check is red, the agent gets what it printed, if it is a job
   of GitHub Actions.
 
-**In a private repository** one of the factory's pull requests is open at a time, and up to five finished pieces of work
-go out together in the next one, a commit each. Allow merge commits or rebasing there: where only squashing is allowed,
+**In a private repository** one of the factory's pull requests is on its way at a time, beside one in repair, and up to
+five finished pieces of work go out together, a commit each. Allow merge commits or rebasing there: where only squashing is allowed,
 they become one commit. Once it is open, agents push its repairs themselves.
 
 Pieces that each add a line at the same place of a list, such as a changelog, don't fit onto each other, and each costs

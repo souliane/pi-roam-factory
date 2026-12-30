@@ -604,6 +604,13 @@ export const pull: readonly FlowRow[] = [
 	{
 		from: ["ready"],
 		when: "Shipping is due",
+		to: "ready",
+		only: "it may lack a merge",
+		and: ["bring it up to date"],
+	},
+	{
+		from: ["ready"],
+		when: "Shipping is due",
 		to: "merging",
 		only: "it may be merged without asking",
 		and: ["merge exactly this commit"],

@@ -80,6 +80,7 @@ export class Shop extends PlayedGitHub {
 		this.#now += this.minutesATick * 60 * 1000;
 		const { settings, items, tickets, loopIsOn, loopsOn, first, onHold } = this;
 		const now = new Date(this.#now).toISOString();
+		this.clockSays = now;
 		const input = {
 			repository: "acme/shop",
 			folder: this.clone,

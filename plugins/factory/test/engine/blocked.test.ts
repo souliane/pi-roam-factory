@@ -100,16 +100,17 @@ describe("an issue that is blocked on GitHub", () => {
 });
 
 describe("a repair that only another piece can get green", () => {
-	it("steps aside without a question, lets that one go out, and is taken up again after its merge", async (t) => {
+	it("lets that one go out at once, steps aside without a question, and is taken up again after its merge", async (t) => {
 		const shop = new OurShop(t);
 		await shop.passes(7, "Add a gift card");
 		await shop.passes(8, "Round the total");
 		const first = shop.newest;
 		shop.setChecks(first, "FAILURE");
 		const outputs: TickOutput[] = [await shop.tick("ship")];
+		shop.setChecks(shop.newest, "PENDING");
 		const answers = [{ thread: null, text: "Only #8 makes it green." }];
 		outputs.push(await shop.finish("ship", 12, { answers }));
-		assert.deepEqual([shop.item(12).state, shop.item(8).state, shop.sent.length], ["fixing", "ready", 1]);
+		assert.deepEqual([shop.item(12).state, shop.item(8).state, shop.sent.length], ["fixing", "proposed", 2]);
 		outputs.push(await shop.finish("ship", 12, { answers }));
 		assert.deepEqual([shop.item(12).state, shop.item(8).state, shop.sent.length], ["aside", "proposed", 2]);
 

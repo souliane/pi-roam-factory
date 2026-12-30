@@ -27,7 +27,7 @@ import { asItWouldBe } from "./here.ts";
 import { keyOf } from "./identity.ts";
 import { asSeen, hasItsAuthorLeft, newItem } from "./item.ts";
 import { learntAfter } from "./lessons.ts";
-import { finishedIn, onTheirWay, whyNotBegun } from "./line.ts";
+import { finishedIn, isAMergeOfOurs, onTheirWay, whyNotBegun } from "./line.ts";
 import { whatIsPrivateIn } from "./privacy.ts";
 import { isHeldByMain, isTheRepairOfMain, newestFor, repairsMain } from "./red-main.ts";
 import { isAnAnswer, isShownByGitHub } from "./row.ts";
@@ -84,8 +84,6 @@ export type Unposted = {
 	readonly refused: ReadonlyMap<string, Trouble>;
 	readonly forPerson: ReadonlyMap<string, string>;
 };
-
-export { privateFor } from "./behind.ts";
 
 export type MergeToDo = { readonly item: Item; readonly head: string };
 
@@ -189,8 +187,8 @@ export class Decision {
 
 	caseOf(item: Item, thing: Issue | Pull | null): Case {
 		const known = thing === null ? item : asSeen(item, thing);
-		const onTheirWay = this.onTheirWay();
-		const holdsOthers = onTheirWay.some(({ key }) => key === known.key);
+		const { holding } = this.onTheirWay();
+		const holdsOthers = holding.some(({ key }) => key === known.key);
 		return {
 			item: known,
 			thing: thing === null ? null : asItWouldBe(known, thing, this.#seen.repository),
@@ -214,14 +212,15 @@ export class Decision {
 			ownPull: this.#ownPullOf(known),
 			isPushed: this.#seen.pushed.has(known.key),
 			readHere: whoseCommitItIs(known, thing, [...this.items.values()]),
-			goesBefore: onTheirWay.find(({ key }) => key !== known.key) ?? null,
+			goesBefore: holding.find(({ key }) => key !== known.key) ?? null,
+			ourMerges: [...this.items.values()].filter(isAMergeOfOurs),
 			waitingBehind: holdsOthers ? finishedIn(this.items.values(), this.#given.onHold).length : 0,
 			...this.#roomFor(known),
 		};
 	}
 
 	/** What is on its way to a merge now. */
-	onTheirWay(): readonly Item[] {
+	onTheirWay(): ReturnType<typeof onTheirWay> {
 		return onTheirWay({ given: this.#given, seen: this.#seen, items: this.items });
 	}
 
@@ -260,15 +259,15 @@ export class Decision {
 			: this.step(refusalOf(refusal), about, refusal.message);
 	}
 
-	/** What this tick is about to post or merge changes GitHub, so whatever depends on it waits for the next one. */
+	/** What this tick is about to post or may merge changes GitHub, so whatever depends on it waits for the next one. */
 	#mayGoFurther({ item, thing, isOnHold }: Case): boolean {
 		if (isOnHold) return false;
 		// All of them go together, as one step (`send-line.ts`).
 		if (item.state === "ready" && item.unsent !== null) return false;
 		if (thing !== null && isPull(thing) && (thing.draft || thing.leftAlone !== null)) return false;
-		const waitsForItsReview = this.reviews.some((review) => review.item.key === item.key);
-		const waitsForAMerge = ["ready", "asked-to-merge"].includes(item.state) && this.merges.length > 0;
-		return !waitsForItsReview && !waitsForAMerge;
+		const isMerging = this.merges.length > 0 || this.bringUps.some(({ state }) => state === "ready");
+		const isLater = isMerging && ["ready", "asked-to-merge"].includes(item.state);
+		return !(isLater || this.reviews.some((review) => review.item.key === item.key));
 	}
 
 	/** Takes in what a person answered on its cards and wrote there. */

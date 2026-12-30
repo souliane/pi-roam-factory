@@ -1,7 +1,7 @@
 // The questions about work that isn't on GitHub yet. Whatever the factory builds is read here first, by an agent that wrote
 // none of it. In a public repository so is each repair: what was pushed once stays public, also when it is taken back. In a
-// private one a pull request that is open goes on there, and only one of the factory's is open at a time: each merge sets the
-// others back, and each has to be checked anew.
+// private one a pull request that is open goes on there, and one of the factory's is on its way at a time, beside one in
+// repair: each merge sets the others back, and each has to be checked anew.
 
 import { type Case, pullTextOf, theReviewPassed, triesAreLeft } from "./case.ts";
 import { itIsTimeToTryAgain } from "./case-repairs.ts";

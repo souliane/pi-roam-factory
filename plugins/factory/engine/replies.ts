@@ -1,8 +1,8 @@
 // Posts what a repair session answers to findings, and the new text of a pull request that a repair or a review handed in.
 // The sessions have no way of their own to write on GitHub.
 
+import { privateFor } from "./behind.ts";
 import { isPublishedHere } from "./case-here.ts";
-import { privateFor } from "./decide.ts";
 import { foundSomethingPrivate, newDescriptionIn } from "./description.ts";
 import { TASKS } from "./flow.ts";
 import { askGraphql, sendRest } from "./gh.ts";

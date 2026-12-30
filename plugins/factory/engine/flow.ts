@@ -324,6 +324,7 @@ export const PULL: readonly Row[] = [
 
 	// May it be merged?
 	{ from: ["ready"], when: "Shipping is due", only: is.itIsOursAndNeedsWork, to: "findings" },
+	{ from: ["ready"], when: "Shipping is due", only: is.itMayLackAMerge, to: "ready", and: ["bring it up to date"] },
 	{
 		from: ["ready"],
 		when: "Shipping is due",

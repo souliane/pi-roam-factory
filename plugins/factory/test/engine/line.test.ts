@@ -1,4 +1,4 @@
-// The line of finished work in a private repository: one pull request of the factory's is open at a time.
+// The line of finished work in a private repository: one pull request of the factory's is on its way at a time.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { OurShop } from "./our-shop.ts";
@@ -87,9 +87,9 @@ describe("finished work in a private repository", () => {
 			shop.onHold = ["acme/shop#12"];
 		},
 		"has an agent that asked a person something": async (shop) => {
-			shop.setChecks(shop.newest, "FAILURE");
-			const { task } = startOf(await shop.tick("ship"));
-			assert.deepEqual([task, shop.item(12).state, shop.item(8).state], ["ship", "fixing", "ready"]);
+			shop.push(shop.newest, "3".repeat(40));
+			await shop.tick("review");
+			assert.deepEqual([shop.item(12).state, shop.item(8).state], ["reviewing", "ready"], "until then it waits");
 			shop.room = { asking: ["acme/shop#12"] };
 		},
 		"passed, but for a comment that its writer has to resolve": async (shop) => {
@@ -223,7 +223,7 @@ describe("finished work in a private repository", () => {
 		assert.deepEqual([shop.item(8).state, shop.pulls.size], ["ready", 1]);
 	});
 
-	it("waits for one with a comment that an agent still has to answer, and with a stranger's", async (t) => {
+	it("waits for one with a stranger's comment, and passes it while an agent answers one of the owner's", async (t) => {
 		const shop = new OurShop(t);
 		await shop.passes(7, "Add a gift card");
 		await shop.passes(8, "Round the total");
@@ -232,27 +232,38 @@ describe("finished work in a private repository", () => {
 		assert.deepEqual([shop.item(12).state, shop.item(8).state], ["ready", "ready"]);
 		shop.comment(shop.newest, OWNER, "Name it “total”.");
 		await shop.tick("ship");
-		assert.deepEqual([shop.item(12).state, shop.item(8).state], ["fixing", "ready"]);
+		assert.deepEqual([shop.item(12).state, shop.item(8).state], ["fixing", "proposed"]);
 	});
 
-	it("waits as it is while the one before it is repaired or reviewed, since that one's commit will change", async (t) => {
+	it("goes out while the one before it is repaired, and nothing is made to fit while both are open", async (t) => {
 		const shop = new OurShop(t);
 		await shop.passes(7, "Add a gift card");
 		await shop.passes(8, "Round the total");
-		shop.conflicting = [8];
-		shop.setChecks(shop.newest, "FAILURE");
+		const first = shop.newest;
+		shop.setChecks(first, "FAILURE");
 		await shop.tick("ship");
-		assert.deepEqual([shop.item(12).state, shop.item(8).state], ["fixing", "ready"]);
-		shop.push(shop.newest);
-		shop.setChecks(shop.newest, "PENDING");
+		assert.deepEqual([shop.item(12).state, shop.item(8).state, shop.open], ["fixing", "proposed", null]);
+		const second = shop.newest;
+		shop.conflicting = [9];
+		await shop.passes(9, "Name the tax");
+		assert.equal(shop.item(9).state, "ready");
+		shop.push(first);
+		shop.setChecks(first, "PENDING");
 		await shop.finish("ship", 12);
 		await shop.tick("review");
 		await shop.tick("ship");
-		assert.deepEqual([shop.item(12).state, shop.item(8).state], ["reviewing", "ready"]);
-
+		assert.deepEqual([shop.item(12).state, shop.item(9).state], ["reviewing", "ready"]);
 		await shop.finish("review", 12, PASS);
 		await shop.tick("ship");
-		assert.deepEqual([shop.item(12).state, shop.item(8).state], ["ready", "findings"], "now it stays as it is");
+		assert.deepEqual(
+			[shop.item(12).state, shop.item(9).state],
+			["ready", "ready"],
+			"which of the two goes in first?",
+		);
+
+		second.ended = "merged";
+		await shop.tick("ship");
+		assert.equal(shop.item(9).state, "findings", "now it is made to fit the one that is left");
 	});
 
 	it("leaves out what doesn't fit, and the others go", async (t) => {

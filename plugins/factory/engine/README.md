@@ -146,6 +146,7 @@ stateDiagram-v2
   fixing --> aside: only its checks turned red meanwhile / the session ended / GitHub or git refused
   fixing --> findings: tries are left
   ready --> findings: it is ours and needs work / it is ours to change
+  ready --> ready: it may lack a merge
   ready --> merging: it may be merged without asking
   ready --> asked_to_merge: it may be merged
   asked_to_merge --> ready: it may not be merged
@@ -216,6 +217,7 @@ stateDiagram-v2
 | fixing | the session ended | tries are left | findings | count a try |
 | fixing | the session ended |  | aside | count a try |
 | ready | Shipping is due | it is ours and needs work | findings |  |
+| ready | Shipping is due | it may lack a merge | ready | bring it up to date |
 | ready | Shipping is due | it may be merged without asking | merging | merge exactly this commit |
 | ready | Shipping is due | it may be merged | asked-to-merge | ask a person |
 | asked-to-merge | seen open | it may not be merged | ready |  |
@@ -366,10 +368,11 @@ stateDiagram-v2
 - **Long queues:** each loop has at most ten sessions for a repository, at work or waiting; one whose agent waits for a
   person's answer is not counted. How many of them work at once is for the plugin to say, by the machine. A session's
   folder is made only while the plugin says that the disk has room for it.
-- **The line of finished work** (`line.ts`): in a private repository one pull request of the factory's is open at a time.
-  One that a person has to let in holds it, however long that takes; one that waits for them for anything else holds
-  nobody up. With as much finished work waiting as goes into one pull request, no issue or ticket is begun; in a public
-  repository the open cards to merge count, too.
+- **The line of finished work** (`line.ts`): in a private repository one pull request of the factory's is on its way at a
+  time. One that a person has to let in holds it, however long that takes; one that waits for them for anything else holds
+  nobody up. So does the only one in repair, unless the default branch is red. Where another of the factory's was merged
+  while one was open, GitHub brings that one up to date once before its merge. With as much finished work waiting as goes
+  into one pull request, no issue or ticket is begun; in a public repository the open cards to merge count, too.
 - **A review** starts as soon as an agent is free, also while the checks of a commit still run, one at a time for a pull
   request. A red one is repaired first; an outsider's change and an update by Dependabot are reviewed only once they are
   green or there are none. Where GitHub merged the target into a red one, its review waits until the checks of the newest

@@ -111,6 +111,8 @@ describe("the table for a pull request", () => {
 			"found: itWasReadHere",
 			"found: itWasReadHere",
 			"reviewing,second-look: theReviewPassed",
+			// Ready already, and stays so while GitHub merges its target into it.
+			"ready: itMayLackAMerge",
 			"asked-to-merge: itMayNotBeMerged",
 			"merging: always",
 			"merging: triesAreLeft",

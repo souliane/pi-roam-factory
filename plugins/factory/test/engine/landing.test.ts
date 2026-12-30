@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it, type TestContext } from "node:test";
 import { otherWorkBelow } from "../../engine/changed-here.ts";
-import { clashesWithBase, joinPieces, landingOf, type Piece } from "../../engine/landing.ts";
+import { builtOnOpen, clashesWithBase, joinPieces, landingOf, type Piece } from "../../engine/landing.ts";
 import { makeCommit, sendCommit } from "../../engine/one-commit.ts";
 import { building, commit, NOT_ALLOWED, WORDS } from "./one-commit-kit.ts";
 import { git, pushBranch } from "./played-git.ts";
@@ -110,6 +110,23 @@ describe("finished pieces of work", () => {
 		assert.deepEqual(await send("factory/landing-2", [last!.commit]), { kind: "sent" });
 		assert.equal(git(github.origin, "rev-list", "--count", "main..factory/landing-2"), "1");
 		assert.equal(git(github.origin, "show", "factory/landing-2:README.md"), "# One and two");
+	});
+
+	it("count as built on an open one where they were repaired onto it, unless they are set onto that one", async (t) => {
+		const files = [{ "README.md": "# One\n" }, { "README.md": "# Two\n" }];
+		const { github, place, folder, pieces, make, join, send } = await three(t, files);
+		const [first, second] = pieces;
+		await send(first!.branch, [first!.commit]);
+		await join(first!.branch, [second!]);
+		assert.throws(() => git(folder, "merge", "--quiet", first!.commit));
+		commit(folder, { "README.md": "# One and two\n" }, "Both");
+		const again = await make(second!.branch, "Piece 8");
+		const open = [{ branch: first!.branch, head: first!.commit }];
+		const waiting = (onto: string | null) =>
+			builtOnOpen(github.run, place, { base: "main", open: onto }, open, [first!, again]);
+
+		assert.deepEqual(await waiting(null), ["factory/8"]);
+		assert.deepEqual(await waiting(first!.branch), []);
 	});
 
 	describe("that add a line at the end of the same list", () => {

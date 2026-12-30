@@ -100,12 +100,12 @@ function isAFreshStart(and: readonly Deed[]): boolean {
 	return (["count from zero", "count a second try", "take up a new word"] as const).some((deed) => and.includes(deed));
 }
 
-/** Not after a review: that begins while the checks still run, and would let its target move on for ever. */
+/** Kept through a review, or its target could move on for ever. "Couldn't" ends with "ready": it may fall behind. */
 function broughtUpAfter(and: readonly Deed[], event: Event, about: Case): string | null {
 	if (and.includes("bring it up to date")) return pullOf(about).head;
 	const wasRepaired = and.includes("count a round") || and.includes("take the wish as done");
-	const isFresh = isAFreshStart(and) || isAnAnswer(event);
-	return wasRepaired || isFresh ? null : about.item.broughtUpFrom;
+	const again = isAFreshStart(and) || isAnAnswer(event) || (about.item.state === "ready" && !about.item.broughtUpFrom);
+	return wasRepaired || again ? null : about.item.broughtUpFrom;
 }
 
 /** With these the factory's own look adds what it found to work that isn't on GitHub yet. */
