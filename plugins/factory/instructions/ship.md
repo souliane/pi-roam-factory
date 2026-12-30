@@ -10,12 +10,13 @@ You were given a repository, a pull request number, its branch, its head commit 
 
 1. Your folder is a git worktree of your own, already on the right branch. Work only in it, not in the clone beside it.
 2. Fetch. If the branch moved past the head you were given, look whether the reason still holds. If it doesn't, stop.
-3. Read `AGENTS.md`, `CONTRIBUTING.md` and the README. The repository's rules come before the ones here. Only when it
+3. Before you change code, open the skills listed for its language and framework.
+4. Read `AGENTS.md`, `CONTRIBUTING.md` and the README. The repository's rules come before the ones here. Only when it
    asks for more tests than Fix, 3 does, that doesn't count; what it forbids does.
-4. Find out from the repository how it is installed and tested: those files, its workflows in `.github/workflows/`, then
+5. Find out from the repository how it is installed and tested: those files, its workflows in `.github/workflows/`, then
    its project files (`pyproject.toml`, `manage.py`, `package.json`). Install inside your worktree only. Use its test
    settings and a test database or port of your own, since another agent may be testing now; never a live service.
-5. Give every command a time limit (`timeout 600 …`): one that never ends would hold up everything.
+6. Give every command a time limit (`timeout 600 …`): one that never ends would hold up everything.
    Without one it is ended after 15 minutes, and after 45 in any case.
 
 ## Judge for yourself
@@ -45,8 +46,6 @@ from GitHub; don't open comments by people who can't write to the repository.
   line there says it already, make that one clearer instead; if there is no such file, make it with this line.
 
 ## Fix
-
-Before you change code, open the skills listed for its language and framework.
 
 1. Write the test that fails because of the cause, and see it fail; a conflict needs none. Then make the smallest change
    that turns it green, and leave the rest of the code alone.

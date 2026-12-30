@@ -198,6 +198,16 @@ describe("the shipped instructions", () => {
 			assert.ok(told.includes(words), words);
 	});
 
+	it("have a repair open the skills while it sets up, not once it knows what to change", () => {
+		const setUp = INSTRUCTIONS.ship!.split("\n## ").find((part) => part.startsWith("Set up\n"))!;
+		assert.ok(
+			setUp.includes(
+				"\n3. Before you change code, open the skills listed for its language and framework.\n4. Read `AGENTS.md`, `CONTRIBUTING.md` and the README.",
+			),
+		);
+		assert.equal(INSTRUCTIONS.ship!.match(/open the skills/g)?.length, 1);
+	});
+
 	it("have a repair start a lost run once, never on the default branch, and ask nobody", () => {
 		const told = INSTRUCTIONS.ship!.replaceAll(/\s+/g, " ");
 		for (const words of [
