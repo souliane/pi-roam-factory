@@ -14,7 +14,7 @@ import { AskingLink, LineLinks } from "./line-links.tsx";
 import look from "./look.module.css";
 import { messages } from "./messages.ts";
 import { whyOf } from "./names.ts";
-import styles from "./pages.module.css";
+import { styles } from "./pages.ts";
 import { Told } from "./setup-notices.tsx";
 import { TurnMark } from "./turn-parts.tsx";
 import { WayLine } from "./way-line.tsx";

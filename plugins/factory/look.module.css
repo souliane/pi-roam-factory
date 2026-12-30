@@ -63,12 +63,6 @@
 	background: var(--factory-canvas);
 }
 
-.head {
-	display: flex;
-	align-items: center;
-	gap: var(--semantic-dimension-space-gap-medium);
-}
-
 .mark {
 	flex: none;
 	inline-size: 2.75rem;

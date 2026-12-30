@@ -163,6 +163,14 @@ class Walk {
 		await browser.settled(shows);
 	}
 
+	/** The Board's own `.wide` goes before the `.page` it shares with the loops. */
+	async boardTakesAWideScreen(): Promise<void> {
+		const narrow = await this.#page.browser.evaluate<boolean>(
+			`innerWidth >= 1280 && document.querySelector('[data-factory-view="board"]').offsetWidth <= 48 * 16`,
+		);
+		assert.equal(narrow, false, "the Board keeps to a reading width on a desktop");
+	}
+
 	/** What the screen shows now, once every picture on it is there; nothing on it is wider than the screen. */
 	async taken(name: string): Promise<Buffer> {
 		const { browser } = this.#page;
@@ -194,7 +202,10 @@ class Walk {
 
 /** Each picture by its name, and the way to it. */
 const PICTURES: Readonly<Record<string, (walk: Walk) => Promise<unknown>>> = {
-	board: (walk) => walk.open("asking", "app", "[data-factory-item]"),
+	board: async (walk) => {
+		await walk.open("asking", "app", "[data-factory-item]");
+		await walk.boardTakesAWideScreen();
+	},
 	question: async (walk) => {
 		await walk.open("asking", "app", "[data-factory-item]");
 		await walk.press(

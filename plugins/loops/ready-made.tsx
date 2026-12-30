@@ -2,9 +2,9 @@
 
 import { Stack, Text } from "@earendil-works/elanor-react";
 import { RowList, useMessages, ValueRow } from "@earendil-works/pi-roam/v1/web";
+import styles from "../shared/page.module.css";
 import { LOOP_TEMPLATES, type LoopTemplate } from "./contract.ts";
 import { type Draft, EMPTY } from "./draft.ts";
-import styles from "./loops.module.css";
 import { messages } from "./messages.ts";
 import { TEMPLATES } from "./templates.generated.ts";
 

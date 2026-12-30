@@ -12,7 +12,7 @@ import { useMemo } from "react";
 import { FactoryKind, type FactorySummary } from "./contract.ts";
 import type { Factory } from "./factories-seen.tsx";
 import { messages } from "./messages.ts";
-import styles from "./pages.module.css";
+import { styles } from "./pages.ts";
 
 const FIGURES = ["figures"] as const;
 

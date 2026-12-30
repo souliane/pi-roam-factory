@@ -8,12 +8,6 @@
 	margin-inline: auto;
 }
 
-.adding {
-	display: flex;
-	align-items: center;
-	gap: var(--semantic-dimension-space-gap-small);
-}
-
 .field {
 	flex: 1;
 	min-inline-size: 0;
@@ -90,12 +84,6 @@ button.text,
 	background: none;
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-secondary);
-}
-
-.acts {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--semantic-dimension-space-gap-small);
 }
 
 .editor,

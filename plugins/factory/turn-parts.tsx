@@ -7,7 +7,7 @@ import { useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
 import type { ReactNode } from "react";
 import type { MaySwitch } from "./access.ts";
 import { messages } from "./messages.ts";
-import styles from "./pages.module.css";
+import { styles } from "./pages.ts";
 import { TextButton } from "./text-button.tsx";
 import type { Turn } from "./turn.ts";
 

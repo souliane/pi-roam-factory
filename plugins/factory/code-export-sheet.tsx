@@ -3,7 +3,7 @@
 import { ButtonLink, Stack, Text } from "@earendil-works/elanor-react";
 import { CheckRow, RowList, SheetFrame, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useState } from "react";
-import styles from "./code.module.css";
+import styles from "../shared/page.module.css";
 import { codeOf, type Now } from "./code.ts";
 import { filesOf, withoutNames, wordsInside } from "./code-files.ts";
 import { messages } from "./messages.ts";

@@ -9,7 +9,7 @@ import type { WorkItem } from "./contract.ts";
 import { useFactoryAt } from "./factory-at.ts";
 import { WaySteps } from "./how-it-works.tsx";
 import { messages } from "./messages.ts";
-import styles from "./pages.module.css";
+import { styles } from "./pages.ts";
 import { SessionLink } from "./session-way.tsx";
 import { StepHistory, type TakenStep } from "./step-history.ts";
 import { type StepTexts, takenWords } from "./taken-words.ts";

@@ -1,10 +1,5 @@
-/* The factory's pages: one column at a reading width on a phone and a desktop alike. Elanor's tokens only. */
-
-.page {
-	inline-size: 100%;
-	max-inline-size: 48rem;
-	margin-inline: auto;
-}
+/* What the factory's pages draw of their own; `pages.ts` puts it together with what they share with the loops. Elanor's
+   tokens only. */
 
 /* The Board takes a wide screen: its lanes stand side by side. */
 .wide {
@@ -42,22 +37,8 @@
 	list-style: none;
 }
 
-.presets {
-	inline-size: 100%;
-}
-
-.presets > * {
-	flex: 1;
-}
-
 .panel {
 	padding-block-start: var(--semantic-dimension-space-padding-large);
-}
-
-.quiet {
-	color: var(--semantic-color-text-secondary);
-	font: var(--semantic-typography-ui-secondary);
-	overflow-wrap: anywhere;
 }
 
 .fold {
@@ -98,8 +79,7 @@
 	rotate: 180deg;
 }
 
-.lines,
-.did {
+.lines {
 	margin: 0;
 	padding: 0;
 	list-style: none;
@@ -116,41 +96,6 @@
 	border-block-end: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
 }
 
-.title {
-	color: var(--semantic-color-text-primary);
-	font: var(--semantic-typography-ui-primary);
-	overflow-wrap: anywhere;
-}
-
-/* A line's name, and since when at its end. */
-.head {
-	display: flex;
-	align-items: baseline;
-	justify-content: space-between;
-	gap: var(--semantic-dimension-space-gap-medium);
-}
-
-.head > :last-child {
-	flex: none;
-}
-
-.links {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	column-gap: var(--semantic-dimension-space-gap-medium);
-	font: var(--semantic-typography-ui-secondary);
-}
-
-/* A finger's room around each link, without moving the lines apart on a desktop. */
-@media (width < 48rem) {
-	.links > * {
-		display: inline-flex;
-		align-items: center;
-		min-block-size: var(--semantic-dimension-size-large);
-	}
-}
-
 /* The row with its switch ends at the card's edge, whose line is its own. */
 .loop {
 	padding-block-start: 0;
@@ -160,40 +105,9 @@
 	margin-block-start: calc(-1 * var(--semantic-dimension-border-width-small));
 }
 
-.facts {
-	display: flex;
-	flex-direction: column;
-	gap: var(--semantic-dimension-space-gap-small);
+/* As far in as the rows around it. */
+.padded {
 	padding: var(--semantic-dimension-space-padding-small);
-}
-
-.did {
-	color: var(--semantic-color-text-primary);
-	font: var(--semantic-typography-ui-primary);
-	overflow-wrap: anywhere;
-}
-
-.radios {
-	padding: var(--semantic-dimension-space-padding-small);
-}
-
-.radio {
-	display: flex;
-	flex-direction: column;
-}
-
-/* A text shown whole to a reader who can't change it. */
-.whole {
-	white-space: pre-wrap;
-	overflow-wrap: anywhere;
-}
-
-.ticketHead {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	justify-content: space-between;
-	gap: var(--semantic-dimension-space-gap-small);
 }
 
 .ticketWords {
@@ -211,12 +125,6 @@
 	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
 }
 
-.run {
-	display: flex;
-	flex-direction: column;
-	gap: var(--semantic-dimension-space-gap-xx-small);
-}
-
 .trouble {
 	display: flex;
 	flex-direction: column;
@@ -224,18 +132,6 @@
 	gap: var(--semantic-dimension-space-gap-x-small);
 	padding: var(--semantic-dimension-space-padding-small);
 	list-style: none;
-}
-
-/* The one act of a long sheet stays in view while its list scrolls. */
-.foot {
-	position: sticky;
-	inset-block-end: 0;
-	display: flex;
-	align-items: center;
-	justify-content: flex-end;
-	gap: var(--semantic-dimension-space-gap-small);
-	padding-block: var(--semantic-dimension-space-padding-small);
-	background: var(--semantic-color-background-canvas);
 }
 
 /* What follows a question, whole and as it was written; a long one scrolls in its place. */
@@ -248,25 +144,13 @@
 	overflow-wrap: anywhere;
 }
 
-/* What a person wrote on a card, with its own line breaks. */
-.said,
-.own {
-	white-space: pre-wrap;
-	overflow-wrap: anywhere;
-}
-
+/* What a step was given or found, quoted, with its own line breaks. */
 .own {
 	margin: 0;
 	padding-inline-start: var(--semantic-dimension-space-padding-small);
 	border-inline-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
-}
-
-/* An answer on a phone takes a finger's room. */
-@media (width < 48rem) {
-	.choices > :is(button, a) {
-		min-block-size: var(--semantic-dimension-size-x-large);
-		padding-inline: var(--semantic-dimension-space-padding-large);
-	}
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
 }
 
 /* The app draws to the main area's edges and insets itself; the frame around it scrolls. */
@@ -351,6 +235,7 @@
 	cursor: pointer;
 }
 
+/* A name with a line below it. */
 .stepWords {
 	display: flex;
 	flex-direction: column;
@@ -359,10 +244,6 @@
 
 .aside {
 	margin-block-start: var(--semantic-dimension-space-padding-large);
-}
-
-.happens {
-	padding: var(--semantic-dimension-space-padding-small);
 }
 
 .rows {
@@ -385,9 +266,4 @@
 
 .figure > dd {
 	margin: 0;
-}
-
-.value {
-	color: var(--semantic-color-text-primary);
-	font: var(--semantic-typography-ui-primary);
 }

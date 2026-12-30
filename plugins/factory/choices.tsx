@@ -1,7 +1,7 @@
 // A choice of a few, each with a sentence that says what it means.
 
 import { Fieldset, Radio, SelectionControlAndLabel, Stack, Text } from "@earendil-works/elanor-react";
-import styles from "./pages.module.css";
+import { styles } from "./pages.ts";
 
 export function Choices<V extends string>({
 	label,
@@ -17,7 +17,7 @@ export function Choices<V extends string>({
 }) {
 	return (
 		<Fieldset.Root
-			className={styles.radios}
+			className={styles.padded}
 			render={
 				<Radio.Group
 					aria-label={label}
@@ -36,7 +36,7 @@ export function Choices<V extends string>({
 						}
 						key={each}
 					>
-						<span className={styles.radio}>
+						<span className={styles.stepWords}>
 							<span>{name}</span>
 							<Text className={styles.quiet} render={<span />}>
 								{line}

@@ -1,7 +1,7 @@
 // A press among links, looking like one of them.
 
 import type { ReactNode } from "react";
-import styles from "./pages.module.css";
+import { styles } from "./pages.ts";
 
 export function TextButton({
 	says,

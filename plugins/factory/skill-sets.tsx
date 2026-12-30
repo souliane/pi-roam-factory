@@ -15,7 +15,7 @@ import { SavedField } from "../shared/saved-field.tsx";
 import type { MayConfigure } from "./access.ts";
 import { Fold } from "./fold.tsx";
 import { messages } from "./messages.ts";
-import styles from "./pages.module.css";
+import { styles } from "./pages.ts";
 import { repositoryName } from "./repository-name.ts";
 import type { SkillSet } from "./skill-sync.ts";
 

@@ -21,7 +21,7 @@ import { lanesOf } from "./board-lanes.ts";
 import type { Answer } from "./board-line.tsx";
 import { LANES, type Loop, type LoopRun, type Repository, type Ticket, type WorkItem } from "./contract.ts";
 import { messages } from "./messages.ts";
-import styles from "./pages.module.css";
+import { styles } from "./pages.ts";
 
 /** The question's sheet. */
 const QUESTION = "question";

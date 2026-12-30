@@ -3,12 +3,12 @@
 import { Button, Stack, Text } from "@earendil-works/elanor-react";
 import { RowHeading, SheetFrame, useMessages, useSheet } from "@earendil-works/pi-roam/v1/web";
 import { useState } from "react";
+import styles from "../shared/page.module.css";
 import type { Adder } from "./access.ts";
 import { LOOP_TEMPLATES, type Loop, type LoopId, type LoopTemplate } from "./contract.ts";
 import type { Unsaved } from "./draft.ts";
 import { Editing } from "./loop-editing.tsx";
 import { LoopSection, type Reader } from "./loop-section.tsx";
-import styles from "./loops.module.css";
 import { messages } from "./messages.ts";
 import { ReadyMade } from "./ready-made.tsx";
 

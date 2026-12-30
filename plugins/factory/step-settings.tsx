@@ -20,7 +20,7 @@ import { Fold } from "./fold.tsx";
 import { InstructionRow } from "./instruction-editor.tsx";
 import { messages } from "./messages.ts";
 import { SETTING_WORDS } from "./names.ts";
-import styles from "./pages.module.css";
+import { styles } from "./pages.ts";
 import { SESSION_MINUTES, type StepChange, type StepSettings } from "./steps.ts";
 
 /** The lengths offered, in minutes; one set elsewhere is offered beside them. */

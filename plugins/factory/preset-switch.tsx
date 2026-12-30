@@ -7,7 +7,7 @@ import type { MaySwitch } from "./access.ts";
 import { PRESETS } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { presetWords } from "./names.ts";
-import styles from "./pages.module.css";
+import { styles } from "./pages.ts";
 
 /** Everything runs: nothing to explain. */
 const ALL = "working";
@@ -49,7 +49,7 @@ function Switching({ preset, may, settingsHref }: Props & { readonly may: MaySwi
 		<Stack align="stretch" gap="xSmall">
 			<SegmentedControl.Root
 				aria-label={t("presets")}
-				className={styles.presets}
+				className={styles.sideBySide}
 				onValueChange={([next]) => {
 					if (next !== undefined) choose(next);
 				}}

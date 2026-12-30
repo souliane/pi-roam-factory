@@ -1,7 +1,7 @@
 // The status line: one short line in Pi's title bar on every page, made of the parts plugins bring. Only what isn't calm
 // takes a colour; a press opens the details. On a narrow screen it says the two things that matter most now.
 
-import { Button } from "@earendil-works/elanor-react";
+import { Button, Stack } from "@earendil-works/elanor-react";
 import { Popover, useMessages, useNarrowViewport, usePopup, useRegistry } from "@earendil-works/pi-roam/v1/web";
 import { TitleBarItem } from "@earendil-works/pi-roam/v1/web/chrome";
 import { Fragment, type ReactNode } from "react";
@@ -93,11 +93,11 @@ function StatusLine({ said }: { readonly said: readonly FromPart[] }) {
 			<Popover.Portal>
 				<Popover.Positioner align="end" sideOffset={4}>
 					<Popover.Popup aria-label={t("details")} className={styles.popup} data-status-details="">
-						<div className={styles.details}>
+						<Stack align="stretch" gap="large">
 							{said.map(({ part, details }) => (
 								<Fragment key={part}>{details?.(() => popup.onOpenChange(false))}</Fragment>
 							))}
-						</div>
+						</Stack>
 					</Popover.Popup>
 				</Popover.Positioner>
 			</Popover.Portal>

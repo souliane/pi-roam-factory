@@ -5,6 +5,7 @@ import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { RowHeading, SheetFrame, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useSessionModels } from "@earendil-works/pi-roam/v1/web/providers";
 import type { LoopsHere } from "../loops/contract.ts";
+import page from "../shared/page.module.css";
 import type { MayConfigure } from "./access.ts";
 import styles from "./code.module.css";
 import { codeOf, type Now } from "./code.ts";
@@ -73,7 +74,7 @@ function NotTaken({ all }: { readonly all: ReadonlySet<string> }) {
 			<ul className={styles.changes}>
 				{[...all].map((problem) => (
 					<li className={styles.change} key={problem}>
-						<Text className={styles.quiet}>{problem}</Text>
+						<Text className={page.quiet}>{problem}</Text>
 					</li>
 				))}
 			</ul>

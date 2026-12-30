@@ -5,7 +5,7 @@ import { useMessages } from "@earendil-works/pi-roam/v1/web";
 import type { CodingRailRow, RailRow } from "@earendil-works/pi-roam/v1/web/coding";
 import { isFigures } from "./figures.ts";
 import { messages } from "./messages.ts";
-import styles from "./pages.module.css";
+import { styles } from "./pages.ts";
 import { FactoryPlace } from "./place.ts";
 
 /** The place's row. */

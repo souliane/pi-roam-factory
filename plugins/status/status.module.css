@@ -37,34 +37,16 @@
 	color: var(--semantic-color-text-negative);
 }
 
-/* The view of its own: a column at a reading width. */
-.page {
-	inline-size: 100%;
-	max-inline-size: 48rem;
-	margin-inline: auto;
-}
-
 .popup {
 	inline-size: min(24rem, calc(100vw - 2rem));
 	max-block-size: min(36rem, calc(100dvh - 6rem));
 	overflow-y: auto;
 }
 
-.details {
-	display: flex;
-	flex-direction: column;
-	gap: var(--semantic-dimension-space-gap-large);
-}
-
-.part,
-.row {
+.part {
 	display: flex;
 	flex-direction: column;
 	gap: var(--semantic-dimension-space-gap-small);
-}
-
-.row {
-	gap: var(--semantic-dimension-space-gap-xx-small);
 }
 
 .words {

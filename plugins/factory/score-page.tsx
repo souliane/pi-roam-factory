@@ -6,7 +6,7 @@ import { ArrowBackIcon, ErrorLine, useHeld, useMessages } from "@earendil-works/
 import { dollars, monthName, percentOf, roughLength } from "./amounts.ts";
 import type { FactoryId } from "./contract.ts";
 import { messages } from "./messages.ts";
-import styles from "./pages.module.css";
+import { styles } from "./pages.ts";
 import { type Month, type Score, ScoreCard, type Share } from "./score.ts";
 
 const READ = ["score"] as const;
@@ -69,7 +69,7 @@ function Card({ now, before }: Score) {
 			{FIGURES.map(({ name, line, of }) => (
 				<div className={styles.figure} data-factory-figure={name} key={name}>
 					<dt className={styles.quiet}>{t(name)}</dt>
-					<dd className={styles.value}>{t("scoreMonth", monthName(now.month, locale), of(t, now, locale))}</dd>
+					<dd className={styles.title}>{t("scoreMonth", monthName(now.month, locale), of(t, now, locale))}</dd>
 					<dd className={styles.quiet}>
 						{t("scoreMonth", monthName(before.month, locale), of(t, before, locale))}
 					</dd>

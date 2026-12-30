@@ -21,7 +21,7 @@ import type { MayConfigure } from "./access.ts";
 import { AddRepositories } from "./add-repositories.tsx";
 import type { Catalog, Repository } from "./contract.ts";
 import { messages } from "./messages.ts";
-import styles from "./pages.module.css";
+import { styles } from "./pages.ts";
 import { PictureSwitches } from "./picture-switches.tsx";
 import { CheckFailure, Warnings } from "./setup-notices.tsx";
 

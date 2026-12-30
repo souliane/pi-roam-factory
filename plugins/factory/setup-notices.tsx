@@ -12,7 +12,7 @@ import type { Failure, LoopRun, Pause, Repository, Warning } from "./contract.ts
 import { ASKS_FOR_A_PAUSE } from "./engine/trouble.ts";
 import { messages } from "./messages.ts";
 import { loopName } from "./names.ts";
-import styles from "./pages.module.css";
+import { styles } from "./pages.ts";
 import { webAddress } from "./web-address.ts";
 
 export function SetupNotices({

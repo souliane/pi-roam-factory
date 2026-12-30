@@ -1,7 +1,14 @@
 // What a change looks like: each page before and after, side by side and small; a press shows a picture large, and from
 // there one steps through all of them. A page's phone view stands before its desktop view.
 
-import { Image, ImageViewer, type ImageViewerHandle, type ImageViewerItem, Text } from "@earendil-works/elanor-react";
+import {
+	Image,
+	ImageViewer,
+	type ImageViewerHandle,
+	type ImageViewerItem,
+	Stack,
+	Text,
+} from "@earendil-works/elanor-react";
 import { ErrorLine, useMessages, useSheet } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useMemo, useState } from "react";
 import type { FactoryAt } from "./factory-at.ts";
@@ -87,10 +94,10 @@ function Page({
 	const { t } = useMessages(messages);
 	return (
 		<li className={styles.page} data-factory-seen={`${page} ${width}`}>
-			<div className={styles.pair}>
+			<Stack align="stretch" direction="row" gap="small">
 				{before === null ? null : small(before, t("pictureBefore"))}
 				{small(after, t(before === null ? "pictureNew" : "pictureAfter"))}
-			</div>
+			</Stack>
 			<Text className={styles.where}>{t("pictureAt", page, width)}</Text>
 			{what === "" ? null : <Text className={styles.what}>{what}</Text>}
 		</li>

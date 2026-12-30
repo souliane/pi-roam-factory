@@ -17,7 +17,7 @@ import type { MayConfigure } from "./access.ts";
 import { type Offer, offerOf } from "./catalog-offer.ts";
 import type { Catalog, Repository } from "./contract.ts";
 import { messages } from "./messages.ts";
-import styles from "./pages.module.css";
+import { styles } from "./pages.ts";
 import { Told } from "./setup-notices.tsx";
 
 /** How many of the repositories found show at once; a search finds the others. */

@@ -1,6 +1,6 @@
 // A lane of the Board with its entries: single lines, and tickets with their repositories below them.
 
-import { Button, Heading, Text } from "@earendil-works/elanor-react";
+import { Button, Heading, Stack, Text } from "@earendil-works/elanor-react";
 import { ConfirmPopover, useMessages } from "@earendil-works/pi-roam/v1/web";
 import type { MaySwitch } from "./access.ts";
 import { type Entry, nameKey, turnOf } from "./board-lanes.ts";
@@ -10,7 +10,7 @@ import { Fold } from "./fold.tsx";
 import look from "./look.module.css";
 import { messages } from "./messages.ts";
 import { LANE_WORDS } from "./names.ts";
-import styles from "./pages.module.css";
+import { styles } from "./pages.ts";
 import { TicketTurn } from "./ticket-turn.tsx";
 import { LANE_TONES } from "./tones.ts";
 import { TurnMark } from "./turn-parts.tsx";
@@ -109,7 +109,7 @@ function TicketGroup({
 	const finished = items.filter((item) => laneOf(item) === "done");
 	return (
 		<li className={`${look.card} ${styles.ticket}`} data-factory-ticket={ticket.ticket}>
-			<div className={styles.ticketHead}>
+			<Stack align="center" direction="row" gap="small" wrap="wrap">
 				<div className={styles.ticketWords}>
 					<Text className={styles.title}>{ticket.title}</Text>
 					<Text className={styles.quiet}>
@@ -136,7 +136,7 @@ function TicketGroup({
 						/>
 					</div>
 				)}
-			</div>
+			</Stack>
 			{open.length === 0 ? null : <Rows items={open} turnAbove={turn !== null} {...shared} />}
 			{finished.length === 0 ? null : (
 				<Fold title={t("finishedLines", finished.length)}>

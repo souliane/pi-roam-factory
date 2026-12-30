@@ -9,7 +9,7 @@ import type { FlowRow } from "./engine/flow.generated.ts";
 import look from "./look.module.css";
 import { messages } from "./messages.ts";
 import { STEP_WORDS } from "./names.ts";
-import styles from "./pages.module.css";
+import { styles } from "./pages.ts";
 import type { TakenStep } from "./step-history.ts";
 import { becauseOf } from "./taken-words.ts";
 import { STATE_TONES } from "./tones.ts";
@@ -138,9 +138,9 @@ function Step({
 /** The table's rows from one step, in its own words; those that were taken say so. */
 function WhatHappens({ rows, taken }: { readonly rows: readonly FlowRow[]; readonly taken: readonly TakenStep[] }) {
 	const { t } = useMessages(messages);
-	if (rows.length === 0) return <Text className={styles.happens}>{t("howEnd")}</Text>;
+	if (rows.length === 0) return <Text className={styles.padded}>{t("howEnd")}</Text>;
 	return (
-		<div className={styles.happens}>
+		<div className={styles.padded}>
 			<ul className={styles.rows}>
 				{rows.map((row) => (
 					<Happens

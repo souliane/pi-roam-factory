@@ -15,7 +15,7 @@ import { useState } from "react";
 import type { MayConfigure } from "./access.ts";
 import type { Loop } from "./contract.ts";
 import { messages } from "./messages.ts";
-import styles from "./pages.module.css";
+import { styles } from "./pages.ts";
 
 const EDITOR = "instruction";
 const LONGEST = 20_000;
@@ -45,7 +45,7 @@ export function InstructionRow({
 			{sheet.isOpen(EDITOR) ? (
 				<SheetFrame onClose={sheet.close} title={`${name}: ${t("instruction")}`}>
 					{may === undefined ? (
-						<Text className={styles.whole}>{loop.instruction}</Text>
+						<Text className={styles.said}>{loop.instruction}</Text>
 					) : (
 						<Editor draft={draft} loop={loop} may={may} name={name} setDraft={setDraft} />
 					)}

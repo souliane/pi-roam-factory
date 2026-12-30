@@ -1,0 +1,99 @@
+/* What the pages of the loops and of the factory share: one column at a reading width on a phone and a desktop alike.
+   Elanor's tokens only. */
+
+.page {
+	inline-size: 100%;
+	max-inline-size: 48rem;
+	margin-inline: auto;
+}
+
+/* A choice of one, over the whole width, each as wide as the next. */
+.sideBySide {
+	inline-size: 100%;
+}
+
+.sideBySide > * {
+	flex: 1;
+}
+
+.title {
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-primary);
+	overflow-wrap: anywhere;
+}
+
+.quiet {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	overflow-wrap: anywhere;
+}
+
+/* A line's name, and since when at its end. */
+.head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var(--semantic-dimension-space-gap-medium);
+}
+
+.head > :last-child {
+	flex: none;
+}
+
+.links {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	column-gap: var(--semantic-dimension-space-gap-medium);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.facts {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	padding: var(--semantic-dimension-space-padding-small);
+}
+
+.did {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-primary);
+	overflow-wrap: anywhere;
+}
+
+/* The one act of a long sheet stays in view while its list scrolls. */
+.foot {
+	position: sticky;
+	inset-block-end: 0;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--semantic-dimension-space-gap-small);
+	padding-block: var(--semantic-dimension-space-padding-small);
+	background: var(--semantic-color-background-canvas);
+}
+
+/* What an agent or a person wrote: whole, with its line breaks. */
+.said {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+@media (width < 48rem) {
+	/* A finger's room around each link, without moving the lines apart on a desktop. */
+	.links > * {
+		display: inline-flex;
+		align-items: center;
+		min-block-size: var(--semantic-dimension-size-large);
+	}
+
+	/* A card's acts take a finger's room. */
+	.choices > :is(button, a) {
+		min-block-size: var(--semantic-dimension-size-x-large);
+		padding-inline: var(--semantic-dimension-space-padding-large);
+	}
+}

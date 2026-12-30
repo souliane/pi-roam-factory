@@ -1,6 +1,6 @@
 // A part of the details with its heading, and one figure in it with its bar.
 
-import { Heading, Meter, Text } from "@earendil-works/elanor-react";
+import { Heading, Meter, Stack, Text } from "@earendil-works/elanor-react";
 import type { ReactNode } from "react";
 import type { Tone } from "./contract.web.ts";
 import styles from "./status.module.css";
@@ -41,7 +41,7 @@ export function Row({
 		</div>
 	);
 	return (
-		<div className={styles.row}>
+		<Stack align="stretch" gap="xxSmall">
 			{share === null ? (
 				words
 			) : (
@@ -53,6 +53,6 @@ export function Row({
 				</Meter.Root>
 			)}
 			{note === undefined ? null : <Text className={styles.note}>{note}</Text>}
-		</div>
+		</Stack>
 	);
 }

@@ -4,6 +4,7 @@
 import { Button, Stack, Text } from "@earendil-works/elanor-react";
 import { ConfirmPopover, useAction, useErrorText, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { type ReactNode, useMemo, useState } from "react";
+import page from "../shared/page.module.css";
 import styles from "./code.module.css";
 import type { Code } from "./code.ts";
 import { actsFor, type FileChange, fileChanges, type Place } from "./code-apply.ts";
@@ -63,7 +64,7 @@ export function CodeChange({
 				</Told>
 			))}
 			{place === undefined ? null : (
-				<div className={styles.foot}>
+				<div className={page.foot}>
 					<Text>{t("changesWhat", whats)}</Text>
 					{ask === undefined ? (
 						<Button onClick={() => void makeAll(place)} pending={action.pending}>
@@ -99,7 +100,7 @@ function Lines({ from, to }: { readonly from: Code; readonly to: Code }) {
 		<ul className={styles.changes} data-factory-planned="">
 			{files.map((file) => (
 				<li className={styles.change} key={file.path}>
-					<Text className={styles.what}>{file.path}</Text>
+					<Text className={page.title}>{file.path}</Text>
 					<ul className={styles.lines}>
 						{linesOf(file)
 							.filter(({ kind }) => kind !== "same")

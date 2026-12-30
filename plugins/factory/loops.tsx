@@ -11,7 +11,7 @@ import { Fold } from "./fold.tsx";
 import look from "./look.module.css";
 import { messages } from "./messages.ts";
 import { loopName } from "./names.ts";
-import styles from "./pages.module.css";
+import { styles } from "./pages.ts";
 import { About, Told, WhatNext } from "./setup-notices.tsx";
 
 /** With more repositories than this, only the failed ones show at once. */
@@ -120,7 +120,7 @@ function Runs({ runs, mayRun }: { readonly runs: readonly LoopRun[]; readonly ma
 function Run({ run, named, mayRun }: { readonly run: LoopRun; readonly named: boolean; readonly mayRun: boolean }) {
 	const { t, locale } = useMessages(messages);
 	return (
-		<div className={styles.run} data-factory-run={run.repository}>
+		<Stack align="stretch" data-factory-run={run.repository} gap="xxSmall">
 			{named ? <Text className={styles.title}>{run.repository}</Text> : null}
 			<RunTimes
 				atWork={t("lookingNow")}
@@ -132,7 +132,7 @@ function Run({ run, named, mayRun }: { readonly run: LoopRun; readonly named: bo
 				t={t}
 			/>
 			<Outcome mayRun={mayRun} run={run} />
-		</div>
+		</Stack>
 	);
 }
 

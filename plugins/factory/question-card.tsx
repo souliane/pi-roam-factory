@@ -13,7 +13,7 @@ import { saysSomething, TOLD_THE_AUTHOR } from "./engine/own-words.ts";
 import type { FactoryAt } from "./factory-at.ts";
 import look from "./look.module.css";
 import { messages } from "./messages.ts";
-import styles from "./pages.module.css";
+import { styles } from "./pages.ts";
 import { Pictures } from "./pictures.tsx";
 import { asksToDoMore, type FactoryQuestion, takesNoWords, takesWordsAlone, WORDS_MAX } from "./question.ts";
 import { SessionLink } from "./session-way.tsx";

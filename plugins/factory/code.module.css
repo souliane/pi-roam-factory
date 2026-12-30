@@ -19,18 +19,6 @@
 	border-block-end: 0;
 }
 
-.what {
-	color: var(--semantic-color-text-primary);
-	font: var(--semantic-typography-ui-primary);
-	overflow-wrap: anywhere;
-}
-
-.quiet {
-	color: var(--semantic-color-text-secondary);
-	font: var(--semantic-typography-ui-secondary);
-	overflow-wrap: anywhere;
-}
-
 /* A long text scrolls in its place. */
 .lines {
 	max-block-size: 40dvh;
@@ -55,19 +43,6 @@
 
 .mark {
 	color: var(--semantic-color-text-secondary);
-}
-
-/* The act of a long sheet stays in view while its list scrolls. */
-.foot {
-	position: sticky;
-	inset-block-end: 0;
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	justify-content: flex-end;
-	gap: var(--semantic-dimension-space-gap-small);
-	padding-block: var(--semantic-dimension-space-padding-small);
-	background: var(--semantic-color-background-canvas);
 }
 
 .hidden {

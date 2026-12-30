@@ -8,6 +8,7 @@ import { type RequestFormProps, useLinks, useMessages, useWorkspace } from "@ear
 import { useState } from "react";
 import { listedAs } from "../inbox/contract.ts";
 import { useTakesPresses } from "../inbox/contract.web.ts";
+import shared from "../shared/page.module.css";
 import { IN_CODING } from "./coding-link.ts";
 import type { LoopNews } from "./contract.ts";
 import styles from "./loops.module.css";
@@ -22,11 +23,11 @@ export function NewsCard(props: Props) {
 	const answered = [mine?.suggestion, mine?.words].filter(Boolean).join(" — ");
 	return (
 		<Stack align="stretch" data-loop-news="" gap="medium">
-			{said === undefined ? null : <Text className={styles.said}>{said}</Text>}
+			{said === undefined ? null : <Text className={shared.said}>{said}</Text>}
 			<TheResult {...props} />
 			{link === undefined ? null : <WhatCame url={link} />}
 			{status === "resolved" && answered !== "" ? (
-				<Text className={styles.said}>{t("newsAnswered", answered)}</Text>
+				<Text className={shared.said}>{t("newsAnswered", answered)}</Text>
 			) : null}
 			{suggestions === undefined ? null : <Answer {...props} suggestions={suggestions} />}
 		</Stack>
@@ -41,7 +42,7 @@ function TheResult(props: Props) {
 	const { document, suggestions } = input;
 	if (document === null && suggestions !== undefined) return null;
 	return (
-		<Stack className={styles.choices} direction="row" gap="small" wrap="wrap">
+		<Stack className={shared.choices} direction="row" gap="small" wrap="wrap">
 			{document === null ? null : (
 				<ButtonLink href={links.href({ kind: "thing", workspace, thing: document })}>{t("newsOpen")}</ButtonLink>
 			)}
@@ -55,7 +56,7 @@ function TheResult(props: Props) {
 function WhatCame({ url }: { readonly url: string }) {
 	const listed = listedAs({ label: url, url });
 	return listed === undefined ? null : (
-		<Link className={styles.said} href={listed.url} rel="noopener noreferrer" target="_blank">
+		<Link className={shared.said} href={listed.url} rel="noopener noreferrer" target="_blank">
 			{listed.label.replace("https://", "")}
 		</Link>
 	);
@@ -123,7 +124,7 @@ function Answer(props: Props & { readonly suggestions: readonly string[] }) {
 						/>
 						<Field.Description>{t("newsAlong")}</Field.Description>
 					</Field.Root>
-					<Stack className={styles.choices} direction="row">
+					<Stack className={shared.choices} direction="row">
 						<Button disabled={isOff || own === ""} pending={pending} type="submit">
 							{t("newsSend")}
 						</Button>
@@ -136,7 +137,7 @@ function Answer(props: Props & { readonly suggestions: readonly string[] }) {
 					<Notice.Title role="alert">{t("newsFailed")}</Notice.Title>
 				</Notice.Root>
 			) : null}
-			<Stack className={styles.choices} direction="row" gap="small" wrap="wrap">
+			<Stack className={shared.choices} direction="row" gap="small" wrap="wrap">
 				<TheSession {...props} />
 				<Seen {...props} isHeld={own !== ""} />
 			</Stack>

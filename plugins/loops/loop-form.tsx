@@ -5,6 +5,7 @@ import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { ActionRow, ErrorLine, PickRow, RowList, useMessages, ValueRow } from "@earendil-works/pi-roam/v1/web";
 import { LocationPicker } from "@earendil-works/pi-roam/v1/web/sessions";
 import { ModelRows } from "../shared/model-rows.tsx";
+import shared from "../shared/page.module.css";
 import { dayName, deviceZone, lengthInWords } from "../shared/when.ts";
 import { WEEKDAYS } from "./contract.ts";
 import { type Draft, lacks } from "./draft.ts";
@@ -65,10 +66,10 @@ export function LoopForm({
 				/>
 			</RowList>
 			<ReachNote location={location} workspace={workspace} />
-			{isNew ? <Text className={styles.quiet}>{t("startsOff")}</Text> : null}
+			{isNew ? <Text className={shared.quiet}>{t("startsOff")}</Text> : null}
 			<ErrorLine text={error} />
-			<div className={styles.foot}>
-				<Text className={styles.quiet} role="status">
+			<div className={shared.foot}>
+				<Text className={shared.quiet} role="status">
 					{missing === undefined ? null : t(missing)}
 				</Text>
 				<Button disabled={missing !== undefined} onClick={onSave} pending={pending}>
@@ -122,7 +123,7 @@ function WhenFields({ draft, change }: Part) {
 		<Stack align="stretch" gap="small">
 			<SegmentedControl.Root
 				aria-label={t("when")}
-				className={styles.kinds}
+				className={shared.sideBySide}
 				onValueChange={([next]) => {
 					if (next !== undefined) change({ kind: next });
 				}}

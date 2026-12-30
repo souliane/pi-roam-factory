@@ -6,7 +6,7 @@ import type { MayConfigure } from "./access.ts";
 import type { Repository } from "./contract.ts";
 import { Fold } from "./fold.tsx";
 import { messages } from "./messages.ts";
-import styles from "./pages.module.css";
+import { styles } from "./pages.ts";
 
 export function PictureSwitches({
 	repositories: all,

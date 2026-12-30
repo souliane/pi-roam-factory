@@ -1,6 +1,6 @@
 // The fields of one item, saved together; its place in the list; and Remove.
 
-import { Button, Input, TextArea } from "@earendil-works/elanor-react";
+import { Button, Input, Stack, TextArea } from "@earendil-works/elanor-react";
 import { ErrorLine, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useState } from "react";
 import type { Item } from "./contract.ts";
@@ -61,14 +61,14 @@ function Fields({ item, may, onClose }: Omit<Props, "group">) {
 					/>
 				</div>
 			))}
-			<div className={styles.acts}>
+			<Stack align="stretch" direction="row" gap="small" wrap="wrap">
 				<Button disabled={written.text?.trim() === ""} pending={action.pending} type="submit">
 					{t("save")}
 				</Button>
 				<Button hierarchy="tertiary" onClick={onClose}>
 					{t("cancel")}
 				</Button>
-			</div>
+			</Stack>
 			<ErrorLine text={action.error} />
 		</form>
 	);
@@ -83,7 +83,7 @@ function Acts({ item: { item }, group, may }: Omit<Props, "onClose">) {
 	};
 	return (
 		<>
-			<div className={styles.acts}>
+			<Stack align="stretch" direction="row" gap="small" wrap="wrap">
 				<Button disabled={up === undefined || action.pending} hierarchy="tertiary" onClick={() => step(up)}>
 					{t("up")}
 				</Button>
@@ -97,7 +97,7 @@ function Acts({ item: { item }, group, may }: Omit<Props, "onClose">) {
 				>
 					{t("remove")}
 				</Button>
-			</div>
+			</Stack>
 			<ErrorLine text={action.error} />
 		</>
 	);

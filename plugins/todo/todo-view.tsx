@@ -1,6 +1,6 @@
 // The list: a line to add something, the groups, and what is done folded below them.
 
-import { Button, Input } from "@earendil-works/elanor-react";
+import { Button, Input, Stack } from "@earendil-works/elanor-react";
 import {
 	ErrorLine,
 	ExpandLessIcon,
@@ -95,24 +95,25 @@ function NewLine({ may }: { readonly may: MayWrite }) {
 	return (
 		<>
 			<form
-				className={styles.adding}
 				onSubmit={(event) => {
 					event.preventDefault();
 					void add();
 				}}
 			>
-				<Input
-					aria-label={t("newItem")}
-					autoComplete="off"
-					className={styles.field}
-					maxLength={500}
-					onValueChange={setText}
-					placeholder={t("newItem")}
-					value={text}
-				/>
-				<Button pending={action.pending} type="submit">
-					{t("add")}
-				</Button>
+				<Stack align="center" direction="row" gap="small">
+					<Input
+						aria-label={t("newItem")}
+						autoComplete="off"
+						className={styles.field}
+						maxLength={500}
+						onValueChange={setText}
+						placeholder={t("newItem")}
+						value={text}
+					/>
+					<Button pending={action.pending} type="submit">
+						{t("add")}
+					</Button>
+				</Stack>
 			</form>
 			<ErrorLine text={action.error} />
 		</>

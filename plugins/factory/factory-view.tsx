@@ -14,7 +14,7 @@ import look from "./look.module.css";
 import { isLookBack } from "./look-back-id.ts";
 import { Loops } from "./loops.tsx";
 import { messages } from "./messages.ts";
-import styles from "./pages.module.css";
+import { styles } from "./pages.ts";
 import { ScorePage } from "./score-page.tsx";
 import { PauseNotice, SetupNotices } from "./setup-notices.tsx";
 import { type Part, TABS } from "./view-route.ts";

@@ -3,7 +3,7 @@
 import { Collapsible } from "@earendil-works/elanor-react";
 import { ExpandMoreIcon } from "@earendil-works/pi-roam/v1/web";
 import type { ReactNode } from "react";
-import styles from "./pages.module.css";
+import { styles } from "./pages.ts";
 
 export function Fold({
 	title,

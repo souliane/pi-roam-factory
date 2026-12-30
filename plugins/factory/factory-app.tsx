@@ -24,7 +24,7 @@ import { FactoryList } from "./factory-list.tsx";
 import { useLastFactory } from "./last-factory.ts";
 import look from "./look.module.css";
 import { NoFactory } from "./no-factory.tsx";
-import styles from "./pages.module.css";
+import { styles } from "./pages.ts";
 
 /** What the app reads of Pi: its id. */
 const PI = ["info"] as const;

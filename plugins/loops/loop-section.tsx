@@ -14,13 +14,13 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { useNow } from "../shared/now.ts";
 import { OnSwitch } from "../shared/on-switch.tsx";
+import styles from "../shared/page.module.css";
 import { RunTimes } from "../shared/run-times.tsx";
 import { inWords } from "../shared/when.ts";
 import { withoutIds } from "../shared/without-ids.ts";
 import type { MayConfigure, MaySwitch } from "./access.ts";
 import { IN_CODING } from "./coding-link.ts";
 import type { Loop } from "./contract.ts";
-import styles from "./loops.module.css";
 import { messages } from "./messages.ts";
 import { newerOf } from "./newer.ts";
 import { ReachNote } from "./reach-note.tsx";

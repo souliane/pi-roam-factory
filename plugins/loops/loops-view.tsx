@@ -2,8 +2,8 @@
 
 import type { ThingViewProps } from "@earendil-works/pi-roam/v1/web";
 import { useState } from "react";
+import styles from "../shared/page.module.css";
 import type { LoopsKind } from "./contract.ts";
-import styles from "./loops.module.css";
 import { HeldList, type LOOPS_READ } from "./loops-at.tsx";
 
 export function LoopsScreen({ workspace, held }: ThingViewProps<typeof LoopsKind, typeof LOOPS_READ, undefined>) {

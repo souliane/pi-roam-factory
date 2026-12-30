@@ -23,14 +23,16 @@ export function FactoryHead({
 	const { t } = useMessages(messages);
 	return (
 		<Stack align="stretch" gap="medium">
-			<header className={look.head}>
-				<span aria-hidden="true" className={look.mark} />
-				<div>
-					<Heading level={1} size={4}>
-						{t("kindTitle")}
-					</Heading>
-					<Text data-factory-now="">{t("nowLine", working, waiting)}</Text>
-				</div>
+			<header>
+				<Stack align="center" direction="row">
+					<span aria-hidden="true" className={look.mark} />
+					<div>
+						<Heading level={1} size={4}>
+							{t("kindTitle")}
+						</Heading>
+						<Text data-factory-now="">{t("nowLine", working, waiting)}</Text>
+					</div>
+				</Stack>
 			</header>
 			<PresetSwitch may={may} preset={preset} settingsHref={settingsHref} />
 		</Stack>

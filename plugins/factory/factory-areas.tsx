@@ -15,7 +15,7 @@ import {
 import { IN_CODING, INBOX, newChat } from "./app-links.ts";
 import { FactoryApp } from "./factories.ts";
 import { messages } from "./messages.ts";
-import styles from "./pages.module.css";
+import { styles } from "./pages.ts";
 
 export function Areas({ place, several }: { readonly place: WorkspaceId | undefined; readonly several: boolean }) {
 	const { t } = useMessages(messages);

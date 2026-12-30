@@ -13,11 +13,6 @@
 	max-inline-size: 100%;
 }
 
-.pair {
-	display: flex;
-	gap: var(--semantic-dimension-space-gap-small);
-}
-
 .small {
 	margin: 0;
 }
