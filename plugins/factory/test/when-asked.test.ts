@@ -113,13 +113,17 @@ describe("the Inbox", () => {
 
 	it("never has a card that went away in time", async () => {
 		const factory = await atWork();
-		world.engine.waitsBeforeCards = 4000;
-		const back = [{ type: "withdraw", key: pull.key } as const];
-		world.says({ answer: asks }, { answer: { ...nothing, items: [{ ...pull, state: "ready" }], actions: back } });
+		world.engine.waitsBeforeCards = HOUR;
+		// The loop that is on may look in between and take an answer: the next one comes once this one is on the Board.
+		world.says({ answer: asks }, { answer: { ...asks, actions: [] } });
 		await world.ran(factory, "ship");
 		const [line] = await world.board(factory, "its line", ([row]) => row?.state === "asked-to-merge");
 		assert.equal(line?.request, null);
+		const ready = { ...nothing, items: [{ ...pull, state: "ready" as const }] };
+		world.says({ answer: { ...ready, actions: [{ type: "withdraw", key: pull.key }] } }, { answer: ready });
 		await world.ran(factory, "ship");
+		// A question left there by mistake is now on its card within these seconds.
+		world.engine.waitsBeforeCards = 0;
 		await pause(6000);
 
 		assert.deepEqual(await all(), []);
@@ -127,11 +131,13 @@ describe("the Inbox", () => {
 
 	it("has it once its time is over, also after a restart meanwhile", async () => {
 		const factory = await atWork();
-		world.engine.waitsBeforeCards = 8000;
+		world.engine.waitsBeforeCards = HOUR;
 		world.says({ answer: asks }, { answer: { ...asks, actions: [] } });
 		await world.ran(factory, "ship");
 		await world.restart();
 		assert.deepEqual(await all(), []);
+		// Its time is over now: the card's job asks for it anew every few seconds.
+		world.engine.waitsBeforeCards = 0;
 
 		const [card] = await world.cards(1);
 		await world.board(factory, "the card on its line", ([row]) => row?.request === card!.request);
