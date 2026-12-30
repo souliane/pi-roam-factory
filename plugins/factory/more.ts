@@ -50,7 +50,7 @@ type Asked = { readonly factory: FactoryId; readonly wanted: Wanted; readonly pe
 export async function askForMore(parts: Parts, { factory, wanted, person }: Asked, ctx: Ctx<PiRoamPrincipal>) {
 	const { title, text, repository, all, news = "" } = await shownFor(parts, factory, wanted, ctx);
 	await parts.tx(async (tx) => {
-		await makeWay(parts, tx, factory, title);
+		await makeWay(parts, tx, { factory, person }, title);
 		putQuestion(parts, tx, {
 			factory,
 			// Of no repository on the list, and of no loop: what was asked, and by whom, stands in its place.
@@ -72,9 +72,15 @@ export async function askForMore(parts: Parts, { factory, wanted, person }: Aske
 	return { text: "A card in their Inbox asks the person for it. Nothing is changed before their yes." };
 }
 
-/** Throws where such a card is open, or `title` was refused within a day; what is older goes. */
-async function makeWay(parts: Parts, tx: Tx, factory: FactoryId, title: string): Promise<void> {
-	for (const row of (await parts.rows.questionsOf(tx, factory)).filter(isMore)) {
+/** Throws where `person` has such a card, or refused `title` within a day; what is older goes. */
+async function makeWay(
+	parts: Parts,
+	tx: Tx,
+	{ factory, person }: Pick<Asked, "factory" | "person">,
+	title: string,
+): Promise<void> {
+	const asked = (await parts.rows.questionsOf(tx, factory)).filter(isMore);
+	for (const row of asked.filter((each) => (askerOf(each) ?? person) === person)) {
 		const until = putAt(row.question) + DAY;
 		if (row.key === MORE_TOLD || until < epochNow()) await takeBack(parts, tx, row);
 		else if (!isAnswered(row)) throw notAsked("A card like this is open already. Ask again once it is answered.");

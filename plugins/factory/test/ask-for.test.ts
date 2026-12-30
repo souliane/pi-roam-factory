@@ -1,6 +1,7 @@
 // A chat asks whether a factory may do more, and the person's yes on a card makes it: on a real server with the scripted
 // model, the chat outside the factory's project, where its agent has no role in it.
 import assert from "node:assert/strict";
+import { join } from "node:path";
 import { describe, it } from "node:test";
 import {
 	BACKGROUND_CONTEXT,
@@ -12,6 +13,7 @@ import {
 	uuidv7,
 	Workspace,
 } from "@earendil-works/pi-roam/v1";
+import { openNodeSqliteDatabase } from "@earendil-works/pi-roam/v1/server";
 import { person, thingsStore, within } from "@earendil-works/pi-roam/v1/testing";
 import { comes } from "../../shared/test/comes.ts";
 import { ChatRule, type Wanted } from "../chat-rule.ts";
@@ -346,8 +348,28 @@ describe("the card of a chat's request", () => {
 		assert.match(await again(session, BY_ITSELF, who.person), /A card in their Inbox asks/);
 		const [card] = await world.cards(1, who);
 		await world.cards(0);
+		// The figures are the same for everybody, so they count no card that is one person's.
+		const { waiting } = await world.with(made.factory, (held, ctx) => until(held.figures!, () => true, ctx));
+		assert.equal(waiting, 0);
+		// Nor does it stand in the way of anybody else, neither open nor refused.
+		assert.match(await again(session, BY_ITSELF), /A card in their Inbox asks/);
+		await press((await theCard()).request, { choice: "No" });
+		await world.cards(0);
 		await press(card!.request, { choice: "Yes" }, who);
 		await merges(made.factory, "by-itself");
+	});
+
+	it("does nothing where it is from before an update, and says so", async () => {
+		const { factory } = await projectWithAFactory(world, location());
+		await asks(BY_ITSELF);
+		const { request } = await theCard();
+		const store = await openNodeSqliteDatabase(join(world.server.dataDir, "server", "store.sqlite"));
+		await store.exec(`UPDATE "souliane.factory.store:souliane.factory.questions" SET "loop" = 'merge'`);
+		await store.close();
+		await world.restart();
+		await press(request, { choice: "Yes" });
+		await toldWhy(/The card was from before an update\./);
+		assert.equal((await settings(factory)).merge, "ask");
 	});
 
 	it("does nothing where its person may no longer change the settings, and tells them", async () => {
