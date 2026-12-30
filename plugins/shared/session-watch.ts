@@ -260,6 +260,9 @@ async function failureOf(session: SessionId, ctx: Own): Promise<State> {
 	return { kind: "failed" };
 }
 
+/** Pi's words for a conversation it couldn't shorten. Where the model gave no summary, that holds for all sessions. */
+const UNSHORTENED = /^Compaction (was aborted|failed: (?!Summarization failed:))/;
+
 /** What a run's failure means. */
 export function failureIn(run: {
 	readonly conversation: ConversationKey;
@@ -268,6 +271,7 @@ export function failureIn(run: {
 }): State {
 	switch (run.reason) {
 		case "model_error":
+			if (UNSHORTENED.test(run.detail ?? "")) return { kind: "failed" };
 			return { kind: "unreachable", conversation: run.conversation, why: run.detail ?? run.reason };
 		case "no_model":
 			return { kind: "modelless", conversation: run.conversation };
