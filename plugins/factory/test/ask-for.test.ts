@@ -103,13 +103,13 @@ describe("a chat that asks for “By itself”", () => {
 	it("changes nothing itself; the yes on the card does, with no loop on", async () => {
 		const { factory } = await projectWithAFactory(world, location());
 		const { said } = await asks(BY_ITSELF);
-		assert.match(said, /A card asks the person/);
+		assert.match(said, /A card in their Inbox asks the person/);
 		const { request, text, choices } = await theCard();
 		assert.match(
 			text,
 			/^Shall the factory in “Shop” merge by itself from now on, in all its repositories \(acme\/shop\)\?/,
 		);
-		assert.match(text, /A new package and changes below `\.github\/` still ask you\./);
+		assert.match(text, /A new package and changes below \.github\/ still ask you\./);
 		assert.deepEqual(choices, ["Yes", "No"]);
 		assert.equal((await settings(factory)).merge, "ask");
 		await assert.rejects(press(request, { words: "Yes, do it." }), /[Pp]ress/);
@@ -140,12 +140,14 @@ describe("a chat that asks for “By itself”", () => {
 		await merges(factory, "by-itself");
 	});
 
-	it("isn't done by a yes with words beside it, which nobody would read", async () => {
+	it("keeps its card where an old page sends words beside a yes, and takes a nod for none", async () => {
 		const { factory } = await projectWithAFactory(world, location());
 		await asks(BY_ITSELF);
-		await press((await theCard()).request, { choice: "Yes", words: "But not the bakery." });
-		await toldWhy(/This card takes no words\. Tell a chat what you want\.$/);
-		assert.equal((await settings(factory)).merge, "ask");
+		const { request } = await theCard();
+		await assert.rejects(press(request, { choice: "Yes", words: "But not the bakery." }), /“Yes”/);
+		assert.equal((await theCard()).request, request);
+		await press(request, { choice: "Yes", words: "Ok, thanks!" });
+		await merges(factory, "by-itself");
 	});
 
 	it("isn't asked again by itself when its card was taken away, and may be asked for anew", async () => {
@@ -154,7 +156,7 @@ describe("a chat that asks for “By itself”", () => {
 		const { request } = await theCard();
 		await world.as(async (ctx) => (await ctx.get(Request, { request: request as never })).withdraw!({}, ctx));
 		await world.cards(0);
-		await comes("the question gone", async () => /A card asks/.test(await again(session, BY_ITSELF)));
+		await comes("the question gone", async () => /A card in their Inbox asks/.test(await again(session, BY_ITSELF)));
 		await world.cards(1);
 	});
 
@@ -245,7 +247,7 @@ describe("a chat that asks for one more repository", () => {
 		await world.cards(0);
 		await world.with(factory, (held, ctx) => held.removeRepository!({ repository: SHOP }, ctx));
 		await listed(factory, 0);
-		assert.match(await again(session, { repository: BAKERY }), /A card asks/);
+		assert.match(await again(session, { repository: BAKERY }), /A card in their Inbox asks/);
 		assert.match((await theCard()).text, /From then on only private ones can be added by a chat\./);
 	});
 });
@@ -314,12 +316,12 @@ it("asks once at a time, takes no yes after a day, and doesn't ask again within 
 	await press(late.request, { choice: "Yes" });
 	await toldWhy(/older than a day/);
 
-	assert.match(await again(session, BY_ITSELF), /A card asks/);
+	assert.match(await again(session, BY_ITSELF), /A card in their Inbox asks/);
 	await press((await theCard()).request, { choice: "No" });
 	await world.cards(0);
 	assert.match(await again(session, BY_ITSELF), /They said no\. Not to be asked again before \d{4}-/);
 	assert.equal((await settings(factory)).merge, "ask");
 	world.pass(DAY + 60_000);
-	assert.match(await again(session, BY_ITSELF), /A card asks/);
+	assert.match(await again(session, BY_ITSELF), /A card in their Inbox asks/);
 	await world.cards(1);
 });

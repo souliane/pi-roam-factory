@@ -15,7 +15,7 @@ import look from "./look.module.css";
 import { messages } from "./messages.ts";
 import styles from "./pages.module.css";
 import { Pictures } from "./pictures.tsx";
-import { type FactoryQuestion, takesNoWords, takesWordsAlone, WORDS_MAX } from "./question.ts";
+import { asksToDoMore, type FactoryQuestion, takesNoWords, takesWordsAlone, WORDS_MAX } from "./question.ts";
 import { SessionLink } from "./session-way.tsx";
 import { webAddress } from "./web-address.ts";
 
@@ -147,7 +147,7 @@ function Reply(props: Props) {
 	return (
 		<Stack align="stretch" gap="medium">
 			<Choices canAnswer={canAnswer} held={held} input={input} onPress={send} sending={sending} />
-			{input.choices.length === 1 ? null : (
+			{input.choices.length === 1 || asksToDoMore(input.choices) ? null : (
 				<OwnWords
 					canAnswer={canAnswer}
 					held={held}

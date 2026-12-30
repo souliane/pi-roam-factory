@@ -2,7 +2,7 @@
 
 import { arr, bool, editor, obj, oneOf, opt, SessionId, type Static, str } from "@earendil-works/pi-roam/v1";
 import { FactoryId } from "./contract.ts";
-import { SEND_IT, saysSomething } from "./engine/own-words.ts";
+import { DO_MORE, SEND_IT, saysSomething } from "./engine/own-words.ts";
 import { messages } from "./messages.ts";
 import { SeenPages } from "./pictures.ts";
 import { factoryPlugin } from "./plugin.ts";
@@ -61,8 +61,14 @@ export function takesWordsAlone({ card, wordsDecide = false }: Static<typeof Que
  * another meaning about a setup than about stuck work, where an agent gets them.
  */
 export function takesNoWords({ card, choices }: Static<typeof QuestionInput>, choice: string): boolean {
+	if (asksToDoMore(choices)) return true;
 	if (card === "merge") return choice === choices[0];
 	return choice === SEND_IT || (choices.includes(WITHOUT) && choice !== REPAIR);
+}
+
+/** Whether it is the card that has no field for words, since nobody would read any. */
+export function asksToDoMore(choices: readonly string[]): boolean {
+	return choices[0] === DO_MORE;
 }
 
 /** A question the factory asks in the Inbox: one of `choices`, or own words. The first answer settles it. */

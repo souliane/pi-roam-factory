@@ -304,6 +304,15 @@ describe("a question takes own words", () => {
 		await page.user.click(await page.screen.findByRole("button", { name: "I know" }));
 		await waitFor(() => assert.deepEqual(answers, [{ choice: "I know" }]));
 	});
+	it("nor on the one that asks whether the factory may do more, whose yes would be lost with them", async () => {
+		const input = { ...(question().input as object), card: "outsider", choices: ["Yes", "No"] };
+		const { page } = await asked(question({ input: input as never }));
+		assert.deepEqual(
+			buttons().map((each) => each.textContent),
+			["Yes", "No"],
+		);
+		assert.ok(page.screen.queryByRole("textbox") === null);
+	});
 
 	it("and leaves a nod beside a button out", async () => {
 		const answers: unknown[] = [];

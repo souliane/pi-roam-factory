@@ -6,6 +6,7 @@ import { type Ctx, epochNow, invalid, type PiRoamPrincipal, type Tx, uuidv7 } fr
 import type { Wanted } from "./chat-rule.ts";
 import type { FactoryId } from "./contract.ts";
 import { withSigns } from "./engine/marks.ts";
+import { DO_MORE } from "./engine/own-words.ts";
 import type { Item, RepositoryEntry } from "./engine/shapes.ts";
 import { askEngine, wordsOf } from "./engine-call.ts";
 import { isMore, MORE, MORE_TOLD, putAt } from "./question-keys.ts";
@@ -16,7 +17,6 @@ import type { Parts } from "./store-parts.ts";
 import { type FactoryLine, isAnswered, type QuestionLine } from "./tables.ts";
 import { NO_REQUEST } from "./ticks.ts";
 
-const YES = "Yes";
 const DAY = 24 * 60 * 60_000;
 const NAMED = 5;
 
@@ -52,12 +52,12 @@ export async function askForMore(parts: Parts, factory: FactoryId, wanted: Wante
 			wordsDecide: false,
 			title,
 			text: text + news,
-			choices: [YES, "No"],
+			choices: [DO_MORE, "No"],
 			links: wanted.repository === undefined ? [] : [{ label: repository, url: `https://github.com/${repository}` }],
 			...NOT_ANSWERED,
 		});
 	}, ctx);
-	return { text: "A card asks the person for it. Nothing is changed before their yes." };
+	return { text: "A card in their Inbox asks the person for it. Nothing is changed before their yes." };
 }
 
 /** Throws where such a card is open, or `title` was refused within a day; what is older goes. */
@@ -75,14 +75,12 @@ async function makeWay(parts: Parts, tx: Tx, factory: FactoryId, title: string):
 export async function lookAgain(parts: Parts, id: string, answer: string | null, ctx: Ctx<PiRoamPrincipal>) {
 	const { rows } = parts;
 	const row = await parts.tx((tx) => tx.get(rows.questions, { question: id }), ctx);
-	if (row?.key !== MORE || answer !== YES) return;
+	if (row?.key !== MORE || answer !== DO_MORE) return;
 	const words = await whyNot(parts, row, ctx);
 	await parts.tx(async (tx) => tx.update(rows.questions, { question: id }, { words }), ctx);
 }
 
 async function whyNot(parts: Parts, row: QuestionLine, ctx: Ctx<PiRoamPrincipal>): Promise<string> {
-	// They may take the yes back, and nobody reads them here.
-	if (row.words !== "") return "This card takes no words.";
 	if (putAt(row.question) + DAY < epochNow()) return "The card was older than a day.";
 	const wanted: Wanted = row.loop === "merge" ? { merge: "by-itself" } : { repository: row.repository };
 	try {
@@ -102,7 +100,7 @@ export async function moreAnswered(parts: Parts, tx: Tx, row: QuestionLine, { an
 	tx.delete(rows.questions, { question });
 	const line = await tx.get(rows.factories, { factory });
 	if (row.key === MORE_TOLD || line === undefined) return;
-	if (answer !== YES) return tx.put(rows.questions, { ...next, answer: "No" });
+	if (answer !== DO_MORE) return tx.put(rows.questions, { ...next, answer: "No" });
 	if (words !== "") {
 		const text = `Nothing was changed, though you said yes to “${title}”. ${words} Tell a chat what you want.`;
 		return putQuestion(parts, tx, { ...next, key: MORE_TOLD, title: "It wasn't done", text, choices: ["I know"] });
@@ -164,7 +162,7 @@ function byItself({ merge }: FactoryLine, where: string, names: readonly string[
 	const more = names.length > NAMED ? `, and ${names.length - NAMED} more` : "";
 	const text = [
 		`Shall ${where} merge by itself from now on, in all its repositories (${names.slice(0, NAMED).join(", ")}${more})?`,
-		"It merges what passed its review with green checks. A new package and changes below `.github/` still ask you.",
+		"It merges what passed its review with green checks. A new package and changes below .github/ still ask you.",
 		"You can take it back in the factory's settings.",
 	].join("\n\n");
 	const news =
