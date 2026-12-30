@@ -27,7 +27,7 @@ import { asItWouldBe } from "./here.ts";
 import { keyOf } from "./identity.ts";
 import { asSeen, hasItsAuthorLeft, newItem } from "./item.ts";
 import { learntAfter } from "./lessons.ts";
-import { onTheirWay, whyNotBegun } from "./line.ts";
+import { finishedIn, onTheirWay, whyNotBegun } from "./line.ts";
 import { whatIsPrivateIn } from "./privacy.ts";
 import { isHeldByMain, isTheRepairOfMain, newestFor, repairsMain } from "./red-main.ts";
 import { isAnAnswer, isShownByGitHub } from "./row.ts";
@@ -189,6 +189,8 @@ export class Decision {
 
 	caseOf(item: Item, thing: Issue | Pull | null): Case {
 		const known = thing === null ? item : asSeen(item, thing);
+		const onTheirWay = this.onTheirWay();
+		const holdsOthers = onTheirWay.some(({ key }) => key === known.key);
 		return {
 			item: known,
 			thing: thing === null ? null : asItWouldBe(known, thing, this.#seen.repository),
@@ -212,7 +214,8 @@ export class Decision {
 			ownPull: this.#ownPullOf(known),
 			isPushed: this.#seen.pushed.has(known.key),
 			readHere: whoseCommitItIs(known, thing, [...this.items.values()]),
-			goesBefore: this.onTheirWay().find(({ key }) => key !== known.key) ?? null,
+			goesBefore: onTheirWay.find(({ key }) => key !== known.key) ?? null,
+			waitingBehind: holdsOthers ? finishedIn(this.items.values(), this.#given.onHold).length : 0,
 			...this.#roomFor(known),
 		};
 	}

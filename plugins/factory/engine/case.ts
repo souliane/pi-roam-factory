@@ -63,6 +63,8 @@ export type Case = {
 	readonly readHere: readonly Item[];
 	/** Another pull request of the factory's that is on its way to a merge; `null`: none. */
 	readonly goesBefore: Item | null;
+	/** How many finished pieces wait behind this one; 0: none, or it holds nobody up. */
+	readonly waitingBehind: number;
 };
 
 export type Question = (about: Case) => boolean;

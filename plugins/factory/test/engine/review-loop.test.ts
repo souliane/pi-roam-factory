@@ -189,7 +189,10 @@ describe("the review loop", () => {
 		const shop = new Shop(t);
 		const pull = shop.addPull({ isDraft: true });
 		assert.deepEqual(kinds(await shop.tick("review")), []);
-		assert.equal(shop.item(12).note, "A draft: the factory waits until it is ready for review.");
+		assert.equal(
+			shop.item(12).note,
+			"A draft, so nothing goes on with it until it is marked ready for review on GitHub.",
+		);
 
 		pull.isDraft = false;
 		assert.deepEqual(kinds(await shop.tick("review")), ["start"]);

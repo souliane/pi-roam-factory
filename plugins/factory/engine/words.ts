@@ -55,10 +55,20 @@ function whatIsLookedAtTwice({ sensitive }: Item): string {
 		: "It passed. A second agent looks whether less is checked after it.";
 }
 
+/** Why it waits for no loop, whatever else is to be done: on hold, or a draft. `null`: neither. */
+function whatStopsIt({ isOnHold, thing, waitingBehind: count }: Case): string | null {
+	if (isOnHold) return "On hold, until somebody lets it go on.";
+	if (thing === null || !isPull(thing) || !thing.draft) return null;
+	if (count === 0) return "A draft, so nothing goes on with it until it is marked ready for review on GitHub.";
+	const [waiting, goes] = count === 1 ? ["piece waits", "it goes"] : ["pieces wait", "they go"];
+	return `A draft, so nothing goes on with it. ${count} finished ${waiting} behind it. Mark it ready for review on GitHub, or put it on hold here and ${goes} on without it.`;
+}
+
 /** One sentence for the board. */
 export function noteOf(about: Case): string {
 	const { state } = about.item;
-	if (about.isOnHold && WAITS_FOR_A_LOOP.includes(state)) return "On hold, until somebody lets it go on.";
+	const stopped = WAITS_FOR_A_LOOP.includes(state) ? whatStopsIt(about) : null;
+	if (stopped !== null) return stopped;
 	switch (state) {
 		case "asked":
 			return whatIsAsked(about);
@@ -213,8 +223,7 @@ function whatItWaitsFor(loop: Loop, about: Case): string {
 }
 
 function whatThePullWaitsFor(about: Case): string | null {
-	const { draft, checks } = pullOf(about);
-	if (draft) return "A draft: the factory waits until it is ready for review.";
+	const { checks } = pullOf(about);
 	if (itsChecksAllowAReview(about)) return null;
 	return checks === "red"
 		? "Its checks fail. It is reviewed once they are green."

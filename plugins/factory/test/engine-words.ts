@@ -77,6 +77,7 @@ function caseOf(about: About, state: WorkState, pull: Partial<Pull>, freeAgents:
 		alsoAside: [],
 		isFirst: false,
 		goesBefore: null,
+		waitingBehind: 0,
 		mayAskAboutAside: true,
 		freeAgents,
 		noFolder: "",
