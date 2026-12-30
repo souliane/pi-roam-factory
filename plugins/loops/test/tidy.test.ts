@@ -164,6 +164,12 @@ it("a run and an answer to a card are told the same of the title, and no second 
 	const answer = wishText(wish, { isNew: true, text: null, folder: undefined });
 	const rule = brief.split("\n").find((line) => line.startsWith("- `title` is what the person sees"));
 	assert.ok(rule !== undefined && answer.split("\n").includes(rule));
+	// Else the card asks about what is being built already, and what is the person's to decide stands below.
+	assert.ok(
+		rule.includes(
+			"What you opened yourself is no question any more: name it with its link in `text` and in a few words in brackets at the end of `title`, such as “(opened: wrong total)”, and ask about the rest. Where there is nothing to decide,",
+		),
+	);
 	// The rule alone says it: a second wording, or another example, competes with it.
 	assert.doesNotMatch(`${brief}\n${answer}`, /may want next|Fix the first one/);
 });
