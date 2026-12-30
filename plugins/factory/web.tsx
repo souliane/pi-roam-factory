@@ -12,7 +12,6 @@ import {
 import { CodingRailRows } from "@earendil-works/pi-roam/v1/web/coding";
 import { StatusParts } from "../status/contract.web.ts";
 import { FACTORY_SETTINGS, factoryRoute } from "./app-route.ts";
-import { factoryCommands } from "./commands.tsx";
 import { FactoryKind } from "./contract.ts";
 import { FactoryApp } from "./factories.ts";
 import { FactoryAppView } from "./factory-app.tsx";
@@ -60,7 +59,6 @@ export default defineFacet((_host, self) => {
 		settingsPiece: FACTORY_SETTINGS,
 	});
 	self.contribute(CodingRailRows, [FACTORY_ROWS]);
-	factoryCommands(self);
 	self.contribute(StatusParts, FACTORY_PART);
 	const form = { icon: HowToVoteIcon, description: QuestionLine, keepDraft: true };
 	requestForm(self, FactoryQuestion, QuestionCard, form);

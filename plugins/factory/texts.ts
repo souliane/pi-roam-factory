@@ -47,9 +47,6 @@ export const pageTexts = {
 	startApp: (setting: string) => `Open Pi with Factory: choose it under ${setting}.`,
 	startAppSetting: "Start app",
 
-	// The commands in the command menu.
-	commandPause: "Factory: pause all…",
-
 	// The presets and what each does.
 	presets: "What runs",
 	presetWorking: "Working",
@@ -60,8 +57,6 @@ export const pageTexts = {
 	presetReviewsLine: "Pull requests are reviewed; nothing is coded, repaired or merged.",
 	presetOff: "Off",
 	presetOffLine: "Nothing new starts; agents already at work go on.",
-	pause: "Pause",
-	pauseAsk: (factory: string) => `Pause ${factory}?`,
 	presetOwn: "Your own choice",
 	presetOwnLine: "The loops were switched one by one.",
 

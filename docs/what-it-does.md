@@ -219,7 +219,8 @@ for real](safety.md#what-nobody-has-tried-yet).
   and stop its agent
 - Has such a chat give you a line for the issue “Later”, instead of a ticket, for an idea that nobody ordered
 - Shows in the status line on every page what is at work, what waits for you and what failed
-- Pauses all of it from the command menu on any page
+- Switches all its loops off at once, with "Off" at the top of its page; a chat can switch coding, reviewing and shipping
+  off for you
 - Shows what differs from the shipped settings, and takes all of it back at once after it has asked
 - Saves its settings and texts as files, and reads them in after showing what would change
 - Has a model, how hard it thinks and a time limit of its own for each step

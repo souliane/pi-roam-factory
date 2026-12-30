@@ -123,8 +123,6 @@ type Options = {
 	readonly makes?: readonly KindName[];
 	readonly ticks?: readonly string[];
 	readonly serve?: readonly StandIn[];
-	/** Whether the page has its command menu, whose keys nobody serves here. */
-	readonly commandMenu?: boolean;
 	/** The steps every line on the Board took. */
 	readonly taken?: readonly TakenStep[];
 	/** Which calls are refused: every one, or those it says, told how many calls went before. */
@@ -293,7 +291,7 @@ export async function shown(now: State, options: Options = {}): Promise<Shown> {
 					throw refusal === undefined ? new Error("refused") : invalid("args", "refused", { message: refusal });
 				return (call.method === "changeSettings" ? now.settings : ANSWERS[call.method]) ?? null;
 			},
-			builtIns: [...BUILT_INS, ...(options.commandMenu ? ["commands" as const] : [])],
+			builtIns: BUILT_INS,
 			facets: [
 				{ name: "souliane.loops", facet: loopsWeb },
 				{ name: "souliane.factory", facet: factoryWeb },
