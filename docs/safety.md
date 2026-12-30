@@ -148,8 +148,9 @@ anybody in, so does everyone who knows your topic.
 
 A second agent may say that a test which goes isn't lost, since your issue or ticket orders that what it tested goes or
 changes. What holds that: the program finds the sentence it quotes, a whole one of four words or more, in your ticket or
-in an issue that the pull request closes; never in the pull request's own title or text, nor in an issue that a loop or
-somebody without write access wrote. What doesn't: that the test was about that sentence, the second agent alone says.
+in an issue that the pull request closes; never in the pull request's own title or text, nor in an issue that has a title
+alone, or that a loop or somebody without write access wrote. What doesn't: that the test was about that sentence, the
+second agent alone says.
 And the loop [Tidy issues](work.md#a-loop-of-your-own) may write into an issue of yours what only a newer, double one
 said. Such words count as yours then, since GitHub shows the same account for both; the newer issue is closed with a
 comment that names the older one.

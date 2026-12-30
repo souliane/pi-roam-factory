@@ -314,6 +314,7 @@ describe("a question about what the product does", () => {
 		["the words are a piece of a sentence", { ...WRITTEN, words: "for sold ones, too." }, { body: BODY }],
 		["only the folder of the work has the words", { ...WRITTEN, where: "AGENTS.md" }, {}],
 		["the issue was opened by a loop", WRITTEN, { body: `${OPENED_BY_A_LOOP}\n\n${BODY}` }],
+		["only the title says it, of an issue with no text", WRITTEN, { title: WORDS, body: "" }],
 		["only the pull request says it", WRITTEN, { body: BODY, issues: [] }],
 		["no ticket is there to say it", { ...WRITTEN, where: "the ticket" }, { body: BODY }],
 		["the other agent goes by the code", { ...ADVICE, place: "cart.py" }, { body: BODY }],

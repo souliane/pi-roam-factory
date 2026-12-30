@@ -16,6 +16,7 @@ import { ticketOf } from "./ticks.ts";
 
 const NOT_WRITTEN = "It wasn't found written down, and what the code does today is no rule.";
 const WORDS_MISSING = "This was not taken: hand in what the text says in `words`, and where it stands in `where`.";
+const WHERE_QUOTABLE = /<!-- where the task can be quoted -->\n(.*?)<!-- end -->\n/gs;
 
 type Ticket = { readonly title: string; readonly text: string };
 type Work = { readonly run: SessionLine; readonly factory: FactoryLine; readonly ticket: Ticket | null };
@@ -47,7 +48,7 @@ export function keptSecond(
 	const kept = firsts.map(({ words, where = "", ...check }) => {
 		if (!words || check.less) return check;
 		const what = weakened.find(({ id }) => id === check.id)?.what ?? "";
-		const isOfTests = TESTS_GONE.some((kind) => kind.test(what));
+		const isOfTests = isOfTestsGone(what);
 		const place = isOfTests ? placeOf({ words, where: where.trim() }, { ticket, facts: { issues } }) : null;
 		const doubt = isOfTests ? "The task doesn't say so." : "A task's words settle tests alone.";
 		if (place === null) return { ...check, less: true, why: `${doubt} ${check.why}` };
@@ -55,6 +56,18 @@ export function keptSecond(
 		return check;
 	});
 	return { ...said, summary: told, checks: kept };
+}
+
+/** `instruction` without marks. What stands between two is only for tests that are gone, with a text to quote. */
+export function forItsTask(instruction: string, work: Pick<SessionLine, "facts">): string {
+	const { weakened = [], ticket, issues = [] } = factsOf(work);
+	const hasText = Boolean(ticket) || issueWordsIn({ issues }).length > 0;
+	const isAsked = hasText && weakened.some(({ what }) => isOfTestsGone(what));
+	return instruction.replace(WHERE_QUOTABLE, isAsked ? "$1" : "");
+}
+
+function isOfTestsGone(what: string): boolean {
+	return TESTS_GONE.some((kind) => kind.test(what));
 }
 
 function quotedIn(words: HandedAdvice["words"], where: HandedAdvice["where"]): Quoted {
@@ -103,13 +116,13 @@ function workOf({ rows, tx }: Parts, line: AdviceLine, ctx: Context): Promise<Wo
 }
 
 /**
- * The titles and texts of its issues that are a person's word: none by a loop or without write access. A pull request's own
- * are an agent's, and without a number the work is for a ticket or for a red default branch.
+ * The titles and texts of its issues that may be quoted: none without a body, by a loop or without write access. A pull
+ * request's own are an agent's, and without a number the work is for a ticket or for a red default branch.
  */
 function issueWordsIn(facts: Facts): readonly string[] {
 	const issues = facts.issues ?? (typeof facts.number === "number" ? [facts] : []);
 	return issues.flatMap(({ title = "", body = "", outsider }: Pick<Facts, "title" | "body" | "outsider">) =>
-		outsider === true || body.replace(/\s+/g, " ").includes(OPENED_BY_A_LOOP) ? [] : [title, body],
+		outsider === true || !body.trim() || body.replace(/\s+/g, " ").includes(OPENED_BY_A_LOOP) ? [] : [title, body],
 	);
 }
 

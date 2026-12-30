@@ -21,6 +21,7 @@ import { none } from "../shared/none.ts";
 import { giveName, makeSession, type NewSession, tell } from "../shared/session.ts";
 import { type Ended, followed, type WatchDesk } from "../shared/session-watch.ts";
 import { QuestionKind } from "./advice.ts";
+import { forItsTask } from "./advice-written.ts";
 import { briefOf } from "./brief.ts";
 import { judges } from "./engine/shapes.ts";
 import { STRANGER_REVIEW } from "./instructions.generated.ts";
@@ -82,7 +83,7 @@ export async function runSession(
 	if (isAskedFirst) await give(asked, session, { kind: QuestionKind.name, name: "Question", key: "question" }, ctx);
 	const { repository, instruction, ticket, row } = asked;
 	if (!isTold) {
-		const told = isStrangers(asked) ? STRANGER_REVIEW : instruction;
+		const told = isStrangers(asked) ? STRANGER_REVIEW : forItsTask(instruction, row);
 		await tell(session, briefOf(told, { repository, ticket, isAskedFirst, ...row }), row.run, FACTORY, ctx);
 	}
 	return followed(host, desk, { session, run: row.run, minutes: asked.step.minutes, from: FACTORY }, ctx);

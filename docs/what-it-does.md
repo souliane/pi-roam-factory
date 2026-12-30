@@ -91,7 +91,7 @@ for real](safety.md#what-nobody-has-tried-yet).
 - Takes an answer about what the product does only where a text says it: the issue, your ticket, or `AGENTS.md`,
   `CONTRIBUTING.md`, the README or a file below `docs/`, as it stands on the branch the work goes to. The other agent hands
   in the words, four at least, the program finds them there, and the pull request names them, those of a ticket never.
-  The text of an issue that a loop opened doesn't count
+  The text of an issue that a loop opened doesn't count, nor the title of one with no text below it
 - Asks you as before about everything else: a new package, more access or a key, deleting, spending money, other people,
   publishing, a merge, checking less, who is asked and what runs by itself. The program goes by what the agent says, by the
   words of the question and by whether the change touches `.github/`, `.factory` or `CODEOWNERS`; one sign is enough, and
@@ -120,8 +120,8 @@ for real](safety.md#what-nobody-has-tried-yet).
   where that is so, or where it isn't sure
 - Counts no test as lost there that goes because your issue or ticket orders that what it tested goes, or is otherwise
   from now on. The second agent quotes that sentence, four words at least, the program finds it, and the review on GitHub
-  names it, of a ticket only that it says so. The pull request's own title and text don't count, nor an issue that a loop
-  or somebody without write access wrote
+  names it, of a ticket only that it says so. The pull request's own title and text don't count, nor an issue that has a
+  title alone, or that a loop or somebody without write access wrote
 - Asks before the merge when a change may bring a new package, or changes where packages come from
 - Asks before the merge when a change touches a file that the repository names with `ask` in `.factory/look-twice`, and
   shows the lines that changed

@@ -1,11 +1,12 @@
-// What the task itself takes away isn't lost: the second look quotes the task, the program finds the words there, and
-// only then no person is asked about the tests that go.
+// What the task itself takes away isn't lost: the second look hears of that where the task has a text to quote, it quotes
+// it, the program finds the words there, and only then no person is asked about the tests that go.
 import assert from "node:assert/strict";
 import { describe, it, type TestContext } from "node:test";
 import { OPENED_BY_A_LOOP } from "../../loops/contract.ts";
-import { keptSecond } from "../advice-written.ts";
+import { forItsTask, keptSecond } from "../advice-written.ts";
 import type { Ticket, TickOutput } from "../engine/shapes.ts";
 import { engineRun } from "../engine-run.ts";
+import { INSTRUCTIONS } from "../instructions.generated.ts";
 import { nodes } from "./engine/played-github.ts";
 import { kinds, PASS, Shop, startOf } from "./engine/shop.ts";
 import { sessionLine } from "./rows.ts";
@@ -60,6 +61,12 @@ describe("a quote of the task", () => {
 		["a loop opened the issue", issues(`${OPENED_BY_A_LOOP}\n\n${BODY}`), quote()],
 		["somebody without write access wrote it", { issues: [{ body: BODY, outsider: true }] }, quote()],
 		["the issue stands there with its number alone", { issues: [{ number: 7 }] }, quote()],
+		["the issue has a title and no text", { issues: [{ number: 7, title: ORDER, body: " " }] }, quote()],
+		[
+			"only an issue that may not be quoted says it",
+			{ issues: [{ body: "Sell more." }, { body: BODY, outsider: true }] },
+			quote(),
+		],
 		["nothing says it", issues("Sell vouchers."), quote()],
 		["it has three words", issues("Vouchers are gone."), quote("the issue", "Vouchers are gone.")],
 		["it is a piece of a sentence", issues(`From May on, ${ORDER}`), quote()],
@@ -90,7 +97,13 @@ describe("a quote of the task", () => {
 	});
 
 	it("is not asked of an entry without words, and takes nothing back where less is checked", () => {
-		for (const check of [AS_BEFORE, { ...AS_BEFORE, words: "", where: "" }, { ...AS_BEFORE, less: true }]) {
+		const whereAlone = { ...AS_BEFORE, where: "test/orders.test.ts" };
+		for (const check of [
+			AS_BEFORE,
+			whereAlone,
+			{ ...AS_BEFORE, words: "", where: "" },
+			{ ...AS_BEFORE, less: true },
+		]) {
 			const report = kept(issues(BODY), [check], "It changes the rules in AGENTS.md.");
 			assert.deepEqual(report.checks, [{ id: 1, less: check.less, why: AS_BEFORE.why }]);
 			assert.equal(report.summary, LOOKED.summary);
@@ -119,6 +132,49 @@ describe("a quote of the task", () => {
 		const before = { ...LOOKED, checks: [AS_BEFORE] };
 		assert.deepEqual(read(before).report, before);
 	});
+});
+
+describe("a second look", () => {
+	const ofTests = (what: string) => ({ weakened: [{ id: 1, what }] });
+	const gone = ofTests(FEWER);
+	const deleted = ofTests("It deletes the tests in test/vouchers.test.ts.");
+	const its = { number: 12, title: ORDER, body: BODY };
+	const told = (facts: object) => forItsTask(INSTRUCTIONS.second!, { facts: JSON.stringify(facts) });
+	const hears = (facts: object) => {
+		const text = told(facts);
+		assert.doesNotMatch(text, /<!--|-->/);
+		const said = ["takes away isn't lost", "`words`", "`where`"].map((each) => text.includes(each));
+		assert.equal(new Set(said).size, 1, "the paragraph and the words at the end come and go together");
+		return said[0];
+	};
+
+	for (const [why, facts] of [
+		["an issue with a text", { ...gone, ...issues(BODY) }],
+		["a test file that goes whole", { ...deleted, ...issues(BODY) }],
+		["a ticket", { ...gone, issues: [], ticket: { title: "Till", text: BODY } }],
+		["two issues, one of them without a text", { ...gone, issues: [{ number: 6 }, { number: 7, body: BODY }] }],
+		[
+			"one entry of several about tests",
+			{ weakened: [{ id: 2, what: "No test." }, ...gone.weakened], ...issues(BODY) },
+		],
+	] as const)
+		it(`hears that the task settles tests that are gone with ${why}`, () => assert.equal(hears(facts), true));
+
+	for (const [why, facts] of [
+		["for no issue at all, only the pull request's own text", { ...gone, ...its, issues: [], ticket: null }],
+		["where the facts name no issues, only the pull request", { ...gone, ...its }],
+		["for an issue with its number alone", { ...gone, issues: [{ number: 7 }] }],
+		["for an issue with a title and no text", { ...gone, issues: [{ number: 7, title: ORDER, body: "" }] }],
+		["for an issue of somebody without write access", { ...gone, issues: [{ body: BODY, outsider: true }] }],
+		["for an issue that a loop opened", { ...gone, ...issues(`${OPENED_BY_A_LOOP}\n\n${BODY}`) }],
+		["for a rule in words alone", { ...ofTests("It changes the rules in AGENTS.md."), ...issues(BODY) }],
+		[
+			"for a setting alone",
+			{ ...ofTests("It changes the settings of the checks in tsconfig.json."), ...issues(BODY) },
+		],
+		["where nothing may check less", issues(BODY)],
+	] as const)
+		it(`hears nothing of it ${why}`, () => assert.equal(hears(facts), false));
 });
 
 const CLOSES = { closingIssuesReferences: nodes({ number: 7, repository: { nameWithOwner: "acme/shop" } }) };

@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import { agentTool } from "@earendil-works/pi-roam/v1";
 import { ASK_TOOL } from "../../inbox/contract.ts";
 import { moduleOf } from "../../shared/test/module-of.ts";
+import { forItsTask } from "../advice-written.ts";
 import { briefOf } from "../brief.ts";
 import { SENT_BACK } from "../engine/facts.ts";
 import { CHATS, INSTRUCTIONS, STRANGER_REVIEW } from "../instructions.generated.ts";
@@ -186,17 +187,25 @@ describe("the shipped instructions", () => {
 			assert.ok(told.includes(words), words);
 	});
 
-	it("have a second look quote the task for a test that it takes away, and hand in the words", () => {
-		const told = INSTRUCTIONS.second!.replaceAll(/\s+/g, " ");
+	it("have a second look quote the task for a test that it takes away, only where there is a text to quote", () => {
+		const weakened = [{ id: 1, what: "It deletes the tests in test/till.test.ts." }];
+		const told = (issues: readonly object[]) =>
+			forItsTask(INSTRUCTIONS.second!, { facts: JSON.stringify({ weakened, issues }) });
+		const [quoting, without] = [told([{ number: 7, body: "Vouchers go." }]), told([{ number: 7 }])];
+		const paragraph = / {3}\*\*What the task itself takes away isn't lost\.\*\*.*?the settings of a check\.\n/s;
+		const atTheEnd = /- `words` and `where`, in an entry of `checks`.*?however many sentences it takes\.\n/s;
+		assert.equal(quoting.replace(paragraph, "").replace(atTheEnd, ""), without);
+		assert.doesNotMatch(without, /takes away|`words`|`where`|<!--/);
+		assert.match(without, /claims\.\n {3}A rule in words,/);
+		assert.match(without, /report\(\{ verdict, summary, findings, checks \}\)`\n/);
+		assert.match(without, /- `checks`: `\[\{ id, less, why \}\]`, .*that is no finding and doesn't block\.\n$/s);
+		assert.doesNotMatch(quoting, /<!--|without its `body`/);
 		for (const words of [
-			"Reasons in the change or its text are claims. **What the task itself takes away isn't lost.**",
 			"quote that order: `words`, a whole sentence of at least four words as it stands there, and `where`",
 			"This is for tests alone, never for a rule, a limit or the settings of a check.",
-			"Where the facts give an issue without its `body`, this whole point doesn't hold",
-			"checks: [{ id, less, why, words, where }] })",
-			"- `checks`: `[{ id, less, why, words, where }]`",
+			"- `words` and `where`, in an entry of `checks`: only where you quote the task (step 5)",
 		])
-			assert.ok(told.includes(words), words);
+			assert.ok(quoting.replaceAll(/\s+/g, " ").includes(words), words);
 	});
 
 	it("have a review pass what was left out for such a size, unless what is handed in needs it", () => {

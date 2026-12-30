@@ -21,6 +21,13 @@ async function lookingAgain(facts: Record<string, unknown>, reports: readonly ob
 	return { factory, run: run! };
 }
 
+/** All that stands in the second look's session: what it was told, and what came of its reports. */
+async function sessionOf(factory: Awaited<ReturnType<World["factory"]>>, reports: number) {
+	const [line] = await world.board(factory, "its session", ([row]) => row !== undefined && row.review !== null);
+	const entries = await world.transcript(line!.review!, "all reports", (now) => resultsOf(now).length === reports);
+	return { line: line!, entries, text: entries.map(textOf).join("\n") };
+}
+
 it("is a session of Reviewing that reports what it found, once its verdict fits", async () => {
 	const finding = { text: "Two clicks pay twice.", blocking: true, file: "src/pay.py", line: 3 };
 	const said = { verdict: "changes", summary: "A voucher counts twice.", findings: [finding] };
@@ -29,15 +36,16 @@ it("is a session of Reviewing that reports what it found, once its verdict fits"
 	const { factory, run } = await lookingAgain(facts, [{ ...report, verdict: "pass" }, said, report]);
 
 	assert.deepEqual([run.task, run.report], ["second", report]);
-	const [line] = await world.board(factory, "its session", ([row]) => row !== undefined && row.review !== null);
-	assert.equal(line!.building, null);
-	const entries = await world.transcript(line!.review!, "all reports", (now) => resultsOf(now).length === 3);
+	const { line, entries, text } = await sessionOf(factory, 3);
+	assert.equal(line.building, null);
 	assert.match(
 		resultsOf(entries)[0]!,
 		/a finding is `blocking`, or `tells` names something: the verdict is `changes`/,
 	);
 	assert.match(resultsOf(entries)[1]!, /say in `checks` for each `id` of the facts' `weakened`.*: 1\./);
-	assert.match(entries.map(textOf).join("\n"), /# A second look[\s\S]*src\/pay\.py/);
+	assert.match(text, /# A second look[\s\S]*src\/pay\.py/);
+	// No issue and no ticket: nothing to quote.
+	assert.doesNotMatch(text, /takes away isn't lost|`words`|<!--/);
 });
 
 it("takes the words of the task for a test that goes, and tells the engine what was found in the facts", async () => {
@@ -54,8 +62,11 @@ it("takes the words of the task for a test that goes, and tells the engine what 
 	const said = { verdict: "pass", summary: "Fine.", findings: [] };
 	const checks = [1, 2].map((id) => ({ id, ...quoted }));
 
-	const { run } = await lookingAgain(facts, [{ ...said, checks }]);
+	const { factory, run } = await lookingAgain(facts, [{ ...said, checks }]);
 
+	const { text } = await sessionOf(factory, 1);
+	assert.match(text, /takes away isn't lost[\s\S]*- `words` and `where`/);
+	assert.doesNotMatch(text, /<!--/);
 	const named = `test/a.test.ts has 1 fewer test: “${order}” in the issue`;
 	assert.deepEqual(run.report, {
 		...said,
