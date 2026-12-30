@@ -5,7 +5,6 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach } from "node:test";
 import {
-	BACKGROUND_CONTEXT,
 	type SessionId,
 	sessionOf,
 	type TypedPath,
@@ -18,9 +17,7 @@ import type { MachineId } from "@earendil-works/pi-roam/v1/environments";
 import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { within } from "@earendil-works/pi-roam/v1/testing";
-import type { EntryRecord } from "@earendil-works/pi-roam/v1/web";
 import { type FactoryId, FactoryKind } from "../contract.ts";
-import { wasAChat } from "../stored-standing.ts";
 import { SHOP, type Step, World } from "./kit.ts";
 
 export type Factory = { readonly workspace: WorkspaceId; readonly factory: FactoryId };
@@ -74,11 +71,6 @@ export async function chatIn(
 	});
 	await world.say(session, "Go.");
 	return session;
-}
-
-/** What a new worker would find in a conversation of these `entries` while the server is away. */
-export function isKeptAsAChat(entries: readonly EntryRecord[]): Promise<boolean> {
-	return wasAChat({ entries: async () => ({ items: entries.toReversed() }) } as never, BACKGROUND_CONTEXT);
 }
 
 export const bash = (command: string): Step => ({ tool: "bash", input: { command } });

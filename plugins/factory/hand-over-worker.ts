@@ -8,23 +8,18 @@ import { ChatRule } from "./chat-rule.ts";
 import { Guard } from "./hand-over-hook.ts";
 import { CHATS } from "./instructions.generated.ts";
 import { factoryPlugin } from "./plugin.ts";
-import { SECTION } from "./stored-standing.ts";
 
 type Host = Parameters<Parameters<typeof defineFacet>[0]>[0];
 
 export function closeChats(host: Host): void {
 	contribute(host, factoryPlugin.id("chats"), (part) => {
 		const { session, host: worker } = part.registry(WorkerRuntime).value;
-		// Through the worker itself: a question outlives the call it was asked for, whose context alone would carry a host.
 		const guard = new Guard((context) =>
 			worker.root(async (ctx) => (await ctx.get(ChatRule, { session })).standing({}, ctx), context),
 		);
 		const section: PromptSection = {
-			key: SECTION,
-			render: async ({ shown }, context) => {
-				const wasShown = async () => shown[SECTION] !== undefined;
-				return (await guard.turn(wasShown, context)) === "chat" ? CHATS.trim() : undefined;
-			},
+			key: "factory",
+			render: async (_told, context) => ((await guard.standing(context)) === "chat" ? CHATS.trim() : undefined),
 		};
 		part.contribute(HarnessPlugins, [
 			defineExtension({ name: factoryPlugin.id("chats"), sections: [section], hooks: [guard.hook()] }),

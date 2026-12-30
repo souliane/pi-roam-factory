@@ -9,7 +9,7 @@ import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { AgentConversation } from "@earendil-works/pi-roam/v1/sessions";
 import { callsAnswer, ROOT_CONVERSATION, within } from "@earendil-works/pi-roam/v1/testing";
 import type { ConversationView } from "@earendil-works/pi-roam/v1/web";
-import { CLOSED, chatIn, isKeptAsAChat, projectWithAFactory, script, shopForEachTest } from "./in-a-project.ts";
+import { CLOSED, chatIn, projectWithAFactory, script, shopForEachTest } from "./in-a-project.ts";
 import { resultsOf, type Step, textOf, type World } from "./kit.ts";
 
 let world: World;
@@ -86,7 +86,7 @@ describe("the helpers of a chat in a factory's project", () => {
 		assert.deepEqual(await returned(session), { result: { total: 0 } });
 	});
 
-	it("are refused what writes or runs, however they were started, and are known as a chat's", async () => {
+	it("are refused what writes or runs, however they were started", async () => {
 		const elsewhere = join(world.clones, "elsewhere");
 		mkdirSync(elsewhere);
 		const command = `echo no > ${join(folder, "no.txt")}`;
@@ -124,8 +124,6 @@ describe("the helpers of a chat in a factory's project", () => {
 		for (const { name, conversation: key } of helpers) {
 			const entries = await conversation(session, key, ({ entries }) => resultsOf(entries).length >= 4);
 			for (const said of resultsOf(entries)) assert.match(said, CLOSED, name);
-			// What a worker started anew goes by while the server doesn't answer yet.
-			assert.equal(await isKeptAsAChat(entries), true, name);
 			assert.equal(
 				entries.some((entry) => textOf(entry) === "Hello."),
 				name === "with-a-copy",

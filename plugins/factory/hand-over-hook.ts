@@ -10,17 +10,17 @@ import {
 	reportError,
 	sleep,
 	Workspace,
+	withAbortSignal,
 	withCancel,
 } from "@earendil-works/pi-roam/v1";
 import { ContextToolsKind } from "@earendil-works/pi-roam/v1/context";
 import { DocsToolsKind } from "@earendil-works/pi-roam/v1/docs";
 import { DocumentKind } from "@earendil-works/pi-roam/v1/markdown-documents";
 import { SubagentToolsKind } from "@earendil-works/pi-roam/v1/subagents";
-import { type HookApi, hook, ToolTask } from "@earendil-works/pi-roam/v1/worker";
+import { hook, ToolTask } from "@earendil-works/pi-roam/v1/worker";
 import { QUESTION_TOOLS } from "../inbox/contract.ts";
 import type { Standing } from "./chat-rule.ts";
 import { FactoryKind } from "./contract.ts";
-import { wasAChat } from "./stored-standing.ts";
 
 const OPEN: ReadonlySet<string> = new Set([
 	"read",
@@ -56,10 +56,10 @@ const TICKET = agentTool(FactoryKind.name, "create_ticket");
 
 type Ask = (context: Context) => Promise<Standing>;
 
-/** How long a call waits for the server's first word, how long once there is something to go by, and between two times. */
-const WAIT_MS = 10_000;
-const LATER_MS = 1000;
-const AGAIN_MS = 250;
+/** How long a session's first call waits for the server's first word, and how long a question goes on for. */
+const WAIT_MS = 5000;
+/** How long any other call waits, and the pause between two times it is asked. */
+const SHORT_MS = 250;
 
 /** How a question ends where the server isn't there, or this worker closes. */
 const AWAY: readonly string[] = ["unavailable", "released"];
@@ -67,72 +67,53 @@ const AWAY: readonly string[] = ["unavailable", "released"];
 const DONE = new Error("souliane.factory: the guard waits no longer");
 
 /**
- * Closes a chat where it is known that it hands its work over. The server is asked once a turn; while it says nothing,
- * what it said last counts, which the session keeps also over a restart (`stored-standing.ts`). A session of which nobody
- * knows anything is left alone: a fault of ours must not stop other work. That is no lock against somebody who means harm.
+ * Closes a chat that hands its work over. The server says at each call whether it is one; while it says nothing, what it
+ * said last counts. The first call of a session waits longer: with Pi starting anew, a chat may be ahead of the server. A
+ * session of which nobody knows anything is left alone: a fault of ours must not stop other work. That is no lock against
+ * somebody who means harm.
  */
 export class Guard {
 	readonly #ask: Ask;
-	readonly #waitMs: number;
 	#last: Standing | undefined;
-	/** Whether the server said so in this turn. */
-	#isFresh = false;
 	/** A call waited its whole time for a first word: the next one needn't. */
 	#isSilent = false;
 	#isReported = false;
 	/** The question under way. It outlives the call it was asked for: its answer counts whenever it comes. */
 	#question: Promise<void> | undefined;
 
-	constructor(ask: Ask, waitMs = WAIT_MS) {
+	constructor(ask: Ask) {
 		this.#ask = ask;
-		this.#waitMs = waitMs;
 	}
 
-	/** A turn begins: the server is asked anew. Its text waits a moment only. */
-	async turn(wasAChat: () => Promise<boolean>, context: Context): Promise<Standing | undefined> {
-		this.#isFresh = false;
-		await this.#hears(LATER_MS, wasAChat, context);
-		return this.#last;
-	}
-
-	/** What the session is to a call of the turn; `undefined`: nobody knows. */
-	async #known(wasAChat: () => Promise<boolean>, context: Context): Promise<Standing | undefined> {
-		await this.#hears(LATER_MS, wasAChat, context);
-		// Nothing to go by: a server that only is slow gets its time, but not at every call.
-		if (this.#last === undefined && !this.#isSilent) {
-			await this.#hears(this.#waitMs - LATER_MS, wasAChat, context);
-			this.#isSilent = this.#last === undefined;
-		}
-		return this.#last;
-	}
-
-	/** Waits so long for the server's word of this turn. `wasAChat`: what the session keeps, asked where it never spoke. */
-	async #hears(ms: number, wasAChat: () => Promise<boolean>, context: Context): Promise<void> {
-		if (this.#isFresh) return;
-		// One that ended without an answer is asked again by the next call: a turn may last for hours.
+	/** What the session is; `undefined`: nobody knows. */
+	async standing(context: Context): Promise<Standing | undefined> {
+		const isFirst = this.#last === undefined && !this.#isSilent;
 		this.#question ??= this.#asked().finally(() => {
 			this.#question = undefined;
 		});
 		const waiting = withCancel(context);
-		await Promise.race([this.#question, sleep(ms, waiting.context)]).finally(() => waiting.cancel(DONE));
-		if (this.#last === undefined && (await wasAChat())) this.#last ??= "chat";
+		const end = sleep(isFirst ? WAIT_MS : SHORT_MS, waiting.context);
+		await Promise.race([this.#question, end]).finally(() => waiting.cancel(DONE));
+		this.#isSilent = this.#last === undefined;
+		return this.#last;
 	}
 
 	/** Asks until the server answers, for as long as a first call waits. */
 	async #asked(): Promise<void> {
-		const asking = withCancel(BACKGROUND_CONTEXT);
-		const end = sleep(this.#waitMs, asking.context).then(() => "late" as const);
-		for (let said: Standing | "late" | undefined; said === undefined; ) {
-			// The end first: a server that refuses at once would else win each time.
-			said = await Promise.race([end, this.#ask(asking.context)]).catch((error) => this.#report(error));
-			if (said === undefined) await sleep(AGAIN_MS, asking.context);
-			else if (said !== "late") [this.#last, this.#isFresh, this.#isSilent] = [said, true, false];
+		const limit = AbortSignal.timeout(WAIT_MS);
+		while (!limit.aborted) {
+			try {
+				this.#last = await this.#ask(withAbortSignal(limit, BACKGROUND_CONTEXT));
+				return;
+			} catch (error) {
+				if (!limit.aborted) this.#report(error);
+				await sleep(SHORT_MS, BACKGROUND_CONTEXT);
+			}
 		}
-		asking.cancel(DONE);
 	}
 
-	/** A server that isn't there is what `#known` answers for. Any other fault opens chats, so somebody has to see it, once. */
-	#report(error: unknown): undefined {
+	/** A server that isn't there is what `standing` answers for. Any other fault opens chats: somebody has to see it, once. */
+	#report(error: unknown): void {
 		if (this.#isReported || (isChordError(error) && AWAY.includes(error.code))) return;
 		this.#isReported = true;
 		reportError("souliane.factory: whether chats hand their work over could not be asked", error, BACKGROUND_CONTEXT);
@@ -140,32 +121,17 @@ export class Guard {
 
 	hook() {
 		return hook(ToolTask, {
-			beforeTool: async ({ name }, api, context) => {
-				if (isOpen(name)) return undefined;
-				const standing = await this.#known(() => kept(api, context), context);
-				return standing === "chat" ? { block: refusal(name, this.#isFresh) } : undefined;
-			},
+			beforeTool: async ({ name }, _api, context) =>
+				isOpen(name) || (await this.standing(context)) !== "chat" ? undefined : { block: refusal(name) },
 		});
 	}
 }
 
-/** What can't be read is as if nothing was kept: a fault holds nobody up. */
-async function kept(api: Pick<HookApi, "entries">, context: Context): Promise<boolean> {
-	try {
-		return await wasAChat(api, context);
-	} catch (error) {
-		context.abortSignal?.throwIfAborted();
-		reportError("souliane.factory: what a session keeps about its project could not be read", error, context);
-		return false;
-	}
-}
-
-function refusal(name: string, isFresh: boolean): string {
-	const why = `${name} is closed here: in this project the factory changes the code. `;
-	return isFresh
-		? `${why}Write it a ticket with ${TICKET}.`
-		: `${why}The plugin Factory doesn't answer just now, so try once more in a minute. If it stays so, tell the person: ` +
-				"they can turn Factory off on the Plugins page.";
+function refusal(name: string): string {
+	return (
+		`${name} is closed here: in this project the factory changes the code. Write it a ticket with ${TICKET}. If the ` +
+		"plugin Factory doesn't answer, tell the person: they can turn it off on the Plugins page."
+	);
 }
 
 function isOpen(name: string): boolean {

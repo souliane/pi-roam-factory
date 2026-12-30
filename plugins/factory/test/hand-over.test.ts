@@ -22,16 +22,7 @@ import { type LoopsId, LoopsKind } from "../../loops/contract.ts";
 import { ChatRule } from "../chat-rule.ts";
 import { type FactoryId, FactoryKind } from "../contract.ts";
 import { FactoryPlace } from "../place.ts";
-import {
-	bash,
-	CLOSED,
-	chatIn,
-	type Factory,
-	isKeptAsAChat,
-	projectWithAFactory,
-	script,
-	shopForEachTest,
-} from "./in-a-project.ts";
+import { bash, CLOSED, chatIn, type Factory, projectWithAFactory, script, shopForEachTest } from "./in-a-project.ts";
 import { ask, issue, nothing, resultsOf, SHOP, type Step, start, type World } from "./kit.ts";
 
 let world: World;
@@ -71,8 +62,6 @@ async function answers(session: SessionId, count: number): Promise<readonly stri
 async function everything(session: SessionId): Promise<string> {
 	return JSON.stringify(await world.transcript(session, "its words", () => true));
 }
-/** Whether the session keeps, for a worker started anew, that it is a chat. */
-const isKept = async (session: SessionId) => isKeptAsAChat(await world.transcript(session, "its words", () => true));
 const TOLD = /the factory changes the code, not you/;
 
 type Chats = "closed" | "open";
@@ -114,11 +103,19 @@ describe("a session the factory started in its project", () => {
 		assert.ok(existsSync(join(folder, "built.txt")) && existsSync(join(folder, "written.txt")), said.join("\n"));
 		assert.doesNotMatch(said.join("\n"), CLOSED);
 		assert.doesNotMatch(await everything(line!.building!), TOLD);
-		assert.equal(await isKept(line!.building!), false);
 	});
 });
 
 describe("a chat that hands its work over", () => {
+	it("stays closed at its first call after a restart of Pi", async () => {
+		const { workspace } = await inAProject();
+		const session = await chat(workspace, [...TRY, ...TRY]);
+		await world.transcript(session, "its end", (now) => JSON.stringify(now).includes("Done."));
+		await world.restart();
+		await world.say(session, "Once more.");
+		assert.ok((await answers(session, 2)).every((said) => CLOSED.test(said)));
+	});
+
 	it("takes back a question of its own that became needless", async () => {
 		const { workspace } = await inAProject();
 		assert.equal(await chatsIn(workspace), "closed");
@@ -270,13 +267,10 @@ describe("a chat in a factory's project", () => {
 			return (await answers(session, before + 1)).at(-1)!;
 		};
 		assert.match((await answers(session, 1))[0]!, /RAN/);
-		assert.equal(await isKept(session), false);
 		await world.with(factory, (held, ctx) => held.changeSettings!({ chatsHandOver: true }, ctx));
 		assert.match(await again(), CLOSED);
-		assert.equal(await isKept(session), true);
 		await world.with(factory, (held, ctx) => held.changeSettings!({ chatsHandOver: false }, ctx));
 		assert.match(await again(), /^RAN/m);
-		assert.equal(await isKept(session), false);
 	});
 
 	it("is the same in a factory's own place", async () => {

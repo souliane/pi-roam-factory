@@ -140,7 +140,8 @@ protected branch as far as the sign-in can't lift its protection.
 
 The same goes for [chats in the factory's project](work.md#chats-beside-it). Neither they nor their helpers have a tool
 that changes code, which keeps a chat from quickly doing it itself; that is no lock against somebody who means harm.
-While the factory's part on the server doesn't answer, a chat it knows stays closed, but a new one can change code.
+While the factory's part on the server doesn't answer, a chat stays closed only as long as Pi keeps it awake. A new one,
+one you left alone for some minutes and one after a restart of Pi can change code after five seconds.
 
 A chat can ask that the factory merges by itself or works on one more repository, and nothing more: only your press on
 the card makes it. The card's words are the program's, never the agent's, and no tool of an agent answers it. A chat
