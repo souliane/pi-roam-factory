@@ -7,6 +7,7 @@ import { afterEach, beforeEach } from "node:test";
 import {
 	type SessionId,
 	sessionOf,
+	ThingsList,
 	type TypedPath,
 	until,
 	Workspace,
@@ -18,6 +19,7 @@ import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { within } from "@earendil-works/pi-roam/v1/testing";
 import { type FactoryId, FactoryKind } from "../contract.ts";
+import { FactoryPlace } from "../place.ts";
 import { SHOP, type Step, World } from "./kit.ts";
 
 export type Factory = { readonly workspace: WorkspaceId; readonly factory: FactoryId };
@@ -51,6 +53,20 @@ export function projectWithAFactory(world: World, location: Location): Promise<F
 		const input = { location, repositories: [SHOP] };
 		const { thing } = await place.makeThing!({ kind: FactoryKind.name, name: "Factory", input }, ctx);
 		return { workspace, factory: thing as FactoryId };
+	});
+}
+
+/** A factory in a place of its own. */
+export function placeOfAFactory(world: World, location: Location): Promise<Factory> {
+	return world.as(async (ctx) => {
+		const pi = await ctx.get(Workspace, { workspace: world.pi });
+		await until(pi.state, () => pi.makeWorkspace !== undefined, within("Make in Pi", ctx));
+		const input = { location, repositories: [SHOP], preset: "off" };
+		const { workspace } = await pi.makeWorkspace!({ kind: FactoryPlace.name, name: "Factory", input }, ctx);
+		world.home = workspace;
+		const { list } = await ctx.get(ThingsList, { workspace, kind: FactoryKind.name, from: "" });
+		const { rows } = await until(list, (now) => now.rows.length > 0, within("the factory there", ctx));
+		return { workspace, factory: rows[0]!.thing as FactoryId };
 	});
 }
 

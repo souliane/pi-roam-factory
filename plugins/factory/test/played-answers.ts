@@ -144,7 +144,15 @@ export class PlayedAnswers implements Engine {
 		return typeof this.setup === "function" ? this.setup(folder) : this.setup;
 	};
 
-	readonly repositories = async (): Promise<RepositoriesOutput> => this.listed;
+	/** Which repositories there are is said once this was allowed; and how often it was asked. */
+	listWaitsFor: string | undefined;
+	listAsked = 0;
+
+	readonly repositories = async (): Promise<RepositoriesOutput> => {
+		this.listAsked += 1;
+		await this.#isAllowed(this.listWaitsFor);
+		return this.listed;
+	};
 
 	/** The newest commit of every set of skills, or why it can't be had. */
 	skillSet: string | Trouble = "a".repeat(40);

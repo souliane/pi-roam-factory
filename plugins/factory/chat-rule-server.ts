@@ -19,8 +19,9 @@ import { ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
 import { LoopsAnywhere } from "../loops/contract.server.ts";
 import { ChatRule, type Standing } from "./chat-rule.ts";
 import { type FactoryId, FactoryKind } from "./contract.ts";
-import { configuredBy, notAsked } from "./more.ts";
+import { configuredBy } from "./more.ts";
 import { FactoryStore } from "./own.server.ts";
+import { notAsked } from "./refused.ts";
 
 type Own = Ctx<PiRoamPrincipal>;
 
@@ -34,7 +35,7 @@ export function serveChatRule(host: FacetHost<PiRoamPrincipal>): void {
 				askFor: ({ person, factory, wanted }, ctx) =>
 					runtime.value.host.root(async (own) => {
 						const which = await factoryOf(session, person, factory, own);
-						return (await own.get(FactoryStore, {})).askFor({ factory: which, wanted, person }, own);
+						return (await own.get(FactoryStore, {})).askFor({ factory: which, wanted, person, session }, own);
 					}, ctx),
 			};
 		},

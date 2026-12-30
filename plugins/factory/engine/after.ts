@@ -266,3 +266,22 @@ export function unsentAfter(to: State, and: readonly Deed[], about: Case): Item[
 		...(verdict === null ? {} : { found: foundIn(verdict) }),
 	};
 }
+
+/**
+ * `item` as it was before its agent was asked for, who never began: it is asked for anew by the same rules, and counts once.
+ * A repair for nothing but a conflict noted where the default branch stood, and is counted by itself.
+ */
+export function asBeforeItsStart(item: Item): Item {
+	const note = "It waits for an agent in the factory's new place.";
+	if (item.state !== "fixing") return { ...item, state: "found", note };
+	const { repairs, conflictRepairs, conflictAt, sentBack } = item;
+	return {
+		...item,
+		state: "findings",
+		note,
+		...(conflictAt === null ? { repairs: repairs - 1 } : { conflictRepairs: conflictRepairs - 1, conflictAt: null }),
+		sentBack: sentBack === "given" ? "waiting" : sentBack,
+		repairedHead: null,
+		redAtRepair: false,
+	};
+}

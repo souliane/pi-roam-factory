@@ -10,3 +10,8 @@ export function refused<K extends DataKeys<Texts>>(key: K, ...about: MessageArgs
 	const message = messages.message(key, ...about);
 	return invalid("args", `souliane.factory: ${messages.in(undefined).render(message)}`, { message });
 }
+
+/** Why something isn't done or asked for a chat: for its agent alone, so in no catalog. */
+export function notAsked(why: string) {
+	return invalid("args", `souliane.factory: ${why}`);
+}

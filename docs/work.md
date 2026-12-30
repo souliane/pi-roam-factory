@@ -132,10 +132,14 @@ to change code themselves, switch **Chats here hand their work to Factory** off 
 chats of the project, not for a single one. A loop of your own that runs in the project keeps its tools, whatever the
 switch says. When the factory lives in Pi itself and not in a project, chats stay as they are.
 
-Any chat of yours, in whatever project, can also ask for two changes of the factory itself: that it merges by itself, and
-one more repository for its list. A card in your Inbox then says what would change, in the program's own words, and only
-your **Yes** there makes it. It holds for what the card showed, and for a day; if something changed meanwhile, nothing is
-done and a second card says why. After a **No** the same isn't asked again for a day.
+Any chat of yours, in whatever project, can also ask something of the factory itself. For what gives its agents more, a
+card in your Inbox says what would change, in the program's own words, and only your **Yes** there makes it: that it
+merges by itself, one more repository for its list, another machine or folder, a loop that runs again. A yes holds for
+what the card showed, and for a day; if something changed meanwhile, nothing is done and a second card says why. After a
+**No** the same isn't asked again for a day. What gives no more is done at once, without a card: a loop off, and asking you
+before each merge again. The chat that switched a loop off can have it on again for a day, unless somebody switched it
+since; if it is still off after that day, a card asks you. The factory isn't moved while an agent works there, or while
+finished work lies there alone; what only waits for a free agent begins in the new place. The old folder stays as it is.
 
 An idea that nobody ordered becomes no ticket and no issue: the chat gives you its line for the pinned issue “Later”,
 which you put there as a comment if you want to keep it.

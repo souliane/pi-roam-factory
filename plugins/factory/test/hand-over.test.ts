@@ -9,7 +9,6 @@ import {
 	type Ctx,
 	type PiRoamPrincipal,
 	type SessionId,
-	ThingsList,
 	type TypedPath,
 	until,
 	Workspace,
@@ -20,9 +19,8 @@ import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { within } from "@earendil-works/pi-roam/v1/testing";
 import { type LoopsId, LoopsKind } from "../../loops/contract.ts";
 import { ChatRule } from "../chat-rule.ts";
-import { type FactoryId, FactoryKind } from "../contract.ts";
-import { FactoryPlace } from "../place.ts";
-import { bash, CLOSED, chatIn, type Factory, projectWithAFactory, script, shopForEachTest } from "./in-a-project.ts";
+import { FactoryKind } from "../contract.ts";
+import { bash, CLOSED, chatIn, placeOfAFactory, projectWithAFactory, script, shopForEachTest } from "./in-a-project.ts";
 import { ask, issue, nothing, resultsOf, SHOP, type Step, start, type World } from "./kit.ts";
 
 let world: World;
@@ -35,19 +33,7 @@ const location = () => ({ machine: world.machine, folder: folder as TypedPath })
 
 const inAProject = () => projectWithAFactory(world, location());
 
-/** A factory in a place of its own. */
-function inItsPlace(): Promise<Factory> {
-	return world.as(async (ctx) => {
-		const pi = await ctx.get(Workspace, { workspace: world.pi });
-		await until(pi.state, () => pi.makeWorkspace !== undefined, within("Make in Pi", ctx));
-		const input = { location: location(), repositories: [SHOP], preset: "off" };
-		const { workspace } = await pi.makeWorkspace!({ kind: FactoryPlace.name, name: "Factory", input }, ctx);
-		world.home = workspace;
-		const { list } = await ctx.get(ThingsList, { workspace, kind: FactoryKind.name, from: "" });
-		const { rows } = await until(list, (now) => now.rows.length > 0, within("the factory there", ctx));
-		return { workspace, factory: rows[0]!.thing as FactoryId };
-	});
-}
+const inItsPlace = () => placeOfAFactory(world, location());
 
 /** A chat of the person's in `workspace`, told to go. */
 async function chat(workspace: WorkspaceId, steps: readonly Step[], known?: ModelChoice): Promise<SessionId> {
