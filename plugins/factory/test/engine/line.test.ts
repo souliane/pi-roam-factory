@@ -212,7 +212,7 @@ describe("finished work in a private repository", () => {
 		const { facts } = startOf(await shop.tick("ship"));
 		assert.match(
 			JSON.stringify(facts.findings),
-			/conflicts with what goes before it, in src\/cart\.py\. Merge the commit 0{40}/,
+			/conflicts with what goes before it, in src\/cart\.py\. .*`git reset --hard 0{40}`/,
 		);
 
 		shop.conflicting = [];

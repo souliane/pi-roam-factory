@@ -259,7 +259,7 @@ stateDiagram-v2
   found --> found: its author lost write access / somebody pushed meanwhile
   aside --> found: its author lost write access / somebody pushed meanwhile
   stuck --> found: its author lost write access / somebody pushed meanwhile / a person lets it go
-  built --> findings: its repair brought nothing and tries are left / a text must not go onto GitHub
+  built --> findings: its repair brought nothing and tries are left / it conflicts with what goes before it / a text must not go onto GitHub
   built --> aside: it brought nothing / GitHub or git refused
   built --> second_look: it passed once and an agent may look again
   built --> reviewing: its checks allow a review and an agent may start
@@ -322,7 +322,7 @@ stateDiagram-v2
 | reviewing, second-look | the session ended | it is new and passed and everybody can read it | proposed | keep the review here, send exactly this commit, open the pull request |
 | reviewing, second-look | the session ended | it is new and the review passed | ready | keep the review here |
 | ready | Shipping is due | it is exactly what was read | proposed | send exactly this commit, open the pull request |
-| ready, reviewing, second-look | it conflicts with what goes before it |  | findings |  |
+| built, ready, reviewing, second-look | it conflicts with what goes before it |  | findings |  |
 | reviewing, second-look | the session ended | the review passed | found | keep the review here, send exactly this commit |
 | reviewing, second-look | the session ended | the review found something | findings | keep the review here |
 | reviewing, second-look | the session ended | tries are left | built | count a try |
@@ -373,6 +373,10 @@ stateDiagram-v2
   nobody up. So does the only one in repair, unless the default branch is red. Where another of the factory's was merged
   while one was open, GitHub brings that one up to date once before its merge. With as much finished work waiting as goes
   into one pull request, no issue or ticket is begun; in a public repository the open cards to merge count, too.
+- **A finished piece that clashes** before it is on GitHub isn't merged by its repair: it is begun anew on what it has to
+  fit onto, with its one commit. So nothing stays on its branch of other work it was repaired onto before, which may never
+  go in. Where a branch still holds such work, or nothing of its own, no commit is made of it and it goes back as a clash
+  does. Lines of the other work at the very place that clashed are the review's to find.
 - **A review** starts as soon as an agent is free, also while the checks of a commit still run, one at a time for a pull
   request. A red one is repaired first; an outsider's change and an update by Dependabot are reviewed only once they are
   green or there are none. Where GitHub merged the target into a red one, its review waits until the checks of the newest

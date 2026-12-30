@@ -892,7 +892,7 @@ export const here: readonly FlowRow[] = [
 		and: ["send exactly this commit", "open the pull request"],
 	},
 	{
-		from: ["ready", "reviewing", "second-look"],
+		from: ["built", "ready", "reviewing", "second-look"],
 		when: "it conflicts with what goes before it",
 		to: "findings",
 		only: "",

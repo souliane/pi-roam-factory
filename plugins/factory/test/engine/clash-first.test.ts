@@ -11,7 +11,7 @@ import { BUILT, FOUND, PASSED, PublicShop } from "./public-shop.ts";
 import { kinds, PASS, placeOf, Shop, startOf } from "./shop.ts";
 
 const NOTE =
-	/It conflicts with what goes before it, in src\/cart\.py\. Merge the commit f{40} .*`git merge f{40}`; it is in/;
+	/It conflicts with what goes before it, in src\/cart\.py\. .*`git reset --hard f{40}`, then `git cherry-pick [0-9a-f]{40}`/;
 
 /** #7 was built, and no longer merges into the default branch. */
 async function clashing(shop: PublicShop): Promise<PublicShop> {
@@ -216,7 +216,7 @@ describe("a finished piece that waits in a private repository", () => {
 	});
 });
 
-it("finds the clash with real git, and its repair has the commit of the default branch to merge", async (t) => {
+it("finds the clash with real git, and its repair has the two commands that make it fit", async (t) => {
 	const shop = new Shop(t, { realGit: true });
 	const work = openOrigin(shop);
 	// The factory goes by GitHub's address, which here leads to the folder.
@@ -231,19 +231,24 @@ it("finds the clash with real git, and its repair has the commit of the default 
 	git(folder, "commit", "--quiet", "-am", "Gift cards");
 	await shop.finish("code", 7, BUILT);
 	const newest = pushBranch(work, "main", "# A new shop\n");
+	const own = shop.item(7).unsent!.commit!;
 
 	const output = await shop.tick("review");
 
 	assert.deepEqual([kinds(output), shop.item(7).state], [[], "findings"]);
 	const { facts } = startOf(await shop.tick("ship"));
-	assert.ok(JSON.stringify(facts.findings).includes(`Merge the commit ${newest} `));
+	const said = JSON.stringify(facts.findings);
+	assert.ok(said.includes(`\`git reset --hard ${newest}\`, then \`git cherry-pick ${own}\``), said);
 	assert.equal(git(shop.clone, "rev-parse", "refs/factory/line/factory/7-add-a-gift-card"), newest);
-	assert.throws(() => git(folder, "merge", "--quiet", newest));
+	git(folder, "reset", "--quiet", "--hard", newest);
+	assert.throws(() => git(folder, "cherry-pick", own));
 	writeFileSync(join(folder, "README.md"), "# A new shop with gift cards\n");
-	git(folder, "commit", "--quiet", "-am", "Both");
+	git(folder, "add", "README.md");
+	git(folder, "-c", "core.editor=true", "cherry-pick", "--continue");
 	await shop.finish("ship", 7, { answers: [] });
 
-	assert.equal(startOf(await shop.tick("review")).task, "review");
+	const { task, head } = startOf(await shop.tick("review"));
+	assert.deepEqual([task, git(shop.clone, "diff", "--name-only", newest, head!)], ["review", "README.md"]);
 });
 
 it("keeps a finding that was only answered, also where the commit of that repair is held back", async (t) => {

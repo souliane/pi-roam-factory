@@ -239,6 +239,38 @@ describe("a finished piece that clashes with what goes before it", () => {
 		assert.deepEqual([shop.item(8).state, ...counted(shop)], ["fixing", 0, 1, 0]);
 	});
 
+	it("goes back as a clash where nothing is made of its repair, ten times and no more", async (t) => {
+		const shop = await clashed(t);
+		const { commit } = shop.item(8).unsent!;
+		shop.isUnfit = true;
+		const told: string[] = [];
+		for (let round = 1; round <= 10; round++) {
+			told.push(JSON.stringify((await begin(shop)).actions));
+			await shop.finish("ship", 8, { answers: [] });
+			assert.deepEqual([shop.item(8).state, shop.item(8).unsent?.commit], ["findings", commit]);
+		}
+		assert.match(told.at(-1)!, /none of its own.*git cherry-pick /);
+
+		assert.deepEqual(kinds(await shop.tick("ship")), []);
+
+		assert.deepEqual([shop.item(8).state, ...counted(shop), shop.sent], ["aside", 0, 0, 10, []]);
+		assert.equal(shop.item(8).whyAside, REASON);
+	});
+
+	it("keeps a finding open where nothing is made of the repair for it, and is repaired again", async (t) => {
+		const shop = await clashed(t);
+		await begin(shop);
+		await repair(shop, "both", FOUND);
+		await begin(shop);
+		shop.isUnfit = true;
+
+		await shop.finish("ship", 8, { answers: [{ thread: "here-1", text: "Mended." }] });
+
+		const said = JSON.stringify((await begin(shop)).actions);
+		assert.match(said, /An empty cart.*git reset --hard f{40}/);
+		assert.doesNotMatch(said, /Mended/);
+	});
+
 	it("is only a clash after a review whose remark holds nothing up", async (t) => {
 		const shop = new OurShop(t);
 		shop.loopsOn = ["code", "review"];

@@ -132,10 +132,13 @@ describe("the one commit", () => {
 		const full: RunProgram = async (program) =>
 			program.args.includes("hash-object") ? { code: 128, stdout: "", stderr: "disk full\n" } : github.run(program);
 
-		await assert.rejects(makeCommit(full, place, { branch: BRANCH, base: "main", before: null }, WORDS), {
-			name: "Trouble",
-			message: "git could not write the commit: disk full",
-		});
+		await assert.rejects(
+			makeCommit(full, place, { branch: BRANCH, base: "main", before: null, former: null }, WORDS),
+			{
+				name: "Trouble",
+				message: "git could not write the commit: disk full",
+			},
+		);
 	});
 });
 

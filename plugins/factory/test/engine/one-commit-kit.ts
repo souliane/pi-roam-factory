@@ -31,7 +31,7 @@ export async function building(test: TestContext) {
 	git(shop, "worktree", "add", "--quiet", "--no-track", "-b", BRANCH, folder, "origin/main");
 
 	const make = (before: string | null = null, words = WORDS) =>
-		makeCommit(github.run, place, { branch: BRANCH, base: "main", before }, words);
+		makeCommit(github.run, place, { branch: BRANCH, base: "main", before, former: null }, words);
 	const made = async (before: string | null = null, words = WORDS) => {
 		const answer = await make(before, words);
 		assert.equal(answer.kind, "made");

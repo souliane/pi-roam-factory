@@ -1,5 +1,7 @@
 // Finished pieces of work as one row of commits, with real git: what fits, what doesn't, and what a repaired one brings.
 import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
+import { join as joinPath } from "node:path";
 import { describe, it, type TestContext } from "node:test";
 import { otherWorkBelow } from "../../engine/changed-here.ts";
 import { builtOnOpen, clashesWithBase, joinPieces, landingOf, type Piece } from "../../engine/landing.ts";
@@ -12,7 +14,8 @@ async function three(test: TestContext, files: readonly Readonly<Record<string, 
 	const shop = await building(test);
 	const { github, place, folder } = shop;
 	const make = async (branch: string, title: string) => {
-		const made = await makeCommit(github.run, place, { branch, base: "main", before: null }, { ...WORDS, title });
+		const built = { branch, base: "main", before: null, former: null };
+		const made = await makeCommit(github.run, place, built, { ...WORDS, title });
 		assert.equal(made.kind, "made");
 		return { key: branch, branch, commit: made.kind === "made" ? made.commit : "" };
 	};
@@ -75,7 +78,8 @@ describe("finished pieces of work", () => {
 		const before = commit(folder, { "y.py": "y" });
 		git(folder, "push", "--quiet", "origin", "HEAD:factory/8");
 		commit(folder, { "z.py": "z" });
-		const made = await makeCommit(github.run, place, { branch: "factory/8", base: "main", before }, WORDS);
+		const built = { branch: "factory/8", base: "main", before, former: null };
+		const made = await makeCommit(github.run, place, built, WORDS);
 		assert.equal(made.kind, "made");
 		for (const [branch, which] of [
 			["the rest", made.kind === "made" ? made.commit : ""],
@@ -189,11 +193,190 @@ describe("finished pieces of work", () => {
 	});
 });
 
+/** #7 is open, #8 was repaired onto it, and #9 onto the row with #8 in it. */
+async function row(test: TestContext) {
+	const files = [7, 8, 9].map((number) => ({ "README.md": `# ${number}\n`, [`${number}.py`]: `${number}` }));
+	const shop = await three(test, files);
+	const { github, place, folder, pieces, send, join } = shop;
+	const [first, second, third] = pieces;
+	await send(first!.branch, [first!.commit]);
+
+	/** Its session merges or begins anew, as `how` says, and keeps `text`. */
+	const solve = (branch: string, how: readonly string[], text: string) => {
+		git(folder, "checkout", "--quiet", branch);
+		assert.throws(() => git(folder, ...how));
+		writeFileSync(joinPath(folder, "README.md"), text);
+		git(folder, "add", "--all");
+		git(folder, "-c", "core.editor=true", "commit", "--quiet", "--no-edit");
+	};
+	const made = async (piece: Piece, before: string | null = null) => {
+		const built = { branch: piece.branch, base: "main", before, former: piece.commit };
+		return makeCommit(github.run, place, built, { ...WORDS, title: `Piece ${piece.key.slice(-1)}` });
+	};
+	const repaired = async (piece: Piece, onto: string, text: string): Promise<Piece> => {
+		git(folder, "checkout", "--quiet", piece.branch);
+		git(folder, "reset", "--quiet", "--hard", onto);
+		solve(piece.branch, ["cherry-pick", piece.commit], text);
+		const answer = await made(piece);
+		assert.ok(answer.kind === "made", answer.kind);
+		return { ...piece, commit: answer.commit };
+	};
+
+	const [on7] = (await join(first!.branch, [second!])).conflicts;
+	assert.deepEqual([on7?.commit, on7?.onto], [second!.commit, first!.commit]);
+	const eight = await repaired(second!, first!.commit, "# 7\n# 8\n");
+	const [on8] = (await join(first!.branch, [eight, third!])).conflicts;
+	const nine = await repaired(third!, on8!.onto, "# 7\n# 8\n# 9\n");
+	return { ...shop, eight, nine, onRow: on8!.onto, solve, made, repaired };
+}
+
+type Row = Awaited<ReturnType<typeof row>>;
+
+/** Somebody gets `commits` into the default branch as GitHub may: written anew, under other numbers. */
+function intoMain({ work, folder }: Row, ...commits: readonly string[]): string {
+	git(work, "fetch", "--quiet", folder, ...commits);
+	git(work, "checkout", "--quiet", "-B", "main", "origin/main");
+	git(work, "cherry-pick", ...commits);
+	git(work, "push", "--quiet", "origin", "HEAD:main");
+	return git(work, "rev-parse", "HEAD");
+}
+
+/** Somebody else's line, at the place where #9 has its own. */
+function clashingMain({ work }: Row): void {
+	commit(work, { "README.md": "# 7\n# New\n" });
+	git(work, "push", "--quiet", "origin", "HEAD:main");
+}
+
+describe("the repair of a finished piece that stood on other work", () => {
+	const UNFIT = (piece: Piece, onto: string) => ({ kind: "unfit", commit: piece.commit, onto });
+
+	it("is made for a finding of its review while that row holds, its agent's own commits and all", async (t) => {
+		const { folder, shop, nine, made } = await row(t);
+		git(folder, "checkout", "--quiet", nine.branch);
+		commit(folder, { "9.py": "mended" });
+
+		const answer = await made(nine);
+
+		assert.ok(answer.kind === "made", answer.kind);
+		assert.equal(git(shop, "diff", "--name-only", `${answer.commit}^`, answer.commit), "9.py\nREADME.md");
+	});
+
+	it("takes its own part alone where the other work stays behind, and it fits", async (t) => {
+		const shop = await row(t);
+		intoMain(shop, shop.pieces[0]!.commit);
+		clashingMain(shop);
+		const [conflict] = (await shop.join(null, [shop.nine])).conflicts;
+
+		const anew = await shop.repaired(shop.nine, conflict!.onto, "# 7\n# New\n# 9\n");
+
+		assert.deepEqual((await shop.join(null, [anew])).conflicts, []);
+		const names = git(shop.shop, "diff", "--name-only", conflict!.onto, anew.commit);
+		assert.equal(names, "9.py\nREADME.md");
+	});
+
+	it("is refused where its agent rebased the other work along", async (t) => {
+		const shop = await row(t);
+		intoMain(shop, shop.pieces[0]!.commit);
+		clashingMain(shop);
+		const [conflict] = (await shop.join(null, [shop.nine])).conflicts;
+		git(shop.folder, "checkout", "--quiet", shop.nine.branch);
+		git(shop.folder, "reset", "--quiet", "--hard", shop.nine.commit);
+		assert.throws(() => git(shop.folder, "rebase", "--quiet", "--onto", conflict!.onto, `${shop.pieces[0]!.commit}`));
+		git(shop.folder, "checkout", "--theirs", "README.md");
+		git(shop.folder, "add", "--all");
+		while (git(shop.folder, "status").includes("rebase in progress"))
+			git(shop.folder, "-c", "core.editor=true", "rebase", "--continue");
+
+		assert.deepEqual(await shop.made(shop.nine), UNFIT(shop.nine, conflict!.onto));
+	});
+
+	it("is not refused after a merge where the other work got in meanwhile, under other numbers", async (t) => {
+		const shop = await row(t);
+		intoMain(shop, shop.pieces[0]!.commit, shop.eight.commit);
+		clashingMain(shop);
+		const [conflict] = (await shop.join(null, [shop.nine])).conflicts;
+		shop.solve(shop.nine.branch, ["merge", "--quiet", conflict!.onto], "# 7\n# New\n# 9\n");
+
+		assert.equal((await shop.made(shop.nine)).kind, "made");
+	});
+
+	it("is refused where its agent only got as far as the reset, so that its work isn't taken for gone", async (t) => {
+		const shop = await row(t);
+		intoMain(shop, shop.pieces[0]!.commit);
+		clashingMain(shop);
+		const [conflict] = (await shop.join(null, [shop.nine])).conflicts;
+		git(shop.folder, "checkout", "--quiet", shop.nine.branch);
+
+		for (const at of [conflict!.onto, `${conflict!.onto}^`]) {
+			git(shop.folder, "reset", "--quiet", "--hard", at);
+			assert.deepEqual(await shop.made(shop.nine), UNFIT(shop.nine, conflict!.onto));
+		}
+	});
+
+	it("is not held to this where its agent pushed some of it: that goes on from there", async (t) => {
+		const shop = await row(t);
+		git(shop.folder, "checkout", "--quiet", shop.nine.branch);
+		git(shop.folder, "push", "--quiet", "origin", `HEAD:${shop.nine.branch}`);
+		const before = git(shop.folder, "rev-parse", "HEAD");
+		intoMain(shop, shop.pieces[0]!.commit);
+		clashingMain(shop);
+		await shop.join(null, [shop.nine]);
+		commit(shop.folder, { "9.py": "mended" });
+
+		assert.equal((await shop.made(shop.nine, before)).kind, "made");
+	});
+});
+
+/** #8 once more, with other changes: every version of a piece has the same words. */
+async function newerEight({ folder, eight, made }: Row): Promise<Piece> {
+	git(folder, "checkout", "--quiet", eight.branch);
+	git(folder, "rm", "--quiet", "8.py");
+	commit(folder, { "README.md": "# 7\n# 8 anew\n" });
+	const answer = await made(eight);
+	assert.ok(answer.kind === "made", answer.kind);
+	return { ...eight, commit: answer.commit };
+}
+
+/** Where that version is when #9 clashes. Each answers what #9 has to fit onto. */
+const NEWER_IS: Readonly<Record<string, (shop: Row, newer: Piece) => Promise<string>>> = {
+	"on the default branch": async (shop, newer) => {
+		intoMain(shop, shop.pieces[0]!.commit, newer.commit);
+		return (await shop.join(null, [shop.nine])).conflicts[0]!.onto;
+	},
+	"in the row it has to fit onto": async ({ join, pieces, nine }, newer) =>
+		(await join(pieces[0]!.branch, [newer, nine])).conflicts[0]!.onto,
+	"in the open pull request": async ({ folder, join, nine }, newer) => {
+		git(folder, "push", "--quiet", "origin", `${newer.commit}:refs/heads/factory/landing-1`);
+		return (await join("factory/landing-1", [nine])).conflicts[0]!.onto;
+	},
+};
+
+describe("the repair of a finished piece that holds an older version of the other work", () => {
+	for (const [where, clashes] of Object.entries(NEWER_IS))
+		it(`is refused until it takes its own part alone, where the newer one is ${where}`, async (t) => {
+			const shop = await row(t);
+			const { folder, nine, made, pieces } = shop;
+			const onto = await clashes(shop, await newerEight(shop));
+			const merge = ["merge", "--quiet", "-X", "ours", onto];
+			const rebase = ["rebase", "--quiet", "-X", "theirs", "--onto", onto, pieces[0]!.commit];
+
+			for (const how of [merge, rebase]) {
+				git(folder, "checkout", "--quiet", nine.branch);
+				git(folder, "reset", "--quiet", "--hard", nine.commit);
+				git(folder, ...how);
+				assert.deepEqual(await made(nine), { kind: "unfit", commit: nine.commit, onto }, how[0]);
+			}
+
+			const anew = await shop.repaired(nine, onto, "# 7\n# 8 anew\n# 9\n");
+			assert.equal(git(shop.shop, "diff", "--name-only", onto, anew.commit), "9.py\nREADME.md");
+		});
+});
+
 type Shop = Awaited<ReturnType<typeof three>>;
 
 const held = ({ github, place, pieces }: Shop, run = github.run) => clashesWithBase(run, place, "main", pieces);
 
-/** What the clone has for the repairs to merge. */
+/** What the clone has for the repairs to fit onto. */
 const toMerge = ({ shop }: Shop) => git(shop, "for-each-ref", "--format=%(objectname)", "refs/factory/line");
 
 /** As git before `version` says that it doesn't know `word`. */
@@ -203,7 +386,7 @@ function older({ github }: Shop, word: string, stderr: string): typeof github.ru
 }
 
 describe("a piece held against the default branch", () => {
-	it("clashes where both changed the same line, and its repair gets that commit to merge", async (t) => {
+	it("clashes where both changed the same line, and its repair gets that commit to fit onto", async (t) => {
 		const shop = await three(t, [{ "README.md": "# Gifts\n" }, { "b.py": "b" }]);
 		const newest = pushBranch(shop.work, "main", "# A new shop\n");
 		let fetched = 0;
@@ -214,7 +397,8 @@ describe("a piece held against the default branch", () => {
 
 		const conflicts = await held(shop, counting);
 
-		assert.deepEqual(conflicts, [{ key: "factory/7", onto: newest, files: ["README.md"] }]);
+		const { commit } = shop.pieces[0]!;
+		assert.deepEqual(conflicts, [{ key: "factory/7", commit, onto: newest, files: ["README.md"] }]);
 		assert.deepEqual([toMerge(shop), fetched], [newest, 1]);
 	});
 

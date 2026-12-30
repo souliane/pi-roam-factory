@@ -427,11 +427,15 @@ describe("a finished piece that was repaired to fit onto one of the factory's, w
 			await shop.tick("ship");
 			const first = opened(shop);
 			const { facts } = startOf(await shop.tick("ship"));
-			const [, onto] = /Merge the commit ([0-9a-f]{40})/.exec(JSON.stringify(facts.findings))!;
+			const said = JSON.stringify(facts.findings);
+			const [, onto] = /`git reset --hard ([0-9a-f]{40})`/.exec(said)!;
+			const [, own] = /`git cherry-pick ([0-9a-f]{40})`/.exec(said)!;
 			assert.equal(onto === first.headRefOid, !hasMainMoved);
-			assert.throws(() => git(folder, "merge", "--quiet", onto!));
+			git(folder, "reset", "--quiet", "--hard", onto!);
+			assert.throws(() => git(folder, "cherry-pick", own!));
 			writeFileSync(join(folder, "README.md"), "# Round totals of gift cards\n");
-			git(folder, "commit", "--quiet", "-am", "Both");
+			git(folder, "add", "README.md");
+			git(folder, "-c", "core.editor=true", "cherry-pick", "--continue");
 			await shop.finish("ship", 8, { answers: [] });
 			await shop.tick("review");
 			await shop.finish("review", 8, PASS);
