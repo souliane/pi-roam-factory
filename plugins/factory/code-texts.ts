@@ -22,7 +22,7 @@ export const codeTexts = {
 	fileSaveLine: "To keep, to compare, or to set up another factory the same way.",
 	fileHas:
 		"One archive: factory.json with the settings, how each loop is set and your own loops, and each text you changed in a file of its own. The machine, the folders, the private words and every sign-in stay out.",
-	fileRepositories: "With the names of the repositories, and with the skills",
+	fileRepositories: "With the names of the repositories",
 	fileWordsInside: (words: string) => `Private words stand in your own texts and go in as they are: ${words}.`,
 	fileDownload: "Save",
 	fileRead: "Read from files",

@@ -304,13 +304,9 @@ describe("the Board", () => {
 
 	it("offers no answer for a card that stayed, only because the session of its line waits", async () => {
 		const stayed = { building: SESSION, request: REQUEST };
-		const board = [
-			item(12, "fixing", { ...stayed, waits: "answer" }),
-			item(13, "fixing", { ...stayed, waits: "skills", busy: "A skill it has to read is missing." }),
-		];
-		const { page } = await open(state({ board }));
+		const { page } = await open(state({ board: [item(12, "fixing", { ...stayed, waits: "answer" })] }));
 		await page.screen.findByRole("link", { name: "Answer in the session: acme/shop #12" });
-		assert.equal(lineTexts("you").length, 2);
+		assert.equal(lineTexts("you").length, 1);
 		assert.equal(page.screen.queryAllByRole("button", { name: /^Answer:/ }).length, 0);
 	});
 

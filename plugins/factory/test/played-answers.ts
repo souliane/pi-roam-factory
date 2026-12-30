@@ -14,8 +14,7 @@ import type {
 	TickOutput,
 	Warn,
 } from "../engine/shapes.ts";
-import type { SetSkill, SkillSet } from "../engine/skill-set.ts";
-import type { GivenSkill, SkillWish } from "../engine/skills-for.ts";
+import type { Linking } from "../engine/skill-set.ts";
 import { Trouble } from "../engine/trouble.ts";
 import type { Engine } from "../engine-call.ts";
 import type { Room } from "../room.ts";
@@ -147,32 +146,23 @@ export class PlayedAnswers implements Engine {
 
 	readonly repositories = async (): Promise<RepositoriesOutput> => this.listed;
 
-	/** Every set of skills at its newest commit; a commit read once stays as it was. */
-	skillSet: { readonly commit: string; readonly skills: readonly SetSkill[] } | Trouble = { commit: "", skills: [] };
-	readonly #readAt = new Map<string, readonly SetSkill[]>();
-	/** A commit that somebody else wrote. */
-	notItsOwn = "";
-	/** What a session gets, or why it can't; and what was asked for. */
-	given: readonly GivenSkill[] | Trouble = [];
-	readonly wished: SkillWish[] = [];
+	/** The newest commit of every set of skills, or why it can't be had. */
+	skillSet: string | Trouble = "a".repeat(40);
 
-	readonly newestSkillSet = async (): Promise<string> => {
+	newestSkillSet: Engine["newestSkillSet"] = async () => {
 		if (this.skillSet instanceof Trouble) throw this.skillSet;
-		return this.skillSet.commit;
+		return this.skillSet;
 	};
 
-	readonly readSkillSet = async (_run: unknown, root: string, _name: string, commit: string): Promise<SkillSet> => {
-		if (this.skillSet instanceof Trouble) throw this.skillSet;
-		if (commit === this.notItsOwn) throw new Trouble("It isn't on the default branch.");
-		const skills = this.#readAt.get(commit) ?? this.skillSet.skills;
-		this.#readAt.set(commit, skills);
-		return { commit, folder: `${root}/set`, skills };
-	};
+	fetchSkillSet: Engine["fetchSkillSet"] = async (_run, root) => `${root}/set`;
 
-	readonly skillsFor = async (_run: unknown, wish: SkillWish): Promise<readonly GivenSkill[]> => {
-		this.wished.push(wish);
-		if (this.given instanceof Trouble) throw this.given;
-		return this.given;
+	/** Which sets were linked for which session, and what each went without; a test may put the real links in its place. */
+	readonly linked: Linking[] = [];
+	without: readonly string[] | Trouble = [];
+	linkSkillSets: Engine["linkSkillSets"] = async (_run, linking) => {
+		this.linked.push(linking);
+		if (this.without instanceof Trouble) throw this.without;
+		return this.without;
 	};
 }
 

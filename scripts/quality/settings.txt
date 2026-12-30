@@ -9,22 +9,18 @@ factory: factory.json | settings.label
 factory: factory.json | settings.keepDays
 factory: factory.json | settings.chatsHandOver
 factory: factory.json | steps.default.minutes
-factory: factory.json | steps.default.skills[]
 factory: factory.json | steps.code.model.provider
 factory: factory.json | steps.code.model.model
 factory: factory.json | steps.code.thinking
 factory: factory.json | steps.code.minutes
-factory: factory.json | steps.code.skills[]
 factory: factory.json | steps.review.model.provider
 factory: factory.json | steps.review.model.model
 factory: factory.json | steps.review.thinking
 factory: factory.json | steps.review.minutes
-factory: factory.json | steps.review.skills[]
 factory: factory.json | steps.ship.model.provider
 factory: factory.json | steps.ship.model.model
 factory: factory.json | steps.ship.thinking
 factory: factory.json | steps.ship.minutes
-factory: factory.json | steps.ship.skills[]
 factory: factory.json | loops.code.on
 factory: factory.json | loops.code.text
 factory: factory.json | loops.review.on
@@ -43,8 +39,6 @@ factory: factory.json | ownLoops[].model.model
 factory: factory.json | ownLoops[].model.thinking
 factory: factory.json | ownLoops[].text
 factory: factory.json | repositories[]
-factory: factory.json | skillSets[].repository
-factory: factory.json | skillSets[].commit
 factory: page | Not as shipped
 factory: page | Folder for the clones
 factory: page | Model
@@ -64,7 +58,6 @@ factory: page | Steps > Reviewing > Instruction
 factory: page | Steps > Shipping > Model
 factory: page | Steps > Shipping > Longest time
 factory: page | Steps > Shipping > Instruction
-factory: page | Skills > style
 factory: page | Skills > Add a set
 factory: page | General > Label
 factory: page | General > Delete sessions after
@@ -75,9 +68,10 @@ factory: page | As files > Read from files
 factory: page | As files > Choose the archive, or factory.json with its texts
 factory: page | How it works
 factory: page | Score
-factory: page | Skills > See the set as of then
-factory: page | Skills > Look for a newer one
-factory: page | Skills > Remove the set
+factory: page | Skills > acme/skills > See the set as of then
+factory: page | Skills > acme/skills > See what is newer
+factory: page | Skills > acme/skills > Take the newest
+factory: page | Skills > acme/skills > Remove the set
 phone: mine | Topic
 phone: mine | Send a test
 phone: server | ntfy server

@@ -12,13 +12,11 @@ export const SkillStore = factoryPlugin.local("skill-store", {
 	version: 1,
 	params: {},
 	members: {
-		/** The sets in their order. */
+		/** The sets by name, the order in which they count. */
 		sets: queries(SkillSet, { of: obj(ONE) }),
-		add: method(obj({ ...ONE, ...SKILL_ARGS.added })),
-		remove: method(obj({ ...ONE, ...SKILL_ARGS.one })),
-		look: method(obj({ ...ONE, ...SKILL_ARGS.one })),
-		takeNewer: method(obj({ ...ONE, ...SKILL_ARGS.newer })),
-		order: method(obj({ ...ONE, ...SKILL_ARGS.order })),
+		add: method(obj({ ...ONE, ...SKILL_ARGS })),
+		remove: method(obj({ ...ONE, ...SKILL_ARGS })),
+		takeNewest: method(obj({ ...ONE, ...SKILL_ARGS })),
 		/** Forgets what a factory set. Safe to repeat. */
 		forget: method(obj(ONE)),
 	},

@@ -16,7 +16,7 @@ const told = () => JSON.parse(process.env.FACTORY_TOLD ?? "{}");
 export default defineFacet((host, self) => {
 	serveRequestTypes(self, [FactoryQuestion]);
 	serveSelections(host, [Factories]);
-	host.serve(StepHistory, () => ({ steps: constant(told().history), given: constant([]) }), {
+	host.serve(StepHistory, () => ({ steps: constant(told().history) }), {
 		admit: () => constant(allow({})),
 	});
 	const picture = async (args: { readonly picture: string }) => ({

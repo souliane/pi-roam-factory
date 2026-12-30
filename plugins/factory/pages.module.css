@@ -84,6 +84,16 @@
 	padding: var(--semantic-dimension-space-padding-small);
 }
 
+/* The row below the last one of them brings its own line. */
+.sets > :last-child {
+	border-block-end: 0;
+}
+
+/* What a line opens to where that is no list of rows: as far in as the line. */
+.opened {
+	padding: 0 var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-small);
+}
+
 .fold[aria-expanded="true"] > :last-child {
 	rotate: 180deg;
 }

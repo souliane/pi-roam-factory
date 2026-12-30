@@ -5,7 +5,6 @@ import type { When } from "../loops/contract.ts";
 import { faultsOf, isFields, type Path, type Wanted } from "./check-shape.ts";
 import { type Code, FactoryFile, FORMAT, type LoopCode, type OwnLoopCode, VERSION } from "./code.ts";
 import { type CodeFile, FACTORY_FILE, TEXTS } from "./code-files.ts";
-import type { SetCode } from "./code-skills.ts";
 import { Instruction } from "./contract.ts";
 import { lineOfError, linesOf } from "./json-lines.ts";
 import { namesTwice } from "./names-twice.ts";
@@ -58,8 +57,9 @@ export function readCode(files: readonly CodeFile[]): Read | Refused {
 		where: path.map((step) => (typeof step === "number" ? step + 1 : step)).join("."),
 		what,
 	});
-	const faults = faultsOf(FactoryFile, value);
-	const file = sound(value);
+	const read = withoutNoSkills(value);
+	const faults = faultsOf(FactoryFile, read);
+	const file = sound(read);
 	const said = withTexts(file, files, at);
 	return {
 		kind: "read",
@@ -71,14 +71,34 @@ export function readCode(files: readonly CodeFile[]): Read | Refused {
 	};
 }
 
+/**
+ * Earlier versions named skills and their sets in every file, also where there were none: those go without a word. One
+ * with something in it is named, as any field this version doesn't know.
+ */
+function withoutNoSkills({ skillSets, steps, ...file }: Readonly<Record<string, unknown>>): object {
+	const isNone = (value: unknown) => (Array.isArray(value) ? value.length === 0 : (value ?? null) === null);
+	const ofStep = (step: unknown) => {
+		if (!(isFields(step) && isNone(step.skills))) return step;
+		const { skills: _none, ...others } = step;
+		return others;
+	};
+	const kept = isFields(steps)
+		? Object.fromEntries(Object.entries(steps).map(([name, step]) => [name, ofStep(step)]))
+		: steps;
+	return {
+		...file,
+		...(isNone(skillSets) ? {} : { skillSets }),
+		...(steps === undefined ? {} : { steps: kept }),
+	};
+}
+
 /** Version 0.0.2 wrote them into the file when a person said so. */
 function isPrivate([part, name]: Path): boolean {
 	return part === "settings" && name === "privateWords";
 }
 
 /** What is left of `factory.json`: a place in a list whose entry was taken out stays empty, so the others keep theirs. */
-type Left = Omit<FactoryFile, "ownLoops" | "repositories" | "skillSets"> & {
-	readonly skillSets?: readonly (SetCode | undefined)[];
+type Left = Omit<FactoryFile, "ownLoops" | "repositories"> & {
 	readonly ownLoops?: readonly (NonNullable<FactoryFile["ownLoops"]>[number] | undefined)[];
 	readonly repositories?: readonly (string | undefined)[];
 };
@@ -94,7 +114,7 @@ function sound(value: unknown): Left {
 }
 
 /** What is one thing in these parts is taken or left whole. */
-const WHOLE: ReadonlySet<string> = new Set(["settings", "repositories", "skillSets"]);
+const WHOLE: ReadonlySet<string> = new Set(["settings", "repositories"]);
 
 /** The way to the field of a setting or a loop that `path` leads to or into. */
 function fieldOf(path: Path): Path {
@@ -144,7 +164,6 @@ function withTexts(file: Left, files: readonly CodeFile[], at: At): Pick<Read, "
 			...(own === undefined ? {} : { ownLoops: own.found }),
 			// A list the file doesn't have stays left out.
 			...(file.repositories === undefined ? {} : { repositories: filled(file.repositories) }),
-			...(file.skillSets === undefined ? {} : { skillSets: filled(file.skillSets) }),
 		},
 		problems: [...loops.problems, ...(own?.problems ?? []), ...unused],
 	};

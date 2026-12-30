@@ -1,16 +1,13 @@
-// A session that Pi's restart finds under way: what it was told stands, whatever has gone since, and one whose work is given
-// up asks nobody anything any more.
+// A session that Pi's restart finds under way: what it was told stands, and one whose work is given up asks nobody
+// anything any more.
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { Request, type SessionId, until } from "@earendil-works/pi-roam/v1";
 import { openNodeSqliteDatabase } from "@earendil-works/pi-roam/v1/server";
-import { within } from "@earendil-works/pi-roam/v1/testing";
 import { ASK_TOOL } from "../../inbox/contract.ts";
 import type { FactoryId } from "../contract.ts";
-import { Trouble } from "../engine/trouble.ts";
-import type { SkillName } from "../steps.ts";
 import { issue, nothing, type Step, start, startThatAsks, textOf, World } from "./kit.ts";
 
 let world: World;
@@ -21,25 +18,15 @@ afterEach(async () => {
 	await world?.close();
 });
 
-const COMMIT = "a".repeat(40);
-const GONE = "The required skill style can't be loaded: no set has it.";
 const ASKING = { question: "Which licence?", why: "It has none.", choices: ["MIT"] };
 const QUESTION: Step = {
 	tool: "codemode",
 	input: { code: `return await tools.${ASK_TOOL}(${JSON.stringify(ASKING)})` },
 };
 
-/** A factory whose coding always reads the skill `style`, with one agent under way whose model takes `steps`. */
+/** A factory with one agent under way whose model takes `steps`. */
 async function working(steps: readonly Step[]): Promise<{ factory: FactoryId; session: SessionId }> {
 	const factory = await world.factory(steps);
-	const style = { name: "style", description: "s", requires: [], paths: [], path: "style/SKILL.md", tree: "t" };
-	world.engine.skillSet = { commit: COMMIT, skills: [{ ...style, problem: null }] };
-	const skills = ["style" as SkillName];
-	await world.with(factory, async (held, ctx) => {
-		await held.addSkillSet!({ repository: "acme/skills" }, ctx);
-		await until(held.skillSets!, ([set]) => set?.commit === COMMIT, within("the set", ctx));
-		await held.changeStep!({ step: "code", skills }, ctx);
-	});
 	mkdirSync(`${world.clones}/7`);
 	const item = issue();
 	world.says(
@@ -67,23 +54,22 @@ const toldIn = async (session: SessionId) => {
 	return entries.filter((entry) => textOf(entry).includes("## The work")).length;
 };
 
-describe("a skill that is gone when Pi starts again", () => {
-	it("costs an agent at work nothing: it was told what it says", async () => {
+describe("a session that Pi's restart finds under way", () => {
+	it("is told nothing again, and the sets it was given stay as they are", async () => {
 		const { factory, session } = await working([{ tool: "bash", input: { command: "sleep 6" } }, "Done."]);
 		await world.transcript(session, "its call", (now) => now.some(({ kind }) => kind === "pi.assistant"));
-		world.engine.given = new Trouble(GONE);
 		await world.restart();
 		const [run] = (await world.told(1)) as { ended: string }[];
 		assert.equal(run!.ended, "finished");
 		assert.equal(await toldIn(session), 1);
+		assert.equal(world.engine.linked.length, 1);
 		assert.equal((await world.run(factory, "code", "the loop", () => true)).failure, null);
 		assert.deepEqual(world.server.errors, []);
 	});
 
-	it("costs one that waits for an answer nothing: the answer reaches it, and it goes on", async () => {
+	it("goes on where it waits for an answer", async () => {
 		const { factory, session } = await working([QUESTION, "I wait.", "MIT it is."]);
 		await world.board(factory, "its question", ([row]) => row?.waits === "answer");
-		world.engine.given = new Trouble(GONE);
 		await world.restart();
 		const [card] = await world.cards(1);
 		await world.as(async (ctx) => {
@@ -95,15 +81,15 @@ describe("a skill that is gone when Pi starts again", () => {
 		assert.deepEqual(world.server.errors, []);
 	});
 
-	it("is no failed try of one that was made and not told yet: it waits, and is told once the skill is there", async () => {
-		world.engine.given = new Trouble(GONE);
+	// An earlier version held work up where a skill was missing, also one whose session was made and not told yet.
+	it("is told at the next look where its line says that it waits for a skill", async () => {
+		world.engine.machineRoom = { kind: "full", of: "disk", text: "1 GB of disk free" };
 		const factory = await world.factory(["Done."]);
 		const model = await world.with(
 			factory,
 			async (held, ctx) => (await until(held.settings!, () => true, ctx)).model,
 		);
 		const made = await world.session(model!);
-		await world.with(factory, (held, ctx) => held.changeStep!({ step: "code", skills: ["style" as SkillName] }, ctx));
 		mkdirSync(`${world.clones}/7`);
 		const item = issue();
 		world.says(
@@ -111,23 +97,16 @@ describe("a skill that is gone when Pi starts again", () => {
 			{ answer: { ...nothing, items: [item] } },
 		);
 		await world.only(factory, "code");
-		await world.board(factory, "the wait", ([row]) => row?.waits === "skills");
+		await world.board(factory, "the wait", ([row]) => row?.waits === "busy");
 
-		// Pi went down just after the session was made.
+		world.engine.machineRoom = { kind: "free" };
 		await restartedWith(`
 			UPDATE "souliane.factory.store:souliane.factory.sessions" SET "session" = '${made}';
-			UPDATE "souliane.factory.store:souliane.factory.skill-waits" SET "until" = 1;`);
-		await world.board(factory, "the same wait", ([row]) => row?.waits === "skills");
-		assert.deepEqual(
-			world.asked().flatMap(({ input }) => input.runs),
-			[],
-			"no try is told",
-		);
-		world.engine.given = [];
-		await restartedWith(`UPDATE "souliane.factory.store:souliane.factory.skill-waits" SET "until" = 1`);
+			UPDATE "souliane.factory.store:souliane.factory.items" SET "waits" = 'skills', "busy" = 'It is missing.';`);
 		const [run] = (await world.told(1)) as { ended: string }[];
 		assert.equal(run!.ended, "finished");
 		assert.equal(await toldIn(made), 1);
+		assert.equal(world.engine.linked.length, 1);
 	});
 });
 

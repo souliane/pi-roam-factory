@@ -167,6 +167,12 @@ export function exists(run: RunProgram, path: string): Promise<boolean> {
 	return test(run, "-e", path);
 }
 
+/** What the file at `path` holds, through links; nothing where no file is there. */
+export async function readFileThere(run: RunProgram, path: string): Promise<string> {
+	const args = ["-c", '[ ! -f "$1" ] || cat -- "$1"', "sh", path];
+	return finished(run, { program: "sh", args, timeoutMs: READ_SECONDS * 1000 });
+}
+
 /** Whether there is a file at `path` with anything in it. */
 export function holdsSomething(run: RunProgram, path: string): Promise<boolean> {
 	return test(run, "-s", path);
@@ -241,6 +247,13 @@ export async function knowsGitleaks(run: RunProgram): Promise<boolean> {
 	return (
 		(await run({ program: "gitleaks", args: GITLEAKS, stdin: "nothing", timeoutMs: READ_SECONDS * 1000 })).code === 0
 	);
+}
+
+/** `folder` and all in it can be written to or not; what a link in it leads to is left as it is. */
+export async function setMode(run: RunProgram, mode: "a-w" | "u+w", folder: string): Promise<void> {
+	// `--` before the mode: macOS's chmod takes all after it for files.
+	const args = ["-R", "--", mode, folder];
+	await finished(run, { program: "chmod", args, timeoutMs: WRITE_SECONDS * 1000 });
 }
 
 /** A folder or a file. What can't be removed stays: a leftover stops nothing. */

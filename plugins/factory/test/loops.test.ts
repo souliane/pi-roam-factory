@@ -30,7 +30,7 @@ describe("a new factory", () => {
 				await until(held.steps!, () => true, ctx),
 				await until(held.loops!, () => true, ctx),
 			];
-			const code = codeOf({ settings, steps, loops, ownLoops: [], repositories: [], skillSets: [] });
+			const code = codeOf({ settings, steps, loops, ownLoops: [], repositories: [] });
 			assert.deepEqual(code, asShipped(code));
 			assert.equal(settings.merge, "ask");
 			assert.equal(loops.length, 3);

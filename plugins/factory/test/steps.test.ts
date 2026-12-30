@@ -11,7 +11,7 @@ import { takenStep } from "../rows.ts";
 import { StepHistory } from "../step-history.ts";
 import { stepsOf } from "../step-members.ts";
 import { unset } from "../step-store.ts";
-import { inEffect, type SkillName, STEPS } from "../steps.ts";
+import { inEffect, STEPS } from "../steps.ts";
 import { issue, nothing, World } from "./kit.ts";
 import { THING } from "./rows.ts";
 import { SETTINGS } from "./sample.ts";
@@ -23,31 +23,18 @@ describe("what holds for a step", () => {
 	const settings = { ...SETTINGS, model: { ...SMALL, thinking: "low" as const } };
 
 	it("is its own, else the default's, else the shipped one", () => {
-		const skills = ["python" as SkillName];
 		const steps = stepsOf(
 			[
-				{ ...unset("default"), minutes: 60, skills },
+				{ ...unset("default"), minutes: 60 },
 				{ ...unset("review"), model: LARGE, thinking: "high" },
-				{ ...unset("ship"), minutes: 30, skills: [] },
+				{ ...unset("ship"), minutes: 30 },
 			],
 			settings,
 		);
-		assert.deepEqual(inEffect(steps, "code"), {
-			model: { ...SMALL, thinking: "low" },
-			minutes: 60,
-			skills,
-		});
-		assert.deepEqual(inEffect(steps, "review"), {
-			model: { ...LARGE, thinking: "high" },
-			minutes: 60,
-			skills,
-		});
-		assert.deepEqual(inEffect(steps, "ship"), {
-			model: { ...SMALL, thinking: "low" },
-			minutes: 30,
-			skills: [],
-		});
-		assert.deepEqual(inEffect(stepsOf([], SETTINGS), "code"), { model: null, minutes: 240, skills: [] });
+		assert.deepEqual(inEffect(steps, "code"), { model: { ...SMALL, thinking: "low" }, minutes: 60 });
+		assert.deepEqual(inEffect(steps, "review"), { model: { ...LARGE, thinking: "high" }, minutes: 60 });
+		assert.deepEqual(inEffect(steps, "ship"), { model: { ...SMALL, thinking: "low" }, minutes: 30 });
+		assert.deepEqual(inEffect(stepsOf([], SETTINGS), "code"), { model: null, minutes: 240 });
 	});
 
 	it("is the review's for a second look", () => {

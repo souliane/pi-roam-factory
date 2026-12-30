@@ -67,6 +67,15 @@ export async function sayOn({ rows }: Parts, tx: Tx, { factory, name }: At, mark
 	tx.update(rows.repositories, { factory, name }, { warnings });
 }
 
+/** Adds to what a loop said on a repository: it stands until that loop looks again. */
+export async function sayAlso({ rows }: Parts, tx: Tx, at: At, loop: string, texts: readonly string[]) {
+	const row = await tx.get(rows.repositories, at);
+	if (row === undefined) return;
+	const before = row.warnings[loop] ?? [];
+	const more = texts.filter((text) => !before.some((each) => each.text === text)).map((text) => ({ text }));
+	tx.update(rows.repositories, at, { warnings: { ...row.warnings, [loop]: [...before, ...more] } });
+}
+
 /** Has `loop` run in one repository as soon as it can: there is something to tell the engine. */
 export async function tellSoon({ rows, pulse }: Parts, tx: Tx, at: At, loop: string): Promise<void> {
 	const run = await tx.get(rows.loopRuns, { ...at, loop });
@@ -194,7 +203,6 @@ export function forgetItem({ rows, jobs }: Parts, tx: Tx, { factory, name, key }
 	const work = { factory, name, key };
 	tx.delete(rows.items, work);
 	tx.deleteWhere(rows.takenSteps, ofWork(work));
-	tx.deleteWhere(rows.sessionSkills, ofWork(work));
 	tx.start(jobs.forgetPictures, work, { key: `${factory} ${name} ${key}` });
 }
 

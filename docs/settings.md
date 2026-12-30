@@ -4,7 +4,7 @@ They hold for all repositories of a factory. Each row saves by itself. The page 
 stands in [a file](#as-files).
 
 **Not as shipped**, at the top, shows what differs from a new factory. **Back to shipped** there takes all of it back at
-once: your own instructions, and the model, time and skills chosen for a single step. It says first what goes, and asks.
+once: your own instructions, and the model and time chosen for a single step. It says first what goes, and asks.
 The factory's model, your repositories, the folder, sets of skills, private words and loops of your own stay.
 
 ![The settings](pictures/settings-desktop-light.png)
@@ -100,34 +100,28 @@ A skill is a text that says how something is done, such as how you write tests. 
 repository with a folder for each skill and a `SKILL.md` in it. Add one by its name on GitHub, such as `acme/skills`. The
 user the agents work as has to be able to read it.
 
-Each skill of a set reaches an agent in one of three ways:
+Pi offers the skills of your sets to the agents, as it offers those of a repository: an agent is told the name of each and
+what it is for, and opens those that fit. None gets a skill's text without opening it, and skills can't be chosen for a
+step. The shipped instructions have an agent open the skills for the language and the framework before it works; an
+instruction of your own doesn't say so unless you write it.
 
-- **Always:** `factory.json` names it for the step. The agent gets its whole text in its first message.
-- **Where it fits:** the skill names files itself, as `paths` in the head of its `SKILL.md`, such as `"**/manage.py"`.
-  Every agent in a repository with one of them gets it, too. Claude Code reads the same list.
-- **Offered:** the agent is told its name, what it is for and where it stands, and reads it when it needs it.
+Before an agent starts, Factory puts a link to each set into the folder it starts in, below
+`.agents/skills/~factory-sets/`, where Pi looks by itself. Git neither shows it nor takes it into a commit. Of two skills
+with one name Pi offers the first: the repository's own, then that of the set whose name comes first.
 
-Agents that work on a public repository get skills from public sets alone. If a step always reads one that only a
-private set has, the work waits there, and the page says why.
+Agents that work on a public repository get public sets alone: one of which GitHub doesn't say that it is public isn't
+given. A stranger's pull request is reviewed without skills, since that agent can open no file.
 
-When two sets have a skill of the same name, the page says so, and agents get the one of the upper set.
+A set that can't be fetched holds no work up: agents start without it, and the Board says so at the repository until that
+loop looks again. So it does where a repository's `.agents/skills` is a link that leads out of the repository: no set is
+put there.
 
-A skill can name others it needs, as `requires` in the head of its `SKILL.md`; they come along.
-
-If a skill that a step always reads is missing or broken, or one it needs, the agent doesn't start. The work waits and
-goes on once that is put right; all other work goes on. The page, the Board and the status line say so, but no card in
-your Inbox. A skill that names files itself and can't be had whole never holds work up: it is only offered, or its row
-in the settings says what is wrong. A stranger's pull request is reviewed without skills, since that agent can open no
-file.
-
-**A set stays at the commit you took.** "Look for a newer one" tells which skills would change, which would have to be
-read elsewhere than now, and which could no longer be used, and nothing changes before you take it. Only commits on the
-default branch of the set are taken: GitHub also hands out those of a stranger's pull request. Look at the changes
-first, and take only sets you trust: they steer your agents. What you set here doesn't outrank the rules that are
-shipped, nor a repository's own `AGENTS.md`.
-
-Under **More**, **Steps** on its line of the Board you see which skills each agent of a piece of work had, and from which
-commit.
+**A set stays at the commit you took.** "See what is newer" shows on GitHub what came since, and "Take the newest" takes
+what its default branch has at that moment, also what came after you looked. Look first, and take only sets you trust:
+they steer your agents. An agent that builds or repairs keeps what it began with; a review that is under way sees the
+newer one once the next review begins. A set with a link that leads out of it, or with characters nobody can see in a
+Markdown file or in a file's name, isn't taken: Pi also offers a Markdown file with a `description` that lies in no
+skill's folder.
 
 ## As files
 
@@ -137,25 +131,16 @@ text that is your own. Keep it before an update, compare two factories, or set u
 **Read from files** shows first what would change, line by line. Nothing changes before you say so. A file may hold a
 single value: what it leaves out stays as it is.
 
-Some values have no row on the page, only a key in `factory.json`:
-
-| What | Key, with an example |
-|:--|:--|
-| Skills the agents of a step always read; `default` is every step | `"steps": { "review": { "skills": ["style"] } }` |
-| Which set counts when two have a skill of the same name: the one named first | `"skillSets": [{ "repository": "acme/skills", … }, …]` |
-
-So this file, read in, has every review read the skill `style`, and changes nothing else:
+So this file, read in, gives every review an hour at most, and changes nothing else:
 
 ```json
-{ "format": "souliane.factory", "version": 1, "steps": { "review": { "skills": ["style"] } } }
+{ "format": "souliane.factory", "version": 1, "steps": { "review": { "minutes": 60 } } }
 ```
 
-What is set there stands on the line of its step, and under **Not as shipped**. To take back that one value alone, read
-in a file with the old one.
+A file from an earlier version may name sets of skills and the skills of a step. They are left out, and it says so.
 
 The machine, the folders, every sign-in and the list of your private words stay out. The names of the repositories go in
-only when you say so, and with them the skills, since a set of skills is a repository, too. Your own texts go in as they
-are; if a private word stands in one, the page names it first.
+only when you say so. Your own texts go in as they are; if a private word stands in one, the page names it first.
 
 Deleting a factory deletes its settings, too. So save them as files first, and note your private words.
 

@@ -59,9 +59,30 @@ export async function isKeptHere(run: RunProgram, folder: string): Promise<boole
 /** Pi reads these in the folder a session works in and in each one above it. */
 const RULES = ["AGENTS.override.md", "AGENTS.md", "AGENTS.MD", "CLAUDE.md", "CLAUDE.MD", ".agents/skills"];
 
-/** Names those of its arguments that are there. The skills of the home folder are a person's own: no session of ours gets them. */
-const THERE =
-	'for each; do [ -e "$each" ] && [ "$each" != "$HOME/.agents/skills" ] && printf "%s\\n" "$each"; done; true';
+/**
+ * Names those of its arguments after the first that are there. The skills of the home folder are a person's own: no
+ * session of ours gets them. `$1`: the skills above a session's folder, where a review starts: they may hold the links to
+ * the sets of skills (`skill-set.ts`), and nothing else. What a name with a dot hides, Pi doesn't read.
+ */
+const THERE = `ours=$1
+shift
+only_links() {
+	for one in "$1"/* "$1/~factory-sets"/*; do
+		if [ "$one" = "$1/~factory-sets" ]; then
+			[ ! -L "$one" ]
+		else
+			case $(readlink -- "$one") in
+				*/.factory-skills/*) [ "\${one%/*}" != "$1" ] ;;
+				*) [ ! -e "$one" ] && [ ! -L "$one" ] ;;
+			esac
+		fi || return 1
+	done
+}
+for each; do
+	[ -e "$each" ] && [ "$each" != "$HOME/.agents/skills" ] || continue
+	[ "$each" = "$ours" ] && only_links "$each" && continue
+	printf "%s\\n" "$each"
+done; true`;
 
 /** Throws when an agent in `folder` would get rules or skills that lie above it: they are the machine's. */
 export async function mustBeAlone(run: RunProgram, folder: string): Promise<void> {
@@ -72,7 +93,9 @@ export async function mustBeAlone(run: RunProgram, folder: string): Promise<void
 		posix.join(posix.dirname(folder), ".pi/skills"),
 		...above.flatMap((at) => RULES.map((name) => posix.join(at, name))),
 	];
-	const { code, stdout } = await run({ program: "sh", args: ["-c", THERE, "sh", ...paths], timeoutMs: 40_000 });
+	const ours = posix.join(posix.dirname(folder), ".agents/skills");
+	const args = ["-c", THERE, "sh", ours, ...paths];
+	const { code, stdout } = await run({ program: "sh", args, timeoutMs: 40_000 });
 	if (code !== 0) throw new Trouble(`The folders above ${folder} can't be looked through.`, { retry: true });
 	const [first = ""] = stdout.split("\n");
 	if (first === "") return;

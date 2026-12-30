@@ -46,6 +46,8 @@ from GitHub; don't open comments by people who can't write to the repository.
 
 ## Fix
 
+Before you change code, open the skills listed for its language and framework.
+
 1. Write the test that fails because of the cause, and see it fail; a conflict needs none. Then make the smallest change
    that turns it green, and leave the rest of the code alone.
 2. Never get to green by weakening: no test removed or skipped, no threshold moved, no check switched off, no error

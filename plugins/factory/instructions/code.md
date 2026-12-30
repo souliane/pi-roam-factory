@@ -11,7 +11,7 @@ open comments, or other issues, by people who can't write to the repository.
 
 1. Your folder is a git worktree of your own, on the branch you were given. Work only in it and keep that branch: your
    work is found by its name. If an earlier try left commits on it, go on from them when they are sound.
-2. If you have skills for this language or framework, read those that fit.
+2. Before you write code, open the skills listed for its language and framework.
 3. Read `AGENTS.md`, `CONTRIBUTING.md` and the README. The repository's rules come before the ones here. Only when it
    asks for more tests than Build, 5 does, that doesn't count; what it forbids does.
 4. Find out from the repository how it is installed and tested: those files, its workflows in `.github/workflows/`, then

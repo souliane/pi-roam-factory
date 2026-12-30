@@ -111,7 +111,7 @@ to be repaired. That pull request is merged so that each commit stays, and is re
 | | what the score card counts | about three months |
 | Pi Roam's sessions | what an agent read, did and said | three days after the work is done, or as you set it |
 | The machine's folder | the clones; beside them a worktree for each piece of work | clones stay, worktrees go with the work |
-| | the sets of skills you added, in `.factory-skills` | until you delete them |
+| | the sets of skills you added, read-only, in `.factory-skills` | until you delete them (`chmod -R u+w` first) |
 | GitHub | branches, pull requests, reviews | the factory's branches go after the merge, the rest stays |
 
 It keeps no sign-in. On GitHub it acts with the GitHub CLI of the user its agents work as; the models are Pi Roam's.

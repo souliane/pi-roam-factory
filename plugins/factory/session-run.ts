@@ -23,7 +23,6 @@ import { type Ended, followed, type WatchDesk } from "../shared/session-watch.ts
 import { QuestionKind } from "./advice.ts";
 import { briefOf } from "./brief.ts";
 import { judges } from "./engine/shapes.ts";
-import type { GivenSkill } from "./engine/skills-for.ts";
 import { STRANGER_REVIEW } from "./instructions.generated.ts";
 import { factoryPlugin } from "./plugin.ts";
 import { CodeKind, ReviewKind, SecondReviewKind, ShipKind } from "./reports.ts";
@@ -46,7 +45,7 @@ export type Asked = {
 	readonly instruction: string;
 	readonly ticket: { readonly title: string; readonly text: string } | null;
 	/** What holds for its step. */
-	readonly step: Pick<StepInEffect, "model" | "minutes" | "skills">;
+	readonly step: StepInEffect;
 };
 
 /** What a run needs of the store. */
@@ -57,13 +56,13 @@ export type Desk = WatchDesk & {
 };
 
 /**
- * Starts the session `desk` gives, unless it is there already, and answers how it ended. `skills`: those it has to read,
- * with their texts, and those it is offered; `null`: it was told its work already, and hears nothing of it again.
+ * Starts the session `desk` gives, unless it is there already, and answers how it ended. `isTold`: it was told its work
+ * already, and hears nothing of it again.
  */
 export async function runSession(
 	host: ServerRuntime["host"],
 	desk: Desk,
-	skills: readonly GivenSkill[] | null,
+	isTold: boolean,
 	ctx: Ctx<PiRoamPrincipal>,
 ): Promise<Ended> {
 	const asked = await desk.read(ctx);
@@ -82,9 +81,9 @@ export async function runSession(
 	const isAskedFirst = asksFirst(asked.row, asked.isPublic);
 	if (isAskedFirst) await give(asked, session, { kind: QuestionKind.name, name: "Question", key: "question" }, ctx);
 	const { repository, instruction, ticket, row } = asked;
-	if (skills !== null) {
+	if (!isTold) {
 		const told = isStrangers(asked) ? STRANGER_REVIEW : instruction;
-		await tell(session, briefOf(told, { repository, ticket, isAskedFirst, ...row }, skills), row.run, FACTORY, ctx);
+		await tell(session, briefOf(told, { repository, ticket, isAskedFirst, ...row }), row.run, FACTORY, ctx);
 	}
 	return followed(host, desk, { session, run: row.run, minutes: asked.step.minutes, from: FACTORY }, ctx);
 }
@@ -93,9 +92,13 @@ export async function runSession(
 function newSession({ row, factory, step }: Asked): NewSession {
 	const { person, workspace, location } = factory;
 	if (location === null) throw new Error(NO_PLACE);
-	const folder = judges(row.task) ? (parentPath(row.folder) ?? row.folder) : row.folder;
-	const at = { machine: location.machine, folder };
+	const at = { machine: location.machine, folder: folderOfSession(row) };
 	return { person, workspace, title: row.title, location: at, model: step.model, run: row.run };
+}
+
+/** Where a session starts: a review in the folder above its worktree. */
+export function folderOfSession({ task, folder }: Pick<SessionLine, "task" | "folder">): string {
+	return judges(task) ? (parentPath(folder) ?? folder) : folder;
 }
 
 /** Whether it reviews the change of somebody without write access: then nothing of it may be run. */

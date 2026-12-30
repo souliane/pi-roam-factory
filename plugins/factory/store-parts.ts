@@ -8,7 +8,6 @@ import {
 	type EpochMs,
 	epochNow,
 	eq,
-	inArray,
 	type JobDefinition,
 	type JobHandle,
 	type PiRoamPrincipal,
@@ -24,12 +23,10 @@ import { Pulse } from "../shared/pulse.ts";
 import { AdviceRows } from "./advice.ts";
 import type { FactoryId } from "./contract.ts";
 import { EngineInUse, type Reach } from "./engine-call.ts";
-import { INSTRUCTIONS } from "./instructions.generated.ts";
 import { Items } from "./item-tables.ts";
 import type * as jobs from "./jobs.ts";
 import { Looks } from "./schedule.ts";
 import { Scores } from "./score-tables.ts";
-import { SessionSkills, SkillWaits } from "./skill-tables.ts";
 import * as tables from "./tables.ts";
 import { ofFactory, ofWork, type Work } from "./whose.ts";
 
@@ -92,16 +89,6 @@ export function openParts(self: StoreSelf<PiRoamPrincipal>): Parts {
 	};
 }
 
-/**
- * The skills the agents of one piece of work were given, the oldest first (by_work). Not those of a task without an
- * instruction, as 0.0.2 had one: there is no step to tell them under.
- */
-export function givenAt(work: Work) {
-	const tasks = Object.keys(INSTRUCTIONS);
-	const its = query(SessionSkills).where((row) => and(ofWork(work)(row), inArray<string>(row.task, tasks)));
-	return its.orderBy((row) => row.at);
-}
-
 /** The tables, and the few ways they are read. */
 function openRows(self: StoreSelf<PiRoamPrincipal>) {
 	const opened = openTables(self);
@@ -123,15 +110,12 @@ function openTables(self: StoreSelf<PiRoamPrincipal>) {
 		questions: self.table(tables.Questions),
 		takenSteps: self.table(tables.TakenSteps),
 		scores: self.table(Scores),
-		sessionSkills: self.table(SessionSkills),
-		skillWaits: self.table(SkillWaits),
 	};
 }
 
-function everyRow({ factories, loops, repositories, loopRuns, items, sessions, skillWaits }: Opened) {
+function everyRow({ factories, loops, repositories, loopRuns, items, sessions }: Opened) {
 	return {
 		everySession: (tx: Tx) => all(tx.rows(sessions, query(tables.Sessions))),
-		everySkillWait: (tx: Tx) => all(tx.rows(skillWaits, query(SkillWaits))),
 		everyFactory: (tx: Tx) => all(tx.rows(factories, query(tables.Factories))),
 		everyLoop: (tx: Tx) => all(tx.rows(loops, query(tables.Loops))),
 		everyRepository: (tx: Tx) => all(tx.rows(repositories, query(tables.Repositories))),
@@ -157,14 +141,13 @@ function rowsOfOne({ loops, repositories, loopRuns, tickets, questions }: Opened
 }
 
 /** The rows of one repository. */
-function rowsAtOne({ items, questions, sessions, takenSteps, sessionSkills }: Opened) {
+function rowsAtOne({ items, questions, sessions, takenSteps }: Opened) {
 	const at = <Row extends At>(rows: readonly Row[], { name }: At) => rows.filter((row) => row.name === name);
 	return {
 		itemsAt: (tx: Tx, { factory, name }: At) => {
 			const here = query(Items).where((row) => and(eq(row.factory, factory), eq(row.name, name)));
 			return all(tx.rows(items, here));
 		},
-		givenTo: (tx: Tx, work: Work) => all(tx.rows(sessionSkills, givenAt(work))),
 		/** The steps of one piece of work, the oldest first. */
 		stepsOf: (tx: Tx, work: Work) => all(tx.rows(takenSteps, query(tables.TakenSteps).where(ofWork(work)))),
 		questionsAt: async (tx: Tx, place: At) =>

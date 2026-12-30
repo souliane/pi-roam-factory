@@ -5,7 +5,6 @@
 import { arr, bool, equal, lit, nul, obj, opt, type Static, str, union } from "@earendil-works/pi-roam/v1";
 import { ModelChoiceOrNull } from "@earendil-works/pi-roam/v1/sessions";
 import { type Loop as OwnLoop, LoopName as OwnLoopName, WEEKDAYS, When } from "../loops/contract.ts";
-import { type SetCode, SetsCode, setsCode } from "./code-skills.ts";
 import {
 	KeepDays,
 	Label,
@@ -19,7 +18,6 @@ import {
 } from "./contract.ts";
 import { INSTRUCTIONS } from "./instructions.generated.ts";
 import { SHIPPED } from "./shipped.ts";
-import type { SkillSet } from "./skill-sync.ts";
 import { STEP_FIELDS, type StepName, type StepSettings } from "./steps.ts";
 
 /** What the file's first lines say it is. */
@@ -39,11 +37,11 @@ export const CODE_STEPS = ["default", "code", "review", "ship"] as const satisfi
 export type CodeStepName = (typeof CODE_STEPS)[number];
 
 /** Only what a session really goes by: a field in a file people keep can't be taken back. */
-const { model, thinking, minutes, skills } = STEP_FIELDS;
-const StepFile = obj({ model, thinking, minutes, skills });
+const { model, thinking, minutes } = STEP_FIELDS;
+const StepFile = obj({ model, thinking, minutes });
 const StepsCode = obj({
 	/** The model of every step is a setting. */
-	default: opt(obj({ minutes, skills })),
+	default: opt(obj({ minutes })),
 	code: opt(StepFile),
 	review: opt(StepFile),
 	ship: opt(StepFile),
@@ -67,7 +65,6 @@ export const FactoryFile = obj({
 	loops: opt(obj({ code: opt(LoopFile), review: opt(LoopFile), ship: opt(LoopFile) })),
 	ownLoops: opt(arr(obj({ ...OwnFields, text: TextFile }), { max: 200 })),
 	repositories: opt(arr(RepositoryName, { max: 1000 })),
-	skillSets: opt(SetsCode),
 });
 
 /** `factory.json` (see `FactoryFile`). */
@@ -77,7 +74,7 @@ export type FactoryFile = Static<typeof FactoryFile>;
 export type SettingsCode = Static<typeof SettingsCode>;
 
 /** What is set for a step; `null`: as for every step. */
-export type StepCode = Partial<Pick<StepSettings, "model" | "thinking" | "minutes" | "skills">>;
+export type StepCode = Partial<Pick<StepSettings, "model" | "thinking" | "minutes">>;
 
 /** A loop the engine knows. */
 export type LoopName = (typeof LOOPS)[number];
@@ -97,9 +94,6 @@ export type Code = {
 	readonly ownLoops?: readonly OwnLoopCode[];
 	/** As with `ownLoops`. */
 	readonly repositories?: readonly string[];
-	/** As with `ownLoops`, in the order in which they count. */
-	readonly skillSets?: readonly SetCode[];
-	/** As with `ownLoops`. */
 };
 
 /** The part of a factory's state its code is made of. */
@@ -109,7 +103,6 @@ export type Now = {
 	readonly loops: readonly Loop[];
 	readonly ownLoops: readonly OwnLoop[];
 	readonly repositories: readonly Repository[];
-	readonly skillSets: readonly SkillSet[];
 };
 
 /** A factory as it is now, as code. */
@@ -119,7 +112,6 @@ export function codeOf({
 	loops,
 	ownLoops,
 	repositories,
-	skillSets,
 }: Now): Code {
 	return {
 		settings,
@@ -132,7 +124,6 @@ export function codeOf({
 		),
 		ownLoops: ownLoops.map(({ name, on, when, model, instruction: text }) => ({ name, on, when, model, text })),
 		repositories: repositories.map(({ repository }) => repository),
-		skillSets: setsCode(skillSets),
 	};
 }
 
@@ -140,8 +131,8 @@ export function codeOf({
 function stepsWith(set: (step: CodeStepName) => StepSettings | undefined): Code["steps"] {
 	return Object.fromEntries(
 		CODE_STEPS.map((step) => {
-			const { model = null, thinking = null, minutes = null, skills = null } = set(step) ?? {};
-			return [step, step === "default" ? { minutes, skills } : { model, thinking, minutes, skills }];
+			const { model = null, thinking = null, minutes = null } = set(step) ?? {};
+			return [step, step === "default" ? { minutes } : { model, thinking, minutes }];
 		}),
 	);
 }
@@ -150,7 +141,7 @@ const { model: _own, ...SHIPPED_SETTINGS } = SHIPPED;
 
 /**
  * What is shipped. Nothing about what runs, which the presets are for, nor about what only a person can know: the
- * model, the repositories, loops of one's own, the sets of skills.
+ * model, the repositories, loops of one's own.
  */
 export const SHIPPED_CODE: Code = {
 	settings: SHIPPED_SETTINGS,

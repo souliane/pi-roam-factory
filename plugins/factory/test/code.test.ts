@@ -15,9 +15,8 @@ import { type Read, readCode } from "../code-read.ts";
 import type { Settings } from "../contract.ts";
 import { messages } from "../messages.ts";
 import { SHIPPED } from "../shipped.ts";
-import type { SkillSet } from "../skill-sync.ts";
 import { stepsOf } from "../step-members.ts";
-import type { SkillName, StepSettings } from "../steps.ts";
+import type { StepSettings } from "../steps.ts";
 import { textDifference, withNames } from "../text-difference.ts";
 import { repository, SETTINGS } from "./sample.ts";
 
@@ -37,14 +36,8 @@ function factory(over: Partial<Now> = {}, settings: Partial<Settings> = {}): Now
 		})),
 		ownLoops: [],
 		repositories: [repository("acme/shop")],
-		skillSets: [],
 		...over,
 	};
-}
-
-/** A set at `commit`; \`null\`: it was never fetched. */
-function skillSet(name: string, commit: string | null = "a".repeat(40)): SkillSet {
-	return { repository: name, commit, looking: false, failure: null, skills: [], newer: null };
 }
 
 /** One whose every part differs from `factory()`. */
@@ -65,7 +58,6 @@ function changed(own: Partial<OwnLoop> = {}): Now {
 		model: { provider: MODEL.provider, model: "careful-2" as ModelChoice["model"] },
 		thinking: "max",
 		minutes: 60,
-		skills: ["python" as SkillName],
 	};
 	return factory(
 		{
@@ -77,7 +69,6 @@ function changed(own: Partial<OwnLoop> = {}): Now {
 			],
 			ownLoops: [ownLoop({ model: MODEL, when, ...own })],
 			repositories: [repository("acme/shop"), repository("acme/search")],
-			skillSets: [skillSet("acme/skills")],
 		},
 		settings,
 	);
@@ -101,15 +92,7 @@ async function callsFor(from: Code, to: Code): Promise<readonly unknown[]> {
 		Object.fromEntries(
 			names.map((name) => [name, async (...args: unknown[]) => calls.push([name, ...args.slice(0, -1)])]),
 		);
-	const may = heard([
-		"changeSettings",
-		"changeStep",
-		"switchLoop",
-		"changeLoop",
-		"addRepository",
-		"addSkillSet",
-		"orderSkillSets",
-	]);
+	const may = heard(["changeSettings", "changeStep", "switchLoop", "changeLoop", "addRepository"]);
 	const own = { loops: [ownLoop()], hands: heard(["add", "switch", "change"]) };
 	for (const { make } of actsFor(from, to, T)) await make({ may, own } as unknown as Place, context);
 	return calls;
@@ -184,7 +167,6 @@ describe("the files", () => {
 		const made = withFiles(other, read(files).code);
 		assert.deepEqual(whats(other, made), [
 			"Settings",
-			"acme/skills",
 			"Reviewing",
 			"Coding",
 			"Reviewing",
@@ -300,13 +282,11 @@ describe("files read in", () => {
 		assert.ok(calls.some((call) => isDeepStrictEqual(call, ["changeLoop", { loop: "ship", instruction: null }])));
 	});
 
-	it("may hold one value alone, such as the skills a step always reads: the rest stays", async () => {
+	it("may hold one value alone, such as how long a step may take: the rest stays", async () => {
 		const now = codeOf(factory());
-		const file = `{ "format": "souliane.factory", "version": 1, "steps": { "code": { "skills": ["style"] } } }`;
+		const file = `{ "format": "souliane.factory", "version": 1, "steps": { "code": { "minutes": 30 } } }`;
 		const { code } = read([{ path: "factory.json", text: file }]);
-		assert.deepEqual(await callsFor(now, withFiles(now, code)), [
-			["changeStep", { step: "code", skills: ["style"] }],
-		]);
+		assert.deepEqual(await callsFor(now, withFiles(now, code)), [["changeStep", { step: "code", minutes: 30 }]]);
 	});
 
 	it("leave out a loop whose name two have here", () => {
@@ -320,50 +300,30 @@ describe("files read in", () => {
 		assert.deepEqual(models, ["clever-1", "careful-2"]);
 		assert.ok(!("model" in code.settings) && !("model" in code.steps!.review!) && !("model" in code.ownLoops![0]!));
 	});
-
-	it("put the sets of skills in their order, once the new ones are there", async () => {
-		const now = codeOf(factory({ skillSets: [skillSet("acme/skills"), skillSet("acme/more")] }));
-		const commit = "b".repeat(40);
-		const skillSets = [
-			{ repository: "acme/new", commit },
-			{ repository: "acme/more", commit },
-		];
-		assert.deepEqual(await callsFor(now, withFiles(now, { settings: {}, loops: {}, skillSets })), [
-			["addSkillSet", { repository: "acme/new", commit }],
-			["addSkillSet", { repository: "acme/more", commit }],
-			["orderSkillSets", { repositories: ["acme/new", "acme/more", "acme/skills"] }],
-		]);
-	});
 });
 
-describe("the skills", () => {
-	it("go in with the names of the repositories or not at all: a step can't have its skills without their set", () => {
-		const { code } = read(sparing(changed()));
-		assert.deepEqual([code.skillSets, code.steps?.review?.skills], [undefined, undefined]);
-		const whole = read(everything(changed())).code;
-		assert.deepEqual(whole.skillSets, [{ repository: "acme/skills", commit: "a".repeat(40) }]);
-		assert.deepEqual(whole.steps?.review?.skills, ["python"]);
+describe("a file from before Pi carried the skills", () => {
+	const steps = { default: { skills: null }, code: { minutes: 30, skills: null }, review: { skills: [] } };
+
+	it("is read without a word where nobody had any", () => {
+		const { code, problems } = read([factoryFile({ steps, skillSets: [] })]);
+		assert.deepEqual(problems, []);
+		assert.deepEqual(code, { settings: {}, loops: {}, steps: { default: {}, code: { minutes: 30 }, review: {} } });
 	});
 
-	it("leave out a set that was never fetched, and name a commit that is none", () => {
-		const now = factory({ skillSets: [skillSet("acme/skills", null)] });
-		assert.deepEqual(codeOf(now).skillSets, []);
-		const { code, problems } = read([
-			factoryFile({
-				skillSets: [
-					{ repository: "acme/skills", commit: "main" },
-					{ repository: "acme/more", commit: "b".repeat(40) },
-				],
-			}),
-		]);
+	it("names what had something in it as left out, and takes the rest", () => {
+		const skillSets = [{ repository: "acme/skills", commit: "a".repeat(40) }];
+		const review = { minutes: 60, skills: ["style"] };
+		const { code, problems } = read([factoryFile({ steps: { ...steps, review }, skillSets })]);
 		assert.deepEqual(
-			code.skillSets?.map((set) => set.repository),
-			["acme/more"],
+			problems.map(({ where, what }) => [where, what.kind]),
+			[
+				["skillSets", "unknown"],
+				["steps.review.skills", "unknown"],
+			],
 		);
-		assert.deepEqual(
-			problems.map(({ where }) => where),
-			["skillSets.1.commit"],
-		);
+		assert.deepEqual(code.steps?.review, { minutes: 60 });
+		assert.ok(!("skillSets" in code));
 	});
 });
 
