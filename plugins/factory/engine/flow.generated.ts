@@ -58,14 +58,14 @@ export const work: readonly FlowRow[] = [
 		from: ["found"],
 		when: "Coding is due",
 		to: "asked",
-		only: "an outsider wrote it and a card may come",
+		only: "nothing blocks it and an outsider wrote it and a card may come",
 		and: ["ask a person"],
 	},
 	{
 		from: ["found"],
 		when: "Coding is due",
 		to: "building",
-		only: "an agent may start",
+		only: "nothing blocks it and an agent may start",
 		and: ["start a session"],
 	},
 	{

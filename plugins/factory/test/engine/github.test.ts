@@ -282,6 +282,7 @@ describe("an issue with the label", () => {
 				isTheirWord: true,
 				editedAt: "2026-12-22T09:00:00Z",
 				reopenedAt: "2026-12-22T09:30:00Z",
+				blockedBy: [],
 			},
 		]);
 	});

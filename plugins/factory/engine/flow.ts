@@ -69,14 +69,14 @@ export const WORK: readonly Row[] = [
 	{
 		from: ["found"],
 		when: "Coding is due",
-		only: is.anOutsiderWroteItAndACardMayCome,
+		only: is.nothingBlocksItAndAnOutsiderWroteItAndACardMayCome,
 		to: "asked",
 		and: ["ask a person"],
 	},
 	{
 		from: ["found"],
 		when: "Coding is due",
-		only: is.anAgentMayStart,
+		only: is.nothingBlocksItAndAnAgentMayStart,
 		to: "building",
 		and: ["start a session"],
 	},

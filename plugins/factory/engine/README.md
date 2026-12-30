@@ -42,8 +42,8 @@ stateDiagram-v2
   merged --> found: it was reopened after the merge
   building --> found: its author lost write access / tries are left
   found --> proposed: its pull is open
-  found --> asked: an outsider wrote it and a card may come
-  found --> building: an agent may start
+  found --> asked: nothing blocks it and an outsider wrote it and a card may come
+  found --> building: nothing blocks it and an agent may start
   asked --> found: nobody has to be asked any more / what was shown changed and a card may come / a person says yes
   asked --> declined: a person says no
   building --> proposed: its pull is open / a pull request was handed in
@@ -74,8 +74,8 @@ stateDiagram-v2
 | merged | seen open | it was reopened after the merge | found | count from zero |
 | building | seen open | its author lost write access | found | count from zero |
 | found | Coding is due | its pull is open | proposed |  |
-| found | Coding is due | an outsider wrote it and a card may come | asked | ask a person |
-| found | Coding is due | an agent may start | building | start a session |
+| found | Coding is due | nothing blocks it and an outsider wrote it and a card may come | asked | ask a person |
+| found | Coding is due | nothing blocks it and an agent may start | building | start a session |
 | asked | seen open | nobody has to be asked any more | found |  |
 | asked | seen open | what was shown changed and a card may come | found |  |
 | asked | a person says yes |  | found |  |

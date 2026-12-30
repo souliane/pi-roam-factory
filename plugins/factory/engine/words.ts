@@ -4,6 +4,7 @@ import {
 	anOutsiderWroteItAndNobodySaidYes,
 	anotherCardWaits,
 	anUpdateIsToBeAllowed,
+	blockersOf,
 	type Case,
 	faultOfReport,
 	hindrancesOf,
@@ -200,6 +201,8 @@ function whatFoundWaitsFor(about: Case): string {
 	const { item, thing } = about;
 	const itself = thing !== null && isPull(thing) ? whatThePullWaitsFor(about) : null;
 	if (itself !== null) return itself;
+	const blockers = blockersOf(about);
+	if (blockers.length > 0) return `Waits for ${blockers.join(", ")}.`;
 	if (anotherCardWaits(about)) return "You were asked about it already. The next card comes a day after the last one.";
 	if (anOutsiderWroteItAndNobodySaidYes(about))
 		return "Someone without write access wrote this. Other such questions are to be answered first.";

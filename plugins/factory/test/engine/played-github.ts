@@ -9,6 +9,7 @@ import { NOT_STARTED, type Program, QUIET, type Ran, TOOK_TOO_LONG } from "../..
 import { commitWith, type PlayedCommit } from "./played-checks.ts";
 import { git } from "./played-git.ts";
 import { glanceAnswer } from "./played-glance.ts";
+import { type PlayedBlocker, restIssue, withRefusals } from "./played-issues.ts";
 import { asGhGivesIt } from "./played-log.ts";
 import { answerIn, commentOn, dated, type Edited } from "./played-threads.ts";
 
@@ -32,6 +33,8 @@ export type PlayedIssue = Written &
 		labels: string[];
 		open: boolean;
 		timelineItems: { nodes: { createdAt: string }[] };
+		/** `null`: one that the sign-in can't read. */
+		blockedBy: { nodes: (PlayedBlocker | null)[] };
 	};
 
 export type PlayedReview = Written & { state: string; commit: { oid: string } | null; submittedAt: string };
@@ -187,6 +190,7 @@ export class PlayedGitHub {
 			open: true,
 			lastEditedAt: null,
 			timelineItems: { nodes: [] },
+			blockedBy: { nodes: [] },
 			...values,
 		};
 		this.issues.set(number, issue);
@@ -319,7 +323,7 @@ export class PlayedGitHub {
 		if (question.includes("issues(states: OPEN")) {
 			const wanted = (issue: PlayedIssue) => issue.open && issue.labels.includes(given.label ?? "");
 			const issues = [...this.issues.values()].filter(wanted).map(({ labels, open, ...fields }) => fields);
-			return this.#page("issues", issues, given.after);
+			return withRefusals(this.#page("issues", issues, given.after), issues);
 		}
 		const pulls = [...this.pulls.values()].filter((pull) => pull.ended === null);
 		return this.#page(
@@ -345,7 +349,7 @@ export class PlayedGitHub {
 		return { data: { resolveReviewThread: { thread: { isResolved: true } } } };
 	}
 
-	#page(name: string, entries: readonly unknown[], after = "0"): unknown {
+	#page(name: string, entries: readonly unknown[], after = "0"): object {
 		const start = Number(after);
 		const end = start + this.pageSize;
 		const pageInfo = { hasNextPage: end < entries.length, endCursor: String(end) };
@@ -481,10 +485,6 @@ function the<T>(things: ReadonlyMap<number, T>, number: string): T {
 	const thing = things.get(Number(number));
 	if (thing === undefined) throw refused("gh: Not Found (HTTP 404)");
 	return thing;
-}
-
-function restIssue({ open, labels }: PlayedIssue): unknown {
-	return { state: open ? "open" : "closed", labels: labels.map((name) => ({ name })) };
 }
 
 function restPull({ number, author, ended, endedAt, headRefOid, isCrossRepository }: PlayedPull): unknown {

@@ -87,6 +87,8 @@ Use `souliane__inbox__questions__ask` when the fix needs a decision about how th
 setting on GitHub, or a much larger change than this pull request. Give the choices and the one you would take. Then end
 your turn; the answer comes as a message.
 
+Can only another piece make it green? Then commit nothing, ask nobody, and say in your answer which one, by its number.
+
 ## The result
 
 The result is what is on GitHub: the factory reads the pull request again after you. End with at most five lines: the

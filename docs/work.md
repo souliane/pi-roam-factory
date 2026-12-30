@@ -7,6 +7,9 @@ text first, and no agent reads it before your yes. Say in it how large the chang
 for that stands under "Left out" in the pull request, and doesn't come back by itself once the merge has closed the
 issue.
 
+Where one issue needs another one first, mark it on GitHub as “Blocked by” that one, then give it the label right away:
+Factory begins it once all that block it are closed, and the other way round its work may have begun already.
+
 A pull request from a branch of the repository gets repaired and merged like the factory's own when you give it the same
 label. Updates by Dependabot are reviewed and merged without one. A card asks you before an agent tries one, since that
 runs the new packages. Every other pull request is only reviewed.

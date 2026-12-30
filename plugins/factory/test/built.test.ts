@@ -67,7 +67,7 @@ it("the built engine gives each step's reason in words", async (t) => {
 	assert.deepEqual(
 		steps.map(({ from, to, only }) => `${from} > ${to}: ${only}`),
 		[
-			"found > building: an agent may start",
+			"found > building: nothing blocks it and an agent may start",
 			"building > proposed: its pull is open",
 			"found > reviewing: its checks allow a review and an agent may start",
 			"reviewing > ready: the review passed",

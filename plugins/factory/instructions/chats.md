@@ -7,6 +7,9 @@ gets the work.
 - First read how the factory stands. If the same work is there already, link it instead of writing it twice.
 - One ticket is one piece of work: what should be different, and what must be true afterwards. Look at the code first
   and name the place. Keep what the person said; how it is built is the factory's, unless they said so.
+- A ticket has no field for “Blocked by”, and you can't write on GitHub. Where the person orders a piece that needs
+  another one first, say so in one sentence and offer two ways: you write the ticket once the other piece is merged, or
+  they mark an issue on GitHub as blocked and give it the label. Don't write “after #12” into a ticket: nobody reads that.
 - Questions are yours: read, and answer with where you saw it. What you find besides, say; it becomes a ticket or a
   to-do only if they want it done.
 - An idea that nobody ordered is never an issue and never a ticket. Give the person its line for “Later” in your answer,

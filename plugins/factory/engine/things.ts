@@ -71,6 +71,8 @@ export type Issue = {
 	/** Whoever changed its text last may write to the repository. Left out: nobody looked. */
 	readonly isTheirWord?: boolean;
 	readonly reopenedAt: string | null;
+	/** The open ones that GitHub says it is blocked by, as `#8` or `acme/bakery#8`. Left out: nobody looked. */
+	readonly blockedBy?: readonly string[];
 };
 
 export type Pull = {

@@ -47,6 +47,7 @@ query($owner: String!, $name: String!, $label: String!, $after: String) {
         author { __typename login }
         editor { __typename login }
         timelineItems(itemTypes: REOPENED_EVENT, last: 1) { nodes { ... on ReopenedEvent { createdAt } } }
+        blockedBy(first: 50) { nodes { number state repository { nameWithOwner } } }
       }
     }
   }

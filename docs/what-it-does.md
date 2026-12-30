@@ -11,6 +11,8 @@ for real](safety.md#what-nobody-has-tried-yet).
 
 - Turns an open issue with the label into a pull request
 - Turns a ticket into a pull request of its own in each repository chosen
+- Begins an issue that GitHub shows as “Blocked by” open ones only once all of them are closed, and says on the Board
+  which it waits for
 - Looks first how others solved it, before it builds the first of its kind in a repository or changes how a whole part
   works. Where it looked, its pull request says what it took and what it didn't
 - Takes "nothing to do here" with a reason as the end of a ticket, and asks a person when an issue needs nothing

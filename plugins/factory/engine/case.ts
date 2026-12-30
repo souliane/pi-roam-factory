@@ -177,11 +177,24 @@ export function whatWasShownChangedAndACardMayCome(about: Case): boolean {
 	return whatWasShownChanged(about) && !wasAskedToday(about);
 }
 
-export function anOutsiderWroteItAndACardMayCome(about: Case): boolean {
+function anOutsiderWroteItAndACardMayCome(about: Case): boolean {
 	return anOutsiderWroteItAndNobodySaidYes(about) && about.freeCards > 0 && !wasAskedToday(about);
 }
 
-export function anAgentMayStart(about: Case): boolean {
+/** The open issues that GitHub's own field names; no word of a text counts. */
+export function blockersOf({ thing }: Case): readonly string[] {
+	return thing === null || isPull(thing) ? [] : (thing.blockedBy ?? []);
+}
+
+export function nothingBlocksItAndAnOutsiderWroteItAndACardMayCome(about: Case): boolean {
+	return blockersOf(about).length === 0 && anOutsiderWroteItAndACardMayCome(about);
+}
+
+export function nothingBlocksItAndAnAgentMayStart(about: Case): boolean {
+	return blockersOf(about).length === 0 && anAgentMayStart(about);
+}
+
+function anAgentMayStart(about: Case): boolean {
 	const hasRoom = about.freeAgents > 0 && about.noFolder === "" && about.fullLine === "";
 	return hasRoom && !aPersonHasToSayYes(about) && !isBeingBroughtUp(about);
 }

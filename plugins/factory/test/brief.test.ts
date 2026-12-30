@@ -211,6 +211,27 @@ describe("the shipped instructions", () => {
 		])
 			assert.ok(told.includes(words), words);
 	});
+
+	it("have a repair that only another piece can get green say which, and ask nobody", () => {
+		const told = INSTRUCTIONS.ship!.replaceAll(/\s+/g, " ");
+		assert.ok(
+			told.includes(
+				"Can only another piece make it green? Then commit nothing, ask nobody, and say in your answer which one, by its number.",
+			),
+		);
+	});
+
+	it("have a chat offer two ways for a piece that needs another one first, and write no “after #12”", () => {
+		const told = CHATS.replaceAll(/\s+/g, " ");
+		for (const words of [
+			"A ticket has no field for “Blocked by”, and you can't write on GitHub.",
+			"say so in one sentence and offer two ways",
+			"you write the ticket once the other piece is merged",
+			"they mark an issue on GitHub as blocked and give it the label",
+			"Don't write “after #12” into a ticket: nobody reads that.",
+		])
+			assert.ok(told.includes(words), words);
+	});
 });
 
 describe("the issues an agent was given", () => {

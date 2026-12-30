@@ -1,7 +1,7 @@
 // What the factory asks GitHub: one function per question, each with a typed answer.
 
 import type { Answer } from "./answer.ts";
-import { askGraphql, askIfThere, askRest, askRestPages, sendRest } from "./gh.ts";
+import { askGraphql, askGraphqlParts, askIfThere, askRest, askRestPages, sendRest } from "./gh.ts";
 import type { People } from "./people.ts";
 import { checksOf, hasLabel, loginIn, pullIn } from "./pull.ts";
 import { ISSUES, PULLS, REPOSITORY, THREADS } from "./questions.ts";
@@ -118,9 +118,19 @@ export async function readLabelledIssues(
 			editedAt: node.at("lastEditedAt").maybe?.text ?? null,
 			isTheirWord: await people.leftAsItIs(node),
 			reopenedAt: node.at("timelineItems", "nodes").list[0]?.at("createdAt").text ?? null,
+			blockedBy: openOnes(node.at("blockedBy", "nodes"), repository.name),
 		});
 	}
 	return issues;
+}
+
+/** The open ones of those that block an issue. A `null` among them can't be read by this sign-in, and blocks nothing. */
+function openOnes(blockers: Answer, repository: string): readonly string[] {
+	return blockers.list.flatMap(({ maybe: blocker }) => {
+		if (blocker?.at("state").text !== "OPEN") return [];
+		const its = blocker.at("repository", "nameWithOwner").text;
+		return [`${its === repository ? "" : its}#${blocker.at("number").number}`];
+	});
 }
 
 export async function readOpenPulls(
@@ -298,8 +308,10 @@ async function everyPage(
 ): Promise<readonly Answer[]> {
 	const nodes: Answer[] = [];
 	let after: string | null = null;
+	// A blocker that the sign-in may not read is refused alone: the rest of what GitHub says about the issues stands.
+	const ask = question === ISSUES ? askGraphqlParts : askGraphql;
 	do {
-		const answer = await askGraphql(run, question, { ...ownerAndName(repository), ...variables, after });
+		const answer = await ask(run, question, { ...ownerAndName(repository), ...variables, after });
 		const page: Answer = answer.at("repository", field);
 		nodes.push(...page.at("nodes").list);
 		after = page.at("pageInfo", "hasNextPage").flag ? page.at("pageInfo", "endCursor").text : null;
