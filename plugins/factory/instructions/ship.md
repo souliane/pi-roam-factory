@@ -36,7 +36,9 @@ from GitHub; don't open comments by people who can't write to the repository.
   it runs again. Never ask a person to start a check or a machine, also where you can't start it, as without a sign-in.
   A check that ran and failed is none of these, also when it fails only now and then.
 - **A conflict:** find out what each side wanted, merge the default branch into yours and keep both. Then run the test
-  files that reach what either side changed around it: a clean merge can still be wrong.
+  files that reach what either side changed around it: a clean merge can still be wrong. Where a finding names
+  `git reset --hard` and `git cherry-pick`, those are right, though they merge nothing and rewrite the branch: nothing
+  of it is on GitHub yet.
 - **A finding:** reproduce it. If it is right, look for the same mistake elsewhere in this change. If it is wrong,
   gather what shows that.
   A list of other ways is where you begin, not where you end: add those it lacks. Repair the cause, so that all of them

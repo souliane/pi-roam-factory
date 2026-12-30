@@ -1,7 +1,7 @@
 // What a session built, as the one commit that is reviewed and then sent: its messages, and what it added and took out again,
 // stay on this machine. Everything here can be done twice. A stop in between is found and only the rest is done.
 
-import { lineRef } from "./landing.ts";
+import { lineRef, wordsOf } from "./landing.ts";
 import { type Ask, asking, GITHUB, type Outbox, openOutbox, type Place } from "./outbox.ts";
 import { finderOf } from "./privacy.ts";
 import { FOUND, lookScript } from "./push-guard.ts";
@@ -31,20 +31,26 @@ export type Made =
 	/** GitHub has all of it. */
 	| { readonly kind: "nothing" }
 	/** The session's branch lacks what GitHub has on it: its files would undo that. */
-	| { readonly kind: "behind" };
+	| { readonly kind: "behind" }
+	/** A repair left others' work on the branch, or none of its own. Begin anew: `commit`, its former one, on `onto`. */
+	| { readonly kind: "unfit"; readonly commit: string; readonly onto: string };
 
 export async function makeCommit(
 	run: RunProgram,
 	place: Place,
-	{ branch, base, before }: Built,
+	{ branch, base, before, former }: Built & { readonly former: string | null },
 	{ title, author, at }: Words,
 ): Promise<Made> {
 	const tip = await asking(run, place.clone)("rev-parse", "--verify", `refs/heads/${branch}^{commit}`);
 	const { ask, base: newest } = await openOutbox(run, place, base);
 	if (before !== null && !(await holds(ask, tip, before))) return { kind: "behind" };
 
+	const onto = await ask("for-each-ref", "--format=%(objectname)", lineRef(branch));
+	if (before === null && former && onto && (await isUnfit(ask, former, tip, onto, newest)))
+		return { kind: "unfit", commit: former, onto };
+
 	// The newest of the base that the session has: one that solved a conflict merged it.
-	const common = await whatItIsBuiltOn(ask, { branch, tip }, await ask("merge-base", tip, newest));
+	const common = await whatItIsBuiltOn(ask, { tip, onto }, await ask("merge-base", tip, newest));
 	const hasNewBase = before === null || !(await holds(ask, before, common));
 	const parents = [...(before === null ? [] : [before]), ...(hasNewBase ? [common] : [])];
 	const files = await ask("rev-parse", `${tip}^{tree}`);
@@ -67,11 +73,20 @@ export async function makeCommit(
 	return { kind: "made", commit: stdout.trim() };
 }
 
+/** Whether `tip` has nothing of its own, or other work from below `former` whose change isn't there, under any number. */
+async function isUnfit(ask: Ask, former: string, tip: string, ...onto: readonly string[]) {
+	// Words don't tell: all versions of a piece have the same. “--cherry-pick” leaves out each commit whose change is there.
+	const [here, ...missing] = await Promise.all([
+		wordsOf(ask, tip, "--not", ...onto),
+		...onto.map((side) => wordsOf(ask, "--cherry-pick", "--right-only", `${side}...${former}^`)),
+	]);
+	return here.length === 0 || here.some((each) => missing.every((list) => list.includes(each)));
+}
+
 /** One that was repaired to fit onto others in the line brings its own part alone, once it has them. */
-async function whatItIsBuiltOn(ask: Ask, { branch, tip }: Pick<Built, "branch"> & { tip: string }, common: string) {
-	const others = await ask("for-each-ref", "--format=%(objectname)", lineRef(branch));
-	const hasThem = others !== "" && (await holds(ask, tip, others));
-	return hasThem && !(await holds(ask, common, others)) ? others : common;
+async function whatItIsBuiltOn(ask: Ask, { tip, onto }: Record<"tip" | "onto", string>, common: string) {
+	const hasThem = onto !== "" && (await holds(ask, tip, onto));
+	return hasThem && !(await holds(ask, common, onto)) ? onto : common;
 }
 
 export type Sending = Built & {

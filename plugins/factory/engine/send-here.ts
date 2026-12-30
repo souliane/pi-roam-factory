@@ -78,6 +78,12 @@ export class Sender {
 		const unsent = await this.#asGitHubIs(item, words);
 		const made = await this.#commitOf(item, unsent);
 		if (made.kind === "behind") return this.step("somebody pushed meanwhile", item);
+		if (made.kind === "unfit") {
+			// Nothing was made of its repair, so neither what it said counts nor that it brought no new commit.
+			this.#take({ ...item, repairedHead: null });
+			const what = "what its branch holds (work of others, or none of its own), so nothing was made of it";
+			return this.sendBack([{ ...made, key: item.key, files: [] }], what);
+		}
 		// An answer alone has the commit that GitHub has, and so has what an agent pushed before the factory kept it here.
 		const commit = made.kind === "made" ? made.commit : unsent.before;
 		this.#take(withCommit(item, unsent, commit, thing));
@@ -159,15 +165,16 @@ export class Sender {
 		});
 	}
 
-	/** Each goes to be repaired, with the commit it has to merge. */
-	sendBack(conflicts: readonly Conflict[]): void {
-		for (const { key, onto, files } of conflicts) {
+	/** Each goes to be repaired, on what it has to fit onto. `what`: what it clashes in, where that isn't files. */
+	sendBack(conflicts: readonly Conflict[], what?: string): void {
+		for (const { key, commit, onto, files } of conflicts) {
 			const item = this.#desk.decision.items.get(key);
 			if (item === undefined) continue;
-			const names = files.slice(0, 10).join(", ");
 			const why =
-				`${CLASH}${names || "its files"}. Merge the commit ${onto} into your branch ` +
-				`(\`git merge ${onto}\`; it is in this clone) and solve it so that both hold. Change nothing else.`;
+				`${CLASH}${what ?? (files.slice(0, 10).join(", ") || "its files")}. Nothing of this branch is on GitHub yet, ` +
+				`so begin it anew on what it has to fit onto: \`git reset --hard ${onto}\`, then \`git cherry-pick ${commit}\`, ` +
+				`and solve that so that both hold. Lines that are neither in ${onto} nor this work's own belong to other work ` +
+				"that may never go in: leave them out. Change nothing else.";
 			this.note(item, why, CLASH);
 			this.step("it conflicts with what goes before it", item);
 		}
@@ -210,11 +217,11 @@ export class Sender {
 		this.step(kind === "refused" ? "a text must not go onto GitHub" : "it can never be sent", item, why);
 	}
 
-	#commitOf({ branch }: Item, { base, before, title, at }: Unsent) {
+	#commitOf({ branch }: Item, { base, before, commit: former, title, at }: Unsent) {
 		const { run, seen, hands } = this.#desk;
 		const { viewerName: name, viewerEmail: email } = seen.repository;
 		const words = { title, author: { name, email }, at };
-		return hands.makeCommit(run, this.#place(), { branch: branch ?? "", base, before }, words);
+		return hands.makeCommit(run, this.#place(), { branch: branch ?? "", base, before, former }, words);
 	}
 
 	/** What the sessions share, and where it goes: that comes from GitHub, never from the clone. */
