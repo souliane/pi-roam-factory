@@ -170,6 +170,10 @@ it("a run and an answer to a card are told the same of the title, and no second 
 			"What you opened yourself is no question any more: name it with its link in `text` and in a few words in brackets at the end of `title`, such as “(opened: wrong total)”, and ask about the rest. Where there is nothing to decide,",
 		),
 	);
+	// Only what asks rings the person's phone, so it is said beside what the title is.
+	assert.ok(
+		rule.endsWith("`asks` is true only where the title is a question to the person: only then their phone rings."),
+	);
 	// The rule alone says it: a second wording, or another example, competes with it.
 	assert.doesNotMatch(`${brief}\n${answer}`, /may want next|Fix the first one/);
 });

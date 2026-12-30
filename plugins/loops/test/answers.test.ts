@@ -212,6 +212,7 @@ describe("an answer on a card", () => {
 			[text, said, suggestions],
 			["Its session ended without handing in a result. Its last answer:", "It was the rounding.", []],
 		);
+		assert.equal(inputOf(back).asks, false);
 		await world.say(session!, "Hand it in.");
 		const entries = await world.transcript(session!, "the refusal", (now) => resultsOf(now).length === 2);
 		assert.match(resultsOf(entries)[1]!, /nothing more is taken/);
@@ -220,7 +221,7 @@ describe("an answer on a card", () => {
 
 	it("is taken about a run that failed, whose session is told what failed", async () => {
 		const { loop, card } = await told(["I forgot.", handIn(FIXED), "Done."]);
-		assert.deepEqual(inputOf(card).suggestions, []);
+		assert.deepEqual([inputOf(card).suggestions, inputOf(card).asks], [[], false]);
 		await answer(card, { words: "Hand it in now." });
 		await next(card);
 		const [message] = await saidIn(loop.session!, "Hand it in now.");
@@ -247,18 +248,19 @@ describe("an answer on a card", () => {
 describe("a loop that is deleted", () => {
 	const remove = ({ list, loop }: At) => world.with(list, (held, ctx) => held.removeLoop!({ loop }, ctx));
 	const partsOf = (card: Card) => {
-		const { name, text, said, suggestions } = inputOf(card);
-		return [name, text, said, suggestions];
+		const { name, text, said, suggestions, asks } = inputOf(card);
+		return [name, text, said, suggestions, asks];
 	};
 	const GONE = [
 		"Press review",
 		"This loop was deleted, so nobody works on your answer.",
 		"Your answer was: Fix both.",
 		undefined,
+		false,
 	];
 
 	it("while its card is open gives the person's words back", async () => {
-		const { at, card } = await told([handIn(FOUND), "Done."]);
+		const { at, card } = await told([handIn({ ...FOUND, asks: true }), "Done."]);
 		await remove(at);
 		await answer(card, { words: "Fix both." });
 		const back = await next(card);
@@ -279,6 +281,38 @@ describe("a loop that is deleted", () => {
 		await saidIn(loop.session!, "Fix both.");
 		await remove(at);
 		assert.deepEqual(partsOf(await next(card)), GONE);
+	});
+});
+
+describe("whether a card asks something", () => {
+	it("is what was handed in, by the loop's own run and by each that came of an answer", async () => {
+		const asking = handIn({ ...FOUND, asks: true });
+		const { card } = await told([asking, "Done.", handIn(FIXED), "Done.", asking, "Done."]);
+		assert.equal(inputOf(card).asks, true);
+
+		await answer(card, { words: "Fix both." });
+		const news = await next(card);
+		assert.equal(inputOf(news).asks, false);
+
+		await answer(news, { words: "And the rest?" });
+		assert.equal(inputOf(await next(news)).asks, true);
+	});
+
+	it("is not so where the work on an answer failed", async () => {
+		const { card } = await told([handIn({ ...FOUND, asks: true }), "Done.", ""]);
+		await answer(card, { words: "Fix both." });
+		const { text, asks } = inputOf(await next(card));
+		assert.deepEqual([text, asks], ["Its session ended without handing in a result.", false]);
+	});
+
+	it("has to be said with each result", async () => {
+		const unsaid = { tool: "souliane__loops__result__hand_in", input: { title: "T", text: "t" } };
+		const at = await world.loop([unsaid, handIn(FOUND), "Done."]);
+		const { session, failure } = await world.ran(at);
+		assert.equal(failure, null);
+		const said = resultsOf(await world.transcript(session!, "its tries", (now) => resultsOf(now).length === 2));
+		assert.match(said[0]!, /asks/);
+		assert.equal((await world.cards(1)).length, 1);
 	});
 });
 

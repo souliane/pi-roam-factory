@@ -105,11 +105,11 @@ export function loopChanges(parts: Parts): Pick<Members, "add" | "change" | "swi
 export function sessionMembers({ rows, tx }: Parts): Pick<Members, "started" | "handIn"> {
 	return {
 		started: ({ session }, ctx) => tx(async (own) => (await rows.runIn(own, session)) !== undefined, ctx),
-		handIn: ({ session, result, offer }, ctx) =>
+		handIn: ({ session, result, offer, asks }, ctx) =>
 			tx(async (own) => {
 				const row = await rows.runIn(own, session);
 				if (row?.status !== "working") return false;
-				own.update(rows.runs, { run: row.run }, { result, offer });
+				own.update(rows.runs, { run: row.run }, { result, offer, asks });
 				return true;
 			}, ctx),
 	};

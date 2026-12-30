@@ -235,7 +235,7 @@ export const SAID_MAX = 1000;
  * neither a suggestion nor words an answer only puts it away.
  */
 export const LoopNews = loopsPlugin.request("news", {
-	version: 2,
+	version: 3,
 	input: obj({
 		/** The loop's name. */
 		name: str({ min: 1, max: 100 }),
@@ -251,13 +251,16 @@ export const LoopNews = loopsPlugin.request("news", {
 		link: opt(str({ max: 500, pattern: "^https://" })),
 		/** What a tap sends, as the loop wrote it. Left out: nobody waits for an answer, as on a card from before version 2. */
 		suggestions: opt(arr(str({ min: 1, max: SUGGESTION_MAX }), { max: SUGGESTIONS_MAX })),
+		/** Whether it asks the person something: only then their phone rings. Left out, as before version 3: it does. */
+		asks: opt(bool()),
 	}),
 	answer: obj({ suggestion: opt(str({ min: 1, max: SUGGESTION_MAX })), words: opt(str({ min: 1, max: 4000 })) }),
-	// Version 1 had none of what is new, and each of it may be left out.
+	// The older versions had none of what is new, and each of it may be left out.
 	migrate: {
 		// biome-ignore lint/nursery/noUnsafeTypeAssertion: Pi Roam checks what comes out of here against the schema
 		input: (old) => old as { name: string; text: string; document: DocumentId | null; session: SessionId | null },
-		answer: () => ({}),
+		// biome-ignore lint/nursery/noUnsafeTypeAssertion: the same, for an answer.
+		answer: (old) => old as { suggestion?: string; words?: string },
 	},
 	answeredBy: { atLeast: editor },
 	notice: false,

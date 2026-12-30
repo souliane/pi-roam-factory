@@ -23,6 +23,8 @@ import { loopsPlugin } from "./plugin.ts";
 /** A run's result. */
 export const HandIn = obj({
 	title: str({ min: 1, max: 200 }),
+	/** Whether `title` is a question to the person: only then their phone rings. */
+	asks: bool(),
 	/** Markdown. */
 	text: str({ max: 200_000 }),
 	nothing_new: opt(bool()),
@@ -105,7 +107,7 @@ export type OnGitHub = Static<typeof OnGitHub>;
 
 /** In a session of a loop: takes its result. A later one replaces it until the session's run ended. */
 export const ResultKind = loopsPlugin.thing("result", {
-	version: 4,
+	version: 5,
 	input: obj({}),
 	methods: { handIn: method(HandIn), lookAtGitHub: method(LookAtGitHub, OnGitHub) },
 	ticks: {

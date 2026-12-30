@@ -62,8 +62,8 @@ export function cardJob(parts: Parts) {
 }
 
 /** Raises the card, or finds it, and waits for what a person says on it. */
-async function answered({ host }: Parts, args: CardArgs, ctx: Ctx<PiRoamPrincipal>): Promise<typeof NOTHING> {
-	const request = await raised(args, ctx);
+async function answered(parts: Parts, args: CardArgs, ctx: Ctx<PiRoamPrincipal>): Promise<typeof NOTHING> {
+	const request = await raised(parts, args, ctx);
 	const { outcome } = await ctx.get(RequestOutcomeOf, { request });
 	const settled = await until(outcome, ({ kind }) => kind !== "open", ctx);
 	// Run out, declined or put away: nobody wants anything of it.
@@ -71,15 +71,18 @@ async function answered({ host }: Parts, args: CardArgs, ctx: Ctx<PiRoamPrincipa
 	// biome-ignore lint/nursery/noUnsafeTypeAssertion: `answerAt` checks it and brings it to this version.
 	const { suggestion = "", words = "" } = LoopNews.answerAt(settled.result) as Static<typeof LoopNews.answer>;
 	const { session } = args;
-	const isThere = session !== NO_WORKSPACE && (await listedOf(host(), [session], ctx)).has(session);
+	const isThere = session !== NO_WORKSPACE && (await listedOf(parts.host(), [session], ctx)).has(session);
 	return { suggestion, words: words.trim(), by: settled.answers[0]?.name ?? "", isThere };
 }
 
 /** Puts the card into the person's Inbox, or finds it. */
 async function raised(
+	{ rows, tx }: Parts,
 	{ run, person, workspace, session, name, told: { title, said, document }, offer }: CardArgs,
 	ctx: Ctx<PiRoamPrincipal>,
 ): Promise<RequestId> {
+	// Without an offer its loop is gone, which asks nothing. Else the run's row has it: a job's args can't get more.
+	const asks = offer === null ? false : (await tx((own) => own.get(rows.runs, { run }), ctx))?.asks;
 	const input = {
 		name,
 		text: title.slice(0, 1000),
@@ -88,6 +91,7 @@ async function raised(
 		...(said === "" ? {} : { said }),
 		...(offer === null ? {} : { suggestions: [...offer.suggestions] }),
 		...(offer === null || offer.link === "" ? {} : { link: offer.link }),
+		...(asks === undefined ? {} : { asks }),
 	};
 	const by = { kind: "person", person } as const;
 	const asked = { workspace, input, why: name, by, to: [person], key: run };

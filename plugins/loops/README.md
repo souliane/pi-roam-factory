@@ -9,7 +9,9 @@ session does it, knows its last results, and hands in what it found.
   it.
 - **When**: every so many minutes, or on chosen days at a time, in your time zone.
 - **The result** is a document beside the list, and a card in your Inbox, whose title asks what you have to decide,
-  if anything. With nothing new there is neither, only a word on the loop's line.
+  if anything. With nothing new there is neither, only a word on the loop's line. The loop says with it whether it asks
+  you something: only then does your [phone](../phone/README.md) ring for it. News, a failed run and a deleted loop wait
+  in your Inbox.
 - **An answer on that card.** Tap one of up to three suggestions, such as "Fix the first one", or write what you want.
   It goes to the session of that run, or to a new one that is given the result if that is gone. What the agent answers
   comes back as a card of the same kind, with the link if an issue or a pull request came of it. "Talk about it" opens

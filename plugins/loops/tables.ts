@@ -168,9 +168,12 @@ const FirstRuns = loopsPlugin.table("runs", {
  * Version 2: an answer to a card is a run, too (`wish`; left out: the loop's own). It goes on in the session of the run it
  * answers, which stays that one's to clean up: its own `remains` is `gone` then.
  */
-export const RunRows = evolveTable(FirstRuns, (t) =>
+const AnsweringRuns = evolveTable(FirstRuns, (t) =>
 	t.add("offer", opt(json(Offer, { version: 1 }))).add("wish", opt(json(Wish, { version: 1 }))),
 );
+
+/** Version 3: whether the run's card asks its person something; left out: it does, as before this version. */
+export const RunRows = evolveTable(AnsweringRuns, (t) => t.add("asks", opt(bool())));
 
 /** A run's row. */
 export type RunLine = RowOf<ColumnsOf<typeof RunRows>>;

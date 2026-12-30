@@ -3,104 +3,41 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
-import {
-	type Ctx,
-	BACKGROUND_CONTEXT as context,
-	type IdOf,
-	type KindName,
-	type PersonId,
-	type PiRoamPrincipal,
-	Question,
-	Request,
-	type RequestId,
-	until,
-} from "@earendil-works/pi-roam/v1";
+import { type PiRoamPrincipal, type RequestId, until } from "@earendil-works/pi-roam/v1";
 import { type PublicAddressId, PublicAddressKind } from "@earendil-works/pi-roam/v1/public-address";
-import { OneThing, raiseAsServer, Things } from "@earendil-works/pi-roam/v1/server";
 import { Secrets } from "@earendil-works/pi-roam/v1/server/secrets";
 import { type PagePerson, person, within } from "@earendil-works/pi-roam/v1/testing";
-import { LoopNews } from "../../loops/contract.ts";
-import { opened, PiWorld } from "../../shared/test/pi-world.ts";
 import { isAToken, MyPhone, PageHere, PhoneServerKind, serverIn } from "../contract.ts";
-import { Ntfy } from "./ntfy.ts";
+import {
+	admin,
+	asServer,
+	at,
+	close,
+	HOURS_12,
+	here,
+	looks,
+	MINUTES_10,
+	news,
+	ntfy,
+	open,
+	restart,
+	type ServerId,
+	serverHeld,
+	setAddress,
+	setTopic,
+	settle,
+	thingOf,
+	told,
+	waits,
+	world,
+} from "./kit.ts";
 
-/** Between two looks at the Inbox: the one timer of this length here. It doesn't run by itself: `looks` ends it. */
-const LOOK_MS = 20_000;
-let endPause: (() => void) | undefined;
-const realTimeout = globalThis.setTimeout;
-function heldTimeout(fn: () => void, ms?: number, ...args: readonly unknown[]) {
-	if (ms !== LOOK_MS) return Reflect.apply(realTimeout, globalThis, [fn, ms, ...args]);
-	endPause = fn;
-	// Never runs out, can be cleared as any other, and doesn't keep the test's process from ending.
-	return realTimeout(() => undefined, 2 ** 31 - 1).unref();
-}
+beforeEach(open);
+afterEach(close);
 
-/** Has the routine look `count` times, each to its end. */
-async function looks(count: number): Promise<void> {
-	for (let left = count; left >= 0; left -= 1) {
-		for (let waited = 0; endPause === undefined; waited += 1) {
-			assert.ok(waited < 3000, "the routine looks no more");
-			await pause(10);
-		}
-		if (left === 0) return;
-		const end = endPause;
-		endPause = undefined;
-		end();
-	}
-}
-
-let world: PiWorld;
-let ntfy: Ntfy;
-const realNow = Date.now;
-beforeEach(async () => {
-	endPause = undefined;
-	globalThis.setTimeout = heldTimeout as typeof setTimeout;
-	ntfy = await new Ntfy().open();
-	world = new PiWorld(await opened());
-	zero = realNow();
-	at(0);
-});
-afterEach(async () => {
-	Date.now = realNow;
-	globalThis.setTimeout = realTimeout;
-	ntfy.close();
-	assert.deepEqual(world.server.errors, []);
-	await world.close();
-});
-
-/** The clock stands still at `seconds` after the test's beginning, until it is set again. */
-let zero = 0;
-const at = (seconds: number) => {
-	Date.now = () => zero + seconds * 1000;
-};
-const MINUTES_10 = 600;
-const HOURS_12 = 12 * 3600;
-
-const asServer = <T>(fn: (ctx: Ctx<PiRoamPrincipal>) => Promise<T>) => world.server.host.root(fn, context);
-
-async function thingOf(kind: KindName): Promise<string> {
-	return asServer(async (ctx) => until((await ctx.get(OneThing, { kind })).thing, (thing) => thing !== "", ctx));
-}
-
-type ServerId = IdOf<typeof PhoneServerKind>;
-const serverHeld = (thing: ServerId, ctx: Ctx<PiRoamPrincipal>) =>
-	ctx.get(PhoneServerKind.contract, { workspace: world.pi, thing });
-
-async function admin<T>(fn: (held: Awaited<ReturnType<typeof serverHeld>>, ctx: Ctx<PiRoamPrincipal>) => Promise<T>) {
-	const thing = (await thingOf(PhoneServerKind.name)) as ServerId;
-	return world.as(async (ctx) => fn(await serverHeld(thing, ctx), ctx));
-}
-
-const setAddress = (address: string) => admin((held, ctx) => held.setAddress!({ address }, ctx));
 const setToken = (token: string) => admin((held, ctx) => held.setToken!({ token }, ctx));
 const sender = () => admin((held, ctx) => until(held.sender!, () => true, within("the server", ctx)));
-
-const setTopic = (topic: string, who: PiRoamPrincipal = world.owner) =>
-	world.as(async (ctx) => (await ctx.get(MyPhone, {})).setTopic({ topic }, ctx), who);
 const test = () => world.as(async (ctx) => (await ctx.get(MyPhone, {})).test(ctx));
-/** What a page of `who` says while it is used; `inbox`: it shows the Inbox. */
-const here = (inbox = false, who: PiRoamPrincipal = world.owner) =>
-	world.as(async (ctx) => (await ctx.get(PageHere, {})).here({ inbox }, ctx), who);
 /** What the person's page says about the last message, once `done` passes. */
 async function failure(done: (now: string) => boolean): Promise<string> {
 	for (let looks = 0; ; looks += 1) {
@@ -111,40 +48,8 @@ async function failure(done: (now: string) => boolean): Promise<string> {
 	}
 }
 
-const raised = (who: PersonId, key: string) =>
-	({
-		workspace: world.pi,
-		why: "Secret plan",
-		by: { kind: "person", person: who },
-		to: [who] as PersonId[],
-		key,
-	}) as const;
-
-/** A card that waits for `who`'s answer in the Inbox. */
-async function waits(key: string, who: PersonId = world.owner.person): Promise<RequestId> {
-	const asked = { ...raised(who, key), input: { question: "Secret plan of acme/shop?" } };
-	const { request } = await asServer(async (ctx) => raiseAsServer(await ctx.get(Things, {}), Question, asked, ctx));
-	return request;
-}
-/** A loop's news in the Inbox of the owner: it only waits to be put away. */
-async function news(key: string): Promise<void> {
-	const input = { name: "Secret plan", text: "of acme/shop", document: null, session: null };
-	const asked = { ...raised(world.owner.person, key), input };
-	await asServer(async (ctx) => raiseAsServer(await ctx.get(Things, {}), LoopNews, asked, ctx));
-}
-const settle = (request: RequestId) =>
-	world.as(async (ctx) => (await ctx.get(Request, { request })).answer!({ answer: { text: "No" } }, ctx));
-
-/** What the phone was told, in all. */
-const told = () => ntfy.got.map(({ body }) => body.message);
-
 const ann = (): Promise<PagePerson> =>
 	asServer((ctx) => person(world.server, { name: "Ann", in: [world.pi], role: "editor" }, ctx));
-
-async function restart(): Promise<void> {
-	endPause = undefined;
-	await world.restart();
-}
 
 describe("a phone", () => {
 	beforeEach(async () => {
@@ -215,23 +120,6 @@ describe("a phone", () => {
 		await waits("c");
 		await looks(2);
 		assert.deepEqual(told(), ["2 things wait for you, 1 piece of news"], "what was seen counts, it is no reason");
-	});
-
-	it("hears of a loop's news as of a card, and how much of it there is by itself", async () => {
-		await news("a");
-		at(MINUTES_10);
-		await looks(2);
-		assert.deepEqual(told(), ["1 piece of news"]);
-		await here();
-		await news("b");
-		await waits("c");
-		await waits("d");
-		at(2 * MINUTES_10 - 1);
-		await looks(2);
-		assert.equal(ntfy.got.length, 1, "none while in Pi");
-		at(2 * MINUTES_10);
-		await looks(1);
-		assert.deepEqual(told().slice(1), ["2 things wait for you, 2 pieces of news"]);
 	});
 
 	it("hears the number of all that waits when it is sent, also past a page of the Inbox", async () => {

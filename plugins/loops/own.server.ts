@@ -78,6 +78,6 @@ export const LoopStore = loopsPlugin.local("store", {
 		/** Whether a loop started session `session`. */
 		started: method(obj({ session: SessionId }), bool()),
 		/** Keeps what session `session` hands in; `false`: its run is over. */
-		handIn: method(obj({ session: SessionId, result: HandedIn, offer: Offer }), bool()),
+		handIn: method(obj({ session: SessionId, result: HandedIn, offer: Offer, asks: bool() }), bool()),
 	},
 });

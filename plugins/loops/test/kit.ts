@@ -19,8 +19,11 @@ export { resultsOf, type Step, textOf } from "../../shared/test/pi-world.ts";
 
 export const DAILY = { kind: "days", days: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], at: "07:00" } as const;
 
-/** An agent hands in its result. */
-export const handIn = (input: JsonObject): Step => ({ tool: "souliane__loops__result__hand_in", input });
+/** An agent hands in its result; news, where `input` doesn't say that it asks. */
+export const handIn = (input: JsonObject): Step => ({
+	tool: "souliane__loops__result__hand_in",
+	input: { asks: false, ...input },
+});
 
 /**
  * Runs `during` with GitHub played by a `gh` on the search path of a login shell of our own: a stranger's issue and ours.

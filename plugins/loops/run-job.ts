@@ -156,6 +156,7 @@ function noteEnd(
 	const stopped = ended === "stopped" && !overdue;
 	const failures = line.failures + (stopped ? 0 : 1);
 	tx.update(rows.loops, keyOf(row), { ...next, failure: { text: why, at }, failures });
+	tx.update(rows.runs, { run }, { asks: false });
 	// A loop that goes on failing says so on its line only.
 	if (!stopped && failures === 1) tell(toldOf(row, why));
 }
@@ -180,6 +181,7 @@ function answerBack(
 	const isBroken = row.result === null || problem !== "";
 	const why = isBroken ? whyNothing(row, ended, problem) : undefined;
 	const told = toldOf(row, isGone ? LOOP_GONE : why);
+	if (why !== undefined) tx.update(parts.rows.runs, { run: row.run }, { asks: false });
 	raise(parts, tx, row, { name, told, offer: isGone ? null : (row.offer ?? NO_OFFER) });
 }
 
@@ -188,7 +190,7 @@ async function keepLastWords({ rows, tx }: Parts, row: RunLine, ended: Ended, ct
 	const text = ended === "finished" ? await lastWords(row, ctx) : "";
 	if (text === "") return;
 	const result = { title: `Its session ${HOW_IT_ENDED.finished}. Its last answer:`, text, nothingNew: false };
-	await tx(async (own) => own.update(rows.runs, { run: row.run }, { result }), ctx);
+	await tx(async (own) => own.update(rows.runs, { run: row.run }, { result, asks: false }), ctx);
 }
 
 /** From the end of the run: one longer than the minutes between two would never pause. */

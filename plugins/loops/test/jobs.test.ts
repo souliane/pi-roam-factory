@@ -8,6 +8,7 @@ import {
 	BACKGROUND_CONTEXT as context,
 	type PiRoamPrincipal,
 	type Reference,
+	Request,
 	until,
 } from "@earendil-works/pi-roam/v1";
 import { type DocumentId, DocumentKind } from "@earendil-works/pi-roam/v1/markdown-documents";
@@ -141,10 +142,30 @@ it("a card that can't be raised is tried again, until its list is gone", async (
 	assert.deepEqual(isThere, []);
 });
 
+it("a result handed in before the update says nothing of asking, so neither does its card", async () => {
+	const { person } = world.owner;
+	const rows = new Rows(loopLine(), [runLine({ run: "o1" })]);
+	const { list, loop, machine } = runLine();
+	const session = "" as RunLine["session"];
+	const told = { title: "Tuesday", said: "", document: "" };
+	const offer = { suggestions: [], link: "" };
+	const args = { run: "o1", list, loop, person, workspace: world.pi, session, machine, name: "Press", told, offer };
+	const job = rows.job(cardJob);
+	const followed = world.server.host.root((ctx) => job.run(args, ctx), context);
+	const [card] = await world.cards(1);
+	assert.equal(Object.hasOwn(card!.input as object, "asks"), false);
+	await world.as(async (ctx) => (await ctx.get(Request, { request: card!.request })).answer!({ answer: {} }, ctx));
+	await followed;
+});
+
 it("a card and an answer from before the update still read", () => {
 	const old = { name: "Press review", text: "Tuesday", document: null, session: null };
 	assert.deepEqual(LoopNews.inputAt(old, 1), old);
 	assert.deepEqual(LoopNews.answerAt({}, 1), {});
+	const offering = { ...old, suggestions: ["Fix it"] };
+	assert.deepEqual(LoopNews.inputAt(offering, 2), offering);
+	const answered = { suggestion: "Fix it", words: "Now." };
+	assert.deepEqual(LoopNews.answerAt(answered, 2), answered);
 });
 
 describe("after many runs", () => {

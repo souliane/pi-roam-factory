@@ -9,10 +9,13 @@
 	"kind souliane.loops.result 2": "75bbb8f1285f6f14",
 	"kind souliane.loops.result 3": "975da28d00e819e4",
 	"kind souliane.loops.result 4": "199a4cb238b6a827",
+	"kind souliane.loops.result 5": "48eedd1ae1b6710d",
 	"request souliane.loops.news 1": "c79a1f3c8039f10b:baa283d15d59bf94",
 	"request souliane.loops.news 2": "63d147892b37ec7e:0c7f3056eb6ec777",
+	"request souliane.loops.news 3": "790ccdbb53233094:0c7f3056eb6ec777",
 	"table souliane.loops.lists 1": "598faaaa93fc3c03",
 	"table souliane.loops.loops 1": "4eedd6a1b6f9f672",
 	"table souliane.loops.runs 1": "8697987799ff5152",
-	"table souliane.loops.runs 2": "933374a0719b52e7"
+	"table souliane.loops.runs 2": "933374a0719b52e7",
+	"table souliane.loops.runs 3": "33e9a08230e7b23b"
 }

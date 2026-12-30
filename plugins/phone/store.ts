@@ -19,10 +19,12 @@ import {
 	type PiRoamPrincipal,
 	queries,
 	query,
+	Request,
 	type RequestId,
 	RequestInbox,
 	type RowOf,
 	reportError,
+	type Static,
 	type StoreSelf,
 	sleep,
 	str,
@@ -160,6 +162,7 @@ function openParts(self: StoreSelf<PiRoamPrincipal>) {
 		phones: self.table(Phones),
 		addresses: self.registry(PublicAddresses),
 		pages: presence(),
+		asks: new Map<string, boolean>(),
 		host: () => runtime.value.host,
 		asServer: <T>(fn: (ctx: Own) => Promise<T>, ctx: Context) => runtime.value.host.root(fn, ctx),
 	};
@@ -174,6 +177,14 @@ function presence() {
 		see: (person: PersonId) => void seenAt.set(person, epochNow()),
 		awayFor: (person: PersonId) => epochNow() - (seenAt.get(person) ?? startedAt),
 	};
+}
+
+/** Keeps in `asks` whether a loop's card asks something: each card is read once. */
+async function readCard(asks: Map<string, boolean>, request: RequestId, own: Own): Promise<void> {
+	if (asks.has(request)) return;
+	const card = await (await own.get(Request, { request })).read?.({}, own);
+	// biome-ignore lint/nursery/noUnsafeTypeAssertion: Pi Roam brought it to the shape of `LoopNews`.
+	asks.set(request, (card?.input as Static<typeof LoopNews.input> | undefined)?.asks !== false);
 }
 
 /** `told` with `ids`, the newest first. */
@@ -202,24 +213,23 @@ async function isHere(
 	return null;
 }
 
-/** What waits for `person` in the Inbox, the newest first; `news`: how many of them are a loop's news. */
-function waitingFor({ host }: Parts, person: PersonId, ctx: Context): Promise<{ ids: string[]; news: number }> {
-	// In their own name: so it is what they may see and still can answer. Only ids, nothing of what it says.
+/** What waits for `person` in the Inbox, the newest first; `quiet`: a loop's news among it, which rings for nobody. */
+function waitingFor({ host, asks }: Parts, person: PersonId, ctx: Context) {
+	// In their own name: so it is what they may see and still can answer. Of what it says, only whether a loop's card asks.
 	return asPerson(
 		host(),
 		person,
 		async (own) => {
 			const inbox = await own.get(RequestInbox, {});
 			const ids: string[] = [];
-			let news = 0;
 			let after: RequestId | undefined;
 			do {
 				const page = await inbox.actionablePage({ limit: PAGE, ...(after && { after }) }, own);
 				ids.push(...page.rows.map(({ request }): string => request));
-				news += page.rows.filter(({ type }) => type === LoopNews.name).length;
+				for (const { request, type } of page.rows) if (type === LoopNews.name) await readCard(asks, request, own);
 				after = page.next;
 			} while (after !== undefined);
-			return { ids, news };
+			return { ids, quiet: ids.filter((id) => asks.get(id) === false) };
 		},
 		ctx,
 	);
@@ -248,12 +258,13 @@ async function lookFor(parts: Parts, phone: Phone, before: Map<PersonId, readonl
 	if (topic === "") return;
 	if ((await (await ctx.get(People, {})).named({ person }, ctx)) === null)
 		return self.tx(async (tx) => tx.delete(phones, { person }), ctx);
-	const { ids, news } = await waitingFor(parts, person, ctx);
-	const isNew = before.get(person)?.some((id) => ids.includes(id) && !told.includes(id)) ?? false;
+	const { ids, quiet } = await waitingFor(parts, person, ctx);
+	const isNew =
+		before.get(person)?.some((id) => ids.includes(id) && !quiet.includes(id) && !told.includes(id)) ?? false;
 	before.set(person, ids);
 	if (!isNew || pages.awayFor(person) < LEFT_MS) return;
 	if (epochNow() - triedAt < (failure === "" ? AGAIN_MS : APART_MS)) return;
-	const failed = await deliver(parts, topic, say("waiting", ids.length - news, news), ctx);
+	const failed = await deliver(parts, topic, say("waiting", ids.length - quiet.length, quiet.length), ctx);
 	await self.tx(async (tx) => {
 		const now = await tx.get(phones, { person });
 		// Another topic, or none, was written meanwhile: that one begins anew.

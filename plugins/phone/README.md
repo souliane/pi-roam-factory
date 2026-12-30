@@ -26,8 +26,10 @@ messages have no link.
   so what was answered in a chat or went away by itself is in none.
 - One message for each absence. Whatever comes after it sends no further one until you have been in Pi again. Only
   when twelve hours have gone by and something new waits, one more.
-- What waits for an answer, such as a question of an agent or a card before a merge, is counted as things. A loop's news
-  is counted by itself; with nothing else the message is "1 piece of news".
+- What waits for an answer, such as a question of an agent, a card before a merge or a loop's card that asks you
+  something, is counted as things. A loop's card that asks nothing is news: what it found or did, a run that failed, a
+  loop that was deleted. News sends no message. It is counted by itself where one goes out for something else: "2 things
+  wait for you, 1 piece of news".
 - When you write your first topic, what waits already is one message, once you have left. Take the topic out, and
   nothing is sent any more.
 - Only to the person whose Inbox it is. Nobody else sees or changes your topic in Pi, an admin neither.

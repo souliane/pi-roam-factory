@@ -16,10 +16,10 @@ export function serveResults(host: FacetHost<PiRoamPrincipal>): void {
 				handIn: async (handed, ctx) => {
 					mustSaySomething(handed);
 					mustBeSeen(handed);
-					const { title, text, nothing_new: nothingNew = false, suggestions = [], link = "" } = handed;
+					const { title, asks, text, nothing_new: nothingNew = false, suggestions = [], link = "" } = handed;
 					const result = { title, text, nothingNew };
 					const offer = { suggestions, link };
-					if (await store.handIn({ session: sessionOf(workspace), result, offer }, ctx)) return null;
+					if (await store.handIn({ session: sessionOf(workspace), result, offer, asks }, ctx)) return null;
 					throw invalid("args", "souliane.loops: this session's work is over: nothing more is taken from it", {
 						message: messages.message("runOver"),
 					});

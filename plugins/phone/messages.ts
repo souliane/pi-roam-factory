@@ -21,7 +21,7 @@ export const messages = phonePlugin.messages({
 		// A person's own settings.
 		mineTitle: "Phone",
 		mineHelp:
-			"Ten minutes after you leave Pi, your phone says how many things wait for you and how much news there is, with a link and not a word of either: once until you're back, and only after twelve hours once more, if something new came.",
+			"Ten minutes after you leave Pi, your phone says how many things wait for you and how much news there is, with a link and not a word of either: once until you're back, and only after twelve hours once more, if something new waits for you. News alone sends nothing.",
 		noServer: "An admin of Pi has to choose an ntfy server first, in Pi's Settings under Phone messages.",
 		topic: "Topic",
 		topicLine:

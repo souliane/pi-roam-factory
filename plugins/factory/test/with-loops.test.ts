@@ -93,7 +93,10 @@ it("a factory's own place can be at work from the start, with an empty list of l
 });
 
 it("a loop in the factory's place works with the model Pi shows, though nobody chose a default", async () => {
-	await world.model([{ tool: "souliane__loops__result__hand_in", input: { title: "T", text: "t" } }, "Done."]);
+	await world.model([
+		{ tool: "souliane__loops__result__hand_in", input: { title: "T", asks: false, text: "t" } },
+		"Done.",
+	]);
 	await world.as(async (ctx) => {
 		const pi = await ctx.get(Workspace, { workspace: world.pi });
 		await until(pi.state, () => pi.makeWorkspace !== undefined, within("Make in Pi", ctx));
