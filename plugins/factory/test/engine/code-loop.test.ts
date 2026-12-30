@@ -262,8 +262,8 @@ describe("the code loop", () => {
 		assert.ok(ask?.type === "ask");
 		assert.equal(
 			ask.text,
-			"#7 “Add a gift card” in acme/shop: The agent found nothing to do: gift.py has it already. " +
-				"If that is so, close it on GitHub. Shall an agent look again?",
+			"Shall an agent look at #7 “Add a gift card” in acme/shop again? If you do nothing, it stays open, and no " +
+				"agent works on it. The agent found nothing to do: gift.py has it already. If that is so, close it on GitHub.",
 		);
 		assert.deepEqual(ask.choices, ["Leave it", "Try again"]);
 		assert.equal(shop.item(7).note, "The agent found nothing to do: gift.py has it already.");

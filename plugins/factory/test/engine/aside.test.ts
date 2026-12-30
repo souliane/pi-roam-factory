@@ -235,7 +235,8 @@ describe("the card about what stepped aside", () => {
 		assert.ok(ask?.type === "ask");
 		assert.equal(
 			ask.text,
-			"#7 “Wish 7” in acme/shop is stuck. It was tried again three times by itself. Shall an agent try once more?\n\n2 sessions ended without a pull request.",
+			"#7 “Wish 7” in acme/shop is stuck. It was tried again three times by itself. Shall an agent try once more? " +
+				"If you do nothing, no agent tries again by itself.\n\n2 sessions ended without a pull request.",
 		);
 	});
 
@@ -250,7 +251,10 @@ describe("the card about what stepped aside", () => {
 		);
 		const [ask] = actions;
 		assert.ok(ask?.type === "ask");
-		assert.match(ask.text, /^3 pieces of work in acme\/shop are stuck\./);
+		assert.match(
+			ask.text,
+			/^3 pieces of work in acme\/shop are stuck\.[^\n]*\? If you do nothing, no agent tries again/,
+		);
 		for (const number of [7, 8, 9]) assert.match(ask.text, new RegExp(`- #${number} “Wish ${number}”: 2 sessions`));
 		assert.deepEqual(kinds(await shop.tick("code")), [], "no second card while it is open");
 

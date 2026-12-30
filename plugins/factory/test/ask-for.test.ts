@@ -33,6 +33,18 @@ import { issue, nothing, SHOP, start } from "./kit.ts";
 
 askingForEachTest();
 
+/** The open card's text as the store had it before these cards said what happens without an answer. */
+async function asAskedBefore(): Promise<void> {
+	const store = await openNodeSqliteDatabase(join(world.server.dataDir, "server", "store.sqlite"));
+	const table = `"souliane.factory.store:souliane.factory.questions"`;
+	const unsaid = `replace("text", ' If you do nothing, everything stays as it is.', '')`;
+	await store.exec(`UPDATE ${table} SET "text" = replace(${unsaid}, 'settings, or tell a chat.', 'settings.')`);
+	const rows = await store.all(`SELECT "text" FROM ${table}`);
+	assert.doesNotMatch(JSON.stringify(rows), /do nothing|tell a chat/);
+	await store.close();
+	await world.restart();
+}
+
 describe("a chat that asks for “By itself”", () => {
 	it("changes nothing itself; the yes on the card does, with no loop on", async () => {
 		const { factory } = await projectWithAFactory(world, location());
@@ -41,8 +53,9 @@ describe("a chat that asks for “By itself”", () => {
 		const { request, text, choices } = await theCard();
 		assert.match(
 			text,
-			/^Shall the factory in “Shop” merge by itself from now on, in all its repositories \(acme\/shop\)\?/,
+			/^Shall the factory in “Shop” merge by itself from now on, in all its repositories \(acme\/shop\)\? If you do nothing, everything stays as it is\.\n\n/,
 		);
+		assert.match(text, /\n\nYou can take it back in the factory's settings, or tell a chat\.$/);
 		assert.match(text, /A new package and changes below \.github\/ still ask you\./);
 		assert.deepEqual(choices, ["Yes", "No"]);
 		assert.equal((await settings(factory)).merge, "ask");
@@ -72,6 +85,16 @@ describe("a chat that asks for “By itself”", () => {
 		await looksAt(pull(11));
 		await press(request, { choice: "Yes" });
 		await merges(factory, "by-itself");
+	});
+
+	it("counts a yes to a card that was up before it said what happens without one", async () => {
+		const { factory } = await projectWithAFactory(world, location());
+		await asks(BY_ITSELF);
+		const { request } = await theCard();
+		await asAskedBefore();
+		await press(request, { choice: "Yes" });
+		await merges(factory, "by-itself");
+		assert.equal((await settings(factory)).merge, "by-itself");
 	});
 
 	it("keeps its card where an old page sends words beside a yes, and takes a nod for none", async () => {
@@ -114,10 +137,22 @@ describe("a chat that asks for one more repository", () => {
 		const { factory } = await projectWithAFactory(world, location());
 		await asks({ repository: "Acme/Bakery" });
 		const { request, text } = await theCard();
-		assert.match(text, /^Shall the factory in “Shop” work on acme\/bakery from now on\? It is private\./);
+		assert.match(
+			text,
+			/^Shall the factory in “Shop” work on acme\/bakery from now on\? If you do nothing, everything stays as it is\. It is private\./,
+		);
 		assert.match(text, /that have the label “factory” already begin at once/);
 		assert.doesNotMatch(text, /isn't one of yours|From then on/);
 		assert.deepEqual(await listed(factory, 1), [SHOP]);
+		await press(request, { choice: "Yes" });
+		assert.deepEqual(new Set(await listed(factory, 2)), new Set([SHOP, BAKERY]));
+	});
+
+	it("counts a yes to a card that was up before it said what happens without one", async () => {
+		const { factory } = await projectWithAFactory(world, location());
+		await asks({ repository: BAKERY });
+		const { request } = await theCard();
+		await asAskedBefore();
 		await press(request, { choice: "Yes" });
 		assert.deepEqual(new Set(await listed(factory, 2)), new Set([SHOP, BAKERY]));
 	});

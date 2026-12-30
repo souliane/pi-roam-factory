@@ -66,6 +66,8 @@ On the Board you can answer as soon as something waits for you: **Answer** on it
 in your Inbox, and with it a message to your phone, comes up to twenty minutes later, and only if its reason still holds
 then: many go away by themselves before, with a new commit or with what is new on the default branch.
 
+Each card in which the factory asks you something says in its first paragraph what happens if you do nothing.
+
 The card comes at once about a stranger's text, a red default branch and its repair, a weakness that is told to you
 alone, and a missing sign-in to GitHub. What an agent itself wants to know comes at once, too, unless
 [another agent answers it](what-it-does.md#its-agents-questions): how to build something, and what is written down.

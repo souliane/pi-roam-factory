@@ -4,7 +4,7 @@ exports[`an outsider's pull request > is reviewed only after a yes to exactly th
     "type": "ask",
     "key": "acme/shop#12",
     "card": "outsider",
-    "text": "@stranger has no write access to acme/shop. May an agent review (it reads the change and runs nothing of it) #12 “Add a gift card”? Your yes holds for this text and commit only.\\n\\n(no text)",
+    "text": "@stranger has no write access to acme/shop. May an agent review (it reads the change and runs nothing of it) #12 “Add a gift card”? If you do nothing, no agent works on it. Your yes holds for this text and commit only.\\n\\n(no text)",
     "choices": [
       "Yes, go ahead",
       "No"

@@ -122,7 +122,7 @@ describe("the repair of a red default branch that doesn't come out", () => {
 		assert.ok(card?.type === "ask", JSON.stringify(shop.item(14)));
 		assert.match(
 			card.text,
-			/^The repair of main in acme\/shop is stuck: #14 “Round the total”\. Nothing else is merged there until main is green/,
+			/^The repair of main in acme\/shop is stuck: #14 “Round the total”\. Shall an agent try once more\? If you do nothing, nothing else is merged there until the default branch is green again\.\n\n/,
 		);
 		assert.ok(card.text.includes(SAID), card.text);
 		assert.deepEqual([card.card, card.choices], ["stuck", ["Try again", "Leave it"]]);

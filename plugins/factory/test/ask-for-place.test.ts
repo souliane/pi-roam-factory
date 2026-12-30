@@ -83,7 +83,10 @@ describe("a chat that switches a loop", () => {
 		await byHand(factory, false);
 		assert.match(await again(session, { loop: "code", on: true }), /A card/);
 		const { request, text } = await theCard();
-		assert.match(text, /^Shall Coding run again in the factory in “Shop”\?/);
+		assert.match(
+			text,
+			/^Shall Coding run again in the factory in “Shop”\? If you do nothing, everything stays as it is\.\n/,
+		);
 		await press(request, { choice: "Yes" });
 		await isOn(factory, true);
 	});
@@ -118,7 +121,8 @@ describe("a chat that moves a factory", () => {
 		const path = other();
 		const { session } = await asks({ machine: HERE, folder: path });
 		const { request, text } = await theCard();
-		assert.ok(text.startsWith(`Shall the factory in “Shop” work on “${HERE}” in ${path} from now on?`), text);
+		const question = `Shall the factory in “Shop” work on “${HERE}” in ${path} from now on?`;
+		assert.ok(text.startsWith(`${question} If you do nothing, everything stays as it is.\n\n`), text);
 		assert.ok(text.includes(`Until now: “${HERE}”, ${folder}.`), text);
 		await press(request, { choice: "Yes" });
 		await worksIn(factory, path);
@@ -278,7 +282,10 @@ it("asks once at a time, takes no yes after a day, and doesn't ask again within 
 	await world.cards(0);
 	world.pass(DAY + 60_000);
 	const { request, text, choices } = await theCard();
-	assert.match(text, /^Shall Coding run again in the factory in “Shop”\?[\s\S]*A chat switched it off a day ago/);
+	assert.match(
+		text,
+		/^Shall Coding run again in the factory in “Shop”\? If you do nothing, everything stays as it is\.\n[\s\S]*A chat switched it off a day ago/,
+	);
 	assert.deepEqual(choices, ["Yes", "Leave it off"]);
 	assert.match(await again(session, { loop: "review", on: true }), /open already/);
 	await press(request, { choice: "Leave it off" });

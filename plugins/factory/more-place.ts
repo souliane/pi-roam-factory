@@ -37,6 +37,8 @@ type Own = Ctx<PiRoamPrincipal>;
 
 export const CHANGED = "What the card showed has changed since.";
 export const THERE_ALREADY = "It works there already.";
+/** Behind the question of each card of a chat's request. What is compared leaves it out: a card from before counts. */
+export const STAYS = " If you do nothing, everything stays as it is.";
 /** How long a move waits for the looks under way, and between two times. */
 const LOOKS_MS = 120_000;
 const AGAIN_MS = 250;
@@ -112,7 +114,7 @@ export async function elsewhere(at: At, moved: Required<Pick<Want, "location" | 
 
 	const [now, before] = [await namesOf(there, ctx), await namesOf(line, ctx)];
 	const text = [
-		`Shall ${where} work on “${onOneLine(now.machine)}” in ${onOneLine(location.folder)} from now on?`,
+		`Shall ${where} work on “${onOneLine(now.machine)}” in ${onOneLine(location.folder)} from now on?${STAYS}`,
 		former === null ? "" : `Until now: “${onOneLine(before.machine)}”, ${onOneLine(former.folder)}.`,
 		"Its clones and setups make themselves anew there; a repository with a folder of its own keeps that path. The old " +
 			"folder stays as it is, nobody clears it. Loops of your own stay where they are.",

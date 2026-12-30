@@ -87,7 +87,10 @@ describe("the repairs of a pull request", () => {
 	it("bring a card at once after the sixth, and begin anew with its answer", async (t) => {
 		const { shop, pull } = ours(t);
 		await untilNothingStarts(shop, pull, { verdict: PASS, redAfterwards: true });
-		assert.match(cardOf(await shop.tick("ship")).text, /is stuck: its repairs are used up\./);
+		assert.match(
+			cardOf(await shop.tick("ship")).text,
+			/is stuck: its repairs are used up\..* nothing, no agent tries/,
+		);
 		await shop.answer("ship", 12, "stuck", "Try again");
 
 		assert.deepEqual([shop.item(12).state, shop.item(12).repairs], ["fixing", 1]);
@@ -425,7 +428,10 @@ describe("a pull request that had its six repairs, and only clashes", () => {
 
 		assert.deepEqual(kinds(await shop.tick("ship")), []);
 		assert.equal(shop.item(12).state, "aside");
-		assert.match(cardOf(await shop.tick("ship")).text, /is stuck: its repairs are used up\./);
+		assert.match(
+			cardOf(await shop.tick("ship")).text,
+			/is stuck: its repairs are used up\..* nothing, no agent tries/,
+		);
 	});
 
 	it("steps aside at the eleventh clash, is tried again like any other, and then a card says why", async (t) => {
