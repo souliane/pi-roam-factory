@@ -52,7 +52,12 @@ export function itIsOursAndHadAllItsRounds(about: Case): boolean {
 }
 
 export function hadAllItsRepairs(about: Case): boolean {
-	return roundsSoFar(about) >= MOST_ROUNDS || about.item.repairs >= MOST_REPAIRS;
+	return roundsSoFar(about) >= MOST_ROUNDS || hadAllItsRepairsInAll(about);
+}
+
+/** A repair for nothing but a conflict has a limit of its own, so where that is all there is to do, these don't count. */
+function hadAllItsRepairsInAll(about: Pick<Case, "item" | "thing" | "run">): boolean {
+	return about.item.repairs >= MOST_REPAIRS && !onlyItsConflictIsToRepair(about);
 }
 
 export function hadAllItsConflicts(about: Case): boolean {
@@ -68,7 +73,7 @@ export function roundsSoFar(about: Case): number {
 	return rounds + (conflictAt === about.mainNow && onlyItsConflictIsToRepair(about) ? 1 : 0);
 }
 
-export function onlyItsConflictIsToRepair(about: Case): boolean {
+export function onlyItsConflictIsToRepair(about: Pick<Case, "item" | "thing" | "run">): boolean {
 	const pull = pullOf(about);
 	const isMarked = isMarkedAsAClash(about.item);
 	const isApart = isMarked || pull.mergeState === "conflict" || pull.mergeState === "behind";
@@ -119,13 +124,11 @@ export function lacksRepairAfter(to: State, isRefused: boolean, about: Case): bo
 }
 
 /** Nothing but a person's answer brings it on: no repair is left, or the last ones left a person's word without an answer. */
-export function onlyAPersonHelps(item: Item, pull: Pull): boolean {
+export function itsRepairsAreOver(about: Pick<Case, "item" | "thing" | "run">): boolean {
+	const { item, thing: pull } = about;
+	if (pull === null || !isPull(pull)) return false;
 	const isUnanswered = item.rounds >= MOST_ROUNDS && newestWordOf(pull) !== "" && !aWordIsNew(item, pull);
-	return pull.ours && needsWork(pull) && (item.repairs >= MOST_REPAIRS || isUnanswered);
-}
-
-export function itsRepairsAreOver({ item, thing }: Pick<Case, "item" | "thing">): boolean {
-	return thing !== null && isPull(thing) && onlyAPersonHelps(item, thing);
+	return pull.ours && needsWork(pull) && (hadAllItsRepairsInAll(about) || isUnanswered);
 }
 
 /** Its repair brought no new commit, only answers, and something is to be repaired again that isn't new. */

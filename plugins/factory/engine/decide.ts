@@ -19,7 +19,7 @@ import { isBehind, privateFor, pullToOpen, ticketOf, whoseCommitItIs, wishBehind
 import { cardFor, takingBack } from "./cards.ts";
 import { type Case, MOST_OUTSIDER_CARDS, pullOf, pullTextOf, verdictOf, whatWasShownChanged } from "./case.ts";
 import { whatItsReviewLeft } from "./case-here.ts";
-import { onlyAPersonHelps } from "./case-repairs.ts";
+import { itsRepairsAreOver } from "./case-repairs.ts";
 import { factsFor } from "./facts.ts";
 import { CARDS, type Deed, type Event, isARefusal, nextRow, type Row, refusalOf, stepOf, TASKS } from "./flow.ts";
 import { heardStep, readingOf, sentBackAfter, wished } from "./heard.ts";
@@ -179,7 +179,8 @@ export class Decision {
 		const keys = pulls.flatMap((pull) => {
 			const key = keyOf(pull, repository.name);
 			const item = this.items.get(key);
-			const hasOne = repairsMain(pull, repository) || (item !== undefined && onlyAPersonHelps(item, pull));
+			const its = item && { item, thing: asItWouldBe(item, pull, repository), run: this.#runOf(item) };
+			const hasOne = repairsMain(pull, repository) || (its !== undefined && itsRepairsAreOver(its));
 			return hasOne ? [key] : [];
 		});
 		return new Set(keys);

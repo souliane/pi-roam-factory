@@ -118,7 +118,7 @@ for real](safety.md#what-nobody-has-tried-yet).
   repair
 - Keeps the text of its own pull requests right, when a repair changes what they do or a review finds it wrong
 - Stops after five repairs in a row that no review let pass, tries again later, and then asks; after six in all it asks
-  at once
+  at once, unless nothing but a conflict is to be repaired: such repairs have a limit of their own, ten
 - Merges exactly the reviewed commit, after a yes or by itself. By itself it also merges what asked "Merge?" already,
   once nothing is left to ask about, and takes the card back
 - Asks before the merge, whatever the rule, when there are no checks, or when the change touches anything in `.github/`

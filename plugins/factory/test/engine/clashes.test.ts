@@ -1,6 +1,7 @@
 // A finished piece that isn't on GitHub yet and clashes with what goes before it: what that counts as.
 import assert from "node:assert/strict";
 import { describe, it, type TestContext } from "node:test";
+import { MOST_REPAIRS } from "../../engine/case-repairs.ts";
 import type { TickOutput } from "../../engine/shapes.ts";
 import { OurShop } from "./our-shop.ts";
 import { FOUND, PASSED } from "./public-shop.ts";
@@ -129,6 +130,16 @@ describe("a finished piece that clashes with what goes before it", () => {
 		await begin(shop);
 
 		assert.deepEqual(counted(shop), [0, 0, 10]);
+	});
+
+	it("is repaired for a clash also after six other repairs", async (t) => {
+		const shop = await clashed(t);
+		setItem(shop, () => ({ repairs: MOST_REPAIRS }));
+
+		await begin(shop);
+		await repair(shop, "default 1");
+
+		assert.deepEqual([shop.item(8).state, ...counted(shop)], ["ready", 0, MOST_REPAIRS, 1]);
 	});
 
 	it("counts no repair but one of the ten where its repair brings nothing, and the next one neither", async (t) => {

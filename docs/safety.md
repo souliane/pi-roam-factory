@@ -120,8 +120,9 @@ is up to the review, which reads the change. Not seen are:
   steps aside. It is tried again twice by itself, hours apart, then once by a fresh agent that looks for another way, and
   then a card asks. A new comment of yours on a line
   gets a repair at once, [but for one gap](planned.md). After six repairs in all the card comes in any case, whoever
-  writes or pushes on GitHub meanwhile. Your answer to it begins that count anew, and so does a chat that you ask to try
-  again.
+  writes or pushes on GitHub meanwhile. Only where nothing but a conflict is to be repaired, the six don't count: such
+  repairs have a limit of their own, ten, and then work steps aside, too. Your answer to a card begins both counts anew,
+  and so does a chat that you ask to try again.
 
 A ticket counts as yours, and no card asks about it: its text is the task itself. That holds too when an agent in one of
 your own sessions wrote it, which it may when you may write tickets. Such a session isn't held in by the factory, so

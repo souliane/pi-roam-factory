@@ -70,7 +70,7 @@ export type Case = {
 
 export type Question = (about: Case) => boolean;
 
-export function pullOf({ item, thing }: Case): Pull {
+export function pullOf({ item, thing }: Pick<Case, "item" | "thing">): Pull {
 	if (thing === null || !isPull(thing)) throw new TypeError(`${item.key} was not read as a pull request`);
 	return thing;
 }
@@ -344,12 +344,12 @@ export function itIsOursAndNeedsWork(about: Case): boolean {
 	return pullOf(about).ours && !everythingIsRepairedOrAnswered(about);
 }
 
-export function everythingIsRepairedOrAnswered(about: Case): boolean {
+export function everythingIsRepairedOrAnswered(about: Pick<Case, "item" | "thing" | "run">): boolean {
 	return !needsWork(pullOf(about)) && !aWeaknessIsKnown(about) && !itsSetupStillFails(about) && !aWishIsOpen(about);
 }
 
 /** A person sent it back, and no repair is done with their words yet. */
-function aWishIsOpen({ item }: Case): boolean {
+function aWishIsOpen({ item }: Pick<Case, "item">): boolean {
 	return item.sentBack === "waiting" || item.sentBack === "given";
 }
 
@@ -361,7 +361,7 @@ export function theWishWasMet(about: Case): boolean {
 }
 
 /** Until it works in the folder of a repair: once it may have failed by chance, such as a download that broke off. */
-function itsSetupStillFails({ item, run }: Case): boolean {
+function itsSetupStillFails({ item, run }: Pick<Case, "item" | "run">): boolean {
 	return item.setupFails !== null && run?.setupWorks !== true;
 }
 
@@ -381,7 +381,7 @@ export function onlyItsOwnSetupFails({ run }: Case): boolean {
 }
 
 /** A review told it to the owner only. It holds until another review finds it gone. */
-export function aWeaknessIsKnown({ item }: Case): boolean {
+export function aWeaknessIsKnown({ item }: Pick<Case, "item">): boolean {
 	return item.secret !== null;
 }
 
@@ -450,8 +450,13 @@ export function isBeingBroughtUp({ item, thing, now }: Case): boolean {
 	return isAsked && Date.parse(now) - Date.parse(item.since) < BROUGHT_UP_WITHIN;
 }
 
+/** It may clash or not: GitHub works that out a while after its target moved. */
+export function itWaitsForGitHubsWord(about: Case): boolean {
+	return everythingIsRepairedOrAnswered(about) && pullOf(about).mergeState === "unknown";
+}
+
 export function isWaitedFor(about: Case): boolean {
-	return isBeingBroughtUp(about) || itWaitsForItsTarget(about);
+	return isBeingBroughtUp(about) || itWaitsForItsTarget(about) || itWaitsForGitHubsWord(about);
 }
 
 export function gitHubBroughtItUp(about: Case): boolean {
@@ -459,7 +464,7 @@ export function gitHubBroughtItUp(about: Case): boolean {
 }
 
 export function itIsOursAndAnAgentMayStart(about: Case): boolean {
-	return pullOf(about).ours && anAgentMayStart(about) && !itWaitsForItsTarget(about);
+	return pullOf(about).ours && anAgentMayStart(about) && !isWaitedFor(about);
 }
 
 export function itMayBeMerged(about: Case): boolean {

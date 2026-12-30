@@ -1,7 +1,7 @@
 // How many repairs a pull request gets: in a row without a review that passed, and in all until a person has a say.
 import assert from "node:assert/strict";
 import { describe, it, type TestContext } from "node:test";
-import { MOST_ROUNDS } from "../../engine/case-repairs.ts";
+import { MOST_CONFLICT_REPAIRS, MOST_REPAIRS, MOST_ROUNDS } from "../../engine/case-repairs.ts";
 import { OWNER, type PlayedPull } from "./played-github.ts";
 import { CHANGES, kinds, PASS, Shop } from "./shop.ts";
 
@@ -327,5 +327,149 @@ describe("what stepped aside for want of a repair", () => {
 		await died.shop.finish("review", 12);
 		await died.shop.tick("ship");
 		assert.deepEqual([died.shop.item(12).state, died.shop.item(12).lacksRepair], ["aside", false]);
+	});
+});
+
+const CLASHES = { mergeable: "CONFLICTING", mergeStateStatus: "DIRTY" };
+const BEHIND = { mergeable: "MERGEABLE", mergeStateStatus: "BEHIND" };
+const FITS = { mergeable: "MERGEABLE", mergeStateStatus: "CLEAN" };
+
+/** A repair begins, brings a commit that fits, and that is reviewed. */
+async function repaired(shop: Shop, pull: PlayedPull, nth: number, verdict: typeof PASS | typeof CHANGES = PASS) {
+	await shop.tick("ship");
+	assert.equal(shop.item(12).state, "fixing");
+	pushed(shop, pull, nth);
+	Object.assign(pull, FITS);
+	await shop.finish("ship", 12, { answers: [] });
+	await shop.tick("review");
+	await shop.finish("review", 12, verdict);
+}
+
+/** Six repairs of a red check each, and `last` is what the review of the sixth says. */
+async function afterSixRepairs(test: TestContext, last: typeof PASS | typeof CHANGES = PASS) {
+	const { shop, pull } = ours(test);
+	await shop.tick("review");
+	await shop.finish("review", 12, PASS);
+	for (let nth = 0; nth < MOST_REPAIRS; nth++) {
+		shop.setChecks(pull, "FAILURE");
+		await repaired(shop, pull, nth, nth === MOST_REPAIRS - 1 ? last : PASS);
+	}
+	assert.equal(shop.item(12).repairs, MOST_REPAIRS);
+	return { shop, pull };
+}
+
+/** Both lie aside, tried again often enough, so the next look asks. `its`: what else is kept of #12. */
+function bothLieAside(shop: Shop, its: object = {}): void {
+	shop.items = shop.items.map((item) => ({
+		...item,
+		state: "aside",
+		secondTries: 3,
+		whyAside: "It didn't come out.",
+		...(item.number === 12 ? its : {}),
+	}));
+}
+
+/** #12 had its six repairs, #13 none, and both clash. */
+async function twoThatClash(test: TestContext) {
+	const { shop, pull } = await afterSixRepairs(test);
+	Object.assign(shop.addPull({ number: 13, headRefName: "factory/8-another" }), CLASHES);
+	await shop.tick("review");
+	Object.assign(pull, CLASHES);
+	return { shop, pull };
+}
+
+function hasAWeakness(shop: Shop): void {
+	shop.items = shop.items.map((item) => ({ ...item, secret: "Anybody can read the orders." }));
+}
+
+const asked = ({ actions }: Awaited<ReturnType<Shop["tick"]>>) =>
+	actions.flatMap((action) => (action.type === "ask" ? [action.key] : []));
+
+describe("a pull request that had its six repairs, and only clashes", () => {
+	for (const [how, state] of [
+		["clashes", CLASHES],
+		["is only behind its target", BEHIND],
+	] as const)
+		it(`is repaired, reviewed anew and merged where it ${how}, with no card`, async (t) => {
+			const { shop, pull } = await afterSixRepairs(t);
+			shop.refusals = { "12/update-branch": { stderr: "gh: merge conflict between base and head (HTTP 422)" } };
+			Object.assign(pull, state);
+
+			await repaired(shop, pull, MOST_REPAIRS);
+			await shop.tick("ship");
+
+			const { repairs, conflictRepairs } = shop.item(12);
+			assert.deepEqual([pull.ended, repairs, conflictRepairs], ["merged", MOST_REPAIRS, 1]);
+		});
+
+	for (const [what, last, add] of [
+		["a red check", PASS, (shop: Shop, pull: PlayedPull) => shop.setChecks(pull, "FAILURE")],
+		["an open finding", CHANGES, () => {}],
+		["a person's comment", PASS, (shop: Shop, pull: PlayedPull) => shop.comment(pull, OWNER, WORD)],
+		["a known weakness", PASS, (shop: Shop) => hasAWeakness(shop)],
+	] as const)
+		it(`steps aside and gets a card where there is ${what}, too`, async (t) => {
+			const { shop, pull } = await afterSixRepairs(t, last);
+			Object.assign(pull, CLASHES);
+			add(shop, pull);
+
+			assert.deepEqual(kinds(await shop.tick("ship")), []);
+			assert.equal(shop.item(12).state, "aside");
+			assert.match(cardOf(await shop.tick("ship")).text, /is stuck: /);
+		});
+
+	it("gets a card where the review of that repair finds something", async (t) => {
+		const { shop, pull } = await afterSixRepairs(t);
+		Object.assign(pull, CLASHES);
+		await repaired(shop, pull, MOST_REPAIRS, CHANGES);
+
+		assert.deepEqual(kinds(await shop.tick("ship")), []);
+		assert.equal(shop.item(12).state, "aside");
+		assert.match(cardOf(await shop.tick("ship")).text, /is stuck: its repairs are used up\./);
+	});
+
+	it("steps aside at the eleventh clash, is tried again like any other, and then a card says why", async (t) => {
+		const { shop, pull } = await afterSixRepairs(t);
+		let nth = MOST_REPAIRS;
+		const clashIsRepaired = async () => {
+			Object.assign(pull, CLASHES);
+			await repaired(shop, pull, nth++);
+		};
+		for (let clash = 0; clash < MOST_CONFLICT_REPAIRS; clash++) await clashIsRepaired();
+		Object.assign(pull, CLASHES);
+		assert.deepEqual((await shop.tick("ship")).actions, []);
+		assert.equal(shop.item(12).state, "aside");
+		shop.minutesATick = 6 * 60;
+		for (let tries = 0; tries < 3; tries++) {
+			await clashIsRepaired();
+			Object.assign(pull, CLASHES);
+			assert.deepEqual((await shop.tick("ship")).actions, [], "no card yet");
+		}
+
+		const card = cardOf(await shop.tick("ship"));
+
+		assert.match(card.text, /after 10 repairs of nothing else\./);
+		assert.doesNotMatch(card.text, /repairs in all|repairs are used up/);
+	});
+
+	it("shares the one card with all else that stepped aside", async (t) => {
+		const { shop } = await twoThatClash(t);
+		bothLieAside(shop, { conflictRepairs: MOST_CONFLICT_REPAIRS });
+
+		const card = cardOf(await shop.tick("ship"));
+
+		assert.match(card.text, /^2 pieces of work in acme\/shop are stuck\./);
+	});
+
+	it("has a card of its own where a finding that is still held here is open, too", async (t) => {
+		const { shop, pull } = await twoThatClash(t);
+		const found = [{ id: "here-1", text: "An empty cart costs €-5.00.", file: "src/cart.py", answer: null }];
+		const head = pull.headRefOid;
+		const at = "2026-12-22T11:00:00Z";
+		const kept = { before: head, commit: head, base: "main", at, asks: null, allowed: null, read: null };
+		bothLieAside(shop, { unsent: { ...kept, title: pull.title, text: pull.body, answers: [], found } });
+
+		assert.deepEqual(asked(await shop.tick("ship")), ["acme/shop#12", "acme/shop#13"]);
+		assert.deepEqual(shop.item(12).alsoAsked, [], "its card names nothing else, so its answer moves nothing else");
 	});
 });

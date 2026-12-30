@@ -431,7 +431,8 @@ stateDiagram-v2
   pass, the work steps aside. It is tried again twice by itself, then at once by a fresh agent that is told why
   the others failed and goes another way, and then a person is asked. After six repairs in all a
   card comes at once, and so it does when the repair of a red default branch steps aside, or when the repairs in a row
-  left a person's comment on a line without an answer.
+  left a person's comment on a line without an answer. A repair for nothing but a conflict, or for being behind, isn't
+  one of the six and runs after them, too: such repairs have a limit of their own, ten.
 
 ## Add a rule
 

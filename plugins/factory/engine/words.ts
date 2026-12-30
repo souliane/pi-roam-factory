@@ -10,6 +10,7 @@ import {
 	hindrancesOf,
 	isBeingBroughtUp,
 	itsChecksAllowAReview,
+	itWaitsForGitHubsWord,
 	itWaitsForItsTarget,
 	nothingToDo,
 	pullOf,
@@ -206,6 +207,7 @@ function whatIsAsked(about: Case): string {
 }
 
 const UPDATE_WAITS = "An update by Dependabot. Other such questions are to be answered first.";
+const STILL_WORKS_OUT = "GitHub still works out whether it can be merged.";
 
 function whatFoundWaitsFor(about: Case): string {
 	const { item, thing } = about;
@@ -253,6 +255,7 @@ function waitsToStart(loop: Loop, about: Case): string {
 function whatFindingsWaitFor(about: Case): string {
 	if (isBeingBroughtUp(about)) return `GitHub merges what is new on ${pullOf(about).base} into it.`;
 	if (itWaitsForItsTarget(about)) return `Waits until ${pullOf(about).base} is green again.`;
+	if (itWaitsForGitHubsWord(about)) return STILL_WORKS_OUT;
 	if (!pullOf(about).ours) return "The review found something. It isn't the factory's own, so its author repairs it.";
 	if (anUpdateIsToBeAllowed(about) && about.freeCards <= 0) return UPDATE_WAITS;
 	return `${whatIsToBeRepaired(about)} ${waitsToStart("ship", about)}`;
@@ -274,6 +277,6 @@ function whatReadyWaitsFor(about: Case): string {
 	const hindrances = isFresh ? [whatItsChecksHold(pull)].filter(Boolean) : hindrancesOf(about);
 	if (hindrances.length > 0) return `The review passed. Not merged yet: ${hindrances.join(", ")}.`;
 	return pull.mergeState === "unknown"
-		? "The review passed. GitHub still works out whether it can be merged."
+		? `The review passed. ${STILL_WORKS_OUT}`
 		: `The review passed. ${waitsFor("ship", about)}`;
 }
