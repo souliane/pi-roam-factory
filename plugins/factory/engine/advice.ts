@@ -117,12 +117,13 @@ export async function ruleText(run: RunProgram, folder: string, base: string, fi
 }
 
 /**
- * Whether `words` are whole sentences or lines of one of `texts`, since a few letters stand everywhere. Spaces, line ends,
- * a final full stop and what a text hides don't count.
+ * Whether `words` are whole sentences or lines of one of `texts`, since a few letters stand everywhere. Four words at
+ * least, since a heading such as “Money” is a line too and says nothing. Spaces, line ends, a final full stop and what a
+ * text hides don't count.
  */
 export function isWrittenIn(words: string, texts: readonly string[]): boolean {
 	const wanted = sentencesIn(words).join(" ");
-	if (wanted === "") return false;
+	if (wanted.split(" ").filter((word) => /[\p{L}\p{N}]/u.test(word)).length < 4) return false;
 	const spaced = wanted.replace(/[.[\]{}()*+?^$|\\]/g, "\\$&").replaceAll(" ", "[ \n]");
 	const whole = new RegExp(`^${spaced}$`, "m");
 	return texts.some((text) => whole.test(sentencesIn(text).join("\n")));

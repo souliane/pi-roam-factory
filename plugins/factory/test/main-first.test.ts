@@ -1,15 +1,11 @@
 // The repair of a red default branch starts before other work that waited longer, on a real server.
 import assert from "node:assert/strict";
-import { afterEach, beforeEach, it } from "node:test";
-import { issue, nothing, SHOP, start, World } from "./kit.ts";
+import { it } from "node:test";
+import { issue, nothing, SHOP, start, type World, worldForEach } from "./kit.ts";
 
 let world: World;
-beforeEach(async () => {
-	world = await World.open();
-});
-afterEach(async () => {
-	assert.deepEqual(world?.server.errors, []);
-	await world?.close();
+worldForEach((opened) => {
+	world = opened;
 });
 
 it("starts before what waited longer, and the machine gets the next agent only later", async () => {

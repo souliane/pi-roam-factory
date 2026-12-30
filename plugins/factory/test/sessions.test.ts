@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import { type JsonObject, type SessionId, until } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { openNodeSqliteDatabase } from "@earendil-works/pi-roam/v1/server";
@@ -14,16 +14,24 @@ import { failureIn } from "../../shared/session-watch.ts";
 import type { FactoryId, Pause } from "../contract.ts";
 import { hearJob } from "../hear-job.ts";
 import type { SessionLine } from "../tables.ts";
-import { issue, issues, nothing, resultsOf, SHOP, type Step, start, startThatAsks, textOf, World } from "./kit.ts";
+import {
+	issue,
+	issues,
+	nothing,
+	resultsOf,
+	SHOP,
+	type Step,
+	start,
+	startThatAsks,
+	textOf,
+	type World,
+	worldForEach,
+} from "./kit.ts";
 import { sessionLine } from "./rows.ts";
 
 let world: World;
-beforeEach(async () => {
-	world = await World.open();
-});
-afterEach(async () => {
-	assert.deepEqual(world?.server.errors, []);
-	await world?.close();
+worldForEach((opened) => {
+	world = opened;
 });
 
 const HEAD = "0a1b2c3d";

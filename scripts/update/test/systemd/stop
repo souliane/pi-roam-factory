@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# What a stand-in's `systemctl stop pi-roam.service` does: ends the main process and waits until it is gone.
+state=$(cd "$(dirname "$0")/.." && pwd)
+pid=$(cat "$state/pi-roam.service.pid" 2> /dev/null) || exit 0
+kill "$pid" 2> /dev/null || exit 0
+while kill -0 "$pid" 2> /dev/null; do sleep 0.1; done

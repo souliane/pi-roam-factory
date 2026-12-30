@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# A stand-in for `journalctl --user`: the lines of a unit's journal since a time, or its last ones. `-u` gives systemd's
+# lines about the unit too, the field `_SYSTEMD_USER_UNIT` only what the unit wrote.
+state=$(cd "$(dirname "$0")/.." && pwd)
+unit='' since=0 last='' manager=''
+while [ $# -gt 0 ]; do
+	case $1 in
+		-u) unit=$2 manager=yes ;;
+		_SYSTEMD_USER_UNIT=*) unit=${1#*=} ;;
+		--since) since=${2#@} ;;
+		-n) last=$2 ;;
+	esac
+	shift
+done
+cat "$state/$unit.journal" ${manager:+"$state/$unit.manager"} 2> /dev/null |
+	awk -v since="$since" '$1 + 0 >= since + 0 { sub(/^[^ ]+ /, ""); print }' |
+	if [ -n "$last" ]; then tail -n "$last"; else cat; fi

@@ -84,15 +84,53 @@ An owner can have Pi open with Factory from now on: the line for it stands near 
 
 ## Update
 
-Before an update, [save your settings as files](settings.md#as-files), switch the factory **Off**, and wait until no
-chat is at work.
+Before an update, [save your settings as files](settings.md#as-files) and switch the factory **Off**.
 
-Then take the newest state, and restart Pi Roam. Afterwards reload every page of Factory that is still open once.
+An older state of Factory can't always open what a newer one stored, and Pi Roam has no way back of its own. So take
+[`scripts/update/update.sh`](../scripts/update/update.sh): it copies Pi Roam's data first, and goes back by itself. In
+a checkout of this repository on the machine Pi Roam runs on, as the user it runs as, read it and the two files beside
+it, then run it:
 
 ```sh
+git clone https://github.com/souliane/pi-roam-factory   # later: git pull
+pi-roam-factory/scripts/update/update.sh
+```
+
+It says which commit runs, which would come and where GitHub shows what is new between them, and asks. With a commit
+behind it, `scripts/update/update.sh <commit>`, that is your yes for exactly this one, and it asks nothing. Then:
+
+1. It waits until no agent is at work, for an hour at most. Who is still at work then goes on after the start.
+2. It stops Pi Roam, copies its data folder, and only then takes the new state.
+3. Right after the start it looks: does exactly that commit run, does every plugin of this repository that was
+   loaded load again, and did its data open?
+4. If one of these fails, the old state and the copy come back by themselves. It says what happened and where the copy
+   lies. What people wrote in Pi after the copy is lost then.
+
+The two newest copies are kept, in a folder beside the data folder that ends in `.update-copies`. They hold all that
+the data folder holds, sign-ins too.
+
+Where a user's systemd runs Pi Roam (`systemctl --user`), the update is a unit of its own: it goes on when your shell
+ends, and running it again says first what came of it. Elsewhere it runs in your terminal, so keep that open.
+
+**From your phone,** where systemd runs Pi Roam: tell a chat to look what an update would bring, and then to do it. Its
+agent runs the command. That takes a chat with a shell on Pi Roam's machine, as the user Pi Roam runs as; one in the
+factory's project has none. The chat is cut off when Pi Roam stops. Ask it afterwards what came of it.
+
+Afterwards reload every page of Factory that is still open once.
+
+**By hand,** for a Pi Roam that is no service of systemd, if you'd rather. For one that a unit of the whole system runs,
+it is the only way: then use `sudo systemctl` where this says `pi-roam stop`, `start` and `restart`.
+
+```sh
+pi-roam stop
+# copy the data folder now, which `pi-roam paths` names
+pi-roam start
+pi-roam plugin check-updates   # else it takes what it found up to a day ago
 pi-roam plugin update git:github.com/souliane/pi-roam-factory
 pi-roam restart
 ```
+
+To go back, stop Pi Roam and put the copy where the data folder was.
 
 **What is new** stands on the Plugins page, in each plugin's view under "What's new": all since an earlier number, so
 some of it you may have already. The newest changes aren't there: they are written in when a version is made. Exactly
@@ -101,8 +139,4 @@ what came since your commit shows GitHub: put it in place of `11c6656` in
 messages, under "Changelog".
 
 If you installed a certain commit or tag, it stays that one: remove the source on the Plugins page and install the
-other. What the plugin stored stays either way.
-
-An older state of Factory can't always open what a newer one stored. If you want to be able to go back, stop Pi Roam
-before the update (`pi-roam stop`) and copy its data folder, which `pi-roam paths` names. What was written after the
-update is lost when you go back.
+other. What the plugin stored stays either way. The script says so, too, and changes nothing.

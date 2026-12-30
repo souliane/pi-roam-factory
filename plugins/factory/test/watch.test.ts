@@ -1,20 +1,16 @@
 // On a real server: what only GitHub knows brings a loop to look, what Factory knows by itself does so at once, and while
 // little is left of GitHub's allowance, or it refuses, the factory holds back and says so.
 import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
 import { comes } from "../../shared/test/comes.ts";
 import type { FactoryId } from "../contract.ts";
 import { ASKS_FOR_A_PAUSE, Trouble } from "../engine/trouble.ts";
-import { issue, nothing, type Run, SHOP, World } from "./kit.ts";
+import { issue, nothing, type Run, SHOP, type World, worldForEach } from "./kit.ts";
 
 let world: World;
-beforeEach(async () => {
-	world = await World.open();
-});
-afterEach(async () => {
-	assert.deepEqual(world?.server.errors, []);
-	await world?.close();
+worldForEach((opened) => {
+	world = opened;
 });
 
 const ASKED_LESS =

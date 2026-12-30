@@ -1,22 +1,18 @@
 // The questions the loops ask, on a real server: one card per question, its answer told to the engine once, and a card
 // the engine takes back gone from the Inbox.
 import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import { BACKGROUND_CONTEXT as context, Request, type SessionId, sessionOf, until } from "@earendil-works/pi-roam/v1";
 import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { within } from "@earendil-works/pi-roam/v1/testing";
 import { comes } from "../../shared/test/comes.ts";
 import { StepHistory } from "../step-history.ts";
-import { ask, issue, nothing, resultsOf, SHOP, type Step, World } from "./kit.ts";
+import { ask, issue, nothing, resultsOf, SHOP, type Step, type World, worldForEach } from "./kit.ts";
 
 let world: World;
-beforeEach(async () => {
-	world = await World.open();
-});
-afterEach(async () => {
-	assert.deepEqual(world?.server.errors, []);
-	await world?.close();
+worldForEach((opened) => {
+	world = opened;
 });
 
 const stranger = issue({ state: "asked", tries: 0, note: "Waits for your yes before an agent reads it." });

@@ -1,23 +1,19 @@
 // Nobody is signed in to GitHub: one card for the whole factory, which goes by itself once it works again.
 import assert from "node:assert/strict";
-import { afterEach, beforeEach, it } from "node:test";
+import { it } from "node:test";
 import { Request, until } from "@earendil-works/pi-roam/v1";
 import { within } from "@earendil-works/pi-roam/v1/testing";
 import type { FactoryId } from "../contract.ts";
 import { NOBODY_SIGNED_IN, Trouble } from "../engine/trouble.ts";
 import { signInText } from "../sign-in-card.ts";
-import { nothing, SHOP, World } from "./kit.ts";
+import { nothing, SHOP, type World, worldForEach } from "./kit.ts";
 
 const BOOKS = "acme/bakery";
 const OUT = { trouble: { text: NOBODY_SIGNED_IN, retry: false } };
 
 let world: World;
-beforeEach(async () => {
-	world = await World.open();
-});
-afterEach(async () => {
-	assert.deepEqual(world?.server.errors, []);
-	await world?.close();
+worldForEach((opened) => {
+	world = opened;
 });
 
 const waiting = (factory: FactoryId, count: number) =>

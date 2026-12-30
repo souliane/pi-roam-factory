@@ -116,51 +116,69 @@ describe("words that a text is said to hold", () => {
 		"sold in the shop.",
 		"- A voucher counts **once** (each basket)",
 		"  and is not paid out",
-		"- [x] Sold ones too!",
+		"- [x] Sold ones count too!",
 		"1. Prices are rounded once, on the total.",
-		"| Voucher | one year |",
+		"| Voucher | one full year |",
 		"> Nobody is billed twice.",
 		"> Not for a gift.",
 		"<!-- Vouchers never run out. -->",
-		"Do they?\r\n`cart` rounds. Yes",
+		"Do they run out?\r\n`cart` rounds each line. Yes",
 	].join("\n");
 
 	for (const words of [
 		"Vouchers run out after a year.",
 		"Vouchers run out after a year",
 		"  Vouchers  run out\nafter a year. ",
-		"Vouchers",
 		"Gift cards don't, e.g. the ones sold in the shop.",
 		"A voucher counts **once** (each basket) and is not paid out",
-		"Sold ones too!",
-		"- Sold ones too!",
+		"Sold ones count too!",
+		"- Sold ones count too!",
 		"Prices are rounded once, on the total.",
-		"| Voucher | one year |",
+		"| Voucher | one full year |",
 		"Nobody is billed twice. Not for a gift.",
-		"Do they?",
-		"`cart` rounds.",
+		"Do they run out?",
+		"`cart` rounds each line.",
 		"Vouchers run out after a year. Gift cards don't, e.g. the ones sold in the shop.",
 	])
 		it(`are found: ${JSON.stringify(words)}`, () => assert.ok(isWrittenIn(words, [TEXT])));
 
 	for (const [why, words] of [
 		["are a piece of a sentence", "run out after a year."],
-		["stop in the middle", "Vouchers run out"],
+		["stop in the middle", "Vouchers run out after"],
 		["are a few letters", "year"],
 		["are a line that goes on in the next one", "Gift cards don't, e.g. the ones"],
 		["begin after an abbreviation", "the ones sold in the shop."],
 		["are hidden from a reader", "Vouchers never run out."],
 		["are other words", "Vouchers run out after two years."],
 		["differ in a sign", "Vouchers run out after a year?"],
-		["are a sign for any", "Vouchers .* a year."],
+		["are a sign for any", "Vouchers run .* a year."],
 		["are nothing", " \n- "],
 	] as const)
 		it(`aren't found where they ${why}`, () => assert.ok(!isWrittenIn(words, [TEXT])));
 
+	for (const [what, words, text = words] of [
+		["one word of a heading", "Money", "## Money"],
+		["one word of an item", "cents", "- cents"],
+		["a line of three words", "in whole euros"],
+		["three words and a hidden fourth", "in whole euros <!-- only -->"],
+		["four signs without a letter or a number", "— — — —"],
+	] as const)
+		it(`aren't found where they are ${what}`, () => assert.ok(!isWrittenIn(words, [text])));
+
+	for (const [what, words, text = words] of [
+		["a line of four words", "Paid in whole euros"],
+		["four words with a number among them", "Up to 30 days."],
+		["an item", "Vouchers run out after a year.", "- Vouchers run out after a year."],
+		["a heading", "Vouchers run out after a year.", "## Vouchers run out after a year."],
+		["two sentences of two words each", "Vouchers expire. Nobody pays."],
+	] as const)
+		it(`are found as ${what}`, () => assert.ok(isWrittenIn(words, [text])));
+
 	it("are looked for in each text by itself", () => {
-		assert.ok(isWrittenIn("Sold ones too.", ["Never.", "Sold ones too."]));
-		assert.ok(!isWrittenIn("Never. Sold ones too.", ["Never.", "Sold ones too."]));
-		assert.ok(!isWrittenIn("Never.", []));
+		const texts = ["Never.", "Sold ones count too."];
+		assert.ok(isWrittenIn("Sold ones count too.", texts));
+		assert.ok(!isWrittenIn("Never. Sold ones count too.", texts));
+		assert.ok(!isWrittenIn("Sold ones count too.", []));
 	});
 });
 

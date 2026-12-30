@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# What a stand-in's `systemctl start pi-roam.service` does: the steps before the start, as systemd reads them, and then
+# Pi's server as the service's main process, with each line of it in the journal under its time, and systemd's own line
+# beside them. Where the state has a file `silent`, Pi writes to nowhere the journal hears of. Where it has a file
+# `forks`, the service runs `pi-roam start`: its main process is Pi's supervisor, and the journal hears only what that
+# command says.
+here=$(cd "$(dirname "$0")" && pwd)
+state=$(cd "$here/.." && pwd)
+pid=$(cat "$state/pi-roam.service.pid" 2> /dev/null)
+[ -z "$pid" ] || ! kill -0 "$pid" 2> /dev/null || exit 0
+
+for conf in "$state"/config/systemd/user/pi-roam.service.d/*.conf; do
+	[ -e "$conf" ] || continue
+	while IFS= read -r line; do
+		[[ $line == ExecStartPre=* ]] || continue
+		# `$$` is one `$` to systemd.
+		step=${line#ExecStartPre=}
+		eval "${step//\$\$/\$}" || exit 1
+	done < "$conf"
+done
+
+journal=$state/pi-roam.service.journal
+[ ! -e "$state/silent" ] || journal=/dev/null
+echo "$EPOCHREALTIME Started pi-roam.service." >> "$state/pi-roam.service.manager"
+
+# A service has its own environment, not its caller's.
+own=(env -i HOME="$HOME" LC_ALL=C PATH="$(cat "$state/path")" GIT_CONFIG_GLOBAL="$state/gitconfig")
+if [ -e "$state/forks" ]; then
+	"${own[@]}" pi-roam start --dir "$state/pi" --port 0 2>&1 |
+		while IFS= read -r line; do echo "$EPOCHREALTIME $line"; done >> "$journal"
+	"${own[@]}" pi-roam status --dir "$state/pi" | awk '$1 == "supervisor" { print $2 }' > "$state/pi-roam.service.pid"
+	exit
+fi
+# shellcheck disable=SC2016 # those names are for the shell it starts
+"${own[@]}" setsid bash -c '
+	exec pi-roam server --dir "$1" --port 0 \
+		> >(while IFS= read -r line; do echo "$EPOCHREALTIME $line"; done >> "$2") 2>&1
+' _ "$state/pi" "$journal" < /dev/null > /dev/null 2>&1 &
+echo $! > "$state/pi-roam.service.pid"

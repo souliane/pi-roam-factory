@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
 import { BACKGROUND_CONTEXT as context, type SessionId, until } from "@earendil-works/pi-roam/v1";
 import { Things } from "@earendil-works/pi-roam/v1/server";
@@ -13,15 +13,11 @@ import { comes } from "../../shared/test/comes.ts";
 import type { FactoryId } from "../contract.ts";
 import type { Item } from "../engine/shapes.ts";
 import { FactoryStore } from "../own.server.ts";
-import { issue, nothing, SHOP, start, World } from "./kit.ts";
+import { issue, nothing, SHOP, start, type World, worldForEach } from "./kit.ts";
 
 let world: World;
-beforeEach(async () => {
-	world = await World.open();
-});
-afterEach(async () => {
-	assert.deepEqual(world?.server.errors, []);
-	await world?.close();
+worldForEach((opened) => {
+	world = opened;
 });
 
 async function machineOf({ server, pi, machine }: World) {

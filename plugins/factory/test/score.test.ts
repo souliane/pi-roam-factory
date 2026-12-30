@@ -1,21 +1,17 @@
 // The score card on a real server: a pull request goes its way to the merge, and its counts outlive the Board's line and
 // a restart.
 import assert from "node:assert/strict";
-import { afterEach, beforeEach, it } from "node:test";
+import { it } from "node:test";
 import { BACKGROUND_CONTEXT as context, until } from "@earendil-works/pi-roam/v1";
 import { person, within } from "@earendil-works/pi-roam/v1/testing";
 import type { FactoryId } from "../contract.ts";
 import type { Item } from "../engine/shapes.ts";
 import { type Score, ScoreCard } from "../score.ts";
-import { issue, nothing, SHOP, start, World } from "./kit.ts";
+import { issue, nothing, SHOP, start, type World, worldForEach } from "./kit.ts";
 
 let world: World;
-beforeEach(async () => {
-	world = await World.open();
-});
-afterEach(async () => {
-	assert.deepEqual(world?.server.errors, []);
-	await world?.close();
+worldForEach((opened) => {
+	world = opened;
 });
 
 const KEY = `${SHOP}#8`;
