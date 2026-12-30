@@ -301,3 +301,11 @@ it("a suggestion a card can't show as it is, or one too many, is refused with th
 	for (const each of said.slice(2, 4)) assert.match(each, /suggestions/);
 	assert.match(said[4]!, /link/);
 });
+
+it("the hand-in tool says of the title what the rules say: what the person has to decide comes first", async () => {
+	const code = 'return await api("souliane__loops__result__hand_in")';
+	const at = await world.loop([{ tool: "codemode", input: { code } }, handIn(FOUND), "Done."]);
+	const { session } = await world.ran(at);
+	const [docs] = resultsOf(await world.transcript(session!, "the tool's docs", (now) => resultsOf(now).length > 0));
+	assert.match(docs!, /`title`: one line: what the person has to decide, or else the most important thing, in plain/);
+});

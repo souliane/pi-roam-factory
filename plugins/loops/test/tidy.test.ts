@@ -157,6 +157,17 @@ it("what a loop is sure of becomes an issue in a run, and not in an answer, whic
 	assert.doesNotMatch(answer, /[Ww]hat you are sure of|A loop opened this issue/);
 });
 
+it("a run and an answer to a card are told the same of the title, and no second thing of what a suggestion is", () => {
+	const brief = briefOf("Read.", []);
+	const about = { title: "T", said: "", document: "" as RunLine["document"] };
+	const wish = { suggestion: "Yes", words: "", by: "Dana", name: "Bug hunt", about };
+	const answer = wishText(wish, { isNew: true, text: null, folder: undefined });
+	const rule = brief.split("\n").find((line) => line.startsWith("- `title` is what the person sees"));
+	assert.ok(rule !== undefined && answer.split("\n").includes(rule));
+	// The rule alone says it: a second wording, or another example, competes with it.
+	assert.doesNotMatch(`${brief}\n${answer}`, /may want next|Fix the first one/);
+});
+
 it("what an earlier run opened reaches the next one, also when nobody was told", () => {
 	const quiet = {
 		at: "2026-12-28T06:00:00.000Z",

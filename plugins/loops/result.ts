@@ -22,7 +22,6 @@ import { loopsPlugin } from "./plugin.ts";
 
 /** A run's result. */
 export const HandIn = obj({
-	/** One line: what it is and the most important thing in it. */
 	title: str({ min: 1, max: 200 }),
 	/** Markdown. */
 	text: str({ max: 200_000 }),

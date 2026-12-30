@@ -36,4 +36,5 @@ hand, not counting “Later” and those you may not touch, and each one you clo
 
 **Hand in** with this session's own tool. If nothing is left for a person: `nothing_new: true`, and all of it in one line
 as the `title`, such as “Tidied: 4 done, 2 double, 30 to Later. Open: 10, and 6 in hand.” Else what they have to decide,
-each with its link, and that line on top. If the folder you work in is no repository, or GitHub can't be read, say that.
+each with its link, and that line at the end. If the folder you work in is no repository, or GitHub can't be read, say
+that.

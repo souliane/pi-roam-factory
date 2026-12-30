@@ -37,6 +37,12 @@ it("the one that tidies changes nothing but issues, and leaves a fault that only
 	assert.match(text, /whose check you couldn't run, which you hand in for the person to decide/);
 });
 
+it("the one that tidies puts its count after what a person has to decide, and as the title where nothing is left", () => {
+	const text = TEMPLATES["tidy-issues"]!.replaceAll(/\s+/g, " ");
+	assert.match(text, /all of it in one line as the `title`/);
+	assert.match(text, /Else what they have to decide, each with its link, and that line at the end\./);
+});
+
 for (const { template } of LOOP_TEMPLATES)
 	describe(template, () => {
 		const text = TEMPLATES[template] ?? "";
