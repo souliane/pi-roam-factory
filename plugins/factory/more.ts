@@ -2,15 +2,25 @@
 // are the program's, from what it read itself. A yes holds for just those words, for a day: before it is done they are
 // written once more, and where they came out differently nothing is changed and a second card says why.
 
-import { type Ctx, epochNow, invalid, type PiRoamPrincipal, type Tx, uuidv7 } from "@earendil-works/pi-roam/v1";
+import {
+	type Ctx,
+	callerKeyOf,
+	epochNow,
+	invalid,
+	type PersonId,
+	type PiRoamPrincipal,
+	type Tx,
+	uuidv7,
+} from "@earendil-works/pi-roam/v1";
+import { Things } from "@earendil-works/pi-roam/v1/server";
 import type { Wanted } from "./chat-rule.ts";
 import type { FactoryId } from "./contract.ts";
 import { withSigns } from "./engine/marks.ts";
 import { DO_MORE } from "./engine/own-words.ts";
 import type { Item, RepositoryEntry } from "./engine/shapes.ts";
 import { askEngine, wordsOf } from "./engine-call.ts";
-import { isMore, MORE, MORE_TOLD, putAt } from "./question-keys.ts";
-import { namesOf, type Said } from "./question-run.ts";
+import { askerOf, isMore, MORE, MORE_TOLD, putAt } from "./question-keys.ts";
+import { answererOf, namesOf, type Said } from "./question-run.ts";
 import { NOT_ANSWERED, putQuestion, takeBack } from "./store-acts.ts";
 import { addedTo, changed } from "./store-changes.ts";
 import type { Parts } from "./store-parts.ts";
@@ -34,16 +44,18 @@ export function notAsked(why: string) {
 	return invalid("args", `souliane.factory: ${why}`);
 }
 
-/** Asks with a card, or throws why not. */
-export async function askForMore(parts: Parts, factory: FactoryId, wanted: Wanted, ctx: Ctx<PiRoamPrincipal>) {
+type Asked = { readonly factory: FactoryId; readonly wanted: Wanted; readonly person: PersonId };
+
+/** Asks `person`, whose chat it is, with a card, or throws why not. */
+export async function askForMore(parts: Parts, { factory, wanted, person }: Asked, ctx: Ctx<PiRoamPrincipal>) {
 	const { title, text, repository, all, news = "" } = await shownFor(parts, factory, wanted, ctx);
 	await parts.tx(async (tx) => {
 		await makeWay(parts, tx, factory, title);
 		putQuestion(parts, tx, {
 			factory,
-			// Of no repository on the list, and of no loop: only this file reads the two.
+			// Of no repository on the list, and of no loop: what was asked, and by whom, stands in its place.
 			name: all,
-			loop: wanted.repository === undefined ? "merge" : "repository",
+			loop: JSON.stringify({ ...wanted, person }),
 			repository,
 			question: uuidv7(),
 			key: MORE,
@@ -82,14 +94,37 @@ export async function lookAgain(parts: Parts, id: string, answer: string | null,
 
 async function whyNot(parts: Parts, row: QuestionLine, ctx: Ctx<PiRoamPrincipal>): Promise<string> {
 	if (putAt(row.question) + DAY < epochNow()) return "The card was older than a day.";
-	const wanted: Wanted = row.loop === "merge" ? { merge: "by-itself" } : { repository: row.repository };
+	if (askerOf(row) === undefined) return "The card was from before an update.";
+	if (!(await mayAnswer(parts, row, ctx))) return "Whoever answers has to be allowed to change its settings.";
 	try {
-		const now = await shownFor(parts, row.factory, wanted, ctx);
+		const now = await shownFor(parts, row.factory, JSON.parse(row.loop), ctx);
 		return row.text.startsWith(now.text) && now.all === row.name ? "" : "What the card showed has changed since.";
 	} catch (error) {
 		ctx.abortSignal?.throwIfAborted();
 		return wordsOf(error).replace("souliane.factory: ", "");
 	}
+}
+
+/** Whether whoever pressed may change the settings now: it is done for them, as their own page would do it. */
+async function mayAnswer({ rows, tx }: Parts, { factory, request }: QuestionLine, ctx: Ctx<PiRoamPrincipal>) {
+	const at = await tx((own) => own.get(rows.factories, { factory }), ctx);
+	const who = await answererOf(request, ctx);
+	return at !== undefined && who !== undefined && (await configuredBy(who, at, ctx)) !== undefined;
+}
+
+/** What a factory and its place are called for `person`, who may change its settings; `undefined`: they may not. */
+export async function configuredBy(
+	person: PersonId,
+	{ factory, workspace }: Pick<FactoryLine, "factory" | "workspace">,
+	ctx: Ctx<PiRoamPrincipal>,
+) {
+	const things = await ctx.get(Things, {});
+	const callerKey = callerKeyOf({ kind: "person", person });
+	const thing = await things.answerOf({ workspace, thing: factory, callerKey }, ctx);
+	if (thing?.ticks.includes("configure") !== true) return undefined;
+	const place = await things.answerOf({ workspace, thing: workspace, callerKey }, ctx);
+	// Only an Editor of the place is given its cards.
+	return { name: thing.name, place: place?.name ?? "", isEditor: place?.ticks.includes("make") === true };
 }
 
 /** Does what a yes was for, or says on a second card why not. A no is kept, so that it isn't asked again at once. */
@@ -105,7 +140,7 @@ export async function moreAnswered(parts: Parts, tx: Tx, row: QuestionLine, { an
 		const text = `Nothing was changed, though you said yes to “${title}”. ${words} Tell a chat what you want.`;
 		return putQuestion(parts, tx, { ...next, key: MORE_TOLD, title: "It wasn't done", text, choices: ["I know"] });
 	}
-	if (row.loop === "merge") await changed(parts, tx, line, { merge: "by-itself" });
+	if (JSON.parse(row.loop).merge !== undefined) await changed(parts, tx, line, { merge: "by-itself" });
 	else if (!(await rows.everyRepository(tx)).some((each) => each.name === name))
 		await addedTo(parts, tx, line, { repository });
 	pulse.beat();

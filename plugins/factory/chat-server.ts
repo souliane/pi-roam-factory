@@ -32,8 +32,7 @@ export function chatMembers(parts: Parts): Members {
 				return all.filter(({ chatsHandOver }) => chatsHandOver).map(({ workspace }) => workspace);
 			}, ctx),
 		work: async (asked, ctx) => ({ text: await workOf(parts, asked, ctx) }),
-		askFor: ({ factory, wanted }, ctx) =>
-			parts.reach.host().root((own) => askForMore(parts, factory, wanted, own), ctx),
+		askFor: (asked, ctx) => parts.reach.host().root((own) => askForMore(parts, asked, own), ctx),
 		tryAgain: (asked, ctx) => parts.tx((tx) => tryAgain(parts, tx, asked), ctx),
 		stop: (asked, ctx) => stop(parts, asked, ctx),
 	};

@@ -1,5 +1,5 @@
 // One question from the card to its answer. The card is asked in the name of the person the factory works for, since only who
-// asked may take it back. Its key makes it one card however often this runs.
+// asked may take it back; what a chat asked for, in the name of its person, who alone gets it. Its key makes it one card however often this runs.
 
 import {
 	type Ctx,
@@ -17,7 +17,7 @@ import { RequestOutcomeOf, raiseAsServer, type ServerRuntime, Things } from "@ea
 import { asPerson } from "../shared/as-person.ts";
 import { saysSomething } from "./engine/own-words.ts";
 import { FactoryQuestion } from "./question.ts";
-import { SIGN_IN } from "./question-keys.ts";
+import { askerOf, SIGN_IN } from "./question-keys.ts";
 import { type Names, signInText } from "./sign-in-card.ts";
 import type { FactoryLine, QuestionLine } from "./tables.ts";
 
@@ -34,6 +34,7 @@ export type Said = { readonly answer: string; readonly words: string };
 export async function raise({ row, factory }: ToAsk, ctx: Ctx<PiRoamPrincipal>): Promise<RequestId> {
 	const { question, repository, card, title, choices, links, wordsDecide, session, seen } = row;
 	const text = row.key === SIGN_IN ? signInText(await namesOf(factory, ctx)) : row.text;
+	const asker = askerOf(row);
 	const { request } = await raiseAsServer(
 		await ctx.get(Things, {}),
 		FactoryQuestion,
@@ -51,7 +52,8 @@ export async function raise({ row, factory }: ToAsk, ctx: Ctx<PiRoamPrincipal>):
 				...(seen === undefined ? {} : { seen }),
 			},
 			why: title,
-			by: { kind: "person", person: factory.person },
+			by: { kind: "person", person: asker ?? factory.person },
+			...(asker === undefined ? {} : { to: [asker] }),
 			key: question,
 		},
 		ctx,
@@ -88,6 +90,12 @@ export async function answerOf(
 	// biome-ignore lint/nursery/noUnsafeTypeAssertion: the request's own type checked the answer before it settled
 	const { choice = "", words = "" } = settled.result as { choice?: string; words?: string };
 	return { answer: choice, words: saysSomething(words, choices) ? words.trim() : "" };
+}
+
+/** Who answered card `request` with what settled it. */
+export async function answererOf(request: RequestId, ctx: Ctx<PiRoamPrincipal>): Promise<PersonId | undefined> {
+	const settled = await until((await ctx.get(RequestOutcomeOf, { request })).outcome, () => true, ctx);
+	return settled.kind === "resolved" ? settled.answers.at(-1)?.person : undefined;
 }
 
 /** Takes card `request` back, as `person`, who asked it; one that ended already stays as it is. */

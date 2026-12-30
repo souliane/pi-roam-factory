@@ -121,7 +121,7 @@ export const FactoryStore = factoryPlugin.local("store", {
 		tryAgain: method(obj({ ...ONE, ...WORK_ASKED })),
 		stop: method(obj({ ...ONE, ...WORK_ASKED })),
 		/** Asks a person whether it may do more than before. */
-		askFor: method(obj({ ...ONE, wanted: Wanted }), obj({ text: str() })),
+		askFor: method(obj({ ...ONE, wanted: Wanted, person: PersonId }), obj({ text: str() })),
 		/** The projects whose factory wants chats to hand their work over. */
 		handingOver: method(obj({}), arr(WorkspaceId)),
 		/** Whom a factory works for, and where it is; `null`: it is gone. */

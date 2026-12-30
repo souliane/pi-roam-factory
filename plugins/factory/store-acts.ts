@@ -6,6 +6,7 @@ import { pauseAfter } from "../shared/pause-after.ts";
 import type { FactoryId, TicketId } from "./contract.ts";
 import { overIn } from "./endings.ts";
 import type { ItemLine } from "./item-tables.ts";
+import { askerOf } from "./question-keys.ts";
 import { newTicketLine } from "./rows.ts";
 import type { At, Parts } from "./store-parts.ts";
 import {
@@ -120,7 +121,7 @@ export async function takeBack({ rows, jobs }: Parts, tx: Tx, row: QuestionLine)
 	const { question, factory, name, key } = row;
 	// The second for a card from before the question itself knew it.
 	const request = row.request || ((await tx.get(rows.items, { factory, name, key }))?.request ?? NO_REQUEST);
-	const person = (await tx.get(rows.factories, { factory }))?.person;
+	const person = askerOf(row) ?? (await tx.get(rows.factories, { factory }))?.person;
 	tx.delete(rows.questions, { question });
 	if (!isAnswered(row) && request !== NO_REQUEST && person !== undefined)
 		tx.start(jobs.withdraw, { request, person }, { key: request });

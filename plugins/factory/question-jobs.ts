@@ -14,7 +14,7 @@ import {
 import { Question, Withdraw } from "./jobs.ts";
 import { lookAgain } from "./more.ts";
 import { answered } from "./question-answer.ts";
-import { isMore, putAt, SIGN_IN } from "./question-keys.ts";
+import { askerOf, isMore, putAt, SIGN_IN } from "./question-keys.ts";
 import { answerOf, raise, type Said, type ToAsk, withdraw } from "./question-run.ts";
 import { refused } from "./refused.ts";
 import { putQuestion } from "./store-acts.ts";
@@ -90,7 +90,7 @@ async function shown(
 	}, ctx);
 	if (still) return request;
 	// Taken back before its card was known, or answered on the Board or in a chat: the card goes too.
-	await withdraw(reach.host(), now.factory.person, request, ctx);
+	await withdraw(reach.host(), askerOf(now.row) ?? now.factory.person, request, ctx);
 	return undefined;
 }
 

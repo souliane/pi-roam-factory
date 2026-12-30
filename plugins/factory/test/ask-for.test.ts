@@ -12,7 +12,7 @@ import {
 	uuidv7,
 	Workspace,
 } from "@earendil-works/pi-roam/v1";
-import { within } from "@earendil-works/pi-roam/v1/testing";
+import { person, thingsStore, within } from "@earendil-works/pi-roam/v1/testing";
 import { comes } from "../../shared/test/comes.ts";
 import { ChatRule, type Wanted } from "../chat-rule.ts";
 import type { FactoryId } from "../contract.ts";
@@ -48,10 +48,10 @@ async function asks(wanted: object): Promise<{ readonly said: string; readonly s
 }
 
 /** The same without a chat's agent, from the worker of `session`, where `person` wrote last. */
-async function again(session: SessionId, wanted: Wanted, person = personOf()): Promise<string> {
+async function again(session: SessionId, wanted: Wanted, writer = personOf()): Promise<string> {
 	const worker = await world.server.client({ kind: "worker", session }, BACKGROUND_CONTEXT);
 	const asked = worker.root(
-		async (ctx) => (await ctx.get(ChatRule, { session })).askFor({ person, wanted }, ctx),
+		async (ctx) => (await ctx.get(ChatRule, { session })).askFor({ person: writer, wanted }, ctx),
 		BACKGROUND_CONTEXT,
 	);
 	return asked.then(
@@ -71,8 +71,12 @@ async function theCard() {
 	return { request: card!.request, text, choices };
 }
 
-const press = (request: string, answer: { readonly choice?: string; readonly words?: string }) =>
-	world.as(async (ctx) => (await ctx.get(Request, { request: request as never })).answer!({ answer }, ctx));
+const press = (request: string, answer: { readonly choice?: string; readonly words?: string }, who = world.owner) =>
+	world.as(async (ctx) => {
+		const { answer: send } = await ctx.get(Request, { request: request as never });
+		if (send === undefined) throw new Error("not theirs to answer");
+		return send({ answer }, ctx);
+	}, who);
 
 const settings = (factory: FactoryId) => world.with(factory, (held, ctx) => until(held.settings!, () => true, ctx));
 const merges = (factory: FactoryId, merge: string) =>
@@ -271,9 +275,11 @@ describe("whose chat may ask", () => {
 		const { session } = await asks({});
 		const stranger = uuidv7() as PersonId;
 		assert.match(await again(session, BY_ITSELF, stranger), /no such factory whose settings this person may change/);
-		const person = personOf();
+		const writer = personOf();
 		await assert.rejects(
-			world.as(async (ctx) => (await ctx.get(ChatRule, { session })).askFor({ person, wanted: BY_ITSELF }, ctx)),
+			world.as(async (ctx) =>
+				(await ctx.get(ChatRule, { session })).askFor({ person: writer, wanted: BY_ITSELF }, ctx),
+			),
 			/a session's own worker only/,
 		);
 		await world.cards(0);
@@ -304,6 +310,77 @@ describe("whose chat may ask", () => {
 		});
 		await world.cards(0);
 	});
+});
+
+describe("the card of a chat's request", () => {
+	/** Another person, with a role in the project and one of their own at the factory. */
+	async function bo({ workspace, factory }: Factory, place: "viewer" | "editor", there: "viewer" | "editor") {
+		const who = await person(world.server, { name: "Bo", in: [workspace], role: place }, BACKGROUND_CONTEXT);
+		await setRole({ workspace, factory }, who.person, there);
+		return who;
+	}
+
+	async function setRole({ workspace, factory }: Factory, who: PersonId, role: "viewer" | "editor") {
+		const store = await thingsStore(world.server.host, BACKGROUND_CONTEXT);
+		const by = { kind: "plugin", plugin: "pi.testing" as never } as const;
+		const party = { kind: "person", person: who } as const;
+		const source = { kind: "manual" } as const;
+		await store.setRole({ workspace, thing: factory, party, role, source, by }, BACKGROUND_CONTEXT);
+	}
+
+	it("goes to its person alone, whoever else may answer the factory's cards", async () => {
+		const made = await projectWithAFactory(world, location());
+		const who = await bo(made, "editor", "viewer");
+		await asks(BY_ITSELF);
+		const { request } = await theCard();
+		await world.cards(0, who);
+		await assert.rejects(press(request, { choice: "Yes" }, who));
+		assert.equal((await theCard()).request, request);
+		assert.equal((await settings(made.factory)).merge, "ask");
+	});
+
+	it("goes to another person who asked, and not to the owner", async () => {
+		const made = await projectWithAFactory(world, location());
+		const who = await bo(made, "editor", "editor");
+		const { session } = await asks({});
+		assert.match(await again(session, BY_ITSELF, who.person), /A card in their Inbox asks/);
+		const [card] = await world.cards(1, who);
+		await world.cards(0);
+		await press(card!.request, { choice: "Yes" }, who);
+		await merges(made.factory, "by-itself");
+	});
+
+	it("does nothing where its person may no longer change the settings, and tells them", async () => {
+		const made = await projectWithAFactory(world, location());
+		const who = await bo(made, "editor", "editor");
+		const { session } = await asks({});
+		await again(session, BY_ITSELF, who.person);
+		const [card] = await world.cards(1, who);
+		await setRole(made, who.person, "viewer");
+		await press(card!.request, { choice: "Yes" }, who);
+		const told = await comes("the second card", async () =>
+			(await world.cards(1, who)).find(({ request }) => request !== card!.request),
+		);
+		assert.match(JSON.stringify(told.input), /has to be allowed to change its settings/);
+		assert.equal((await settings(made.factory)).merge, "ask");
+		await world.cards(0);
+	});
+
+	for (const [place, there] of [
+		["viewer", "editor"],
+		["editor", "viewer"],
+	] as const)
+		it(`isn't promised to who is ${place} of the place and ${there} of the factory`, async () => {
+			const made = await projectWithAFactory(world, location());
+			const who = await bo(made, place, there);
+			const { session } = await asks({});
+			assert.match(
+				await again(session, BY_ITSELF, who.person),
+				/no such factory whose settings this person may change/,
+			);
+			await world.cards(0, who);
+			await world.cards(0);
+		});
 });
 
 // The last one here: ids never go back in time, so whatever came after it would get some from days ahead.

@@ -4,7 +4,6 @@
 import {
 	allow,
 	type Ctx,
-	callerKeyOf,
 	constant,
 	deny,
 	type FacetHost,
@@ -20,7 +19,7 @@ import { ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
 import { LoopsAnywhere } from "../loops/contract.server.ts";
 import { ChatRule, type Standing } from "./chat-rule.ts";
 import { type FactoryId, FactoryKind } from "./contract.ts";
-import { notAsked } from "./more.ts";
+import { configuredBy, notAsked } from "./more.ts";
 import { FactoryStore } from "./own.server.ts";
 
 type Own = Ctx<PiRoamPrincipal>;
@@ -35,7 +34,7 @@ export function serveChatRule(host: FacetHost<PiRoamPrincipal>): void {
 				askFor: ({ person, factory, wanted }, ctx) =>
 					runtime.value.host.root(async (own) => {
 						const which = await factoryOf(session, person, factory, own);
-						return (await own.get(FactoryStore, {})).askFor({ factory: which, wanted }, own);
+						return (await own.get(FactoryStore, {})).askFor({ factory: which, wanted, person }, own);
 					}, ctx),
 			};
 		},
@@ -75,22 +74,21 @@ async function factoryOf(session: SessionId, person: PersonId, asked: FactoryId 
 	if (await isStarted(session, ctx)) throw notAsked("Only a person's chat asks for this.");
 	const theirs = await factoriesOf(person, ctx);
 	const [first, ...others] = asked === undefined ? theirs : theirs.filter(({ factory }) => factory === asked);
-	if (first === undefined) throw notAsked("There is no such factory whose settings this person may change.");
+	if (first === undefined)
+		throw notAsked(
+			"There is no such factory whose settings this person may change, in a place where they are an Editor.",
+		);
 	if (others.length === 0) return first.factory;
 	const names = theirs.map(({ factory, name, place }) => `“${name}” in “${place}”: ${factory}`);
 	throw notAsked(`Which \`factory\`? Ask the person if they didn't say.\n${names.join("\n")}`);
 }
 
-/** The factories whose settings `person` may change now. */
+/** The factories whose settings `person` may change now, where a card of theirs reaches them. */
 async function factoriesOf(person: PersonId, ctx: Own) {
-	const things = await ctx.get(Things, {});
-	const callerKey = callerKeyOf({ kind: "person", person });
 	const found: { factory: FactoryId; name: string; place: string }[] = [];
-	for (const { factory, workspace } of await (await ctx.get(FactoryStore, {})).places({}, ctx)) {
-		const own = await things.answerOf({ workspace, thing: factory, callerKey }, ctx);
-		if (own?.ticks.includes("configure") !== true) continue;
-		const place = await things.answerOf({ workspace, thing: workspace, callerKey }, ctx);
-		found.push({ factory, name: own.name, place: place?.name ?? "" });
+	for (const at of await (await ctx.get(FactoryStore, {})).places({}, ctx)) {
+		const names = await configuredBy(person, at, ctx);
+		if (names?.isEditor === true) found.push({ factory: at.factory, ...names });
 	}
 	return found;
 }

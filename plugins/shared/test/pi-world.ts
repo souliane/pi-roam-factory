@@ -130,8 +130,8 @@ export class PiWorld {
 		return (await this.server.client(who, context)).root(fn, context);
 	}
 
-	/** The questions the person may answer, once there are `count`. */
-	cards(count: number) {
+	/** The questions the person, or `who`, may answer, once there are `count`. */
+	cards(count: number, who: PiRoamPrincipal = this.owner) {
 		return this.as(async (ctx) => {
 			const inbox = await ctx.get(RequestInbox, {});
 			const watching = await inbox.revision.watch(ctx);
@@ -145,7 +145,7 @@ export class PiWorld {
 			} finally {
 				await watching.stop();
 			}
-		});
+		}, who);
 	}
 
 	/** Answers card `request`; `undefined` declines it. */
