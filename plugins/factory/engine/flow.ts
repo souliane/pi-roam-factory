@@ -349,6 +349,14 @@ export const PULL: readonly Row[] = [
 		and: ["merge exactly this commit"],
 	},
 	{ from: ["asked-to-merge"], when: "a person says no", only: is.always, to: "declined" },
+	// Not on “seen open”, which a look takes before it hears the answers: a “Not now” has to count first
+	{
+		from: ["asked-to-merge"],
+		when: "Shipping is due",
+		only: is.itMayBeMergedWithoutAsking,
+		to: "merging",
+		and: ["merge exactly this commit"],
+	},
 	// Also when a new commit or a conflict took the card back while the person wrote
 	{
 		from: ["asked-to-merge", "found", "ready"],

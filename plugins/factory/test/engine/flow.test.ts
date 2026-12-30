@@ -121,7 +121,7 @@ describe("the table for a pull request", () => {
 	it("merges only from ready or its card", () => {
 		assert.deepEqual(
 			PULL.filter(({ to }) => to === "merging").flatMap(({ from }) => from),
-			["ready", "asked-to-merge"],
+			["ready", "asked-to-merge", "asked-to-merge"],
 		);
 	});
 });

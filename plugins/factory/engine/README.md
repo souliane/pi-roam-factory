@@ -149,7 +149,7 @@ stateDiagram-v2
   ready --> merging: it may be merged without asking
   ready --> asked_to_merge: it may be merged
   asked_to_merge --> ready: it may not be merged
-  asked_to_merge --> merging: a person says yes
+  asked_to_merge --> merging: a person says yes / it may be merged without asking
   asked_to_merge --> declined: a person says no
   asked_to_merge --> findings: it is ours to change
   merging --> ready: seen open / tries are left
@@ -221,6 +221,7 @@ stateDiagram-v2
 | asked-to-merge | seen open | it may not be merged | ready |  |
 | asked-to-merge | a person says yes |  | merging | merge exactly this commit |
 | asked-to-merge | a person says no |  | declined |  |
+| asked-to-merge | Shipping is due | it may be merged without asking | merging | merge exactly this commit |
 | asked-to-merge, found, ready | sent back with a wish | it is ours to change | findings | count from zero |
 | merging | seen open |  | ready |  |
 | merging | GitHub isn't ready for it yet | tries are left | ready | count a try |

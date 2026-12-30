@@ -267,7 +267,7 @@ export class Decision {
 		if (item.state === "ready" && item.unsent !== null) return false;
 		if (thing !== null && isPull(thing) && (thing.draft || thing.leftAlone !== null)) return false;
 		const waitsForItsReview = this.reviews.some((review) => review.item.key === item.key);
-		const waitsForAMerge = item.state === "ready" && this.merges.length > 0;
+		const waitsForAMerge = ["ready", "asked-to-merge"].includes(item.state) && this.merges.length > 0;
 		return !waitsForItsReview && !waitsForAMerge;
 	}
 
