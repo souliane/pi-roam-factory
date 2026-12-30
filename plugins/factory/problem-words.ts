@@ -14,7 +14,11 @@ const PLAIN = {
 
 /** The words of a problem. */
 export function problemWords({ file, where, what }: Problem, { t }: TextsIn): string {
-	return t("faultIn", [file, where].filter(Boolean).join(", "), typeof what === "string" ? t(PLAIN[what]) : what.said);
+	return t(
+		"faultIn",
+		[file, where].filter(Boolean).join(", "),
+		what.kind === "said" ? what.said : t(PLAIN[what.kind]),
+	);
 }
 
 const REFUSED = {

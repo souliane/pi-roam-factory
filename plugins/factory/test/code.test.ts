@@ -242,7 +242,7 @@ describe("reading files", () => {
 		assert.deepEqual(code.loops, { review: { on: true } });
 		assert.deepEqual(
 			problems.map(({ where, what }) => [where, what]),
-			[["loops.review.everyMinutes", { said: "unknown field" }]],
+			[["loops.review.everyMinutes", { kind: "said", said: "unknown field" }]],
 		);
 	});
 
@@ -269,6 +269,52 @@ describe("reading files", () => {
 		}
 	});
 
+	it("names each faulty entry of a list, by its name or its place in the file", () => {
+		const good = { text: "loops/a.md", when: { kind: "every", minutes: 60 } };
+		const { code, problems } = read([
+			factoryFile({
+				ownLoops: [
+					{ name: "One", ...good, on: "yes" },
+					5,
+					{ name: "Two", ...good, on: "no" },
+					good,
+					{ name: "Good", ...good },
+				],
+				repositories: ["no name", "acme/shop", 7, "nor this"],
+			}),
+			{ path: "loops/a.md", text: "Read." },
+		]);
+		assert.deepEqual(
+			problems.map(({ where }) => where),
+			[
+				"ownLoops.“One”.on",
+				"ownLoops.2",
+				"ownLoops.“Two”.on",
+				"ownLoops.4.name",
+				"repositories.“no name”",
+				"repositories.3",
+				"repositories.“nor this”",
+			],
+		);
+		assert.deepEqual(
+			code.ownLoops?.map(({ name }) => name),
+			["One", "Two", "Good"],
+		);
+		assert.deepEqual(code.repositories, ["acme/shop"]);
+	});
+
+	it("leaves out a list that is too long, whole", () => {
+		const repositories = Array.from({ length: 1001 }, (_, index) =>
+			index === 1000 ? "no name" : `acme/shop-${index}`,
+		);
+		const { code, problems } = read([factoryFile({ repositories })]);
+		assert.equal(code.repositories, undefined);
+		assert.deepEqual(
+			problems.map(({ where }) => where),
+			["repositories"],
+		);
+	});
+
 	it("tells a wrong day once, as one that can't stand there, and takes the loop with it out", () => {
 		const when = { kind: "days", days: ["mon", "funday"], at: "07:00", zone: "Europe/Vienna" };
 		const { code, problems } = read([
@@ -277,8 +323,8 @@ describe("reading files", () => {
 		]);
 		assert.deepEqual(code.ownLoops, []);
 		assert.deepEqual(
-			problems.filter(({ what }) => what !== "unused").map(({ where, what }) => [where, what]),
-			[["ownLoops.“News”.when.days.1", "form"]],
+			problems.filter(({ what }) => what.kind !== "unused").map(({ where, what }) => [where, what]),
+			[["ownLoops.“News”.when.days.2", { kind: "form" }]],
 		);
 	});
 
@@ -353,8 +399,8 @@ describe("a file from before Pi carried the skills", () => {
 		const review = { minutes: 60, skills: ["style"] };
 		const { code, problems } = read([factoryFile({ steps: { ...steps, review }, skillSets })]);
 		assert.deepEqual(problems.map(({ where, what }) => [where, what]).sort(), [
-			["skillSets", { said: "unknown field" }],
-			["steps.review.skills", { said: "unknown field" }],
+			["skillSets", { kind: "said", said: "unknown field" }],
+			["steps.review.skills", { kind: "said", said: "unknown field" }],
 		]);
 		assert.deepEqual(code.steps?.review, { minutes: 60 });
 		assert.ok(!("skillSets" in code));

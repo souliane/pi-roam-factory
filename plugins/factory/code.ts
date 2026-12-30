@@ -56,6 +56,9 @@ const SettingsCode = obj({
 	chatsHandOver: opt(bool()),
 });
 
+/** The most entries of its lists. */
+export const MOST = { ownLoops: 200, repositories: 1000 } as const;
+
 /** `factory.json`. */
 export const FactoryFile = obj({
 	format: lit(FORMAT),
@@ -63,8 +66,8 @@ export const FactoryFile = obj({
 	settings: opt(SettingsCode),
 	steps: opt(StepsCode),
 	loops: opt(obj({ code: opt(LoopFile), review: opt(LoopFile), ship: opt(LoopFile) })),
-	ownLoops: opt(arr(obj({ ...OwnFields, text: TextFile }), { max: 200 })),
-	repositories: opt(arr(RepositoryName, { max: 1000 })),
+	ownLoops: opt(arr(obj({ ...OwnFields, text: TextFile }), { max: MOST.ownLoops })),
+	repositories: opt(arr(RepositoryName, { max: MOST.repositories })),
 });
 
 /** `factory.json` (see `FactoryFile`). */

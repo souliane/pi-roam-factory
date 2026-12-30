@@ -3,7 +3,7 @@
 
 import { checkValue } from "@earendil-works/pi-roam/v1";
 import type { When } from "../loops/contract.ts";
-import { type Code, FactoryFile, FORMAT, type LoopCode, type OwnLoopCode, VERSION } from "./code.ts";
+import { type Code, FactoryFile, FORMAT, type LoopCode, MOST, type OwnLoopCode, VERSION } from "./code.ts";
 import { type CodeFile, FACTORY_FILE, TEXTS } from "./code-files.ts";
 import { Instruction } from "./contract.ts";
 import { namesTwice } from "./names-twice.ts";
@@ -14,8 +14,10 @@ export type Problem = {
 	readonly file: string;
 	/** The value it is about, as a path with dots; `""`: the file itself. */
 	readonly where: string;
-	/** A text: what Pi says of the value. */
-	readonly what: "private" | "no-text" | "unused" | "no-zone" | "twice" | "form" | { readonly said: string };
+	readonly what:
+		| { readonly kind: "private" | "no-text" | "unused" | "no-zone" | "twice" | "form" }
+		/** What Pi says of the value. */
+		| { readonly kind: "said"; readonly said: string };
 };
 
 /** Why files are no factory's code at all; `why`: what the reader of JSON says. */
@@ -45,10 +47,11 @@ export function readCode(files: readonly CodeFile[]): Read | Refused {
 	if (!isFields(value) || value.format !== FORMAT || typeof value.version !== "number")
 		return { kind: "refused", refused: "other-file" };
 	if (value.version > VERSION) return { kind: "refused", refused: "newer" };
-	const taken = sound(withoutNoSkills(value));
+	const entries = withSoundLists(withoutNoSkills(value));
+	const taken = sound(entries.value);
 	if (taken === undefined) return { kind: "refused", refused: "other-file" };
 	const said = withTexts(taken.file, files);
-	return { kind: "read", code: said.code, problems: [...taken.faults, ...said.problems] };
+	return { kind: "read", code: said.code, problems: [...entries.faults, ...taken.faults, ...said.problems] };
 }
 
 type Path = readonly string[];
@@ -90,27 +93,52 @@ function withoutNoSkills({
 	};
 }
 
+/** The lists of which each entry is looked at by itself: so each fault is told, by the entry's name or its place in the file. */
+const LISTS = ["ownLoops", "repositories"] as const;
+
+function withSoundLists(value: Readonly<Record<string, unknown>>) {
+	const faults: Problem[] = [];
+	const left: Record<string, unknown> = { ...value };
+	for (const list of LISTS) {
+		const entries = left[list];
+		if (!Array.isArray(entries)) continue;
+		if (entries.length > MOST[list]) {
+			// Left out whole, and not shortened by its faults.
+			faults.push(at([list], { kind: "said", said: `expected at most ${MOST[list]} entries` }));
+			delete left[list];
+			continue;
+		}
+		left[list] = entries.flatMap((entry: unknown, index): readonly unknown[] => {
+			const own = sound({ format: FORMAT, version: VERSION, [list]: [entry] }, index + 1);
+			faults.push(...(own?.faults ?? []));
+			return own?.file[list] ?? [];
+		});
+	}
+	return { value: left, faults };
+}
+
 /** What is one thing in these parts is taken or left whole. */
 const WHOLE: ReadonlySet<string> = new Set(["settings", "repositories"]);
 
 /**
  * `value` without what is at fault, a whole field each: half a list of days is not what somebody meant. Taking a field
- * out may leave what is around it without something it needs: then that goes too.
+ * out may leave what is around it without something it needs: then that goes too. `place`: of the one entry in its list.
  */
 function sound(
 	value: Readonly<Record<string, unknown>>,
+	place = 0,
 ): { readonly file: FactoryFile; readonly faults: readonly Problem[] } | undefined {
 	const left = structuredClone(value);
 	const faults: Problem[] = [];
 	let taken: string | undefined;
 	for (let why = checkValue(FactoryFile, left); why !== undefined; why = checkValue(FactoryFile, left)) {
 		// A name may hold anything, also what stands between two names: Pi writes that in signs of its own.
-		const [, place = "", said = ""] = /^\/(.*): (unknown field|missing|expected .*)$/s.exec(why) ?? [];
-		const path = place.split("/").map((step) => step.replaceAll("~1", "/").replaceAll("~0", "~"));
+		const [, where = "", said = ""] = /^\/(.*): (unknown field|missing|expected .*)$/s.exec(why) ?? [];
+		const path = where.split("/").map((step) => step.replaceAll("~1", "/").replaceAll("~0", "~"));
 		// What is missing only since it was taken out just now was told already.
-		if (place !== taken) faults.push(at(called(left, path), wordsFor(place, said)));
+		if (where !== taken) faults.push(at(called(left, path, place), wordsFor(where, said)));
 		const depth = WHOLE.has(path[0] ?? "") ? 2 : 3;
-		taken = place.split("/").slice(0, depth).join("/");
+		taken = where.split("/").slice(0, depth).join("/");
 		if (!takeOut(left, path.slice(0, depth))) return undefined;
 	}
 	// biome-ignore lint/nursery/noUnsafeTypeAssertion: nothing is at fault any more, so it is one
@@ -120,17 +148,21 @@ function sound(
 /** Of several values that may stand somewhere Pi names the first alone, and a pattern says nothing to a person. */
 function wordsFor(place: string, said: string): Problem["what"] {
 	// Version 0.0.2 wrote them into the file when a person said so.
-	if (place === "settings/privateWords") return "private";
-	return /^expected ("|to match)/.test(said) ? "form" : { said };
+	if (place === "settings/privateWords") return { kind: "private" };
+	return /^expected ("|to match)/.test(said) ? { kind: "form" } : { kind: "said", said };
 }
 
-/** `path` with the name of an entry of a list for its place, which changes when one before it goes. */
-function called(from: Readonly<Record<string, unknown>>, path: readonly string[]): Path {
-	const [part = "", place] = path;
-	const list = from[part];
-	const entry: unknown = Array.isArray(list) ? list[Number(place)] : undefined;
-	const name = isFields(entry) ? entry.name : entry;
-	return typeof name === "string" ? [part, `“${name}”`, ...path.slice(2)] : path;
+/** `path` as a person counts, with an entry's name where it has one, else its `place` in the file. */
+function called(from: object, path: readonly string[], place: number): Path {
+	let inside: unknown = from;
+	return path.map((step, depth) => {
+		const around = inside;
+		inside = isObject(around) ? Reflect.get(around, step) : undefined;
+		if (!Array.isArray(around)) return step;
+		const name = isFields(inside) ? inside.name : inside;
+		if (depth > 1) return String(Number(step) + 1);
+		return typeof name === "string" ? `“${name}”` : String(place);
+	});
 }
 
 /** Takes out what stands at `path`; where nothing does, what lacks it. `false`: there is nothing to take out. */
@@ -150,7 +182,7 @@ function withTexts(file: FactoryFile, files: readonly CodeFile[]): Pick<Read, "c
 	const texts = new Texts(files);
 	const loops = loopsIn(file.loops ?? {}, texts);
 	const own = file.ownLoops === undefined ? undefined : ownLoopsIn(file.ownLoops, texts);
-	const unused = texts.unused().map((path): Problem => ({ file: path, where: "", what: "unused" }));
+	const unused = texts.unused().map((path): Problem => ({ file: path, where: "", what: { kind: "unused" } }));
 	return {
 		code: {
 			settings: file.settings ?? {},
@@ -171,7 +203,7 @@ function loopsIn(loops: NonNullable<FactoryFile["loops"]>, texts: Texts): Found<
 	const found = Object.entries(loops).map(([loop, { text, ...others }]): readonly [string, LoopCode] => {
 		if (text === undefined) return [loop, others];
 		const said = text === null ? null : texts.read(text);
-		if (said?.fault === undefined) return [loop, { ...others, text: said?.text ?? null }];
+		if (said?.kind !== "fault") return [loop, { ...others, text: said?.text ?? null }];
 		problems.push(at(["loops", loop, "text"], said.fault));
 		return [loop, others];
 	});
@@ -183,15 +215,15 @@ function ownLoopsIn(loops: NonNullable<FactoryFile["ownLoops"]>, texts: Texts): 
 	const inLoop = ({ name }: { readonly name: string }, field: string): Path => ["ownLoops", `“${name}”`, field];
 	const found = loops.flatMap((loop): OwnLoopCode[] => {
 		const said = texts.read(loop.text);
-		if (!hasZone(loop.when)) problems.push(at(inLoop(loop, "when"), "no-zone"));
-		else if (said.fault === undefined) return [{ ...loop, text: said.text }];
+		if (!hasZone(loop.when)) problems.push(at(inLoop(loop, "when"), { kind: "no-zone" }));
+		else if (said.kind === "text") return [{ ...loop, text: said.text }];
 		else problems.push(at(inLoop(loop, "text"), said.fault));
 		return [];
 	});
 	const twice = new Set(namesTwice(found.map(({ name }) => name)));
 	return {
 		found: found.filter(({ name }) => !twice.has(name)),
-		problems: [...problems, ...[...twice].map((name) => at(inLoop({ name }, "name"), "twice"))],
+		problems: [...problems, ...[...twice].map((name) => at(inLoop({ name }, "name"), { kind: "twice" }))],
 	};
 }
 
@@ -204,15 +236,18 @@ class Texts {
 		this.#files = files.filter(({ path }) => path.endsWith(".md"));
 	}
 
-	read(path: string): { readonly text: string; readonly fault?: undefined } | { readonly fault: Problem["what"] } {
+	read(
+		path: string,
+	): { readonly kind: "text"; readonly text: string } | { readonly kind: "fault"; readonly fault: Problem["what"] } {
 		const file =
 			this.#files.find((each) => each.path === path || each.path.endsWith(`/${path}`)) ??
 			this.#files.find((each) => each.path === baseName(path));
-		if (file === undefined) return { fault: "no-text" };
+		if (file === undefined) return { kind: "fault", fault: { kind: "no-text" } };
 		this.#read.add(file);
 		const text = file.text.replaceAll("\r\n", "\n").trimEnd();
 		const why = checkValue(Instruction, text);
-		return why === undefined ? { text } : { fault: { said: why.replace(/^\S*: /, "") } };
+		if (why === undefined) return { kind: "text", text };
+		return { kind: "fault", fault: { kind: "said", said: why.replace(/^\S*: /, "") } };
 	}
 
 	/** Those in the folder of the texts that nobody named. */
