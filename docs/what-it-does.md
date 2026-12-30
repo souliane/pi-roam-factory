@@ -118,6 +118,10 @@ for real](safety.md#what-nobody-has-tried-yet).
   or `.factory`, or the agents' tools and skills. Where it touches tests, the settings of checks or the rules in
   `AGENTS.md`, a second agent first says in a private repository whether less is checked afterwards; the card comes
   where that is so, or where it isn't sure
+- Counts no test as lost there that goes because your issue or ticket orders that what it tested goes, or is otherwise
+  from now on. The second agent quotes that sentence, four words at least, the program finds it, and the review on GitHub
+  names it, of a ticket only that it says so. The pull request's own title and text don't count, nor an issue that a loop
+  or somebody without write access wrote
 - Asks before the merge when a change may bring a new package, or changes where packages come from
 - Asks before the merge when a change touches a file that the repository names with `ask` in `.factory/look-twice`, and
   shows the lines that changed

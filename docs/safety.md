@@ -146,6 +146,14 @@ While the factory's part on the server doesn't answer, a chat it knows stays clo
 is. Still, whoever runs the ntfy server sees that, when, and the address of your Pi in the link. Where that server lets
 anybody in, so does everyone who knows your topic.
 
+A second agent may say that a test which goes isn't lost, since your issue or ticket orders that what it tested goes or
+changes. What holds that: the program finds the sentence it quotes, a whole one of four words or more, in your ticket or
+in an issue that the pull request closes; never in the pull request's own title or text, nor in an issue that a loop or
+somebody without write access wrote. What doesn't: that the test was about that sentence, the second agent alone says.
+And the loop [Tidy issues](work.md#a-loop-of-your-own) may write into an issue of yours what only a newer, double one
+said. Such words count as yours then, since GitHub shows the same account for both; the newer issue is closed with a
+comment that names the older one.
+
 [A set of skills](settings.md#skills) is text your agents follow, so take only sets you trust. Whoever changes its
 repository later reaches your agents only once you take the newer commit. Agents read the set in its folder, one for all
 repositories: it is read-only, and held against its commit before each start and fetched anew where anything differs.
@@ -191,7 +199,8 @@ Tests hold all of this, but they play GitHub and the model. So watch it the firs
   got no further for six hours and lets the others pass, and one that a person leaves waiting for days.
 - **The last try by a fresh agent,** where a piece of work is still being built. With repairs it has run.
 - **A second agent that says in your place whether less is checked:** it was tried in one evening, on thirteen planted
-  changes. None that loosened something was merged that way.
+  changes. None that loosened something was merged that way. Its quoting your task for a test that goes hasn't run in a
+  factory yet.
 - **Checks on GitHub:** one that turns red while a review or a repair goes on, a workflow of several jobs, one that waits
   for a person's release, a repository where no workflow runs the tests, and little left of what GitHub allows in an hour.
 - **A model that is away for hours,** or while more than two agents work. With two, for a quarter of an hour, both went

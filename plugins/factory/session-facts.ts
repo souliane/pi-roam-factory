@@ -7,7 +7,7 @@ import type { SetUp, Works } from "./engine/provision.ts";
 import { judges } from "./engine/shapes.ts";
 import type { SessionLine } from "./tables.ts";
 
-type Facts = {
+export type Facts = {
 	readonly number?: number;
 	readonly title?: string;
 	readonly body?: string;
@@ -53,7 +53,7 @@ type Facts = {
 	/** Whether a repair is for nothing but a setup that failed: where that works after all, there is nothing to repair. */
 	readonly only_setup?: boolean;
 	/** What the change makes weaker about its own checks. */
-	readonly weakened?: readonly { readonly id: number }[];
+	readonly weakened?: readonly { readonly id: number; readonly what: string }[];
 	/** The files of the change that people see something of. */
 	readonly visible?: readonly string[];
 	/** The factory's script for the pages. */

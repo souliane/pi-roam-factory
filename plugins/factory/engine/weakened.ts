@@ -74,14 +74,16 @@ export function whatIsWeakened(files: readonly ChangedFile[], isUpdate: boolean)
 	return [...all.slice(0, MOST), `${all.length - MOST} more such places: look through the whole change for them.`];
 }
 
+export const TESTS_GONE = [/^\S+ has \d+ fewer tests?\.$/, /^It deletes the tests in \S+\.$/];
+
 /**
  * What an agent may say about by itself, in place of a person: tests, silenced checks, their settings, and the texts agents
  * go by. All else decides who is asked and what runs by itself, or nobody could read it.
  */
 const FOR_AN_AGENT = [
 	/^It (?:silences a check|skips or singles out a test) at /,
-	/^\S+ has \d+ fewer tests?\.$/,
-	/^It (?:deletes the tests in \S+|moves the tests in \S+ to \S+, where they may not run)\.$/,
+	...TESTS_GONE,
+	/^It moves the tests in \S+ to \S+, where they may not run\.$/,
 	/^It (?:changes|deletes) the settings of the checks in \S+\.$/,
 	/^It (?:changes|adds|deletes) the rules in (?:[^\s./][^\s/]*\/)*(?:AGENTS|CLAUDE|GEMINI|CONTRIBUTING)(?:\.\w+)?\.md\.$/,
 ];

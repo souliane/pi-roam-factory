@@ -39,8 +39,10 @@ Also with "By itself" a card asks you before the merge when a pull request
 - leaves less checked than before: with fewer tests, a silenced check, other settings of the checks, or other rules for
   agents in `AGENTS.md` or `CONTRIBUTING.md`. In a private repository a second agent says whether that is so, and has to
   name what still catches the same mistake; you find it under "Steps". Of the rules it settles only what tells how to
-  build, test, write or find something in this repository; anything else there is yours. The card comes where it finds
-  less, or isn't sure. In a public repository it always comes;
+  build, test, write or find something in this repository; anything else there is yours. A test that goes because your
+  issue or ticket orders it isn't less: the agent quotes the sentence, and its review on GitHub names it
+  ([what holds that](safety.md#what-this-doesnt-cover)). The card comes where it finds less, or isn't sure. In a public
+  repository it always comes;
 - changes a file that the repository names with `ask` in [`.factory/look-twice`](your-repository.md#factorylook-twice);
 - has an open comment on a line by somebody without write access;
 - has a review that told you something in private.

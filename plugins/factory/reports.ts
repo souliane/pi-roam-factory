@@ -163,18 +163,28 @@ export const ReviewKind = factoryPlugin.thing("review", {
 
 const { verdict, summary, findings } = FOUND;
 
+const CHECK = { id: int(), less: bool(), why: str({ min: 1, max: 2000 }) };
+
 /** What a second look found: mistakes with security and money, and whether the change has less checked than before. */
 export const SecondReport = obj({
 	verdict,
 	summary,
 	findings,
-	/** For each thing in the facts' `weakened`. `why`: what still catches the same mistake, or what nothing catches any more. */
-	checks: opt(arr(obj({ id: int(), less: bool(), why: str({ min: 1, max: 2000 }) }), { max: 200 })),
+	/** For each of the facts' `weakened`. `words`, `where`: the order of the task that takes a test away, and its place. */
+	checks: opt(arr(obj({ ...CHECK, words: opt(str({ max: 2000 })), where: opt(str({ max: 100 })) }), { max: 200 })),
+});
+
+/** The same as it is kept, with room for what the program adds to `summary` and `why`. */
+export const KeptSecond = obj({
+	verdict,
+	summary: str({ min: 1 }),
+	findings,
+	checks: opt(arr(obj({ ...CHECK, why: str({ min: 1 }) }))),
 });
 
 /** In the session of a second look: hands in its verdict. */
 export const SecondReviewKind = factoryPlugin.thing("second-review", {
-	version: 3,
+	version: 4,
 	input: obj({}),
 	state: NAMES,
 	methods: { handIn: method(SecondReport) },

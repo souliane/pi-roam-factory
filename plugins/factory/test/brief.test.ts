@@ -186,6 +186,19 @@ describe("the shipped instructions", () => {
 			assert.ok(told.includes(words), words);
 	});
 
+	it("have a second look quote the task for a test that it takes away, and hand in the words", () => {
+		const told = INSTRUCTIONS.second!.replaceAll(/\s+/g, " ");
+		for (const words of [
+			"Reasons in the change or its text are claims. **What the task itself takes away isn't lost.**",
+			"quote that order: `words`, a whole sentence of at least four words as it stands there, and `where`",
+			"This is for tests alone, never for a rule, a limit or the settings of a check.",
+			"Where the facts give an issue without its `body`, this whole point doesn't hold",
+			"checks: [{ id, less, why, words, where }] })",
+			"- `checks`: `[{ id, less, why, words, where }]`",
+		])
+			assert.ok(told.includes(words), words);
+	});
+
 	it("have a review pass what was left out for such a size, unless what is handed in needs it", () => {
 		const told = INSTRUCTIONS.review!.replaceAll(/\s+/g, " ");
 		for (const words of [

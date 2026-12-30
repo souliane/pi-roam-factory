@@ -13,6 +13,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { thingServer } from "@earendil-works/pi-roam/v1/server";
 import { AdviceKind, decisionIn, QuestionKind, withDecisions } from "./advice.ts";
+import { keptSecond } from "./advice-written.ts";
 import type { Kept } from "./engine-run.ts";
 import { FactoryStore } from "./own.server.ts";
 import { refused } from "./refused.ts";
@@ -38,10 +39,10 @@ export function serveReports(host: FacetHost<PiRoamPrincipal>): void {
 			return {
 				names: () => namesIn(self, store, sessionOf(workspace)),
 				handIn: async (report, ctx) => {
-					const facts = await store.factsOf({ session: sessionOf(workspace) }, ctx);
-					const missing = missingInSecond(report, facts === null ? [] : judgedIn({ facts }).weakened);
+					const facts = (await store.factsOf({ session: sessionOf(workspace) }, ctx)) ?? "{}";
+					const missing = missingInSecond(report, judgedIn({ facts }).weakened);
 					if (missing !== undefined) throw incomplete(missing);
-					return handedIn<"second">(store, sessionOf(workspace), report, ctx);
+					return handedIn<"second">(store, sessionOf(workspace), keptSecond({ facts }, report), ctx);
 				},
 			};
 		},

@@ -1,13 +1,15 @@
-// What is kept of another agent's answer, and what in it the program finds for itself: the words that a written text is
-// said to hold. Only a person's texts count, and the rules as they stand on the branch the work goes to.
+// What is kept of another agent's answer and of a second look, and what in them the program finds for itself: the words
+// that a written text is said to hold. Only a person's texts count, and the rules as they stand on the target branch.
 
-import { type Context, invalid, type Tx } from "@earendil-works/pi-roam/v1";
+import { type Context, invalid, type Static, type Tx } from "@earendil-works/pi-roam/v1";
 import { OPENED_BY_A_LOOP } from "../loops/contract.ts";
 import type { Advice, AdviceLine, HandedAdvice } from "./advice.ts";
 import { isWrittenIn, mayBeTaken } from "./engine/advice.ts";
 import { visibleText } from "./engine/marks.ts";
+import { TESTS_GONE } from "./engine/weakened.ts";
 import { askEngine } from "./engine-call.ts";
-import { factsOf } from "./session-facts.ts";
+import type { KeptSecond, SecondReport } from "./reports.ts";
+import { type Facts, factsOf } from "./session-facts.ts";
 import type { Parts } from "./store-parts.ts";
 import type { FactoryLine, SessionLine } from "./tables.ts";
 import { ticketOf } from "./ticks.ts";
@@ -18,12 +20,13 @@ const WORDS_MISSING = "This was not taken: hand in what the text says in `words`
 type Ticket = { readonly title: string; readonly text: string };
 type Work = { readonly run: SessionLine; readonly factory: FactoryLine; readonly ticket: Ticket | null };
 type Quoted = { readonly words: string; readonly where: string };
+type Written = { readonly ticket: Ticket | null; readonly facts: Facts; readonly rules?: readonly string[] };
 
 /** What is kept of what `line`'s other agent handed in. */
 export async function keptAdvice(parts: Parts, line: AdviceLine, handed: HandedAdvice, ctx: Context): Promise<Advice> {
 	const { settled_by: by, words, where, ...said } = handed;
 	const quoted = by === "a written text says it" ? quotedIn(words, where) : null;
-	const place = quoted === null ? null : await placeOf(parts, line, quoted, ctx);
+	const place = quoted === null ? null : await advisedPlace(parts, line, quoted, ctx);
 	const isTaken = mayBeTaken(line.asked.about, by, place !== null);
 	return {
 		...said,
@@ -31,6 +34,27 @@ export async function keptAdvice(parts: Parts, line: AdviceLine, handed: HandedA
 		place: place ?? said.place,
 		only_how_it_is_built: isTaken,
 	};
+}
+
+/** What is kept of a second look: a quote of the task settles tests that are gone, and the summary ends with each. */
+export function keptSecond(
+	work: Pick<SessionLine, "facts">,
+	{ checks = [], summary, ...said }: Static<typeof SecondReport>,
+): Static<typeof KeptSecond> {
+	const { weakened = [], ticket = null, issues = [] } = factsOf(work);
+	const firsts = checks.filter((each) => each === checks.find(({ id }) => id === each.id));
+	let told = summary;
+	const kept = firsts.map(({ words, where = "", ...check }) => {
+		if (!words || check.less) return check;
+		const what = weakened.find(({ id }) => id === check.id)?.what ?? "";
+		const isOfTests = TESTS_GONE.some((kind) => kind.test(what));
+		const place = isOfTests ? placeOf({ words, where: where.trim() }, { ticket, facts: { issues } }) : null;
+		const doubt = isOfTests ? "The task doesn't say so." : "A task's words settle tests alone.";
+		if (place === null) return { ...check, less: true, why: `${doubt} ${check.why}` };
+		told += `\n\nNo longer tested, since the task takes it away: ${what.slice(0, -1)}: ${place}`;
+		return check;
+	});
+	return { ...said, summary: told, checks: kept };
 }
 
 function quotedIn(words: HandedAdvice["words"], where: HandedAdvice["where"]): Quoted {
@@ -47,19 +71,23 @@ export async function ticketTextOf(rows: Parts["rows"], tx: Tx, run: SessionLine
 	return row === undefined ? null : { title: row.title, text: row.text };
 }
 
-/** Where the words stand, as the pull request may say it; `null`: not where they are said to. */
-async function placeOf(parts: Parts, line: AdviceLine, { words, where }: Quoted, ctx: Context): Promise<string | null> {
+async function advisedPlace(parts: Parts, line: AdviceLine, { words, where }: Quoted, ctx: Context) {
 	const work = await workOf(parts, line, ctx);
 	if (work === undefined) return null;
 	const name = where.trim().replace(/^`|`$/g, "").replace(/^\.\//, "");
+	const rules = /^(the )?(issue|ticket)$/i.test(name) ? [] : await ruleTexts(parts, work, name, ctx);
+	return placeOf({ words, where: name }, { ticket: work.ticket, facts: factsOf(work.run), rules });
+}
+
+/** Where the words stand, as GitHub may be told; `null`: not where they are said to. */
+function placeOf({ words, where: name }: Quoted, { ticket, facts, rules = [] }: Written): string | null {
 	if (/^(the )?ticket$/i.test(name)) {
-		const texts = work.ticket === null ? [] : [work.ticket.title, work.ticket.text];
+		const texts = ticket === null ? [] : [ticket.title, ticket.text];
 		// Its words are private: the pull request gets none of them.
 		return isWrittenIn(words, texts) ? "the ticket says so" : null;
 	}
 	const isIssue = /^(the )?issue$/i.test(name);
-	const texts = isIssue ? issueWordsIn(work.run) : await ruleTexts(parts, work, name, ctx);
-	if (!isWrittenIn(words, texts)) return null;
+	if (!isWrittenIn(words, isIssue ? issueWordsIn(facts) : rules)) return null;
 	// What nobody sees wasn't looked for, so it gets no further either.
 	const shown = visibleText(words).replace(/\s+/g, " ").trim();
 	return `“${shown}” in ${isIssue ? "the issue" : name}`;
@@ -75,14 +103,13 @@ function workOf({ rows, tx }: Parts, line: AdviceLine, ctx: Context): Promise<Wo
 }
 
 /**
- * The titles and texts of its issues that are a person's word: none that a loop opened. The title and the text of a pull
- * request are an agent's, and without a number the work is for a ticket or for a red default branch.
+ * The titles and texts of its issues that are a person's word: none by a loop or without write access. A pull request's own
+ * are an agent's, and without a number the work is for a ticket or for a red default branch.
  */
-function issueWordsIn(run: SessionLine): readonly string[] {
-	const facts = factsOf(run);
+function issueWordsIn(facts: Facts): readonly string[] {
 	const issues = facts.issues ?? (typeof facts.number === "number" ? [facts] : []);
-	return issues.flatMap(({ title = "", body = "" }) =>
-		body.replace(/\s+/g, " ").includes(OPENED_BY_A_LOOP) ? [] : [title, body],
+	return issues.flatMap(({ title = "", body = "", outsider }: Pick<Facts, "title" | "body" | "outsider">) =>
+		outsider === true || body.replace(/\s+/g, " ").includes(OPENED_BY_A_LOOP) ? [] : [title, body],
 	);
 }
 

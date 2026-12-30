@@ -5,7 +5,7 @@ import { checkValue, type Schema, type Static } from "@earendil-works/pi-roam/v1
 import { fits } from "../shared/json.ts";
 import { none } from "../shared/none.ts";
 import type { Run } from "./engine/shapes.ts";
-import { Answers, KeptReview, NothingBuilt, PullRequest, SecondReport } from "./reports.ts";
+import { Answers, KeptReview, KeptSecond, NothingBuilt, PullRequest } from "./reports.ts";
 import { factsOf, setupFailureIn } from "./session-facts.ts";
 import type { SessionLine } from "./tables.ts";
 
@@ -14,7 +14,7 @@ const NONE = none<SessionLine["session"]>();
 /** What each tool's report is kept as. */
 export type Kept = {
 	readonly review: Static<typeof KeptReview>;
-	readonly second: Static<typeof SecondReport>;
+	readonly second: Static<typeof KeptSecond>;
 	readonly code: Static<typeof NothingBuilt> | Static<typeof PullRequest>;
 	readonly ship: Static<typeof Answers>;
 };
@@ -32,7 +32,7 @@ export function engineRun({ key, task, head, ended, report, facts, session }: Se
 		case "review":
 			return { ...run, task, ...readAs(KeptReview, said), ...neverBegun({ facts, session, ended }) };
 		case "second":
-			return { ...run, task, ...readAs(SecondReport, said) };
+			return { ...run, task, ...readAs(KeptSecond, said) };
 		case "ship":
 			return {
 				...run,
