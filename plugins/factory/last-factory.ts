@@ -1,4 +1,4 @@
-// The factory a person used last on this device: what the app opens on, and what the commands are about.
+// The factory a person used last on this device: what the app opens on.
 
 import { str, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { plugin, usePageSlot } from "@earendil-works/pi-roam/v1/web";

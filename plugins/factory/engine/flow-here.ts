@@ -14,6 +14,8 @@ const SENDING: readonly State[] = ["proposed", "found"];
 /** It passed, too, and waits for its turn. */
 const PASSED: readonly State[] = ["ready", ...SENDING];
 const ANY: readonly State[] = ["built", ...REVIEWS, "findings", "fixing", "ready", ...SENDING, "aside", "stuck"];
+/** "built": the branch of its repair isn't fit to make its commit of. */
+const CLASHING: readonly State[] = ["built", "ready", ...REVIEWS];
 
 export const HERE: readonly Row[] = [
 	{ from: ANY, when: "merged on GitHub", only: is.always, to: "merged" },
@@ -103,7 +105,7 @@ export const HERE: readonly Row[] = [
 		to: "proposed",
 		and: ["send exactly this commit", "open the pull request"],
 	},
-	{ from: ["ready", ...REVIEWS], when: "it conflicts with what goes before it", only: is.always, to: "findings" },
+	{ from: CLASHING, when: "it conflicts with what goes before it", only: is.always, to: "findings" },
 	{
 		from: REVIEWS,
 		when: "the session ended",

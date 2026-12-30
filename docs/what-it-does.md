@@ -113,7 +113,8 @@ for real](safety.md#what-nobody-has-tried-yet).
 - Has a repair start a run once more where a check got no machine or lost it, which GitHub calls a failure like any
   other: without a commit or a question, and never on the default branch. In a public repository the agent has no
   sign-in and only says which check it was
-- Repairs a failing check, a conflict and open findings of its own pull requests
+- Repairs a failing check, a conflict and open findings of its own pull requests, and takes a repair's report only with
+  an answer to each open comment
 - Repairs what a review found without waiting for the checks; one that turns red during the review goes into the same
   repair
 - Keeps the text of its own pull requests right, when a repair changes what they do or a review finds it wrong
@@ -219,7 +220,8 @@ for real](safety.md#what-nobody-has-tried-yet).
   and stop its agent
 - Has such a chat give you a line for the issue “Later”, instead of a ticket, for an idea that nobody ordered
 - Shows in the status line on every page what is at work, what waits for you and what failed
-- Pauses all of it from the command menu on any page
+- Switches all its loops off at once, with "Off" at the top of its page; a chat can switch coding, reviewing and shipping
+  off for you
 - Shows what differs from the shipped settings, and takes all of it back at once after it has asked
 - Saves its settings and texts as files, and reads them in after showing what would change
 - Has a model, how hard it thinks and a time limit of its own for each step

@@ -30,6 +30,8 @@ export class PublicShop extends Shop {
 	readonly tried: number[][] = [];
 	/** Somebody pushed to the branch. */
 	isBehind = false;
+	/** The branch of a repair holds what it may not. */
+	isUnfit = false;
 	/** The commits that went out, in order. */
 	readonly sent: string[] = [];
 	/** What a commit was last looked through for. */
@@ -47,7 +49,7 @@ export class PublicShop extends Shop {
 					fits: fits.map((piece) => ({ ...piece, isOnBase: true })),
 					conflicts: pieces
 						.filter(({ key }) => isOne(this.conflicting, key))
-						.map(({ key }) => ({ key, onto: "0".repeat(40), files: ["src/cart.py"] })),
+						.map(({ key, commit }) => ({ key, commit, onto: "0".repeat(40), files: ["src/cart.py"] })),
 					parts: pieces.map(({ key }) => key).filter((key) => isOne(this.parts, key)),
 					empty: pieces.map(({ key }) => key).filter((key) => isOne(this.empty, key)),
 				};
@@ -57,10 +59,11 @@ export class PublicShop extends Shop {
 				this.tried.push(pieces.map(({ key }) => Number(key.split("#")[1])));
 				return pieces
 					.filter(({ key }) => isOne(this.clashing, key))
-					.map(({ key }) => ({ key, onto: "f".repeat(40), files: ["src/cart.py"] }));
+					.map(({ key, commit }) => ({ key, commit, onto: "f".repeat(40), files: ["src/cart.py"] }));
 			},
-			makeCommit: async (_run, _clone, { before }, { title, at }) => {
+			makeCommit: async (_run, _clone, { before, former }, { title, at }) => {
 				if (this.isBehind) return { kind: "behind" };
+				if (this.isUnfit && former !== null) return { kind: "unfit", commit: former, onto: "f".repeat(40) };
 				if (this.written === null || this.written === before) return { kind: "nothing" };
 				return { kind: "made", commit: hashOf(`${this.written} ${title} ${at}`) };
 			},

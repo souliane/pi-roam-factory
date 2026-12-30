@@ -152,9 +152,10 @@ Deleting a factory deletes its settings, too. So save them as files first, and n
 The score card shows this month beside the one before: what was merged, how long it took, how often the first review
 passed, what came back, and what it cost as far as the providers say. It is no grade; small numbers say little.
 
-## From the command menu
+## All of it off
 
-On any page: **Factory: pause all…**.
+**Off**, at the top of the factory's page under "What runs", switches all its loops off at once: nothing new starts, and
+agents already at work go on. A chat can switch coding, reviewing and shipping off for you, too.
 
 ## From a session
 

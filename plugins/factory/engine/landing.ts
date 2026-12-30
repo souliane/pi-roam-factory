@@ -15,8 +15,8 @@ export type Piece = { readonly key: string; readonly branch: string; readonly co
 /** `isOnBase`: the commit it was read as goes on from the base itself, so it could go out alone, just as it is. */
 type Fit = Piece & { readonly isOnBase: boolean };
 
-/** `onto`: the commit it doesn't fit onto, which its repair has in the clone. */
-export type Conflict = { readonly key: string; readonly onto: string; readonly files: readonly string[] };
+/** `commit`: its own. `onto`: the commit it doesn't fit onto, which its repair has in the clone. */
+export type Conflict = Readonly<Record<"key" | "commit" | "onto", string>> & { readonly files: readonly string[] };
 
 export type Joined = {
 	/** Those that fit, in their order, each with its commit in the row. */
@@ -51,7 +51,7 @@ export async function joinPieces(
 		if (set.kind === "empty") empty.push(piece.key);
 		else if (set.kind === "conflict") {
 			await handOver(run, place, outbox, { branch: piece.branch, onto: tip });
-			conflicts.push({ key: piece.key, onto: tip, files: set.files });
+			conflicts.push({ key: piece.key, commit: piece.commit, onto: tip, files: set.files });
 		} else {
 			tip = set.commit;
 			fits.push({ ...piece, commit: tip, isOnBase });
@@ -62,8 +62,8 @@ export async function joinPieces(
 
 /**
  * Which of `pieces` can't be merged into `base` any more, tried as `joinPieces` does it; their repair gets the commit to
- * merge, and nothing else changes. One repaired to fit onto others isn't built on `base` itself: it clashes until those are
- * merged, so it isn't tried. A git before 2.41 can't be told the .gitattributes, so it finds nothing.
+ * begin anew on, and nothing else changes. One repaired to fit onto others isn't built on `base` itself: it clashes until
+ * those are merged, so it isn't tried. A git before 2.41 can't be told the .gitattributes, so it finds nothing.
  */
 export async function clashesWithBase(
 	run: RunProgram,
@@ -78,15 +78,14 @@ export async function clashesWithBase(
 		const set = await setOnto(run, outbox, outbox.base, commit, { needsAttributes: true });
 		if (set?.kind !== "conflict") continue;
 		await handOver(run, place, outbox, { branch, onto: outbox.base });
-		conflicts.push({ key, onto: outbox.base, files: set.files });
+		conflicts.push({ key, commit, onto: outbox.base, files: set.files });
 	}
 	return conflicts;
 }
 
 /**
  * The keys of those of `pieces` that were repaired onto work which one of `pulls` still has, and neither `base` nor the one
- * on `open` does. Set onto those without it they may clash, and their repair, which has it, would hand it in as theirs. A
- * commit that is set onto another one is a new one, so it is known by its author, its time and its words.
+ * on `open` does. Set onto those without it they may clash, and their repair, which has it, would hand it in as theirs.
  */
 export async function builtOnOpen(
 	run: RunProgram,
@@ -96,11 +95,8 @@ export async function builtOnOpen(
 	pieces: readonly Piece[],
 ): Promise<readonly string[]> {
 	const { ask, base: newest } = await openOutbox(run, place, base);
-	const beyondBase = async (commits: readonly string[]) => {
-		if (commits.length === 0) return [];
-		const log = await ask("log", "--no-show-signature", "--format=%ae %at %s", ...commits, "--not", newest);
-		return log.split("\n").filter(Boolean);
-	};
+	const beyondBase = async (commits: readonly string[]): Promise<readonly string[]> =>
+		commits.length === 0 ? [] : wordsOf(ask, ...commits, "--not", newest);
 	const under = await Promise.all(pieces.map(({ commit }) => beyondBase([`${commit}^@`])));
 	if (under.every((each) => each.length === 0)) return [];
 	// By their commits: a branch may be gone a moment before GitHub's list says so.
@@ -108,6 +104,11 @@ export async function builtOnOpen(
 	const here = await beyondBase(pulls.filter(({ branch }) => branch === open).map(({ head }) => head));
 	const there = (await beyondBase(pulls.map(({ head }) => head))).filter((each) => !here.includes(each));
 	return pieces.filter((_, at) => under[at]?.some((each) => there.includes(each))).map(({ key }) => key);
+}
+
+/** A commit that is set onto another one is a new one, so it is known by its author, its time and its words. */
+export async function wordsOf(ask: Ask, ...which: readonly string[]): Promise<readonly string[]> {
+	return (await ask("log", "--no-show-signature", "--format=%ae %at %s", ...which)).split("\n").filter(Boolean);
 }
 
 async function isIn(ask: Ask, base: string, commit: string): Promise<boolean> {
