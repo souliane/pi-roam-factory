@@ -34,8 +34,8 @@ Also with "By itself" a card asks you before the merge when a pull request
 - changes where packages come from or what they may run while they are installed: `.npmrc`, `.yarnrc.yml`,
   `pnpm-workspace.yaml`, `pip.conf`, `uv.toml` or `.gitmodules`;
 - changes a workflow or anything else in `.github/`, its folder `.factory`, who has to approve (`CODEOWNERS`), what the
-  search for secrets passes over (`.gitleaks.toml`), or the tools and skills that agents get there (`.agents/`, `.pi/`,
-  `.mcp.json`);
+  search for secrets passes over (`.gitleaks.toml`, `.gitleaksignore`), or the tools and skills that agents get there
+  (`.agents/`, `.pi/`, `.mcp.json`);
 - leaves less checked than before: with fewer tests, a silenced check, other settings of the checks, or other rules for
   agents in `AGENTS.md` or `CONTRIBUTING.md`. In a private repository a second agent says whether that is so, and has to
   name what still catches the same mistake; you find it under "Steps". Of the rules it settles only what tells how to

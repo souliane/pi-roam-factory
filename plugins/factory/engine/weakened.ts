@@ -20,16 +20,20 @@ const TEST_FILE =
 const TEST_CASE =
 	/^\s*(async\s+)?def test_|^\s*(it|test|describe)(\.each)?\s*[(.`]|^\s*@Test\b|^\s*func Test|^\s*#\[test\]/;
 const SKIPPED =
-	/\b(it|test|describe|suite)\.(skip|only|todo|fixme)\b|\b(xit|xdescribe|fit|fdescribe)\s*\(|\bskip:\s*true|@?pytest\.(mark\.)?(skip|skipif|xfail)\b|@unittest\.skip|\bself\.skipTest\(|\bt\.Skip\(|@(Disabled|Ignore)\b|#\[ignore\]/;
+	/\b(it|test|describe|suite)\.(skip|skipIf|runIf|only|todo|fixme|fails|failing)\b|\b(xit|xdescribe|fit|fdescribe)\s*\(|\bskip:\s*true|@?pytest\.(mark\.)?(skip|skipif|xfail|importorskip)\b|@unittest\.(skip|expectedFailure)|\bself\.skipTest\(|\bt\.Skip\(|@(Disabled|Ignore)\b|#\[ignore\]|--reruns\b|\bjest\.retryTimes\b/;
+/** They repeat a test until it is green. In other code the same words say how often something else is tried. */
+const REPEATED_IN_TESTS = /\bretries:(?!\s*0\b)|\bflaky\(/;
 const SUPPRESSED =
-	/#\s*(noqa|nosec|type:\s*ignore|ty:\s*ignore|pyright:\s*ignore|pylint:\s*disable|pragma:\s*no cover|ruff:\s*(noqa|ignore))|eslint-disable|biome-ignore|oxlint-disable|@ts-(ignore|expect-error|nocheck)|(istanbul|c8|v8) ignore|\/\/\s*nolint|NOSONAR|rubocop:disable|#!?\[allow\(|@SuppressWarnings/;
+	/#\s*(noqa|nosec|type:\s*ignore|ty:\s*ignore|pyright:\s*ignore|pylint:\s*disable|pragma:\s*no cover|ruff:\s*(noqa|ignore)|mypy:\s*ignore-errors|shellcheck\s+disable=)|eslint-disable|biome-ignore|oxlint-disable|@ts-(ignore|expect-error|nocheck)|(istanbul|c8|v8) ignore|\/\/\s*nolint|NOSONAR|rubocop:disable|gitleaks:allow|nosemgrep|prettier-ignore|#!?\[allow\(|@SuppressWarnings/;
 
 /** Text for people may speak of a suppression. It is none there. */
 const IS_PROSE = /\.(md|mdx|rst|txt|adoc)$/i;
 
 /** A change of any line in these can turn a check off. */
 const SETTINGS =
-	/(^|\/)(\.?ruff\.toml|ty\.toml|mypy\.ini|\.mypy\.ini|pytest\.ini|tox\.ini|noxfile\.py|\.coveragerc|\.flake8|\.pylintrc|pyrightconfig\.json|tsconfig[^/]*\.json|biome\.jsonc?|\.eslintrc[^/]*|eslint\.config\.[^/]+|\.?(jest|vitest|playwright|karma|cypress)\.config\.[^/]+|\.pre-commit-config\.ya?ml|\.golangci\.[^/]+|\.?codecov\.ya?ml|\.gitleaks\.toml|_?typos\.toml|\.jscpd\.json|\.dependency-cruiser\.[^/]+|knip\.jsonc?|\.(c8|nyc)rc[^/]*|stryker\.conf(ig)?\.[^/]+|[^/]+\.grit|\.gitattributes|\.rubocop\.yml|phpunit\.xml[^/]*)$/;
+	/(^|\/)(\.?ruff\.toml|ty\.toml|mypy\.ini|\.mypy\.ini|pytest\.ini|tox\.ini|noxfile\.py|\.coveragerc|\.flake8|\.pylintrc|pyrightconfig\.json|tsconfig[^/]*\.json|biome\.jsonc?|\.eslintrc[^/]*|eslint\.config\.[^/]+|\.?(jest|vitest|playwright|karma|cypress)\.config\.[^/]+|\.pre-commit-config\.ya?ml|\.golangci\.[^/]+|\.?codecov\.ya?ml|\.gitleaks\.toml|_?typos\.toml|\.jscpd\.json|\.dependency-cruiser\.[^/]+|knip\.jsonc?|\.(c8|nyc)rc[^/]*|stryker\.conf(ig)?\.[^/]+|[^/]+\.grit|\.gitattributes|\.rubocop\.yml|phpunit\.xml[^/]*|conftest\.py|\.semgrepignore|\.shellcheckrc|\.husky\/.+|lefthook\.ya?ml)$/;
+/** It can skip the tests of its folder and all below, so a new one counts, too. */
+const CAN_SKIP = /(^|\/)conftest\.py$/;
 /** These hold much else, so only lines that speak of checks count. */
 const MIXED_SETTINGS = /(^|\/)(pyproject\.toml|setup\.cfg|package\.json|Cargo\.toml|Makefile|justfile)$/;
 const ABOUT_CHECKS =
@@ -39,7 +43,7 @@ const WORKFLOW = /^\.github($|\/(workflows|actions)(\/|$))/i;
 /** Whatever else stands there GitHub or its programs act on by themselves. */
 const GITHUB = /^\.github(\/|$)/i;
 /** What got out once can't be fetched back. */
-const SECRETS = /(^|\/)\.gitleaks\.toml$/i;
+const SECRETS = /(^|\/)\.gitleaks(\.toml|ignore)$/i;
 /** Files that agents are told to go by, with the folders of their skills, prompts and tools: Pi's, and those of others. */
 const RULES_FOR_AGENTS =
 	/(^|\/)(AGENTS|CLAUDE|GEMINI|CONTRIBUTING)(\.\w+)?\.md$|(^|\/)\.(agents|pi|mcp\.json)(\/|$)|(^|\/)\.(cursor|claude|github\/copilot)[^/]*(\/|$)|^\.github\/(CODEOWNERS|copilot-instructions\.md)$|(^|\/)CODEOWNERS$/i;
@@ -84,7 +88,7 @@ const FOR_AN_AGENT = [
 	/^It (?:silences a check|skips or singles out a test) at /,
 	...TESTS_GONE,
 	/^It moves the tests in \S+ to \S+, where they may not run\.$/,
-	/^It (?:changes|deletes) the settings of the checks in \S+\.$/,
+	/^It (?:changes|adds|deletes) the settings of the checks in \S+\.$/,
 	/^It (?:changes|adds|deletes) the rules in (?:[^\s./][^\s/]*\/)*(?:AGENTS|CLAUDE|GEMINI|CONTRIBUTING)(?:\.\w+)?\.md\.$/,
 ];
 const DOUBT = "A second agent: ";
@@ -140,8 +144,9 @@ function aboutItsTests({ name }: ChangedFile, added: readonly Line[], removed: r
 
 function aboutTheLine({ name }: ChangedFile, { number, text }: Line): readonly string[] {
 	const place = `${name}:${number}`;
+	const isSkipped = SKIPPED.test(text) || (REPEATED_IN_TESTS.test(text) && TEST_FILE.test(name));
 	return [
-		...(SKIPPED.test(text) ? [`It skips or singles out a test at ${place}: ${short(text)}`] : []),
+		...(isSkipped ? [`It skips or singles out a test at ${place}: ${short(text)}`] : []),
 		...(SUPPRESSED.test(text) ? [`It silences a check at ${place}: ${short(text)}`] : []),
 	];
 }
@@ -162,8 +167,8 @@ function aboutTheRules(file: ChangedFile, changed: readonly Line[]): readonly st
 		if (place) return [whatHappensTo(file, place, before, after)];
 	}
 	const settings = placeIn(SETTINGS, file) ?? mixedSettingsIn(file, changed);
-	// New settings can only add to the checks.
-	if (file.status === "added" || !settings) return [];
+	// New settings can only add to the checks, unless they can skip tests.
+	if (!settings || (file.status === "added" && !CAN_SKIP.test(settings))) return [];
 	return [whatHappensTo(file, settings, "the settings of the checks in ", "")];
 }
 

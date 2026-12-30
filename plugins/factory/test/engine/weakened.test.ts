@@ -148,6 +148,21 @@ describe("what weakens a check", () => {
 		],
 		["the rules for agents", file("AGENTS.md", "@@ -1 +1 @@\n-a\n+b"), "It changes the rules in AGENTS.md."],
 		[
+			"a new conftest.py, which can skip the tests of its folder",
+			file("tests/conftest.py", "@@ -0,0 +1 @@\n+collect_ignore_glob = ['*']", { status: "added" }),
+			"It adds the settings of the checks in tests/conftest.py.",
+		],
+		[
+			"a new list of what the search for secrets passes over",
+			file(".gitleaksignore", "@@ -0,0 +1 @@\n+abc:a.py:generic-api-key:3", { status: "added" }),
+			"It adds the search for secrets in .gitleaksignore.",
+		],
+		[
+			"a changed list of what the search for secrets passes over",
+			file("web/.gitleaksignore", "@@ -1 +1 @@\n-a\n+b"),
+			"It changes the search for secrets in web/.gitleaksignore.",
+		],
+		[
 			"the rules for whoever works here",
 			file(".github/CONTRIBUTING.md", "@@ -1 +1 @@\n-a\n+b"),
 			"It changes the rules in .github/CONTRIBUTING.md.",
@@ -208,6 +223,12 @@ describe("what weakens a check", () => {
 		"stryker.config.mjs",
 		"_typos.toml",
 		"rules/no-silent-catch.grit",
+		"conftest.py",
+		".semgrepignore",
+		".shellcheckrc",
+		".husky/pre-commit",
+		"lefthook.yml",
+		"web/lefthook.yaml",
 	])
 		it(`is a change in ${name}`, () => {
 			const change = file(name, "@@ -1 +1 @@\n-a\n+b");
@@ -220,10 +241,50 @@ describe("what weakens a check", () => {
 		["a silenced check that goes", file("a.py", "@@ -1 +1 @@\n-x = 1  # noqa\n+x = 1")],
 		["plain code", file("src/cart.py", "@@ -1 +1 @@\n-skip = 1\n+ignore = 2")],
 		["new settings", file("biome.json", "@@ -0,0 +1 @@\n+{}", { status: "added" })],
+		["a server that is called again", file("src/api.ts", "@@ -1 +1 @@\n+const call = { retries: 3 };")],
+		["a call of flaky() outside the tests", file("src/api.ts", "@@ -1 +1 @@\n+await flaky(send);")],
+		["a test that is run once", file("test/cart.test.js", "@@ -1 +1 @@\n+const options = { retries: 0 };")],
+		["a job that fails", file("test/cart.test.js", "@@ -1 +1 @@\n+assert.ok(job.fails());")],
+		["a sentence of a README about flaky()", file("README.md", "@@ -1 +1 @@\n+No test is `flaky(` here.")],
+		["a sentence in docs/ about nosemgrep", file("docs/security.md", "@@ -1 +1 @@\n+Never write nosemgrep.")],
 	] as const)
 		it(`is not ${what}`, () => {
 			assert.deepEqual(whatIsWeakened([change], false), []);
 		});
+
+	for (const [what, name, line] of [
+		["silences a check", "a.py", 'key = "made-up"  # gitleaks:allow'],
+		["silences a check", "a.py", "eval(text)  # nosemgrep"],
+		["silences a check", "run.sh", "# shellcheck disable=SC2086"],
+		["silences a check", "a.py", "# mypy: ignore-errors"],
+		["silences a check", "a.js", "// prettier-ignore"],
+		["skips or singles out a test", "test/cart.test.js", "test.describe.configure({ retries: 2 });"],
+		["skips or singles out a test", "scripts/test.sh", "pytest --reruns 3"],
+		["skips or singles out a test", "tests/test_cart.py", "@flaky(max_runs=3)"],
+		["skips or singles out a test", "jest.setup.js", "jest.retryTimes(3);"],
+		["skips or singles out a test", "a.test.ts", 'it.skipIf(isSlow)("adds up", () => {'],
+		["skips or singles out a test", "a.test.ts", 'test.runIf(isFast)("adds up", () => {'],
+		["skips or singles out a test", "a.test.ts", 'describe.fails("the cart", () => {'],
+		["skips or singles out a test", "a.test.ts", 'it.failing("adds up", () => {'],
+		["skips or singles out a test", "tests/test_cart.py", "@unittest.expectedFailure"],
+		["skips or singles out a test", "tests/test_cart.py", 'httpx = pytest.importorskip("httpx")'],
+	] as const)
+		it(`is a line with ${line}`, () => {
+			const change = file(name, `@@ -1 +1 @@\n+${line}`);
+			assert.deepEqual(whatIsWeakened([change], false), [`It ${what} at ${name}:1: ${line}`]);
+		});
+
+	it("is looked for without delay in a line of 100,000 characters", () => {
+		const starts = ["#", "# ", "# shellcheck ", "mypy: ", "retries: ", "pytest.", "it.", "--rerun", "jest."];
+		const long = starts.flatMap((start) => [
+			start.repeat(Math.ceil(100_000 / start.length)),
+			start.padEnd(100_000, " "),
+		]);
+		const changes = long.map((line) => file("test/long.test.js", `@@ -1 +1 @@\n+${line}`));
+		const began = performance.now();
+		whatIsWeakened(changes, false);
+		assert.ok(performance.now() - began < 2000);
+	});
 
 	it("is said of what GitHub finds too big to show, and of settings in it", () => {
 		const big = { changes: 4000 };

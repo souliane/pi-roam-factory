@@ -124,6 +124,7 @@ it("an agent may settle tests, silenced checks, their settings and rules in word
 		"It silences a check at a.py:3: x = 1",
 		"It skips or singles out a test at a.test.ts:3: it(",
 		"It changes the settings of the checks in pyproject.toml.",
+		"It adds the settings of the checks in tests/conftest.py.",
 		"It changes the rules in docs/AGENTS.md.",
 	])
 		assert.ok(mayBeSettled([each]), each);
@@ -142,6 +143,7 @@ it("an agent may settle tests, silenced checks, their settings and rules in word
 		"It changes the rules in docs/.pi/AGENTS.md.",
 		"It adds .github/dependabot.yml, which GitHub goes by.",
 		"It changes the search for secrets in .gitleaks.toml.",
+		"It changes the search for secrets in .gitleaksignore.",
 	])
 		assert.ok(!mayBeSettled(["a.test.ts has 1 fewer test.", each]), each);
 });
