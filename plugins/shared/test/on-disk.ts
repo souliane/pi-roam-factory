@@ -2,6 +2,7 @@
 // may lie in memory, and a run that is killed leaves all of it behind. So the next one deletes what no process holds any
 // more.
 
+import { spawnSync } from "node:child_process";
 import { mkdirSync, readdirSync, rmSync } from "node:fs";
 import { userInfo } from "node:os";
 import { join } from "node:path";
@@ -29,5 +30,8 @@ function isThere(pid: number): boolean {
 }
 
 function remove(folder: string): void {
+	// `force` deletes nothing out of a folder that can't be written to, as the sets of skills and the git hooks of a test
+	// are. `chmod -R` goes through no link.
+	spawnSync("chmod", ["-R", "u+w", folder]);
 	rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
 }
