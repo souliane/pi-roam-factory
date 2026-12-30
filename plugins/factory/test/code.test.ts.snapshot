@@ -42,14 +42,14 @@ exports[`compared with what is shipped > what differs goes back by one call for 
 
 exports[`reading files > names parts that aren't what they should be 1`] = `
 [
-  "{\\"file\\":\\"factory.json\\",\\"line\\":4,\\"where\\":\\"settings\\",\\"what\\":{\\"kind\\":\\"wrong\\",\\"wanted\\":{\\"is\\":\\"fields\\"}}}",
-  "{\\"file\\":\\"factory.json\\",\\"line\\":5,\\"where\\":\\"loops\\",\\"what\\":{\\"kind\\":\\"wrong\\",\\"wanted\\":{\\"is\\":\\"fields\\"}}}",
-  "{\\"file\\":\\"factory.json\\",\\"line\\":6,\\"where\\":\\"ownLoops\\",\\"what\\":{\\"kind\\":\\"wrong\\",\\"wanted\\":{\\"is\\":\\"list\\",\\"min\\":0,\\"max\\":200}}}",
-  "{\\"file\\":\\"factory.json\\",\\"line\\":7,\\"where\\":\\"repositories\\",\\"what\\":{\\"kind\\":\\"wrong\\",\\"wanted\\":{\\"is\\":\\"list\\",\\"min\\":0,\\"max\\":1000}}}"
+  "{\\"file\\":\\"factory.json\\",\\"where\\":\\"settings\\",\\"what\\":{\\"said\\":\\"expected object, got array\\"}}",
+  "{\\"file\\":\\"factory.json\\",\\"where\\":\\"loops\\",\\"what\\":{\\"said\\":\\"expected object, got integer\\"}}",
+  "{\\"file\\":\\"factory.json\\",\\"where\\":\\"ownLoops\\",\\"what\\":{\\"said\\":\\"expected array, got object\\"}}",
+  "{\\"file\\":\\"factory.json\\",\\"where\\":\\"repositories\\",\\"what\\":{\\"said\\":\\"expected array, got string\\"}}"
 ]
 `;
 
-exports[`reading files > names what it doesn't know or can't take, with its line, and takes the rest 1`] = `
+exports[`reading files > names what it doesn't know or can't take, and takes the rest 1`] = `
 {
   "settings": {
     "tries": 4
@@ -76,28 +76,26 @@ exports[`reading files > names what it doesn't know or can't take, with its line
 }
 `;
 
-exports[`reading files > names what it doesn't know or can't take, with its line, and takes the rest 2`] = `
+exports[`reading files > names what it doesn't know or can't take, and takes the rest 2`] = `
 [
-  "{\\"file\\":\\"factory.json\\",\\"line\\":4,\\"where\\":\\"colour\\",\\"what\\":{\\"kind\\":\\"unknown\\"}}",
-  "{\\"file\\":\\"factory.json\\",\\"line\\":6,\\"where\\":\\"settings.agents\\",\\"what\\":{\\"kind\\":\\"unknown\\"}}",
-  "{\\"file\\":\\"factory.json\\",\\"line\\":8,\\"where\\":\\"settings.agnets\\",\\"what\\":{\\"kind\\":\\"unknown\\"}}",
-  "{\\"file\\":\\"factory.json\\",\\"line\\":9,\\"where\\":\\"settings.label\\",\\"what\\":{\\"kind\\":\\"wrong\\",\\"wanted\\":{\\"is\\":\\"text\\",\\"min\\":1,\\"max\\":50}}}",
-  "{\\"file\\":\\"factory.json\\",\\"line\\":10,\\"where\\":\\"settings.location\\",\\"what\\":{\\"kind\\":\\"unknown\\"}}",
-  "{\\"file\\":\\"factory.json\\",\\"line\\":17,\\"where\\":\\"loops.code.everyMinutes\\",\\"what\\":{\\"kind\\":\\"unknown\\"}}",
-  "{\\"file\\":\\"factory.json\\",\\"line\\":21,\\"where\\":\\"loops.deploy\\",\\"what\\":{\\"kind\\":\\"unknown\\"}}",
-  "{\\"file\\":\\"factory.json\\",\\"line\\":26,\\"where\\":\\"ownLoops.1\\",\\"what\\":{\\"kind\\":\\"missing\\",\\"field\\":\\"when\\"}}",
-  "{\\"file\\":\\"factory.json\\",\\"line\\":37,\\"where\\":\\"ownLoops.2.when.days.2\\",\\"what\\":{\\"kind\\":\\"wrong\\",\\"wanted\\":{\\"is\\":\\"one\\",\\"values\\":[\\"mon\\",\\"tue\\",\\"wed\\",\\"thu\\",\\"fri\\",\\"sat\\",\\"sun\\"]}}}",
-  "{\\"file\\":\\"factory.json\\",\\"line\\":39,\\"where\\":\\"ownLoops.2.when.at\\",\\"what\\":{\\"kind\\":\\"wrong\\",\\"wanted\\":{\\"is\\":\\"text\\",\\"min\\":5,\\"max\\":5}}}",
-  "{\\"file\\":\\"factory.json\\",\\"line\\":59,\\"where\\":\\"ownLoops.4.when.kind\\",\\"what\\":{\\"kind\\":\\"wrong\\",\\"wanted\\":{\\"is\\":\\"one\\",\\"values\\":[\\"every\\",\\"days\\"]}}}",
-  "{\\"file\\":\\"factory.json\\",\\"line\\":69,\\"where\\":\\"ownLoops.5.on\\",\\"what\\":{\\"kind\\":\\"wrong\\",\\"wanted\\":{\\"is\\":\\"yes-or-no\\"}}}",
-  "{\\"file\\":\\"factory.json\\",\\"line\\":98,\\"where\\":\\"repositories.2\\",\\"what\\":{\\"kind\\":\\"wrong\\",\\"wanted\\":{\\"is\\":\\"form\\"}}}",
-  "{\\"file\\":\\"factory.json\\",\\"line\\":101,\\"where\\":\\"skillFits\\",\\"what\\":{\\"kind\\":\\"unknown\\"}}",
-  "{\\"file\\":\\"factory.json\\",\\"line\\":19,\\"where\\":\\"loops.code.text\\",\\"what\\":{\\"kind\\":\\"no-text\\"}}",
-  "{\\"file\\":\\"factory.json\\",\\"line\\":46,\\"where\\":\\"ownLoops.3.when\\",\\"what\\":{\\"kind\\":\\"no-zone\\"}}",
-  "{\\"file\\":\\"factory.json\\",\\"line\\":73,\\"where\\":\\"ownLoops.6.text\\",\\"what\\":{\\"kind\\":\\"wrong\\",\\"wanted\\":{\\"is\\":\\"text\\",\\"min\\":1,\\"max\\":20000}}}",
-  "{\\"file\\":\\"factory.json\\",\\"line\\":80,\\"where\\":\\"ownLoops.7.name\\",\\"what\\":{\\"kind\\":\\"twice\\"}}",
-  "{\\"file\\":\\"factory.json\\",\\"line\\":88,\\"where\\":\\"ownLoops.8.name\\",\\"what\\":{\\"kind\\":\\"twice\\"}}",
-  "{\\"file\\":\\"loops/nobody.md\\",\\"line\\":null,\\"where\\":\\"\\",\\"what\\":{\\"kind\\":\\"unused\\"}}"
+  "{\\"file\\":\\"factory.json\\",\\"where\\":\\"settings.label\\",\\"what\\":{\\"said\\":\\"expected at least 1 characters\\"}}",
+  "{\\"file\\":\\"factory.json\\",\\"where\\":\\"settings.agents\\",\\"what\\":{\\"said\\":\\"unknown field\\"}}",
+  "{\\"file\\":\\"factory.json\\",\\"where\\":\\"settings.agnets\\",\\"what\\":{\\"said\\":\\"unknown field\\"}}",
+  "{\\"file\\":\\"factory.json\\",\\"where\\":\\"settings.location\\",\\"what\\":{\\"said\\":\\"unknown field\\"}}",
+  "{\\"file\\":\\"factory.json\\",\\"where\\":\\"loops.code.everyMinutes\\",\\"what\\":{\\"said\\":\\"unknown field\\"}}",
+  "{\\"file\\":\\"factory.json\\",\\"where\\":\\"loops.deploy\\",\\"what\\":{\\"said\\":\\"unknown field\\"}}",
+  "{\\"file\\":\\"factory.json\\",\\"where\\":\\"ownLoops.“No time”.when\\",\\"what\\":{\\"said\\":\\"missing\\"}}",
+  "{\\"file\\":\\"factory.json\\",\\"where\\":\\"ownLoops.“Wrong time”.when.days.1\\",\\"what\\":\\"form\\"}",
+  "{\\"file\\":\\"factory.json\\",\\"where\\":\\"ownLoops.“Never”.when.kind\\",\\"what\\":{\\"said\\":\\"expected one of [\\\\\\"every\\\\\\",\\\\\\"days\\\\\\"]\\"}}",
+  "{\\"file\\":\\"factory.json\\",\\"where\\":\\"ownLoops.“Good”.on\\",\\"what\\":{\\"said\\":\\"expected boolean, got string\\"}}",
+  "{\\"file\\":\\"factory.json\\",\\"where\\":\\"repositories.“no repository”\\",\\"what\\":\\"form\\"}",
+  "{\\"file\\":\\"factory.json\\",\\"where\\":\\"colour\\",\\"what\\":{\\"said\\":\\"unknown field\\"}}",
+  "{\\"file\\":\\"factory.json\\",\\"where\\":\\"skillFits\\",\\"what\\":{\\"said\\":\\"unknown field\\"}}",
+  "{\\"file\\":\\"factory.json\\",\\"where\\":\\"loops.code.text\\",\\"what\\":\\"no-text\\"}",
+  "{\\"file\\":\\"factory.json\\",\\"where\\":\\"ownLoops.“On the moon”.when\\",\\"what\\":\\"no-zone\\"}",
+  "{\\"file\\":\\"factory.json\\",\\"where\\":\\"ownLoops.“Empty”.text\\",\\"what\\":{\\"said\\":\\"expected at least 1 characters\\"}}",
+  "{\\"file\\":\\"factory.json\\",\\"where\\":\\"ownLoops.“Twice”.name\\",\\"what\\":\\"twice\\"}",
+  "{\\"file\\":\\"loops/nobody.md\\",\\"where\\":\\"\\",\\"what\\":\\"unused\\"}"
 ]
 `;
 

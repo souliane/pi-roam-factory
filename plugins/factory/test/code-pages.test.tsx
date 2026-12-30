@@ -208,11 +208,11 @@ describe("a factory as files", () => {
 		);
 	});
 
-	it("names what is wrong in it, by file and line", async () => {
+	it("names what is wrong in it, by file and value", async () => {
 		const { page } = await open(shipped());
 		const factory = '{\n"format": "souliane.factory",\n"version": 1,\n"settings": { "tries": 50, "keepDays": 7 }\n}';
 		await chosen(new File([factory], "factory.json"));
-		await page.screen.findByText("factory.json, line 4, settings.tries: write a whole number from 1 to 5.");
+		await page.screen.findByText("factory.json, settings.tries: expected <= 5");
 		assert.match(planned().textContent, /"keepDays": 7/);
 	});
 
@@ -220,7 +220,7 @@ describe("a factory as files", () => {
 		const { page } = await open(shipped());
 		const settings = { agents: 3, tries: 4 };
 		await chosen(new File([JSON.stringify({ format: "souliane.factory", version: 1, settings })], "factory.json"));
-		await page.screen.findByText("factory.json, line 1, settings.agents: this version doesn't know it.");
+		await page.screen.findByText("factory.json, settings.agents: unknown field");
 		assert.match(planned().textContent, /"tries": 4/);
 		assert.doesNotMatch(planned().textContent, /"agents"/);
 	});
@@ -230,7 +230,7 @@ describe("a factory as files", () => {
 		const settings = { tries: 4, privateWords: ["Initech"] };
 		await chosen(new File([JSON.stringify({ format: "souliane.factory", version: 1, settings })], "factory.json"));
 		await page.screen.findByText(
-			"factory.json, line 1, settings.privateWords: left out: private words are kept on the page alone, in no file.",
+			"factory.json, settings.privateWords: left out: private words are kept on the page alone, in no file.",
 		);
 		assert.match(planned().textContent, /"tries": 4/);
 	});
@@ -238,7 +238,7 @@ describe("a factory as files", () => {
 	it("that isn't one changes nothing and says so", async () => {
 		const { page } = await open(shipped());
 		await chosen(new File(["{\n}}"], "factory.json"));
-		await page.screen.findByText("factory.json isn't valid JSON: look at line 2.");
+		await page.screen.findByText(/^factory\.json isn't valid JSON\. .*line 2/);
 		await chosen(new File(["nothing"], "factory.zip"));
 		await page.screen.findByText("This archive can't be opened.");
 		assert.equal(planned(), null);
@@ -246,7 +246,7 @@ describe("a factory as files", () => {
 });
 
 describe("a file that is read in", () => {
-	it("names what is wrong in it with its line and what is wanted there", async () => {
+	it("names what is wrong in it and what is wanted there", async () => {
 		const { page } = await open(shipped(), { own: [] });
 		const file = {
 			format: "souliane.factory",
@@ -256,8 +256,8 @@ describe("a file that is read in", () => {
 		};
 		await chosen(new File([JSON.stringify(file)], "factory.json"));
 		for (const text of [
-			/settings\.tries.*from 1 to 5/,
-			/settings\.merge.*ask, by-itself/,
+			/settings\.tries: expected <= 5/,
+			/settings\.merge: this can't stand here/,
 			/settings\.chatsHandOver/,
 			/loops\.deploy/,
 		])

@@ -190,14 +190,15 @@ describe("reading files", () => {
 			kind: "refused",
 			refused: "no-factory-file",
 		});
-		assert.deepEqual(refused('{\n\t"a": 1,\n\tb\n}'), { kind: "refused", refused: "no-json", line: 3 });
-		assert.deepEqual(refused('{\n\t"a": 1'), { kind: "refused", refused: "no-json", line: 2 });
+		const broken = refused('{\n\t"a": 1,\n\tb\n}');
+		assert.ok(broken.kind === "refused" && broken.refused === "no-json");
+		assert.match(broken.why ?? "", /line 3/);
 		for (const text of ["[]", "null", "{}", '{"format":"souliane.factory"}'])
 			assert.deepEqual(refused(text), { kind: "refused", refused: "other-file" });
 		assert.deepEqual(refused('{"format":"souliane.factory","version":2}'), { kind: "refused", refused: "newer" });
 	});
 
-	it("names what it doesn't know or can't take, with its line, and takes the rest", (t) => {
+	it("names what it doesn't know or can't take, and takes the rest", (t) => {
 		const every = { kind: "every", minutes: 60 };
 		const files = [
 			factoryFile({
@@ -240,8 +241,44 @@ describe("reading files", () => {
 		const { code, problems } = read([factoryFile({ loops: { review: { on: true, everyMinutes: 60 } } })]);
 		assert.deepEqual(code.loops, { review: { on: true } });
 		assert.deepEqual(
-			problems.map(({ where, what }) => [where, what.kind]),
-			[["loops.review.everyMinutes", "unknown"]],
+			problems.map(({ where, what }) => [where, what]),
+			[["loops.review.everyMinutes", { said: "unknown field" }]],
+		);
+	});
+
+	it("names a field nobody knows, whatever it is called, and takes the rest", () => {
+		const when = { kind: "every", minutes: 60 };
+		for (const name of ["a b", "a/b", "a~b", "a~1b", "a\nb", "a: b", "a: missing", ""]) {
+			const { code, problems } = read([
+				factoryFile({
+					[name]: 1,
+					settings: { tries: 4, [name]: 1 },
+					loops: { code: { on: true, [name]: 1 } },
+					ownLoops: [{ name: "News", text: "loops/a.md", when, [name]: 1 }],
+				}),
+				{ path: "loops/a.md", text: "Read." },
+			]);
+			assert.deepEqual(
+				new Set(problems.map(({ where }) => where)),
+				new Set([name, `loops.code.${name}`, `ownLoops.“News”.${name}`, `settings.${name}`]),
+			);
+			assert.deepEqual(
+				[code.settings, code.loops, code.ownLoops?.length],
+				[{ tries: 4 }, { code: { on: true } }, 1],
+			);
+		}
+	});
+
+	it("tells a wrong day once, as one that can't stand there, and takes the loop with it out", () => {
+		const when = { kind: "days", days: ["mon", "funday"], at: "07:00", zone: "Europe/Vienna" };
+		const { code, problems } = read([
+			factoryFile({ ownLoops: [{ name: "News", text: "loops/a.md", when }] }),
+			{ path: "loops/a.md", text: "Read." },
+		]);
+		assert.deepEqual(code.ownLoops, []);
+		assert.deepEqual(
+			problems.filter(({ what }) => what !== "unused").map(({ where, what }) => [where, what]),
+			[["ownLoops.“News”.when.days.1", "form"]],
 		);
 	});
 
@@ -315,13 +352,10 @@ describe("a file from before Pi carried the skills", () => {
 		const skillSets = [{ repository: "acme/skills", commit: "a".repeat(40) }];
 		const review = { minutes: 60, skills: ["style"] };
 		const { code, problems } = read([factoryFile({ steps: { ...steps, review }, skillSets })]);
-		assert.deepEqual(
-			problems.map(({ where, what }) => [where, what.kind]),
-			[
-				["skillSets", "unknown"],
-				["steps.review.skills", "unknown"],
-			],
-		);
+		assert.deepEqual(problems.map(({ where, what }) => [where, what]).sort(), [
+			["skillSets", { said: "unknown field" }],
+			["steps.review.skills", { said: "unknown field" }],
+		]);
 		assert.deepEqual(code.steps?.review, { minutes: 60 });
 		assert.ok(!("skillSets" in code));
 	});
