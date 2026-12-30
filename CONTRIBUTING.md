@@ -85,6 +85,8 @@ GitHub runs the same commands for every pull request.
   longer list needs a line in the commit for each new one: `Setting: <its name there>: <why, and which one went>`.
 - **Packages:** a new name in `package-lock.json` needs its reason too, in a line `Weakens: package-lock.json: <why>`.
   So does a line in a `requirements` file, or a change of a settings file for packages, such as `.npmrc`.
+- **Known holes:** a hole goes on [the list](scripts/quality/accepted-holes.ts), for fourteen days at most, only where
+  no mended version is a week old and it does no harm here; a person says yes to each new entry first.
 - **Nothing unwired:** no text that nobody says, and no script that nobody starts. What is for later comes later.
 - **Lines:** a commit that grows the product by more than 300 lines, tests aside, says in a line
   `Grows: <what people get for it>`. The whole has a ceiling, the number in `scripts/quality/most-lines.txt`, and it
