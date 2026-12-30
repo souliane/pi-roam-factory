@@ -110,10 +110,12 @@ function askForTool() {
 	return defineTool({
 		name: "ask-for",
 		description:
-			"Asks the person, with a card, whether a factory of theirs may do more than before; their yes there makes it, and " +
-			'you can\'t. One of the two: `merge: "by-itself"`, it merges without asking them; or `repository`, `owner/name`, ' +
-			"one more for its list. Only when the person ordered it. Works in every chat, whatever your role in the factory. " +
-			"`factory` only where they have several: the refusal names them. Answers `{ text }`.",
+			"Asks something of a factory itself, one thing at a time, only when the person ordered it. `merge`: `by-itself`, or " +
+			"`ask` before each. `repository`, `owner/name`: one more for its list. `loop` (`code`, `review` or `ship`) with " +
+			"`on`. `machine`, by the name Pi shows, with `folder`, which has to be there: where it works from now on. What gives " +
+			"its agents more is asked with a card, and the person's yes there makes it, you can't; the rest is done at once, and " +
+			"so is a loop on again that you switched off within a day. Works in every chat, whatever your role in the factory. `factory` only where they " +
+			"have several: the refusal names them. Answers `{ text }`: which of the two it was.",
 		parameters: obj({ factory: opt(FactoryId), ...WANTED }),
 		structuredOutputSchema: obj({ text: str() }),
 		scope: "main",

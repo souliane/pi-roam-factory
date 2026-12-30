@@ -1,8 +1,20 @@
 // Whether a session hands its work over to a factory: a chat in the project of one that wants it. The server alone knows
 // where a session is and who started it, so the session's worker asks it at each turn (`hand-over-worker.ts`).
 
-import { method, obj, oneOf, opt, PersonId, Server, SessionId, type Static, str } from "@earendil-works/pi-roam/v1";
-import { FactoryId } from "./contract.ts";
+import {
+	bool,
+	method,
+	obj,
+	oneOf,
+	opt,
+	PersonId,
+	Server,
+	SessionId,
+	type Static,
+	str,
+	TypedPath,
+} from "@earendil-works/pi-roam/v1";
+import { FactoryId, LoopId, MergeRule } from "./contract.ts";
 import { factoryPlugin } from "./plugin.ts";
 import { RepositoryName } from "./repository-name.ts";
 
@@ -12,8 +24,16 @@ export const Standing = oneOf("chat", "free");
 /** What a session is (see `Standing`). */
 export type Standing = Static<typeof Standing>;
 
-/** What a chat may ask for, one of the two: that it merges by itself, or one more repository for its list. */
-export const WANTED = { merge: opt(oneOf("by-itself")), repository: opt(RepositoryName) };
+/** What a chat may ask of a factory, one at a time: how it merges, one more repository, a loop off or on, another place. */
+export const WANTED = {
+	merge: opt(MergeRule),
+	repository: opt(RepositoryName),
+	loop: opt(LoopId),
+	on: opt(bool()),
+	/** By the name Pi shows. */
+	machine: opt(str({ min: 1, max: 200 })),
+	folder: opt(TypedPath),
+};
 export const Wanted = obj(WANTED);
 export type Wanted = Static<typeof Wanted>;
 

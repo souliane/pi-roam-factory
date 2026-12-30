@@ -142,9 +142,11 @@ The same goes for [chats in the factory's project](work.md#chats-beside-it). Nei
 that changes code, which keeps a chat from quickly doing it itself; that is no lock against somebody who means harm.
 While the factory's part on the server doesn't answer, a chat it knows stays closed, but a new one can change code.
 
-A chat can ask that the factory merges by itself or works on one more repository, and nothing more: only your press on
-the card makes it. The card's words are the program's, never the agent's, and no tool of an agent answers it. A chat
-can't bring a public and a private repository together in one factory; that you do in its settings.
+A chat can ask for more for the factory's agents, such as merging by itself, one more repository or another machine:
+only your press on the card makes it. The card's words are the program's, never the agent's, and no tool of an agent
+answers it. A chat can't bring a public and a private repository together in one factory; that you do in its settings.
+What a chat can do without you is less: switch a loop off, and on again within a day if it was that chat; and have each
+merge asked about again. So words that a chat read somewhere can stop your factory. After a day a card says so.
 
 [A message to your phone](../plugins/phone/README.md) says only how many things wait for you and how much news there
 is. Still, whoever runs the ntfy server sees that, when, and the address of your Pi in the link. Where that server lets

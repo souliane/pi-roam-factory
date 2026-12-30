@@ -135,7 +135,7 @@ async function stopped(parts: Parts, tx: Tx, row: SessionLine): Promise<void> {
 }
 
 /** A session came to its end, which the engine hears next. */
-async function ended(
+export async function ended(
 	parts: Parts,
 	tx: Tx,
 	{ run, factory, name, key, task }: SessionLine,

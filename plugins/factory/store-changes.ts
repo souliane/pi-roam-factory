@@ -4,7 +4,7 @@
 import { type Context, epochNow, type Implementation, NO_TIME, type Tx } from "@earendil-works/pi-roam/v1";
 import { type FactoryId, LOOPS, type Settings } from "./contract.ts";
 import type { FactoryStore } from "./own.server.ts";
-import { isMore } from "./question-keys.ts";
+import { isMore, LOOP_OFF } from "./question-keys.ts";
 import { refused } from "./refused.ts";
 import { chosenOf, loopsOn, settingsOf } from "./rows.ts";
 import { forgetScores } from "./score-note.ts";
@@ -219,8 +219,14 @@ export function loopChanges(parts: Parts): Pick<Members, "choosePreset" | "switc
 	};
 }
 
+/** Whoever switches a loop knows of it: what a chat did before asks nothing any more. */
+async function noLongerOff(parts: Parts, tx: Tx, factory: FactoryId, loop: string): Promise<void> {
+	for (const row of await parts.rows.questionsOf(tx, factory))
+		if (row.key === LOOP_OFF && row.name === loop) await takeBack(parts, tx, row);
+}
+
 /** Switches loops: `on` says which; one that is as asked already stays as it is. */
-async function switched(
+export async function switched(
 	parts: Parts,
 	tx: Tx,
 	factory: FactoryId,
@@ -233,6 +239,7 @@ async function switched(
 		const now = on(loop);
 		if (now === undefined || now === before) continue;
 		tx.update(rows.loops, { factory, loop }, { on: now });
+		await noLongerOff(parts, tx, factory, loop);
 		const nextRunAt = now ? epochNow() : NO_TIME;
 		for (const { name } of runs.filter((run) => run.loop === loop))
 			tx.update(rows.loopRuns, { factory, name, loop }, { nextRunAt, failures: 0 });

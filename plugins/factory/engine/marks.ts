@@ -62,6 +62,11 @@ export function withSigns(text: string): string {
 	);
 }
 
+/** A name that somebody typed: it can't write lines of its own on a card, nor hide any. */
+export function onOneLine(name: string): string {
+	return withSigns(name).replace(/\s+/g, " ");
+}
+
 export function withoutMarks(text: string): string {
 	return text.replaceAll("<!--", "&lt;!--");
 }

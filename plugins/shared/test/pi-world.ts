@@ -148,6 +148,14 @@ export class PiWorld {
 		}, who);
 	}
 
+	/** Those they may answer just now. */
+	cardsNow(who: PiRoamPrincipal = this.owner) {
+		return this.as(
+			async (ctx) => (await (await ctx.get(RequestInbox, {})).actionablePage({ limit: 10 }, ctx)).rows,
+			who,
+		);
+	}
+
 	/** Answers card `request`; `undefined` declines it. */
 	settle(request: string, choice: string | undefined): Promise<unknown> {
 		return this.as(async (ctx) => {

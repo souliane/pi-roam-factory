@@ -14,7 +14,7 @@ import {
 import { Question, Withdraw } from "./jobs.ts";
 import { lookAgain } from "./more.ts";
 import { answered } from "./question-answer.ts";
-import { askerOf, isMore, putAt, SIGN_IN } from "./question-keys.ts";
+import { askerOf, isMore, putAt, SIGN_IN, shownFrom } from "./question-keys.ts";
 import { answerOf, raise, type Said, type ToAsk, withdraw } from "./question-run.ts";
 import { refused } from "./refused.ts";
 import { putQuestion } from "./store-acts.ts";
@@ -147,7 +147,8 @@ async function toAsk(
 	// Ids never go back in time, the machine's clock may: then nobody knows how long it has waited.
 	const isLost = since > epochNow() + AGAIN_MS;
 	// It is on its card already, or somebody in a chat waits for it.
-	if (row.request !== NO_REQUEST || isMore(row)) return { row, factory, from: 0 };
+	if (isMore(row)) return { row, factory, from: shownFrom(row) };
+	if (row.request !== NO_REQUEST) return { row, factory, from: 0 };
 	// Later, not never: a question that isn't asked any more ends its job, as if somebody had answered.
 	if (!(await rows.hasLoopOn(tx, row.factory))) return { row, factory, from: epochNow() + LONGEST_MS };
 	// Nothing goes on without it.
