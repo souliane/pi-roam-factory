@@ -146,6 +146,12 @@ While the factory's part on the server doesn't answer, a chat it knows stays clo
 is. Still, whoever runs the ntfy server sees that, when, and the address of your Pi in the link. Where that server lets
 anybody in, so does everyone who knows your topic.
 
+In a pull request to the default branch, by somebody who may write there, a file that the default branch has in just
+this form counts as no change of it when the factory looks for weaker checks and for files you marked: what another one
+brought and was merged meanwhile isn't counted once more. That is read against the default branch of that moment. If you
+take a weakening back there between the review and the merge, the pull request brings it in once more, and nothing asks
+you. One that has to be brought up to date first gets a new review; one that is merged as it is doesn't.
+
 A second agent may say that a test which goes isn't lost, since your issue or ticket orders that what it tested goes or
 changes. What holds that: the program finds the sentence it quotes, a whole one of four words or more, in your ticket or
 in an issue that the pull request closes; never in the pull request's own title or text, nor in an issue that has a title

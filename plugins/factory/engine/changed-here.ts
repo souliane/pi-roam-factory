@@ -1,4 +1,5 @@
-// The files of a change that isn't on GitHub yet, in the form in which GitHub lists those of a pull request.
+// The files of a change that isn't on GitHub yet, in the form in which GitHub lists those of a pull request. And which
+// files of any change are none, since the default branch has them already.
 
 import { git } from "./gh.ts";
 import type { RunProgram } from "./run.ts";
@@ -8,14 +9,17 @@ const STATUS: Readonly<Record<string, string>> = { A: "added", D: "removed", R: 
 /** GitHub leaves out the lines of a file that is larger than this. */
 const LONGEST = 200_000;
 
+/** `onto`: the branch `base` as git is asked for it. */
+type Compared = { readonly base: string; readonly head: string; readonly onto?: string };
+
 /** `folder`: a worktree at `head`. */
 export async function changedHere(
 	run: RunProgram,
 	folder: string,
-	{ base, head }: { readonly base: string; readonly head: string },
+	{ base, head, onto = `refs/remotes/origin/${base}` }: Compared,
 	builtOn: string | null = null,
 ): Promise<readonly ChangedFile[]> {
-	const since = builtOn ?? (await git(run, folder, "merge-base", `refs/remotes/origin/${base}`, head)).trim();
+	const since = builtOn ?? (await git(run, folder, "merge-base", onto, head)).trim();
 	const plain = ["--no-color", "--no-ext-diff", "--no-textconv", "--find-renames", since, head, "--"];
 	const names = namesIn(await git(run, folder, "diff", "--name-status", "-z", ...plain));
 	// Without `m`: it ends a line also at a bare `\r`, U+2028 or U+2029, which a line or a name of a change can hold.
@@ -33,11 +37,27 @@ export async function changedHere(
 export async function otherWorkBelow(
 	run: RunProgram,
 	folder: string,
-	{ base, head }: { readonly base: string; readonly head: string },
+	{ base, head, onto = `refs/remotes/origin/${base}` }: Compared,
 ): Promise<string | null> {
 	const below = (await git(run, folder, "rev-parse", `${head}^`)).trim();
-	const missing = await git(run, folder, "rev-list", "--max-count=1", below, "--not", `refs/remotes/origin/${base}`);
+	const missing = await git(run, folder, "rev-list", "--max-count=1", below, "--not", onto);
 	return missing.trim() === "" ? null : below;
+}
+
+/** Whether a file of a change is one still: not where the commit `onto` has it just as `head` does. In doubt it is. */
+export async function stillChanged(run: RunProgram, folder: string, onto: string, head: string) {
+	const known = await git(run, folder, "rev-list", "--ignore-missing", "--max-count=1", onto);
+	if (known === "") return () => true;
+	// Not by a diff: settings of a clone or of a submodule have that leave files out.
+	const entries = async (commit: string) => {
+		const lines = (await git(run, folder, "ls-tree", "-r", "-z", commit)).split("\0");
+		return new Map(lines.map((line) => [line.slice(line.indexOf("\t") + 1), line.slice(0, line.indexOf("\t"))]));
+	};
+	const [mine, theirs] = [await entries(head), await entries(onto)];
+	return ({ name, previousName, status }: ChangedFile): boolean =>
+		(status !== "removed" && !mine.has(name)) ||
+		mine.get(name) !== theirs.get(name) ||
+		(previousName !== null && (mine.has(previousName) || theirs.has(previousName)));
 }
 
 type Named = Pick<ChangedFile, "name" | "status" | "previousName"> & {

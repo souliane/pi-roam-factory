@@ -64,13 +64,14 @@ export const SETTINGS: Settings = {
 	privateWords: [],
 };
 
-/** `.factory/look-twice` on the default branch of a played GitHub. */
+/** `.factory/look-twice` on the default branch of a played GitHub, whose newest commit is `at`. */
 export function nameForASecondLook(
 	{ rest }: { readonly rest: Record<string, unknown> },
 	content: string | Buffer,
+	at = "a".repeat(40),
 ): void {
 	const size = Buffer.byteLength(content);
-	rest[`contents/.factory?ref=${"a".repeat(40)}`] = [
+	rest[`contents/.factory?ref=${at}`] = [
 		{ name: "setup", type: "file", size: 10, sha: "setup" },
 		{ name: "look-twice", type: "file", size, sha: "look-twice" },
 	];

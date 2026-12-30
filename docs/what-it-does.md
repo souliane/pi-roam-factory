@@ -50,6 +50,8 @@ for real](safety.md#what-nobody-has-tried-yet).
 - Sends a pull request back only for a real mistake, and for what the repository names under "What blocks"; says
   everything else once
 - Finds by code what a change weakens about its own checks, and refuses a pass without a reason for each
+- Looks for that, and for what people see and which files you marked, without each file that the default branch has in
+  just this form already, such as what a pull request below brought and was merged meanwhile
 - Has a further agent look for mistakes with security and money alone, when a change that passed touches files you
   marked
 - Adds a line to `AGENTS.md` when reviews find the same kind of mistake again in another pull request; you see it on the

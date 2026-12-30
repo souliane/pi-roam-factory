@@ -3,7 +3,7 @@
 import { runCancelledAgain } from "./cancelled.ts";
 import { itsChecksAllowAReview } from "./case.ts";
 import { isPublishedHere } from "./case-here.ts";
-import { broughtBy, changedHere, otherWorkBelow, unreadableIn } from "./changed-here.ts";
+import { broughtBy, changedHere, otherWorkBelow, stillChanged, unreadableIn } from "./changed-here.ts";
 import { logsOf } from "./check-logs.ts";
 import { cleanUp } from "./cleanup.ts";
 import { Decision, type MergeToDo, privateFor, type Unposted } from "./decide.ts";
@@ -342,9 +342,12 @@ class Tick {
 		return { diff: await this.#clone.writeChange(folder, pull) };
 	}
 
-	#shownAs(key: string): Pull | null {
+	/** To git the default branch is the commit GitHub named: the clone's name for it says what was fetched last. */
+	#shownAs(key: string): (Pull & { readonly onto?: string }) | null {
 		const item = this.#decision.items.get(key);
-		return item === undefined ? null : shownToItsReviewer(item, this.#things.get(key), this.#seen);
+		const pull = item === undefined ? null : shownToItsReviewer(item, this.#things.get(key), this.#seen);
+		const { defaultBranch, newest } = this.#seen.repository;
+		return pull?.base === defaultBranch ? { ...pull, onto: newest.head } : pull;
 	}
 
 	/** What its reviewer runs in the pages. Nothing of a stranger's change is opened. */
@@ -361,16 +364,18 @@ class Tick {
 		const pull = this.#shownAs(key);
 		if (task !== "review" || !item || !pull) return {};
 		const below = isNew(item) ? await otherWorkBelow(this.#run, folder, pull) : null;
-		const files =
+		const listed =
 			item.unsent === null
 				? await readChangedFiles(this.#run, this.#seen.repository, pull.number)
 				: await changedHere(this.#run, folder, pull, below);
+		const onto = pull.trusted && below === null ? pull.onto : undefined;
+		const files = onto ? listed.filter(await stillChanged(this.#run, folder, onto, pull.head)) : listed;
 		const links = await this.#clone.linksIn(folder, files.filter(mayBeALink));
 		const known = files.map((file) => (links.has(file.name) ? { ...file, isLink: true as const } : file));
 		const weakened = whatIsWeakened(known, pull.isUpdate);
 		const visible = whatPeopleSee(files);
 		const { patterns, asked } = await readMarks(this.#run, this.#seen.repository);
-		const [sensitive, asks] = [sensitiveIn(files, patterns), asksIn(files, asked)];
+		const [sensitive, asks] = [sensitiveIn(files, patterns, listed), asksIn(files, asked, listed)];
 		const rule = item.taught.length === 0 ? null : ruleIn(files);
 		this.#decision.items.set(key, { ...item, weakened, visible, sensitive, asks, rule });
 		const here =

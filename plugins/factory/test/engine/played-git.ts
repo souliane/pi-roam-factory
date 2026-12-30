@@ -20,6 +20,8 @@ export function openOrigin(github: PlayedGitHub): string {
 	git(work, "add", ".");
 	git(work, "commit", "--quiet", "-m", "Open the shop");
 	git(work, "push", "--quiet", "origin", "HEAD:main");
+	// GitHub names main's newest commit: what the engine compares a piece with has to be one that git has.
+	github.setMain("SUCCESS", git(work, "rev-parse", "HEAD"));
 	return work;
 }
 

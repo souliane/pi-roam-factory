@@ -19,16 +19,20 @@ export const EVERY_MERGE = "**";
 /** GitHub lists no more files of a pull request. */
 const MOST_LISTED = 3000;
 
-export function sensitiveIn(files: readonly ChangedFile[], patterns: readonly string[]): readonly string[] {
-	const { named, mayMiss } = namedIn(files, patterns);
+export function sensitiveIn(
+	files: readonly ChangedFile[],
+	patterns: readonly string[],
+	listed = files,
+): readonly string[] {
+	const { named, mayMiss } = namedIn(files, patterns, listed);
 	const more = mayMiss ? ["(more files than GitHub lists, so perhaps a marked one)"] : [];
 	return [...named.map(({ file }) => file.name).slice(0, MOST), ...more];
 }
 
 /** What the merge card says of the files that are always asked about, a passage each with the lines that changed. */
-export function asksIn(files: readonly ChangedFile[], patterns: readonly string[]): readonly string[] {
+export function asksIn(files: readonly ChangedFile[], patterns: readonly string[], listed = files): readonly string[] {
 	if (patterns.includes(EVERY_MERGE) || patterns.includes("*")) return [EVERY_MERGE];
-	const { named, mayMiss } = namedIn(files, patterns);
+	const { named, mayMiss } = namedIn(files, patterns, listed);
 	let room = MOST_LINES;
 	const passages = named.slice(0, MOST_ASKED).map(({ file, as }) => {
 		const lines = (file.patch ?? "").split("\n").filter((line) => /^[+-]/.test(line));
@@ -54,8 +58,8 @@ function quoted(name: string): string {
 	return `\`${asShown(name).replace(/\s+/g, " ")}\``;
 }
 
-/** The files that `patterns` mean, by their name or the one they had. `mayMiss`: one may be among those not listed. */
-function namedIn(files: readonly ChangedFile[], patterns: readonly string[]) {
+/** The files that `patterns` mean, by their name or the one they had. `mayMiss`: one may be beyond GitHub's `listed`. */
+function namedIn(files: readonly ChangedFile[], patterns: readonly string[], listed: readonly ChangedFile[]) {
 	const marks = patterns.map(markOf).filter((mark) => mark !== null);
 	const isMarked = (name: string) => marks.some((mark) => mark(name));
 	const named = files.flatMap((file) => {
@@ -64,7 +68,7 @@ function namedIn(files: readonly ChangedFile[], patterns: readonly string[]) {
 		const isMovedAway = previousName !== null && isMarked(previousName);
 		return isMovedAway ? [{ file, as: `${quoted(previousName)} (now ${quoted(name)})` }] : [];
 	});
-	return { named, mayMiss: marks.length > 0 && files.length >= MOST_LISTED };
+	return { named, mayMiss: marks.length > 0 && listed.length >= MOST_LISTED };
 }
 
 /** Those of `patterns` that reach none of `names`: a typing mistake, or files that are gone. */

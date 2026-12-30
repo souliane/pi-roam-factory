@@ -403,6 +403,9 @@ stateDiagram-v2
   a lock: whoever wants to get round it, with `--no-verify` or `gh api`, can.
 - **Weaker checks** are found by code (`weakened.ts`): tests that go, checks that are silenced, settings, workflows and
   rules that change. Each needs a reason in the review, and the merge is always asked for.
+- **What others brought** is no change of a piece (`changed-here.ts`): in a pull request to the default branch, a file
+  that the newest commit there has with the same mode, kind and hash, or that neither has, isn't looked through. Not in a
+  stranger's change, nor on top of work that isn't merged yet.
 - **New packages** are found by the same code: new names in the lock files of npm, uv and Poetry, any change of another
   lock file, new lines of `requirements` files, and the settings files of package tools. `package.json` and the like
   aren't read: what they bring shows in the lock file, or isn't seen. No second agent settles these, so a person is asked,
