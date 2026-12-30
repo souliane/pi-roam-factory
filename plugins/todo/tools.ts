@@ -67,7 +67,7 @@ const NAME = "To-do list";
 
 /** The tools, over `desk`. */
 export function todoTools(desk: Desk) {
-	return [add(desk), change(desk), done(desk), read(desk), report(desk)];
+	return [add(desk), change(desk), read(desk), report(desk)];
 }
 
 function add(desk: Desk) {
@@ -103,31 +103,12 @@ function change(desk: Desk) {
 		name: agentTool(TodoKind.name, "change"),
 		description:
 			"Changes items of the to-do list, several at once: each field given replaces its own, all or nothing. For " +
-			"`state` done give `proof`, or call done.",
+			"`state` done give `proof`: what shows it, such as a commit, a test that passed or what you saw; not that " +
+			"somebody said so.",
 		scope: "main",
 		parameters: obj({ changes: ItemChanges, list: LIST }),
 		structuredOutputSchema: obj({}),
 		execute: async ({ changes, list }, _api, context) => {
-			await chord(async (ctx) => (await writable(desk, list, ctx)).change({ changes }, ctx), context);
-			return answered({});
-		},
-	});
-}
-
-function done(desk: Desk) {
-	return defineTool({
-		name: agentTool(TodoKind.name, "done"),
-		description:
-			"Ticks items off, several at once. `proof`: what shows that it is done, such as a commit, a test that passed or " +
-			"what you saw; not that somebody said so.",
-		scope: "main",
-		parameters: obj({
-			items: arr(obj({ item: NUMBER, proof: str({ min: 1, max: 500 }) }), { min: 1, max: 50 }),
-			list: LIST,
-		}),
-		structuredOutputSchema: obj({}),
-		execute: async ({ items, list }, _api, context) => {
-			const changes = items.map((each) => ({ ...each, state: "done" as const }));
 			await chord(async (ctx) => (await writable(desk, list, ctx)).change({ changes }, ctx), context);
 			return answered({});
 		},

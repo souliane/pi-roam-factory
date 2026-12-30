@@ -58,7 +58,15 @@ it("the agent keeps the list, and is told of it in every request", async () => {
 	assert.match(changed, /taken/);
 	assert.match(h.sections().get("todo") ?? "", /\n2 \[waits\] Write it down; waits for the logo\n/);
 
-	await ran('return await tools.souliane__todo__list__done({ items: [{ item: 1, proof: "commit 1a2b3c4" }] });');
+	// A session from before `done` went may still call it.
+	const gone = await ran(
+		'try { await tools.souliane__todo__list__done({}); return "taken"; } catch (error) { return String(error); }',
+	);
+	assert.match(gone, /souliane__todo__list__done does not exist/);
+	assert.match(await ran('return await api("souliane__todo__list__change");'), /not that somebody said so/);
+	await ran(
+		'return await tools.souliane__todo__list__change({ changes: [{ item: 1, state: "done", proof: "commit 1a2b3c4" }] });',
+	);
 	const read = await ran("return await tools.souliane__todo__list__read({ done: true });");
 	assert.match(read, /commit 1a2b3c4/);
 	assert.doesNotMatch(read, /doneWhen|changedAt/, "nothing empty");

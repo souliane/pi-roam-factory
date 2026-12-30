@@ -176,6 +176,11 @@ describe("a stored question of an older version", () => {
 			choices: ["A"],
 		});
 	});
+
+	it("is an open question where version 1 stored nothing to choose, and keeps its answer", () => {
+		assert.deepEqual(ChoiceQuestion.inputAt({ question: "Which?", options: [] }, 1), { question: "Which?" });
+		assert.deepEqual(ChoiceQuestion.answerAt({ text: "A" }, 1), { text: "A" });
+	});
 });
 
 describe("the type", () => {

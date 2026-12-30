@@ -1,7 +1,7 @@
 // The loops of a place, for any page to draw: those of its list, or the ways to a first one, which makes the list.
 
 import { idOf, mayMake, type WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { useMakeIn, useThing, useWorkspace } from "@earendil-works/pi-roam/v1/web";
+import { type Held, useMakeIn, useThing, useWorkspace } from "@earendil-works/pi-roam/v1/web";
 import { useState } from "react";
 import { type Adder, adderOf } from "./access.ts";
 import { type LoopsId, LoopsKind } from "./contract.ts";
@@ -25,18 +25,22 @@ export function LoopsAtPlace({ workspace }: { readonly workspace: WorkspaceId })
 
 type Place = Saying & { readonly workspace: WorkspaceId };
 
-function OneList({ list, workspace, ...saying }: Place & { readonly list: LoopsId }) {
-	const hold = useThing(LoopsKind, workspace, list, LOOPS_READ);
-	if (hold.kind !== "ready") return null;
-	const { data, can } = hold.held;
+function OneList({ list, ...place }: Place & { readonly list: LoopsId }) {
+	const hold = useThing(LoopsKind, place.workspace, list, LOOPS_READ);
+	return hold.kind === "ready" ? <HeldList {...place} held={hold.held} /> : null;
+}
+
+type HeldLoops = Held<typeof LoopsKind.contract, typeof LOOPS_READ>;
+
+/** A list of loops as its reader holds it, on a place's page and in the list's own view. */
+export function HeldList({ held: { data, can }, ...place }: Place & { readonly held: HeldLoops }) {
 	return (
 		<LoopsList
-			{...saying}
+			{...place}
 			adder={adderOf(can.configure)}
 			loops={data.loops}
 			may={can.switch}
 			mayConfigure={can.configure}
-			workspace={workspace}
 		/>
 	);
 }

@@ -18,8 +18,7 @@ the chat, change and add to. It is stored, not remembered: it stays through a co
 
 - `add({ items: [{ text, state?, who?, waitsFor?, doneWhen?, links? }] })` makes the list when there is none, answers the
   numbers, and links each item to the message being answered. The main agent's.
-- `change({ changes: [{ item, … }] })`: all or nothing. The main agent's.
-- `done({ items: [{ item, proof }] })`: what shows that it is done has to be said. The main agent's.
+- `change({ changes: [{ item, … }] })`: all or nothing; `state` done needs `proof`, what shows it. The main agent's.
 - `read({ done? })`: the list in its order.
 - `report({ item, state, waitsFor?, proof? })`: a subagent says how an item goes that is with it (`who` is its name).
 

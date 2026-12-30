@@ -93,11 +93,16 @@ export const ChoiceQuestion = inboxPlugin.request("choice", {
 	title: messages.message("requestTitle"),
 	describe: ({ question }) => question,
 	waiting: "Waiting for an answer",
-	// A stored request of an older version keeps reading: version 1's `options` are the `choices`, neither 1 nor 2 had
-	// `links`, and 3 reads as it is. The answer did not change.
+	// A stored request of an older version keeps reading: version 1 had `options` where there are `choices` now, and each
+	// version since only added what may be left out. The answer never changed.
 	migrate: {
-		input: (old: JsonValue, from: number) => inputNow(old, from),
-		answer: (old: JsonValue) => answerNow(old),
+		input: (old: JsonValue) => {
+			// biome-ignore lint/nursery/noUnsafeTypeAssertion: the type checks what a migration gives against its schema
+			const { options, ...kept } = old as { question: string; options?: string[] };
+			return options?.length ? { ...kept, choices: options } : kept;
+		},
+		// biome-ignore lint/nursery/noUnsafeTypeAssertion: the type checks what a migration gives against its schema
+		answer: (old: JsonValue) => old as { text: string },
 	},
 });
 
@@ -116,21 +121,3 @@ export type InboxAnswerData = {
 
 /** A settled question in the asking conversation (a changed shape is a new entry kind). */
 export const InboxAnswer = inboxPlugin.entry<InboxAnswerData>("answer");
-
-/** An older stored request's input as this version reads it. */
-function inputNow(old: JsonValue, from: number): { question: string; choices?: string[] } {
-	// Version 4 only added a field, so a version 3 input is one of today's, its links with it.
-	// biome-ignore lint/nursery/noUnsafeTypeAssertion: the type checks what a migration gives against its schema
-	if (from === 3) return old as { question: string };
-	if (typeof old !== "object" || old === null || Array.isArray(old)) return { question: "" };
-	const question = typeof old.question === "string" ? old.question : "";
-	const given = from === 1 ? old.options : old.choices;
-	const choices = Array.isArray(given) ? given.filter((each): each is string => typeof each === "string") : [];
-	return choices.length === 0 ? { question } : { question, choices };
-}
-
-/** An older stored request's answer as this version reads it (`{ text }` in all). */
-function answerNow(old: JsonValue): { text: string } {
-	if (typeof old !== "object" || old === null || Array.isArray(old)) return { text: "" };
-	return { text: typeof old.text === "string" ? old.text : "" };
-}
