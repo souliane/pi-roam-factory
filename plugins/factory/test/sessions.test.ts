@@ -234,25 +234,6 @@ describe("what goes onto GitHub", () => {
 	const TITLE = "Give Initech a price list of its own";
 	const pullRequest = "souliane__factory__code__pull_request";
 
-	/** The engine hears the end of a session on `item`, whose `calls` answered this. */
-	const handedIn = async (
-		factory: FactoryId,
-		item: ReturnType<typeof issue>,
-		begin: ReturnType<typeof start>,
-		calls = 2,
-	) => {
-		world.says(
-			{ answer: { ...nothing, items: [item], actions: [begin] } },
-			{ answer: { ...nothing, items: [{ ...item, state: "proposed" }] } },
-		);
-		await world.only(factory, begin.task === "ship" ? "ship" : "code");
-		const [run] = (await world.told(1)) as { report: unknown }[];
-		const lines = await world.board(factory, "its line", (rows) => rows.some((row) => row.building !== null));
-		const session = lines.find((row) => row.building !== null)!.building!;
-		const entries = await world.transcript(session, `${calls} calls`, (now) => resultsOf(now).length === calls);
-		return { report: run!.report, said: resultsOf(entries) };
-	};
-
 	it("is told to the agent at once when it quotes a private ticket, or doesn't say how others do it", async () => {
 		const better = { title: "Allow a price list per customer", text: "Adds one, with a test.\n" };
 		const others = "Not looked, since it is one more list.";
@@ -268,7 +249,7 @@ describe("what goes onto GitHub", () => {
 			held.createTicket!({ title: TITLE, text: "They asked for it.", repositories: "all" }, ctx),
 		);
 		const item = issue();
-		const { report, said } = await handedIn(factory, item, start(item, { folder: world.clones }), 5);
+		const { report, said } = await world.handedIn(factory, item, start(item, { folder: world.clones }), 5);
 		assert.deepEqual(report, { kind: "pull request", title: better.title, text: "Adds one, with a test." });
 		for (const nth of [0, 1]) assert.match(said[nth]!, /say in `others` how others do it: the places you opened/);
 		for (const nth of [2, 3]) {
@@ -290,7 +271,7 @@ describe("what goes onto GitHub", () => {
 		]);
 		const item = { ...pull, state: "fixing" as const, wishes: [words] };
 		const begin = start(item, { task: "ship", title: "Repair #12", head: HEAD, folder: world.clones });
-		const { report, said } = await handedIn(factory, item, begin, 3);
+		const { report, said } = await world.handedIn(factory, item, begin, 3);
 		assert.deepEqual(report, answers("The total stops at zero now."));
 		for (const each of said.slice(0, 2))
 			assert.match(each, /a passage of what a person wrote on a card: “keep the total at zero when/);
@@ -310,7 +291,7 @@ describe("what goes onto GitHub", () => {
 		const item = { ...pull, state: "fixing" as const };
 		const begin = start(item, { task: "ship", title: "Repair #12", head: HEAD, folder: world.clones });
 		const facts = { number: 12, title: "Repair the XSS in the search", body: "" };
-		const { report, said } = await handedIn(factory, item, { ...begin, facts });
+		const { report, said } = await world.handedIn(factory, item, { ...begin, facts });
 		assert.deepEqual(report, answers("Repaired."));
 		assert.match(said[0]!, /words about a weakness/);
 	});
@@ -320,7 +301,7 @@ describe("what goes onto GitHub", () => {
 		await world.knows(factory, false);
 		const item = { ...pull, state: "fixing" as const };
 		const begin = start(item, { task: "ship", title: "Repair #12", head: HEAD, folder: world.clones });
-		assert.deepEqual((await handedIn(factory, item, begin, 1)).report, report);
+		assert.deepEqual((await world.handedIn(factory, item, begin, 1)).report, report);
 	});
 });
 

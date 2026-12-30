@@ -17,6 +17,7 @@ import { keptSecond } from "./advice-written.ts";
 import type { Kept } from "./engine-run.ts";
 import { FactoryStore } from "./own.server.ts";
 import { refused } from "./refused.ts";
+import { mustAnswer } from "./repair-answers.ts";
 import { CodeKind, ReviewKind, type ReviewReport, SecondReviewKind, ShipKind } from "./reports.ts";
 import { factsOf, judgedIn } from "./session-facts.ts";
 import { StrangerReviewKind } from "./stranger-review.ts";
@@ -81,6 +82,7 @@ export function serveReports(host: FacetHost<PiRoamPrincipal>): void {
 				names: () => namesIn(self, store, sessionOf(workspace)),
 				handIn: async (handed, ctx) => {
 					const session = sessionOf(workspace);
+					mustAnswer(handed.answers, await store.factsOf({ session }, ctx));
 					const report = { ...handed, description: await describedIn(store, session, handed.description, ctx) };
 					const answers = report.answers.map(({ text }) => text);
 					const text = [report.title, report.description].filter(Boolean).join("\n");

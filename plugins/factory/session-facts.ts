@@ -31,7 +31,9 @@ export type Facts = {
 	/** What a review found and keeps off GitHub. */
 	readonly private_findings?: string;
 	/** The open comments that a repair is to answer. */
-	readonly findings?: readonly { readonly thread: string }[];
+	readonly findings?: readonly { readonly thread: string; readonly comments?: readonly { readonly text: string }[] }[];
+	/** What a repair is to answer that was said of the whole pull request. */
+	readonly remarks?: readonly { readonly text: string }[];
 	/** What a review found that no commit can do. */
 	readonly for_person?: string;
 	/** The kinds of mistakes that reviews found again. */

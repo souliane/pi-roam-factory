@@ -70,7 +70,7 @@ factory posts what you say; never write on GitHub yourself.
 
 - `answers`: `[{ thread, text }]`, one for each of the facts' `findings` (`thread` is its id) and each of the `remarks`
   (`thread` is null): fixed, with the commit; or not changed, with the reason and what shows it. One or two sentences. The
-  next review judges them.
+  next review judges them. A report without them is refused.
 - `description`: with `body_is_ours`, read the pull request's text (`body`) against the change as it is now. If anything
   in it no longer holds, give the whole new text; keep what still does. Else `null`. What the last review left to a
   person stands in `for_person`: if it is about this text, that is yours to put right here. Keep its part "How others do

@@ -27,7 +27,7 @@ import { SessionPresence, SessionWorkspace } from "@earendil-works/pi-roam/v1/se
 import { within } from "@earendil-works/pi-roam/v1/testing";
 import type { EntryRecord } from "@earendil-works/pi-roam/v1/web";
 import { comes } from "../../shared/test/comes.ts";
-import { type Opened, opened, PiWorld, type Step } from "../../shared/test/pi-world.ts";
+import { type Opened, opened, PiWorld, resultsOf, type Step } from "../../shared/test/pi-world.ts";
 import { type FactoryId, FactoryKind } from "../contract.ts";
 import type { Ask, Item, Start } from "../engine/shapes.ts";
 import type { Engine } from "../engine-call.ts";
@@ -188,6 +188,20 @@ export class World extends PiWorld {
 				.flatMap(({ input }) => input.answers);
 			return answers.length >= count && answers;
 		});
+	}
+
+	/** The engine hears the end of a session on `item`, whose `calls` answered this. */
+	async handedIn(factory: FactoryId, item: Item, begin: Start, calls = 2) {
+		this.says(
+			{ answer: { ...nothing, items: [item], actions: [begin] } },
+			{ answer: { ...nothing, items: [{ ...item, state: "proposed" }] } },
+		);
+		await this.only(factory, begin.task === "ship" ? "ship" : "code");
+		const [run] = (await this.told(1)) as { report: unknown }[];
+		const lines = await this.board(factory, "its line", (rows) => rows.some((row) => row.building !== null));
+		const session = lines.find((row) => row.building !== null)!.building!;
+		const entries = await this.transcript(session, `${calls} calls`, (now) => resultsOf(now).length === calls);
+		return { report: run!.report, said: resultsOf(entries) };
 	}
 
 	/** Brings `session` back where it has left the lists, as a press on it in Pi's archive does. */
