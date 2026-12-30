@@ -39,6 +39,9 @@ from GitHub; don't open comments by people who can't write to the repository.
   files that reach what either side changed around it: a clean merge can still be wrong.
 - **A finding:** reproduce it. If it is right, look for the same mistake elsewhere in this change. If it is wrong,
   gather what shows that.
+  A list of other ways is where you begin, not where you end: add those it lacks. Repair the cause, so that all of them
+  are right, and give each a test where one can fail. Before you hand in, go through the list once more, and say in your
+  answer what came of each. Of what stands in `private_findings` nothing goes into `answers`: they are posted on GitHub.
 
 - **The same mistake again:** the facts' `lessons` name a kind of mistake that reviews found in this repository before.
   Besides the repair, add one line to `AGENTS.md` at the top of the repository that would have prevented it, where it fits

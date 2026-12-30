@@ -47,8 +47,8 @@ for real](safety.md#what-nobody-has-tried-yet).
 - Tries before each review of a piece that isn't on GitHub yet whether it still merges into the default branch, and has
   it repaired first where it doesn't; in a private repository also while it waits, finished. Not while that branch is red
 - Refuses a pass whose report leaves out something asked for, or a test that failed without the change
-- Sends a pull request back only for a real mistake, and for what the repository names under "What blocks"; says
-  everything else once
+- Sends a pull request back only for a real mistake, and for what the repository names under "What blocks", and has its
+  reviewer name every way that leads there, for the repair to go by; says everything else once
 - Finds by code what a change weakens about its own checks, and refuses a pass without a reason for each
 - Has a further agent look for mistakes with security and money alone, when a change that passed touches files you
   marked

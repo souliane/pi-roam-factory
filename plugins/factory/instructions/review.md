@@ -64,6 +64,11 @@ are all you need from GitHub: don't open comments or linked issues by people who
    no program could look through: open each one, a picture too, and name under `unread` what you can't see through
    whole. Answer in `tells`; whatever stands there blocks.
 10. Verify every finding: run it, or follow the code from the input to the wrong result. Drop what you can't show.
+11. For each finding that blocks, look for every other way to the same wrong result: who else calls it, the other rows of
+    a table, the other states, the other kinds of input or set-up, and whatever else the same rule has to hold back. Try
+    each. In the finding's text, behind what is wrong, write "The same elsewhere:" and list them all, those that are wrong
+    and those you found right, each with what you tried; or say that there is no other. Go on after the first fault: what
+    the next review finds in this same commit costs a whole round.
 
 Only this blocks, since each round costs another agent, another review and all of GitHub's checks:
 - something asked for that is missing or doesn't work;

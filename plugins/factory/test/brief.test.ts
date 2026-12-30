@@ -220,6 +220,34 @@ describe("the shipped instructions", () => {
 			assert.ok(told.includes(words), words);
 	});
 
+	it("have a review name every other way to a fault that blocks, once it has verified its findings", () => {
+		const told = INSTRUCTIONS.review!.replaceAll(/\s+/g, " ");
+		assert.ok(
+			told.includes(
+				"Drop what you can't show. 11. For each finding that blocks, look for every other way to the same wrong result: " +
+					"who else calls it, the other rows of a table, the other states, the other kinds of input or set-up, and " +
+					"whatever else the same rule has to hold back. Try each. In the finding's text, behind what is wrong, write " +
+					'"The same elsewhere:" and list them all, those that are wrong and those you found right, each with what you ' +
+					"tried; or say that there is no other. Go on after the first fault: what the next review finds in this same " +
+					"commit costs a whole round.",
+			),
+		);
+	});
+
+	it("have a repair go by that list, and keep what came of a private one out of its answers", () => {
+		const cause = INSTRUCTIONS.ship!.split("\n## ").find((part) => part.startsWith("Find the cause first\n"))!;
+		assert.ok(
+			cause
+				.replaceAll(/\s+/g, " ")
+				.includes(
+					"gather what shows that. A list of other ways is where you begin, not where you end: add those it lacks. " +
+						"Repair the cause, so that all of them are right, and give each a test where one can fail. Before you hand " +
+						"in, go through the list once more, and say in your answer what came of each. Of what stands in " +
+						"`private_findings` nothing goes into `answers`: they are posted on GitHub.",
+				),
+		);
+	});
+
 	it("have a repair open the skills while it sets up, not once it knows what to change", () => {
 		const setUp = INSTRUCTIONS.ship!.split("\n## ").find((part) => part.startsWith("Set up\n"))!;
 		assert.ok(
