@@ -28,11 +28,59 @@ describe("a shell command that waits for GitHub", () => {
 		'while true; do echo "$(gh pr checks 1)"; sleep 30; done',
 		"sleep 300; out=$(gh pr checks 12)",
 		"sleep 10m; curl -s https://api.github.com/repos/acme/shop/commits/main/status",
-		// They wait for something else, or only look for the word: what a loop or a pause is for isn't read. Each part goes
-		// through by itself.
+		// `gh` is told by its name, whatever sign or quote stands before it.
+		"sleep 300;gh pr checks 12",
+		"sleep 600|gh pr checks 12",
+		"echo x|gh pr checks 12 --watch",
+		"{gh run watch 5;}",
+		"'gh' pr checks 12 --watch",
+		"git push&&gh run watch 5",
+		"bash -c 'gh run watch 5'",
+		'eval "gh pr checks 12 --watch"',
+		"(watch -n 30 gh pr checks 12)",
+		"watch -n 30 'gh pr checks 12'",
+		"watch curl -s https://api.github.com/repos/acme/shop/commits/main/status",
+		"bash <<'EOF'\nuntil gh pr checks 1; do sleep 9; done\nEOF",
+		"cat <<'EOF' | bash\ngh run watch 5\nEOF",
+		// `watch` needs no option and no quote before what it runs.
+		"watch gh pr checks 12",
+		"watch\tgh run view 5",
+		"git push && watch gh pr checks 12",
+		"git push;watch gh pr checks 12",
+		"timeout 2700 watch gh pr checks 12",
+		"env watch gh pr checks 12",
+		"(watch gh pr checks 12)",
+		"bash -c 'watch gh pr checks 12'",
+		'sh -c "watch gh pr checks 12"',
+		"watch -n 30 'echo $(gh pr checks 12)'",
+		"watch -n 30 '(gh pr checks 12)'",
+		"watch -n 30 'echo `gh pr checks 12`'",
+		// Other ways to hand a shell what it runs.
+		"bash -l -c 'gh run watch 5'",
+		"bash -x -c 'gh run watch 5'",
+		"bash --norc -c 'gh run watch 5'",
+		"bash -c $'gh run watch 5'",
+		"bash <<< 'gh run watch 5'",
+		"zsh -c 'gh run watch 5'",
+		"su x -c 'gh run watch 5'",
+		"runuser x -c 'gh run watch 5'",
+		"script -qc 'gh run watch 5' /dev/null",
+		"flock /tmp/lock -c 'gh run watch 5'",
+		"ssh host 'gh run watch 5'",
+		"su -c 'gh run watch 5'",
+		"sh -c -- 'gh run watch 5'",
+		"trap 'gh run watch 5' EXIT",
+		"parallel 'gh run watch {}' ::: 5",
+		"nix-shell --run 'gh run watch 5'",
+		"true||gh run watch 5",
+		"\\gh run watch 5",
+		"case $CI in yes)gh run watch 5;; esac",
+		// What is only written is told by the word before it, such as `echo` or `grep`, and a message of git has none.
+		"git stash push -m 'gh run watch'",
+		// They wait for something else: what a loop or a pause is for isn't read. Each part goes through by itself.
+		"sleep 120; npm test; gh pr view 12",
 		"for i in 1 2 3; do curl -s localhost:8000 && break; sleep 5; done; gh pr view 12",
 		"gh pr view 12; until pg_isready; do sleep 1; done",
-		"sleep 120; npm test; git log | grep gh",
 	])
 		it(`is refused: ${command}`, () => assert.equal(waitsForGitHub(command), true));
 
@@ -46,14 +94,23 @@ describe("a shell command that waits for GitHub", () => {
 		"echo 'gh pr checks --watch is refused' >> notes.md",
 		"npm start & sleep 90; curl localhost:3000 && gh pr view 4",
 		"gh issue list --search 'sleep 300'",
+		"sleep 120; npm test; git log | grep gh",
 		"cat <<'X' > a.sh\nuntil gh pr checks 1; do sleep 9; done\nX",
 		'grep -rn "gh run watch" docs',
+		"grep -rnE 'until|gh run watch' docs",
 		"grep -rn 'for each' src; ls high; echo done",
 		// These do wait: without a pause, or with short ones that aren't added up. Their time limit ends them.
 		'until [ "$(gh run view 5 --json status --jq .status)" = completed ]; do :; done',
 		"sleep 40; date; sleep 40; s=$(timeout 60 gh pr checks 12 2>&1)",
 	])
 		it(`goes through: ${command}`, () => assert.equal(waitsForGitHub(command), false));
+
+	it("reads a long command without delay", () => {
+		const long = `gh pr view 1 && python3 - <<'EOF'\n${"# for a while, sleep 5 and retry\n".repeat(1000)}EOF`;
+		const began = performance.now();
+		assert.equal(waitsForGitHub(long), false);
+		assert.ok(performance.now() - began < 2000);
+	});
 });
 
 describe("the time limit of a shell command", () => {

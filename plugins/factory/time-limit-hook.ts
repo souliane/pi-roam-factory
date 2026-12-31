@@ -53,21 +53,34 @@ export function endedBy(limit: number): string {
 		: `That was a limit of ${limit} seconds. For work that needs longer give the call a \`timeout\` of up to ${MOST} seconds.`;
 }
 
-const GITHUB = /[\s(`]gh\s|api\.github\.com/;
-/** gh's own way of watching, a loop with a pause in it, or a pause of 100 seconds and more before the question. */
+/** What is only written somewhere or looked for, and not run. */
+const WRITTEN = [
+	/(?<![\w-])(?:cat|tee)\b[^\n|]*<<-?\s*(["']?)(\w+)\1[^\n|]*\n[\s\S]*?\n\s*\2(?!\w)/g,
+	/(?<![\w-])(?:echo|printf|grep|rg)\s(?:'[^']*'|"[^"$`]*"|[^\n;|&"'$`])*/g,
+];
+const GITHUB = /(?<![\w./-])gh(?![\w-])|api\.github\.com/;
+/** gh's own watching, a loop with a pause, or a pause of 100 seconds and more before the question: each in its parts. */
 const WAITS = [
-	/[\s(`]gh\s[^\n;|&]*\s["']?--watch\b/,
-	/[\s(`]gh\s+run\s+watch\b/,
-	/\swatch\s[^\n;|&]*\sgh\s/,
-	/\b(?:while|until|for)\b[\s\S]*\bsleep\s+["']?[\d$][\s\S]*\bdone\b/,
-	/\bsleep\s+(?:\d{3,}s?|(?:[2-9]|\d\d+)m|\d+h)\b[\s\S]*(?:[\s(`]gh\s|api\.github\.com)/,
+	[new RegExp(String.raw`(?:${GITHUB.source})[^\n;|&]*\s["']?--watch\b`)],
+	[new RegExp(String.raw`(?:${GITHUB.source})\s+run\s+watch\b`)],
+	[new RegExp(String.raw`(?<![\w-])watch\s[^\n;|&]*(?:${GITHUB.source})`)],
+	[/\b(?:while|until|for)\b/, /\bsleep\s+["']?[\d$]/, /\bdone\b/],
+	[/\bsleep\s+["']?(?:\d{3,}s?|(?:[2-9]|\d\d+)m|\d+h)\b/, GITHUB],
 ];
 
 /** Whether `command` waits for GitHub. A script of its own that does so goes through: its time limit ends that. */
 export function waitsForGitHub(command: string): boolean {
-	// What is only written into a file is not run.
-	const text = ` ${command.replace(/\\\n/g, " ").replace(/<<-?\s*(["']?)(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2(?!\w)/g, "")} `;
-	return GITHUB.test(text) && WAITS.some((waits) => waits.test(text));
+	const text = WRITTEN.reduce((left, written) => left.replace(written, " "), command.replace(/\\\n/g, " "));
+	return GITHUB.test(text) && WAITS.some((parts) => inTurn(text, parts));
+}
+
+function inTurn(text: string, parts: readonly RegExp[]): boolean {
+	let from = 0;
+	return parts.every((part) => {
+		const at = text.slice(from).search(part);
+		from += at;
+		return at >= 0;
+	});
 }
 
 const UNITS: Readonly<Record<string, number>> = { m: MINUTE, h: 60 * MINUTE };
