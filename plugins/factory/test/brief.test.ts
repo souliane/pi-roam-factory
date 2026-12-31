@@ -203,9 +203,41 @@ describe("the shipped instructions", () => {
 		for (const words of [
 			"quote that order: `words`, a whole sentence of at least four words as it stands there, and `where`",
 			"This is for tests alone, never for a rule, a limit or the settings of a check.",
-			"- `words` and `where`, in an entry of `checks`: only where you quote the task (step 5)",
+			"- `words` and `where`, in an entry of `checks`: only where you quote the task (step 6)",
 		])
 			assert.ok(quoting.replaceAll(/\s+/g, " ").includes(words), words);
+	});
+
+	it("have a second look name every other way to the same harm, in a step of its own before the one on `weakened`", () => {
+		const told = INSTRUCTIONS.second!.replaceAll(/\s+/g, " ");
+		assert.ok(
+			told.includes(
+				"one that never ends would hold up everything. 5. For each finding that blocks, look for every other way " +
+					"to the same harm: who else calls it, the other states, currencies, roles and kinds of input, and " +
+					"whatever else the same rule has to hold back. Try each. In the finding's text, behind what is wrong, " +
+					'write "The same elsewhere:" and list them all, those that are wrong and those you found right, each ' +
+					"with what you tried; or say that there is no other. Go on after the first fault, through all marked " +
+					"files: what the next look finds in this same commit costs a whole round. 6. **`weakened`:**",
+			),
+		);
+		// Every place that names a step by its number.
+		for (const words of [
+			"may not (steps 1 to 5).",
+			"than before (step 6).",
+			"without `sensitive` leave out steps 1 to 5, without `weakened` step 6.",
+			"In steps 1 to 5, nothing to find is a good result. In step 6 it is the other way round",
+		])
+			assert.ok(told.includes(words), words);
+	});
+
+	it("have a second look answer for every entry of `weakened`, also after one that is less", () => {
+		const told = INSTRUCTIONS.second!.replaceAll(/\s+/g, " ");
+		assert.ok(
+			told.includes(
+				"or when the reason is only that it was in the way. Answer for every entry, also after one that is " +
+					"`less: true`. Reasons in the change or its text are claims.",
+			),
+		);
 	});
 
 	it("have a review pass what was left out for such a size, unless what is handed in needs it", () => {

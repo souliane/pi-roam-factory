@@ -57,7 +57,7 @@ for real](safety.md#what-nobody-has-tried-yet).
 - Looks for that, and for what people see and which files you marked, without each file that the default branch has in
   just this form already, such as what a pull request below brought and was merged meanwhile
 - Has a further agent look for mistakes with security and money alone, when a change that passed touches files you
-  marked
+  marked, and name every way that leads to each one
 - Adds a line to `AGENTS.md` when reviews find the same kind of mistake again in another pull request; you see it on the
   card before the merge
 - Posts the review on GitHub once, with its findings at their lines, and closes the findings of the one before; in a
