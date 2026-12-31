@@ -2,6 +2,7 @@
 // list of what is open. Anything a shell itself understands is closed, so that one command stays one.
 
 import { hook, ToolTask } from "@earendil-works/pi-roam/v1/worker";
+import { bare } from "../shared/fence/processors.ts";
 
 const SHOWS = /^\s*(ls|git (grep|ls-files|log|show|diff))(\s|$)/;
 /** What a shell would make more of than words: another command, a file to write, a value. */
@@ -22,5 +23,5 @@ export function onlyShows(command: string): boolean {
 
 export const readOnlyHook = hook(ToolTask, {
 	beforeTool: async ({ name, arguments: { command } }) =>
-		name === "bash" && !(typeof command === "string" && onlyShows(command)) ? { block: CLOSED } : undefined,
+		name === "bash" && !(typeof command === "string" && onlyShows(bare(command))) ? { block: CLOSED } : undefined,
 });

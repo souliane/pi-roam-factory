@@ -48,6 +48,8 @@ agents obey such orders now and then. So know what a loop can do:
 - **On its machine: everything its user can.** It has a shell. Files, sign-ins, the network: what that user reaches,
   the loop reaches. Give loops a machine, or a user, of their own. If a loop works as the user that runs Pi, its line
   and its form say so.
+- **Of the processors: a part.** Each command of its shell runs at the lowest priority, on half of the processors that
+  are free and two at least. That is no lock: it can give itself all of them again.
 - **On GitHub: its own tool reads issues and pull requests** and leaves out what people wrote who may not write to the
   repository. Its shell refuses the usual ways round that. That is no lock: with a script or a command put together
   from pieces it can still get at such a text, and release notes, merged changes and web pages may carry one, too.

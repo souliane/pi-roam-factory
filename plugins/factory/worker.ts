@@ -20,6 +20,7 @@ import {
 	thingHarness,
 	thingTools,
 } from "@earendil-works/pi-roam/v1/worker/harness";
+import { processorsHook } from "../shared/fence/processors.ts";
 import { onlyThese, onlyTools } from "../shared/fence/tools.ts";
 import { AdviceKind, QuestionKind } from "./advice.ts";
 import { ASK_FIRST } from "./advice-names.ts";
@@ -69,12 +70,12 @@ const REVIEW =
 export default defineFacet((host, self) => {
 	closeChats(host);
 	whileHeld(self, ReviewKind, (ref) => ({
-		hooks: [timeLimitHook, namesHook(() => ref.names?.value ?? {}), onlyTools(REPORT)],
+		hooks: [timeLimitHook, namesHook(() => ref.names?.value ?? {}), onlyTools(REPORT), processorsHook],
 		description: "Hands in the verdict of the review this session was started for.",
 		tools: [handInTool(REPORT, REVIEW, ReviewReport, ref.handIn)],
 	}));
 	whileHeld(self, SecondReviewKind, (ref) => ({
-		hooks: [timeLimitHook, namesHook(() => ref.names?.value ?? {}), onlyTools(SECOND)],
+		hooks: [timeLimitHook, namesHook(() => ref.names?.value ?? {}), onlyTools(SECOND), processorsHook],
 		description: "Hands in the verdict of the second look this session was started for.",
 		tools: [secondTool(ref)],
 	}));
@@ -88,12 +89,13 @@ export default defineFacet((host, self) => {
 			timeLimitHook,
 			namesHook(() => ref.names?.value ?? {}),
 			onlyTools(PULL_REQUEST, NOTHING_TO_DO, ASK_FIRST),
+			processorsHook,
 		],
 		description: "Hands in what came of the work this session was started for.",
 		tools: [pullRequestTool(ref), nothingToDoTool(ref)],
 	}));
 	whileHeld(self, ShipKind, (ref) => ({
-		hooks: [timeLimitHook, namesHook(() => ref.names?.value ?? {}), onlyTools(ANSWERS, ASK_FIRST)],
+		hooks: [timeLimitHook, namesHook(() => ref.names?.value ?? {}), onlyTools(ANSWERS, ASK_FIRST), processorsHook],
 		description: "Hands in what this session, which repairs a pull request, has to say about it.",
 		tools: [answersTool(ref)],
 	}));

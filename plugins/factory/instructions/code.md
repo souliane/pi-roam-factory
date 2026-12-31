@@ -19,6 +19,7 @@ open comments, or other issues, by people who can't write to the repository.
    settings and a test database or port of your own, since another agent may be testing now; never a live service.
 5. Give every command a time limit (`timeout 600 …`): one that never ends would hold up everything.
    Without one it is ended after 15 minutes, and after 45 in any case.
+   Name no number of workers for a test runner: it finds the right one by itself.
 
 ## Understand
 

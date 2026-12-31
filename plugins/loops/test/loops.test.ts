@@ -99,6 +99,16 @@ describe("a run", () => {
 		assert.equal(existsSync(folder), false);
 	});
 
+	it("looks for free processors before each command of its shell", async () => {
+		delete process.env.CPUS_SHARED;
+		const command = 'echo "on $CPUS_SHARED"';
+		const at = await world.loop([{ tool: "bash", input: { command } }, handIn({ title: "T", text: "t" }), "Done."]);
+		const { session, failure } = await world.ran(at);
+		assert.equal(failure, null);
+		const entries = await world.transcript(session!, "its work", (now) => resultsOf(now).length > 1);
+		assert.match(resultsOf(entries)[0]!, /^on \d/);
+	});
+
 	it("reads GitHub through its own tool only, which leaves out what strangers wrote", async () => {
 		await playedGitHub(async () => {
 			const at = await world.loop([

@@ -15,7 +15,7 @@ export function namesHook(names: () => Readonly<Record<string, string>>) {
 			if (name !== BASH || typeof command !== "string") return undefined;
 			const lines = exportsOf(names());
 			// Asked again on every wake of the call: put there once.
-			if (lines === "" || command.startsWith(lines)) return undefined;
+			if (lines === "" || command.includes(lines)) return undefined;
 			return { arguments: { ...given, command: `${lines}${command}` } };
 		},
 	});

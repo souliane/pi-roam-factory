@@ -4,6 +4,7 @@
 import { agentTool, defineFacet, obj } from "@earendil-works/pi-roam/v1";
 import { hook, ToolTask } from "@earendil-works/pi-roam/v1/worker";
 import { answered, defineTool, thingHarness } from "@earendil-works/pi-roam/v1/worker/harness";
+import { bare, processorsHook } from "../shared/fence/processors.ts";
 import { onlyTools } from "../shared/fence/tools.ts";
 import { GITHUB_TOOL } from "./brief.ts";
 import { readsStrangers } from "./github-guard.ts";
@@ -12,9 +13,9 @@ import { HandIn, LookAtGitHub, ON_GITHUB_LIMITS, OnGitHub, ResultKind } from "./
 const HAND_IN = agentTool(ResultKind.name, "hand-in");
 
 /** Refuses the shell what would bring a stranger's issue or pull request into the session. */
-const noStrangers = hook(ToolTask, {
+export const noStrangers = hook(ToolTask, {
 	beforeTool: async ({ name, arguments: given }) =>
-		name === "bash" && readsStrangers(typeof given.command === "string" ? given.command : "")
+		name === "bash" && readsStrangers(typeof given.command === "string" ? bare(given.command) : "")
 			? {
 					block:
 						`Issues and pull requests are read with ${GITHUB_TOOL} here, never in the shell: strangers can write there. ` +
@@ -28,7 +29,7 @@ export default defineFacet((_host, self) => {
 		const held = things.at(-1);
 		if (held === undefined) return {};
 		return {
-			hooks: [onlyTools(HAND_IN, GITHUB_TOOL), noStrangers],
+			hooks: [onlyTools(HAND_IN, GITHUB_TOOL), noStrangers, processorsHook],
 			description:
 				"Hands in the result of the loop this session was started for, and reads issues and pull requests.",
 			tools: [

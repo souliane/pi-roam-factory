@@ -173,6 +173,8 @@ for real](safety.md#what-nobody-has-tried-yet).
 - Begins no further agent while the machine is short of memory or disk, or its load leaves no processor free, and says
   so; where none works, the load holds nobody up
 - Never has two agents at one piece of work or on one branch
+- [Runs each command of an agent](settings.md#how-the-machine-is-shared) at the lowest priority, on half of the
+  processors that are free and two at least, so that a test runner starts that many workers
 - Ends an agent's command after 15 minutes, or after the time it asks for, 45 at most, and refuses one that plainly
   waits for GitHub's checks
 - Waits when the model can't be reached, and goes on by itself, an hour after it is back at the latest; only an outage

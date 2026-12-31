@@ -18,6 +18,7 @@ You were given a repository, a pull request number, its branch, its head commit 
    settings and a test database or port of your own, since another agent may be testing now; never a live service.
 6. Give every command a time limit (`timeout 600 …`): one that never ends would hold up everything.
    Without one it is ended after 15 minutes, and after 45 in any case.
+   Name no number of workers for a test runner: it finds the right one by itself.
 
 ## Judge for yourself
 

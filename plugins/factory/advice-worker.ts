@@ -5,6 +5,7 @@ import { type Context, forbidden, obj, type Reference, str } from "@earendil-wor
 import { hook, ToolTask } from "@earendil-works/pi-roam/v1/worker";
 import { answered, defineTool, type HarnessPart, type HeldThing } from "@earendil-works/pi-roam/v1/worker/harness";
 import { ASK_TOOL } from "../inbox/contract.ts";
+import { processorsHook } from "../shared/fence/processors.ts";
 import { onlyThese } from "../shared/fence/tools.ts";
 import { type AdviceKind, AskedFirst, HandedAdvice, type QuestionKind } from "./advice.ts";
 import { ASK_FIRST, HAND_IN_ADVICE } from "./advice-names.ts";
@@ -26,7 +27,7 @@ export function questionPart(ref: Held<typeof QuestionKind>): HarnessPart {
 /** For the session that answers. A script's calls go through the same hooks. */
 export function advicePart(ref: Held<typeof AdviceKind>): HarnessPart {
 	return {
-		hooks: [timeLimitHook, readOnlyHook, onlyThese("read", "bash", "codemode", HAND_IN_ADVICE)],
+		hooks: [timeLimitHook, readOnlyHook, onlyThese("read", "bash", "codemode", HAND_IN_ADVICE), processorsHook],
 		description: "Hands in the answer this session was started for.",
 		tools: [answerTool(ref)],
 	};

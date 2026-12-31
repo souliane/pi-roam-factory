@@ -3,6 +3,7 @@
 // GitHub's checks, which the factory does itself. The shell tool ends a command by its `timeout`, but has none by itself.
 
 import { hook, ToolTask } from "@earendil-works/pi-roam/v1/worker";
+import { bare } from "../shared/fence/processors.ts";
 
 const MINUTE = 60;
 /** Where neither the call nor the command names a limit. */
@@ -22,7 +23,7 @@ export const timeLimitHook = hook(ToolTask, {
 	beforeTool: async ({ name, arguments: given }) => {
 		const { command, timeout } = given;
 		if (name !== "bash" || typeof command !== "string") return undefined;
-		if (waitsForGitHub(command)) return { block: DONT_WAIT };
+		if (waitsForGitHub(bare(command))) return { block: DONT_WAIT };
 		const limit = limitFor(command, timeout);
 		return limit === timeout ? undefined : { arguments: { ...given, timeout: limit } };
 	},

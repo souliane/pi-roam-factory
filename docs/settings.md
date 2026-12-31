@@ -88,6 +88,24 @@ What has to be free grows with the agents at work, since an agent reads for a wh
 Where no agent works on a machine, one starts however high its load is, so that a busy neighbour can't stop all work:
 it takes 1 GB of free memory and 3 GB of free disk.
 
+## How the machine is shared
+
+There is no setting for this either. Each shell command of an agent, the factory's or a loop's, runs at the lowest
+priority and on a part of the processors:
+
+- Before it begins, it looks for a fifth of a second how busy each processor is. One that was busy less than half of
+  that time is free.
+- The command gets half of the free ones, rounded up, by chance among them, and never fewer than two. Where fewer are
+  free, the rest are busy ones: it never waits. On an idle machine with 8 processors that is 4.
+- A test runner, a build or a browser that asks how many processors it may use is told that number, and starts that many
+  workers. One that is given a number (`-n 8`), or counts all processors of the machine, such as with Node's
+  `os.cpus()`, starts more. They still run on the command's processors only.
+
+A command keeps its processors until it ends, so a long one can take longer than it has to while others get free again.
+What it leaves running, such as a server, keeps them too. Not held in are your own commands and those of other sessions,
+what a service starts for an agent, such as a container, and a repository's [setup](your-repository.md). Without
+`taskset` or `/proc/stat`, as on a Mac, only the priority changes.
+
 ## Steps
 
 **Every step** holds for coding, reviewing, the second look and shipping. Each of them can say otherwise, and
