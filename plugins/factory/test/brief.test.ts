@@ -4,10 +4,11 @@ import { describe, it } from "node:test";
 import { agentTool } from "@earendil-works/pi-roam/v1";
 import { ASK_TOOL } from "../../inbox/contract.ts";
 import { moduleOf } from "../../shared/test/module-of.ts";
+import { textCode } from "../../shared/texts-module.ts";
 import { forItsTask } from "../advice-written.ts";
 import { briefOf } from "../brief.ts";
 import { SENT_BACK } from "../engine/facts.ts";
-import { CHATS, INSTRUCTIONS, STRANGER_REVIEW } from "../instructions.generated.ts";
+import { CHATS, INSTRUCTIONS, LOOK_BACK, STRANGER_REVIEW } from "../instructions.generated.ts";
 import { instructionsModule } from "../instructions.ts";
 import { CodeKind, ReviewKind, SecondReviewKind, ShipKind } from "../reports.ts";
 import { byOutsider, issueTextsIn, withIssueTexts } from "../session-facts.ts";
@@ -133,7 +134,16 @@ it("a person's words stand outside what is fenced as data, each quoted whole, an
 describe("the shipped instructions", () => {
 	it("are instructions/*.md (else: npm run instructions)", async () => {
 		const made = await moduleOf(await instructionsModule());
-		assert.deepEqual([made.INSTRUCTIONS, made.STRANGER_REVIEW, made.CHATS], [INSTRUCTIONS, STRANGER_REVIEW, CHATS]);
+		assert.deepEqual(
+			[made.INSTRUCTIONS, made.STRANGER_REVIEW, made.CHATS, made.LOOK_BACK],
+			[INSTRUCTIONS, STRANGER_REVIEW, CHATS, LOOK_BACK],
+		);
+	});
+
+	it("stand there line by line, so that two changes clash only where they do in the texts", async () => {
+		const made = await instructionsModule();
+		for (const text of [...Object.values(INSTRUCTIONS), STRANGER_REVIEW, CHATS, LOOK_BACK])
+			assert.ok(made.includes(textCode(text)), text);
 	});
 
 	it("have a chat answer an idea that nobody ordered with its line for “Later”", () => {

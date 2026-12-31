@@ -5,6 +5,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { moduleOf } from "../../shared/test/module-of.ts";
+import { textCode } from "../../shared/texts-module.ts";
 import { LOOP_TEMPLATES } from "../contract.ts";
 import { readsStrangers } from "../github-guard.ts";
 import { FORMER, TEMPLATES } from "../templates.generated.ts";
@@ -17,6 +18,12 @@ const git = (...args: string[]) => execFileSync("git", args, { cwd: fileURLToPat
 it("are in the plugin as they were written (else: npm run templates)", async () => {
 	const made = await moduleOf(await templatesModule());
 	assert.deepEqual([made.TEMPLATES, made.FORMER], [TEMPLATES, FORMER]);
+});
+
+it("stand there line by line, as they are and as they were, so that two changes clash only where they must", async () => {
+	const made = await templatesModule();
+	const former = Object.values(FORMER).flatMap((each) => each.map(({ text }) => text));
+	for (const text of [...Object.values(TEMPLATES), ...former]) assert.ok(made.includes(textCode(text)), text);
 });
 
 it("are marked, and what main said of them is kept (else: what this says)", async () => {
