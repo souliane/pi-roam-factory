@@ -144,7 +144,7 @@ describe("the lines of such a file, on a card that is full", () => {
 	});
 
 	it("are said to be there where not one of them fits", async (t) => {
-		const text = await card(t, [added(`+${"x".repeat(100)}`)], "y".repeat(3660), "It releases.");
+		const text = await card(t, [added(`+${"x".repeat(100)}`)], "y".repeat(3594), "It releases.");
 
 		assert.ok(text.endsWith("which this repository always asks about:\n…"), text.slice(-100));
 	});

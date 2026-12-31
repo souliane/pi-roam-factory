@@ -51,6 +51,7 @@ function textIn({ input }: CardRow): string {
 }
 /** All that the Inbox shows of a folded card. */
 const firstLine = (card: CardRow) => textIn(card).split("\n")[0] ?? "";
+const UNANSWERED = "If you do nothing, it is tried again by itself, and no agent starts there until it works.";
 
 type Factory = Awaited<ReturnType<typeof building>>;
 
@@ -104,7 +105,7 @@ describe("a setup that fails", () => {
 		const factory = await building();
 		await waiting(factory);
 		const [card] = await world.cards(1);
-		assert.equal(firstLine(card!), "acme/shop: PostgreSQL isn't here.");
+		assert.equal(firstLine(card!), `acme/shop: PostgreSQL isn't here. ${UNANSWERED}`);
 		assert.equal(await world.made(), 0);
 		assert.deepEqual(
 			world.asked().flatMap(({ input }) => input.runs),
@@ -125,10 +126,11 @@ describe("a setup that fails", () => {
 		await world.settle(card!.request, "Try again");
 		let again = card;
 		while (again === undefined || again.request === card!.request) [again] = await world.cards(1);
-		assert.match(
-			firstLine(again),
-			/^Tried again at \d\d:\d\d \S+: the same error\. acme\/shop: PostgreSQL isn't here\.$/,
+		assert.equal(
+			firstLine(again).replace(/^Tried again at \d\d:\d\d \S+: /, ""),
+			`the same error. acme/shop: PostgreSQL isn't here. ${UNANSWERED}`,
 		);
+		assert.match(firstLine(again), /^Tried again at \d\d:\d\d /);
 		assert.match(textIn(again), /Nothing had changed in the repository since the try before\./);
 	});
 
