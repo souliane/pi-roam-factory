@@ -60,7 +60,7 @@ describe("the changed lines", () => {
 /** A function: its name, its first and last line, and how often it ran. */
 type Fn = readonly [string, number, number, number];
 
-/** What c8 says of one file: how often each line ran, and each function. */
+/** What the report says of one file: how often each line ran, and each function. */
 function counts(lines: Readonly<Record<number, number>>, functions: readonly Fn[] = []) {
 	const all = Object.entries(lines);
 	return {
@@ -75,9 +75,14 @@ function counts(lines: Readonly<Record<number, number>>, functions: readonly Fn[
 
 describe("the functions", () => {
 	it("count once where a file ran by itself and in a built facet, and as run if either did", () => {
-		const lcov =
-			"SF:a.ts\nFN:3,open\nFN:9,close\nFN:3,t\nFN:9,n\nFNDA:2,open\nFNDA:0,close\nFNDA:0,t\nFNDA:0,n\nend_of_record\n";
-		assert.deepEqual(functionsIn(`${lcov}SF:b.ts\nFN:9,b\nFNDA:1,b\n`), { all: 3, notRun: ["a.ts:9"] });
+		const twice = counts({}, [
+			["open", 3, 5, 2],
+			["close", 9, 11, 0],
+			["t", 3, 5, 0],
+			["n", 9, 11, 0],
+		]);
+		const report = { "/repo/a.ts": twice, "/repo/b.ts": counts({}, [["b", 9, 9, 1]]) };
+		assert.deepEqual(functionsIn(report, "/repo"), { all: 3, notRun: ["a.ts:9"] });
 	});
 });
 

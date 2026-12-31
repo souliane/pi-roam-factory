@@ -2,12 +2,9 @@
 // both count in the same way, and so come to the same answer.
 
 import { readdir, readFile, writeFile } from "node:fs/promises";
-import { createRequire } from "node:module";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { bundleFile, bundlesIn, completeTheMaps, pluginsOf, type Run } from "./bundles.ts";
-
-const C8 = createRequire(import.meta.url).resolve("c8/bin/c8.js");
 
 type Script = { readonly url: string };
 type Raw = { readonly result: readonly Script[] };
@@ -26,11 +23,6 @@ export async function toSources(run: Run): Promise<ReadonlySet<string>> {
 	const ran = await keepOnlyOurs(run);
 	await completeTheMaps(bundlesIn(run.folder), join(run.root, "plugins"));
 	return ran;
-}
-
-/** What `node` gets to write the report of a run, by the `.c8rc.json` of the folder it starts in. */
-export function c8Report({ folder }: Run): readonly string[] {
-	return [C8, "report", `--temp-directory=${join(folder, "raw")}`, `--reports-dir=${folder}`];
 }
 
 /** Points each script that ran from memory to its kept file, and drops what isn't ours. */

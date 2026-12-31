@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import {
-	copyFileSync,
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
@@ -59,7 +58,6 @@ function commit(repository: string): void {
 function madeUp(files: Files, changes: Files = {}): string {
 	const repository = temporary();
 	symlinkSync(join(ROOT, "node_modules"), join(repository, "node_modules"));
-	copyFileSync(join(ROOT, ".c8rc.json"), join(repository, ".c8rc.json"));
 	write(repository, {
 		".gitignore": "node_modules\n",
 		"package.json": '{ "type": "module" }\n',
@@ -163,7 +161,7 @@ it("names each changed line that none of the named tests ran, wherever it is, an
 			),
 			// No test loads it, and git doesn't know it yet.
 			"plugins/shop/unloaded.ts": "export const left = 1;\n",
-			// Left out by .c8rc.json.
+			// Left out (`report.ts`).
 			"scripts/site/site.ts": "export const left = 1;\n",
 			"scripts/till/add.ts": `${ADD}\nexport function take(a: number, b: number): number {\n\treturn a - b;\n}\n`,
 		},

@@ -63,9 +63,9 @@ suite takes it over for half an hour.
 Ten minutes are the most for a test run: each gets `timeout 600` in front. What isn't through by then is ended, not
 started again, and named in the pull request: "not run to its end here: …". GitHub runs it.
 
-Never `npm test`, `npm run coverage`, `npm run browser` or `npm run mutation`: a pull request's checks do that, and a
-run each week. A red check on your pull request names the file; repeat that one alone. Say in what you hand in which
-files you ran, and what you didn't.
+Never `npm test`, `npm run coverage`, `npm run browser` or `npm run mutation` (a name left from before: it runs
+`test:update`): a pull request's checks do that, and a run each week. A red check on your pull request names the file;
+repeat that one alone. Say in what you hand in which files you ran, and what you didn't.
 
 When you review, run the tests the change brings, and what you doubt. Not all of it again: the author's list says what
 ran, and GitHub runs the rest. That fewer tests ran is no finding, and no reason to send a change back.
