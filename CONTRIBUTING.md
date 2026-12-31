@@ -44,7 +44,7 @@ npm run hooks:install     # once for a clone: the checks run before each commit,
 | `npm run quick` | the engine's tests and those that name a file changed since `origin/main`; says which it left out |
 | `npm run browser` | the tests that need a real browser, with `CHROMIUM_BIN`; everywhere else they are skipped. Before each publishing |
 | `npm run test:update` | the long tests of `scripts/update/`, which start a Pi, stop it and cut it off; minutes |
-| `npm run mutation` | breaks the riskiest code on purpose and counts what no test notices, then runs `test:update`; every Monday by itself |
+| `npm run mutation` | `test:update`, every Monday by itself. The name is left from before, when it broke code on purpose |
 | `npm run packages` | known holes, signatures, and nothing newer than a week |
 | `npm run lock` | makes `package-lock.json` anew after a change in a `package.json`, without what is newer than a week |
 | `npm run site` | builds these texts as a site into `.site/public`; needs [uv](https://docs.astral.sh/uv/) |

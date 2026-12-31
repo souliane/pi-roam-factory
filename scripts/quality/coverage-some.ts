@@ -10,11 +10,12 @@ import { constants, tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Run } from "./bundles.ts";
-import { addedLines, judgedLines, type Report } from "./changed-lines.ts";
+import { addedLines, judgedLines } from "./changed-lines.ts";
 import { diffIn, gitIn } from "./git.ts";
-import { c8Report, counting, toSources } from "./measured.ts";
+import { counting, toSources } from "./measured.ts";
 import { type Kind, testArgs } from "./node-test.ts";
 import { sharedPast } from "./past.ts";
+import { reportOf } from "./report.ts";
 
 const USAGE =
 	"Name a commit the change began at, and test files: npm run coverage:some -- origin/main plugins/todo/test/items.test.ts";
@@ -43,10 +44,7 @@ const change = changeSince(past);
 const open = join(run.folder, "open");
 const isPassed = await testsPass();
 await toSources(run);
-if (!(await node([...c8Report(run), "--reporter=json", "--check-coverage=false"], {})))
-	throw new Error("c8 wrote no report.");
-const report: Report = JSON.parse(readFileSync(join(run.folder, "coverage-final.json"), "utf8"));
-const { all, notRun } = judgedLines(report, root, addedLines(change));
+const { all, notRun } = judgedLines((await reportOf(run)).toJSON(), root, addedLines(change));
 
 // A file may be named twice: by its own process, and by the runner.
 const stayed = new Set(existsSync(open) ? readFileSync(open, "utf8").split("\n").filter(Boolean) : []);

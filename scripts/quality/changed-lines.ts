@@ -1,4 +1,4 @@
-// What the tests leave out, from the counts of a run: changed lines (`coverage-final.json`), and functions (`lcov.info`).
+// What the tests leave out, from the report of a run (`report.ts`): changed lines, and functions.
 
 import { relative } from "node:path";
 
@@ -21,7 +21,7 @@ export type Counted = { readonly all: number; readonly notRun: readonly string[]
 
 type Place = { readonly line: number };
 
-/** What c8 counts in one file, as far as it is read here. */
+/** What is counted in one file, as far as it is read here. */
 type FileCounts = {
 	readonly statementMap: Readonly<Record<string, { readonly start: Place }>>;
 	readonly s: Readonly<Record<string, number>>;
@@ -31,7 +31,7 @@ type FileCounts = {
 	readonly f: Readonly<Record<string, number>>;
 };
 
-/** `coverage-final.json`: each file by its whole path. */
+/** Each file by its whole path. */
 export type Report = Readonly<Record<string, FileCounts>>;
 
 /**
@@ -63,7 +63,7 @@ function neverRunIn({ fnMap, f }: FileCounts): ReadonlySet<number> {
 	// By the line they begin at, as in `functionsIn`: one that is counted twice ran if either did.
 	const functions = new Map<number, { readonly isRun: boolean; readonly end: number }>();
 	for (const [id, { name, loc }] of Object.entries(fnMap)) {
-		// What V8 or c8 made up has its name in brackets, and reaches over more than a function.
+		// What V8 or the report made up has its name in brackets, and reaches over more than a function.
 		if (/^[<(]/.test(name)) continue;
 		const known = functions.get(loc.start.line);
 		const isRun = known?.isRun === true || f[id] !== 0;
@@ -80,23 +80,15 @@ function neverRunIn({ fnMap, f }: FileCounts): ReadonlySet<number> {
 }
 
 /**
- * The functions `lcov` counts, one for each line one begins at. A file that ran both by itself and built into a facet
+ * The functions the report counts, one for each line one begins at. A file that ran both by itself and built into a facet
  * has its functions in there twice, the second time under the short name the build gave it: it ran if either did.
  */
-export function functionsIn(lcov: string): Counted {
+export function functionsIn(report: Report, root: string): Counted {
 	const ran = new Map<string, boolean>();
-	let file = "";
-	let places: string[] = [];
-	for (const line of lcov.split("\n")) {
-		if (line.startsWith("SF:")) {
-			file = line.slice("SF:".length);
-			places = [];
+	for (const [path, { fnMap, f }] of Object.entries(report))
+		for (const [id, { loc }] of Object.entries(fnMap)) {
+			const place = `${relative(root, path)}:${loc.start.line}`;
+			ran.set(place, ran.get(place) === true || f[id] !== 0);
 		}
-		const begins = /^FN:(\d+),/.exec(line);
-		if (begins) places.push(`${file}:${begins[1]}`);
-		const count = /^FNDA:(\d+),/.exec(line);
-		const place = count && places.shift();
-		if (place) ran.set(place, ran.get(place) === true || Number(count[1]) > 0);
-	}
 	return { all: ran.size, notRun: [...ran].flatMap(([place, isRun]) => (isRun ? [] : [place])) };
 }
