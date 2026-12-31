@@ -181,6 +181,38 @@ describe("the shipped instructions", () => {
 			assert.ok(told.includes(words), words);
 	});
 
+	it("have a coding agent run one test file for each source file it changed, and leave the rest to GitHub", () => {
+		const told = INSTRUCTIONS.code!.replaceAll(/\s+/g, " ");
+		assert.ok(
+			told.includes(
+				"5. Run the tests you wrote, and for each source file you changed the one test file that is there for it, " +
+					"by name. Where several are, or it has none of its own, the one that tests just what you changed. Where you " +
+					"changed what it gives back or does for others, one test file of a caller, too: the smallest. What else " +
+					"might reach it is GitHub's run. Never a folder, the whole suite or all browser tests,",
+			),
+		);
+		assert.ok(told.includes("Only where no workflow runs the tests, run them all, once, at the end."));
+		assert.doesNotMatch(told, /test files (that )?reach/);
+	});
+
+	it("have a repair run the tests of its cause and of what it changed, not the whole piece's list again", () => {
+		const told = INSTRUCTIONS.ship!.replaceAll(/\s+/g, " ");
+		assert.ok(
+			told.includes(
+				"3. Run the test that was red, the one you wrote for the cause, and the test file of what this repair " +
+					"changed. Not the list of the whole piece once more: the rest was green before, and GitHub runs it again. " +
+					"When a test is red only together with others, run the smallest group that shows it. Never a folder,",
+			),
+		);
+		assert.ok(told.includes("Only where no workflow runs the tests, run them all, once, at the end."));
+		assert.ok(
+			told.includes(
+				"Then run the test file of each place where both sides changed something: a clean merge can still be wrong.",
+			),
+		);
+		assert.doesNotMatch(told, /test files (that )?reach/);
+	});
+
 	it("have a coding agent stop adding once its change outgrows a size the task names, and say what it left", () => {
 		const told = INSTRUCTIONS.code!.replaceAll(/\s+/g, " ");
 		for (const words of [

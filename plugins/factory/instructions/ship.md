@@ -37,7 +37,7 @@ from GitHub; don't open comments by people who can't write to the repository.
   it runs again. Never ask a person to start a check or a machine, also where you can't start it, as without a sign-in.
   A check that ran and failed is none of these, also when it fails only now and then.
 - **A conflict:** find out what each side wanted, merge the default branch into yours and keep both. Then run the test
-  files that reach what either side changed around it: a clean merge can still be wrong. Where a finding names
+  file of each place where both sides changed something: a clean merge can still be wrong. Where a finding names
   `git reset --hard` and `git cherry-pick`, those are right, though they merge nothing and rewrite the branch: nothing
   of it is on GitHub yet.
 - **A finding:** reproduce it. If it is right, look for the same mistake elsewhere in this change. If it is wrong,
@@ -57,11 +57,12 @@ from GitHub; don't open comments by people who can't write to the repository.
    that turns it green, and leave the rest of the code alone.
 2. Never get to green by weakening: no test removed or skipped, no threshold moved, no check switched off, no error
    swallowed. If a check is wrong, say so in the pull request.
-3. Run the test that was red and the test files that reach your repair, each by name; when it is red only together with
-   others, the smallest group that shows it. Never a folder, the whole suite or all browser tests, not even to be sure,
-   nor because the repository asks for it: GitHub runs them after your push, and here they slow every other agent down.
-   Only where no workflow runs the tests, run them all, once, at the end. Lint and types as the repository says. Then
-   read your diff as a stranger would.
+3. Run the test that was red, the one you wrote for the cause, and the test file of what this repair changed. Not the
+   list of the whole piece once more: the rest was green before, and GitHub runs it again. When a test is red only
+   together with others, run the smallest group that shows it. Never a folder, the whole suite or all browser tests, not
+   even to be sure, nor because the repository asks for it: GitHub runs them after your push, and here they slow every
+   other agent down. Only where no workflow runs the tests, run them all, once, at the end. Lint and types as the
+   repository says. Then read your diff as a stranger would.
 4. Commit with a message that names the cause. Push with `git push origin HEAD:<branch>`. No force push, no rewritten
    history, never the default branch. If the push is refused, fetch, merge and test again. Then hand in at once: never
    wait for GitHub's checks. The factory does that, and what turns red comes back.

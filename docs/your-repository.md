@@ -54,8 +54,9 @@ An agent reads in the repository how to install, start and test it. Write that d
 the commands. What a change must never do belongs there too: the review holds a change against these rules as they are
 on the default branch.
 
-Say there how to run a single test file, and one browser test. The agents run only the tests that reach their change;
-the whole suite runs on GitHub, once for each push. Only where no workflow runs the tests, the agents run them all.
+Say there how to run a single test file, and one browser test. The agents run only a few test files, those nearest to
+their change; the whole suite runs on GitHub, once for each push. Only where no workflow runs the tests, the agents run
+them all.
 
 **What blocks:** a review sends a pull request back only for a real mistake: something asked for that is missing, a
 wrong result, money, security, lost data, a broken page, less checked than before, or what nobody can take back. The

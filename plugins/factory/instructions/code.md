@@ -56,10 +56,13 @@ and mention it at the end.
    one, the exact limit, a refusal.
 3. Change every place that has to change: code, texts, documentation. Leave each at least as clean as it was.
 4. Never weaken a check to get green: no test, rule or threshold. If one is wrong, say so in the pull request.
-5. Run the tests you wrote and the test files that reach what you changed, each by name. Never a folder, the whole suite
-   or all browser tests, not even to be sure, nor because the repository asks for it: GitHub runs them once you hand in,
-   and here they slow every other agent down. What turns red there comes back as a small repair. Only where no workflow
-   runs the tests, run them all, once, at the end. Lint and types as the repository says.
+5. Run the tests you wrote, and for each source file you changed the one test file that is there for it, by name. Where
+   several are, or it has none of its own, the one that tests just what you changed. Where you changed what it gives
+   back or does for others, one test file of a caller, too: the smallest. What else might reach it is GitHub's run.
+   Never a folder, the whole suite or all browser tests, not even to be sure, nor because the repository asks for it:
+   GitHub runs them once you hand in, and here they slow every other agent down. What turns red there comes back as a
+   small repair. Only where no workflow runs the tests, run them all, once, at the end. Lint and types as the repository
+   says.
    Is a test you didn't write red after your change, and you don't see why? Run that one against the state before it:
    commit all you have, put the sources back (`git checkout <merge base> -- <source files>`), run it, and take yours
    again (`git reset --hard HEAD`; then `git status` shows nothing changed). Don't name files that are new with your
