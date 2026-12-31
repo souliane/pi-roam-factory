@@ -35,7 +35,7 @@ const HOLDS: Readonly<Record<string, Hold>> = {
 			await shop.tick("ship");
 		},
 		release: (shop) => {
-			shop.room = { asking: shop.items.filter(({ state }) => state === "fixing").map(({ key }) => key) };
+			shop.room = { working: shop.items.filter(({ state }) => state === "fixing").map(({ key }) => key) };
 		},
 	},
 	"it was on hold": {
