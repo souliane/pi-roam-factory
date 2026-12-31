@@ -33,7 +33,7 @@ else if (process.argv[2] !== "check") await build();
 /** Without what was made or fetched here. */
 async function filesOfTheRepository(): Promise<Files> {
 	const files = new Map<string, string | null>();
-	const exclude = ["**/node_modules", ".git", ".site", "coverage", ".stryker-tmp"];
+	const exclude = ["**/node_modules", ".git", ".site", "coverage"];
 	for await (const entry of glob("**", { cwd: ROOT, exclude, withFileTypes: true })) {
 		if (!entry.isFile()) continue;
 		const at = join(entry.parentPath, entry.name);

@@ -11,11 +11,4 @@ export type Accepted = {
 	readonly until: string;
 };
 
-export const ACCEPTED: readonly Accepted[] = [
-	{
-		advisory: "GHSA-p9q2-3w37-w9wr",
-		package: "minimatch",
-		why: "Only c8 and Stryker, which measure our tests, use it, and only on patterns that we write ourselves.",
-		until: "2027-01-03",
-	},
-];
+export const ACCEPTED: readonly Accepted[] = [];

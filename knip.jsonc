@@ -4,9 +4,9 @@
 		".": {
 			"entry": ["scripts/quality/*.ts", "scripts/*/test/*.test.ts"],
 			"project": ["scripts/**/*.ts"],
-			// check.ts and coverage.ts start these by name; the settings at the top take Pi Roam's as their base. Testing
+			// check.ts starts these by name; the settings at the top take Pi Roam's as their base. Testing
 			// Library: every plugin with a page brings it, for what all page tests share (plugins/shared/test).
-			"ignoreDependencies": ["c8", "dependency-cruiser", "jscpd", "@earendil-works/pi-roam", "@testing-library/dom"],
+			"ignoreDependencies": ["dependency-cruiser", "jscpd", "@earendil-works/pi-roam", "@testing-library/dom"],
 			"ignoreBinaries": ["uvx"] // comes with uv, not with npm
 		},
 		"plugins/*": {

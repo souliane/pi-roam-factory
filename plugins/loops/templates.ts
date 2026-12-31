@@ -4,6 +4,7 @@
 
 import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { textCode } from "../shared/texts-module.ts";
 import { LOOP_TEMPLATES } from "./contract.ts";
 
 const HERE = fileURLToPath(new URL("./", import.meta.url));
@@ -27,17 +28,19 @@ async function textsOf(name: string) {
 /** The generated module's text. */
 export async function templatesModule(): Promise<string> {
 	const read = await Promise.all(LOOP_TEMPLATES.map(({ template }) => textsOf(template)));
-	const byName = (part: "text" | "former") =>
-		JSON.stringify(Object.fromEntries(read.map((each) => [each.name, each[part]])));
+	const byName = (code: (each: (typeof read)[number]) => string) =>
+		`{${read.map((each) => `\n${JSON.stringify(each.name)}: ${code(each)},`).join("")}\n}`;
+	const formerCode = ({ text, more }: { text: string; more: boolean }) =>
+		`{ text: ${textCode(text)}, more: ${more} },`;
 	return [
 		"// Generated from templates/*.md by templates.ts (`npm run templates`). Don't edit.",
 		"",
 		"/** The instruction of each loop to start one's own from. */",
-		`export const TEMPLATES: Readonly<Record<string, string>> = ${byName("text")};`,
+		`export const TEMPLATES: Readonly<Record<string, string>> = ${byName(({ text }) => textCode(text))};`,
 		"",
 		"/** What each one said before, the oldest first; `more`: the text after it does more by itself. */",
 		"export const FORMER: Readonly<Record<string, readonly { readonly text: string; readonly more: boolean }[]>> =",
-		`${byName("former")};`,
+		`${byName(({ former }) => `[${former.map(formerCode).join("")}]`)};`,
 		"",
 	].join("\n");
 }
