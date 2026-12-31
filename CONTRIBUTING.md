@@ -86,7 +86,9 @@ GitHub runs the same commands for every pull request.
 - **Packages:** a new name in `package-lock.json` needs its reason too, in a line `Weakens: package-lock.json: <why>`.
   So does a line in a `requirements` file, or a change of a settings file for packages, such as `.npmrc`.
 - **Known holes:** a hole goes on [the list](scripts/quality/accepted-holes.ts), for fourteen days at most, only where
-  no mended version is a week old and it does no harm here; a person says yes to each new entry first.
+  no mended version is a week old and it does no harm here; a person says yes to each new entry first. A hole that isn't
+  there, or whose day is over, turns `npm run packages` red: on a push to `main`, in the weekly run, on your machine, and
+  in a pull request that changes `package-lock.json` or the list. Any other pull request only names it.
 - **Nothing unwired:** no text that nobody says, and no script that nobody starts. What is for later comes later.
 - **Lines:** a commit that grows the product by more than 300 lines, tests aside, says in a line
   `Grows: <what people get for it>`. The whole has a ceiling, the number in `scripts/quality/most-lines.txt`, and it
