@@ -116,8 +116,8 @@ session's shell too:
 - **They get a clean environment:** besides the names above only what a shell needs, such as `HOME`, `PATH` and `LANG`,
   and `DOCKER_HOST` where the machine sets it. No key of Pi Roam's server is in it.
 - **Time:** setup may take twenty minutes, teardown two.
-- **When setup fails,** nothing starts in this repository, no try is counted, and one card asks. Its first line is the
-  last one your program printed, so let that say what is wrong. The choices:
+- **When setup fails,** nothing starts in this repository, no try is counted, and one card asks. It begins with the
+  last line your program printed, so let that say what is wrong. The choices:
   - **Let an agent repair it:** the factory writes a ticket with the output, and one agent starts without the setup. Its
     pull request goes the usual way. The rest waits, and tries the setup again once that is over.
   - **Try again:** once you have put something right. If it fails again, the card says so first, and whether anything had

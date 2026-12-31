@@ -54,7 +54,7 @@ exports[`a merge > is asked for first and takes exactly the reviewed commit 1`] 
     "type": "ask",
     "key": "acme/shop#12",
     "card": "merge",
-    "text": "Merge #12 “Add a gift card” into main? Its checks are green, and the review of 1111111 passed.",
+    "text": "Merge #12 “Add a gift card” into main? If you do nothing, it isn't merged, and what is finished in this repository waits behind it. Its checks are green, and the review of 1111111 passed.",
     "choices": [
       "Merge",
       "Not now"

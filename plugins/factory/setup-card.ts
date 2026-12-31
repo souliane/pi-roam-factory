@@ -26,8 +26,8 @@ export function setupCard(repository: string, now: Failed & { readonly at: Epoch
 	return {
 		title: `The setup of ${repository} fails`,
 		text: [
-			`${before === undefined ? "" : `${triedAgain(now, before)} `}${repository}: ${now.cause}`,
-			`Its .factory/setup runs before each session and failed, so nothing starts there.${sameState(now, before)}`,
+			`${before === undefined ? "" : `${triedAgain(now, before)} `}${repository}: ${now.cause.replace(/(?<![.!?…])$/, ".")} If you do nothing, it is tried again by itself, and no agent starts there until it works.`,
+			`Its .factory/setup runs before each session and failed.${sameState(now, before)}`,
 			now.why,
 			`“${REPAIR}” starts one agent without the setup; its pull request goes the usual way, the rest waits for it. ` +
 				`“${AGAIN}” helps once something was put right, in the repository or on the machine. ` +

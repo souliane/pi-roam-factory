@@ -370,7 +370,7 @@ describe("the factory's own look", () => {
 		assert.ok(card?.type === "ask");
 		assert.match(
 			card.text,
-			/was read here and passed\. Only a person may send it to GitHub: it changes \.github\/workflows\/test\.yml\./,
+			/was read here and passed\. If you do nothing, it stays on this machine\. Only a person may send it to GitHub: it changes \.github\/workflows\/test\.yml\./,
 		);
 		assert.deepEqual([shop.item(7).state, shop.sent, card.choices], ["stuck", [], ["Send it", "Leave it"]]);
 
@@ -420,7 +420,10 @@ describe("the factory's own look", () => {
 		await shop.tick("code");
 		const { actions } = await shop.finish("code", 7, BUILT);
 		const card = actions.find(({ type }) => type === "ask");
-		assert.match(card?.type === "ask" ? card.text : "", /is stuck\. film\.mp4 is kept with Git LFS\./);
+		assert.match(
+			card?.type === "ask" ? card.text : "",
+			/is stuck\. [^\n]* by itself\. film\.mp4 is kept with Git LFS\./,
+		);
 		assert.deepEqual([shop.item(7).state, kinds(await shop.tick("review"))], ["stuck", []]);
 
 		await shop.answer("code", 7, "stuck", "Try again");

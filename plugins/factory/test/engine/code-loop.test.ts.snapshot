@@ -88,7 +88,7 @@ exports[`an outsider's issue > starts no agent until a person says yes 1`] = `
     "type": "ask",
     "key": "acme/shop#7",
     "card": "outsider",
-    "text": "@stranger has no write access to acme/shop. May an agent build #7 “Add a gift card”? Your yes holds for this text and commit only.\\n\\nCustomers want to give one.",
+    "text": "@stranger has no write access to acme/shop. May an agent build #7 “Add a gift card”? If you do nothing, no agent works on it. Your yes holds for this text and commit only.\\n\\nCustomers want to give one.",
     "choices": [
       "Yes, go ahead",
       "No"

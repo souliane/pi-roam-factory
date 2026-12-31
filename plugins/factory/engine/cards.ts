@@ -6,6 +6,7 @@ import { itIsOursAndChangesNothing } from "./case-empty.ts";
 import { itsRepairsAreOver } from "./case-repairs.ts";
 import { hidesSomething, textForAgents } from "./facts.ts";
 import { CARDS, type Event } from "./flow.ts";
+import { isEachAsked, isInLine } from "./line.ts";
 import { visibleText } from "./marks.ts";
 import { SEND_IT, TOLD_THE_AUTHOR } from "./own-words.ts";
 import { EVERY_MERGE } from "./sensitive.ts";
@@ -68,7 +69,7 @@ export function cardFor(about: Case, repository: Repository): Ask {
 			text: askAboutAnOutsider(about, name, repository.name),
 			choices: [YES.outsider, NO.outsider],
 		}),
-		merge: () => ({ text: askToMerge(about, name), choices: [YES.merge, NO.merge] }),
+		merge: () => ({ text: askToMerge(about, name, repository), choices: [YES.merge, NO.merge] }),
 		stuck: () => askHowItGoesOn(about, name, repository.name),
 	}[card]();
 	const link = item.url
@@ -98,6 +99,12 @@ function cut(text: string): string {
 
 type Question = { readonly text: string; readonly choices: readonly string[] };
 
+/** What a card about stuck work says right behind its question. */
+function ifStuck({ item, mendsMain }: Case, otherwise = "no agent tries again by itself"): string {
+	const isMain = mendsMain || item.kind === "main";
+	return `If you do nothing, ${isMain ? "nothing else is merged there until the default branch is green again" : otherwise}.`;
+}
+
 function askHowItGoesOn(about: Case, name: string, repository: string): Question {
 	if (isAsidesCard(about.item)) return askAboutAllAside(about, name, repository);
 
@@ -110,35 +117,37 @@ function askAboutThisOne(about: Case, name: string, repository: string): Questio
 	const { kind, note, secret, told } = about.item;
 	const asks = about.item.unsent?.asks;
 	if (asks) {
-		const text = `${name} in ${repository} was read here and passed. Only a person may send it to GitHub: ${asks}.`;
+		const text = `${name} in ${repository} was read here and passed. If you do nothing, it stays on this machine. Only a person may send it to GitHub: ${asks}.`;
 		return { text, choices: [SEND_IT, NO.stuck] };
 	}
 
 	if (nothingToDo(about) !== null) {
-		const text = `${name} in ${repository}: ${note} If that is so, close it on GitHub. Shall an agent look again?`;
+		const text = `Shall an agent look at ${name} in ${repository} again? ${ifStuck(about, "it stays open, and no agent works on it")} ${note} If that is so, close it on GitHub.`;
 		return { text, choices: [NO.stuck, YES.stuck] };
 	}
 
 	const isForOwnerOnly = secret !== null || (kind === "pull" && itPassedAndTheOwnerKnows(about));
 	if (!isForOwnerOnly)
 		return {
-			text: `${name} in ${repository} is stuck. ${note} Shall an agent try again?`,
+			text: `${name} in ${repository} is stuck. Shall an agent try again? ${ifStuck(about)} ${note}`,
 			choices: [YES.stuck, NO.stuck],
 		};
 
 	const { ours, author } = pullOf(about);
-	const next = ours ? "Shall an agent repair it?" : `It is @${author}'s to repair. Tell them in private.`;
+	const next = ours
+		? "Shall an agent repair it? If you do nothing, it is neither repaired nor merged."
+		: `It is @${author}'s to repair. Tell them in private. If you do nothing, its author doesn't learn of it from the factory.`;
 	const start = `The review of ${name} found something that isn't on GitHub, since it may be a weakness.`;
 	const all = [secret, told].filter((each) => each !== null).join("\n\n");
 	return { text: `${start} ${next}\n\n${all}`, choices: [ours ? REPAIR_IT : TOLD_THE_AUTHOR, NO.stuck] };
 }
 
-const WHAT_STAYS = "The issue or ticket behind it stays open, but the factory doesn't go on with it by itself.";
+const WHAT_STAYS = "Closing it leaves its issue or ticket open, and the factory doesn't go on with that by itself.";
 
 function askToClose({ answers }: Pull, name: string, repository: string): Question {
 	const last = answers.at(-1);
 	const why = last === undefined ? [] : [`The last answer on it: ${shortened(visibleText(last.text).trim())}`];
-	const what = `${name} in ${repository} changes nothing any more. Close it? ${WHAT_STAYS}`;
+	const what = `${name} in ${repository} changes nothing any more. Close it? If you do nothing, it stays open. ${WHAT_STAYS}`;
 	return { text: [what, ...why].join("\n\n"), choices: [CLOSE_IT, NO.stuck] };
 }
 
@@ -159,7 +168,7 @@ function askAboutAllAside(about: Case, name: string, repository: string): Questi
 		others.length === 0
 			? `It was tried again ${timesOf(item)} by itself. Shall an agent try once more?`
 			: "Each was tried again by itself, the last time in another way. Shall agents try all of them once more?";
-	return { text: `${what} ${again}\n\n${each.join("\n")}`, choices: [YES.stuck, NO.stuck] };
+	return { text: `${what} ${again} ${ifStuck(about)}\n\n${each.join("\n")}`, choices: [YES.stuck, NO.stuck] };
 }
 
 /** As much of what was written as leaves room for the rest of the card. */
@@ -174,7 +183,8 @@ function askAboutItsRepairs(about: Case, name: string, repository: string): Ques
 		({ author, text }) => `- @${author}: ${shortened(visibleText(text).trim())}`,
 	);
 	const why = words.length === 0 ? "its repairs are used up" : "no repair answered what was written on it";
-	const text = [`${name} in ${repository} is stuck: ${why}. Shall an agent try again?`, about.item.note, ...words];
+	const ask = `${name} in ${repository} is stuck: ${why}. Shall an agent try again? ${ifStuck(about)}`;
+	const text = [ask, about.item.note, ...words];
 	return { text: text.join("\n\n"), choices: [YES.stuck, NO.stuck] };
 }
 
@@ -182,19 +192,26 @@ function askAboutTheRepairOfMain(about: Case, name: string, repository: string):
 	const { base, answers } = pullOf(about);
 	const last = answers.at(-1);
 	const said = last === undefined ? [] : [`Its agent wrote: ${shortened(visibleText(last.text).trim())}`];
-	const what =
-		`The repair of ${base} in ${repository} is stuck: ${name}. Nothing else is merged there until ${base} is green ` +
-		"again. Shall an agent try once more?";
+	const what = `The repair of ${base} in ${repository} is stuck: ${name}. Shall an agent try once more? ${ifStuck(about)}`;
 	return { text: [what, about.item.note, ...said].join("\n\n"), choices: [YES.stuck, NO.stuck] };
 }
 
-function askToMerge(about: Case, name: string): string {
+/** The repair of a red default branch holds back what is finished anyway, another one only in a private repository. */
+function ifNotMerged({ item, settings, isPublic, mendsMain }: Case, pull: Pull, repository: Repository): string {
+	const isAsked = isEachAsked(settings, item);
+	const isHolding = mendsMain || (!isPublic && isInLine(pull, repository) && isAsked);
+	const asLong = settings.merge === "ask" || (isHolding && isAsked) ? "" : " as long as that reason stands";
+	const behind = isHolding ? ", and what is finished in this repository waits behind it" : "";
+	return `If you do nothing, it isn't merged${asLong}${behind}.`;
+}
+
+function askToMerge(about: Case, name: string, repository: Repository): string {
 	const pull = pullOf(about);
 	const checks = pull.checks === "green" ? "Its checks are green" : "No check has run on it";
 	const { weakened, told, forPerson, sensitive, asks, rule } = about.item;
 	const comments = strangersComments(pull).trim();
 	const card = [
-		`Merge ${name} into ${pull.base}? ${checks}, and the review of ${pull.head.slice(0, 7)} passed.`,
+		`Merge ${name} into ${pull.base}? ${ifNotMerged(about, pull, repository)} ${checks}, and the review of ${pull.head.slice(0, 7)} passed.`,
 		...whyUnchanged(about, pull),
 		...(comments === "" ? [] : [`${comments} No agent reads such comments, and a merge passes them over.`]),
 		...(sensitive.length === 0 ? [] : [secondLook(sensitive)]),
@@ -270,8 +287,8 @@ function secondLook(files: readonly string[]): string {
 
 function askAboutAnUpdate(name: string, repository: string): string {
 	return [
-		`Dependabot updates packages of ${repository}. May an agent try ${name}? It runs their new versions on the machine of ` +
-			"the agents, also what they do while they are installed.",
+		`Dependabot updates packages of ${repository}. May an agent try ${name}? If you do nothing, it is neither tried nor merged. ` +
+			"Trying it runs their new versions on the machine of the agents, also what they do while they are installed.",
 		"In a version that is only hours old, nobody may have found yet what doesn't belong there. What is new stands on " +
 			"GitHub; other projects wrote it, so no agent reads it.",
 		"Your yes holds for this commit, and for what an agent repairs on it.",
@@ -285,7 +302,7 @@ function askAboutAnOutsider({ thing }: Case, name: string, repository: string): 
 	const author = thing.author === null ? "Someone" : `@${thing.author}`;
 	const work = isPull(thing) ? "review (it reads the change and runs nothing of it)" : "build";
 	return [
-		`${author} has no write access to ${repository}. May an agent ${work} ${name}? ` +
+		`${author} has no write access to ${repository}. May an agent ${work} ${name}? If you do nothing, no agent works on it. ` +
 			"Your yes holds for this text and commit only.",
 		...(hidesSomething(thing) ? ["It also holds something that isn't visible. No agent gets that."] : []),
 		textForAgents(thing).trim() || "(no text)",

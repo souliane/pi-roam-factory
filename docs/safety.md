@@ -153,6 +153,10 @@ answers it. A chat can't bring a public and a private repository together in one
 What a chat can do without you is less: switch a loop off, and on again within a day if it was that chat; and have each
 merge asked about again. So words that a chat read somewhere can stop your factory. After a day a card says so.
 
+Whoever is an Editor of the factory's place gets its cards and can answer them, such as “Merge?”, also without the right
+to change the factory. So give that role only to people whom you would let merge. What a chat asks for goes to the person
+who asked, and to nobody else.
+
 [A message to your phone](../plugins/phone/README.md) says only how many things wait for you and how much news there
 is. Still, whoever runs the ntfy server sees that, when, and the address of your Pi in the link. Where that server lets
 anybody in, so does everyone who knows your topic.

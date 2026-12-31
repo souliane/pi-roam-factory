@@ -22,7 +22,7 @@ import { onOneLine } from "./engine/marks.ts";
 import { DO_MORE } from "./engine/own-words.ts";
 import type { Item, RepositoryEntry } from "./engine/shapes.ts";
 import { askEngine, wordsOf } from "./engine-call.ts";
-import { CHANGED, elsewhere, namesOnList, THERE_ALREADY, wantOf } from "./more-place.ts";
+import { CHANGED, elsewhere, namesOnList, STAYS, THERE_ALREADY, wantOf } from "./more-place.ts";
 import { loopName } from "./names.ts";
 import { askerOf, DAY, isMore, LOOP_OFF, MORE, MORE_TOLD, shownFrom } from "./question-keys.ts";
 import { answererOf, namesOf, type Said } from "./question-run.ts";
@@ -173,7 +173,8 @@ async function whyNot(parts: Parts, row: QuestionLine, ctx: Ctx<PiRoamPrincipal>
 	const want: Want = JSON.parse(row.loop);
 	try {
 		const now = await shownFor(parts, row.factory, want, ctx);
-		if (!row.text.startsWith(now.text) || now.all !== row.name) return CHANGED;
+		const isAsShown = row.text.replace(STAYS, "").startsWith(now.text.replace(STAYS, ""));
+		if (!isAsShown || now.all !== row.name) return CHANGED;
 		await now.make?.(ctx);
 		return "";
 	} catch (error) {
@@ -266,7 +267,7 @@ async function itsLoop(
 	const news = "\n\nYou can switch it off on the factory's page.";
 	return {
 		title: `Switch ${name} on?`,
-		text: `Shall ${name} run again in ${where}?`,
+		text: `Shall ${name} run again in ${where}?${STAYS}`,
 		news,
 		repository: name,
 		all: loop,
@@ -306,15 +307,15 @@ function itsMerge({ line: { merge }, where, names, items }: At, wanted: Settings
 	if (repository === undefined) throw notAsked("It has no repository yet.");
 	const more = names.length > NAMED ? `, and ${names.length - NAMED} more` : "";
 	const text = [
-		`Shall ${where} merge by itself from now on, in all its repositories (${names.slice(0, NAMED).join(", ")}${more})?`,
+		`Shall ${where} merge by itself from now on, in all its repositories (${names.slice(0, NAMED).join(", ")}${more})?${STAYS}`,
 		"It merges what passed its review with green checks. A new package and changes below .github/ still ask you.",
-		"You can take it back in the factory's settings.",
 	].join("\n\n");
-	const news =
+	const back = "\n\nYou can take it back in the factory's settings, or tell a chat.";
+	const count =
 		asking === 0
 			? ""
 			: `\n\n${asking === 1 ? "1 that asks" : `${asking} that ask`} “Merge?” now ${asking === 1 ? "goes" : "go"} in, too.`;
-	return { title: "Merge by itself?", repository, all: names.join(" "), text, news };
+	return { title: "Merge by itself?", repository, all: names.join(" "), text, news: back + count };
 }
 
 function toWorkOn({ line: { label }, where, names }: At, entry: RepositoryEntry, owners: readonly string[]): Shown {
@@ -322,7 +323,7 @@ function toWorkOn({ line: { label }, where, names }: At, entry: RepositoryEntry,
 	const kind = entry.public ? "public" : "private";
 	const owner = ownerOf(repository);
 	const text = [
-		`Shall ${where} work on ${repository} from now on? It is ${kind}. Its agents may then read and change it.`,
+		`Shall ${where} work on ${repository} from now on?${STAYS} It is ${kind}. Its agents may then read and change it.`,
 		owners.length > 0 && !owners.includes(owner)
 			? `It isn't one of yours: it belongs to ${owner}, and agents follow the rules that stand in it.`
 			: "",

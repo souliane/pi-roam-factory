@@ -7,7 +7,7 @@ import { newItem } from "./item.ts";
 import type { Piece } from "./landing.ts";
 import { isRed } from "./red-main.ts";
 import { EVERY_MERGE } from "./sensitive.ts";
-import type { Item, Seen, State, TickInput } from "./shapes.ts";
+import type { Item, Seen, Settings, State, TickInput } from "./shapes.ts";
 import { BRANCH_PREFIX, type Pull } from "./things.ts";
 import { HOUR, MINUTE } from "./time.ts";
 
@@ -21,6 +21,10 @@ const SHOWN_WITHIN = 10 * MINUTE;
 const MOVES: readonly State[] = ["found", "reviewing", "second-look", "findings", "fixing", "ready", "merging"];
 const isInRepair = (i: Item) => i.state === "fixing" || (i.state === "findings" && i.broughtUpFrom !== i.head);
 export const isAMergeOfOurs = ({ state, branch }: Item) => state === "merged" && branch?.startsWith(BRANCH_PREFIX);
+
+export const isInLine = ({ openedByFactory, base }: Pull, { defaultBranch }: Seen["repository"]) =>
+	openedByFactory && base === defaultBranch;
+export const isEachAsked = ({ merge }: Settings, { asks }: Item) => merge === "ask" || asks.includes(EVERY_MERGE);
 
 type Known = {
 	readonly given: Pick<TickInput, "now" | "onHold" | "first" | "asking" | "loopsOn" | "settings" | "items">;
@@ -36,9 +40,9 @@ export function onTheirWay({ given, seen: { pulls, repository }, items }: Known)
 	// On hold, or its agent asked a person something: nobody knows how long that takes.
 	const waits = new Set([...given.onHold, ...(given.asking ?? [])]);
 	const isYoung = ({ since }: Item, ms: number) => Date.parse(given.now) - Date.parse(since) < ms;
-	const isAtTheDoor = (pull: Pull, { state, asks }: Item) => {
-		const isAsked = state === "asked-to-merge" && (given.settings.merge === "ask" || asks.includes(EVERY_MERGE));
-		return (isAsked || MOVES.includes(state)) && waitsToBeLetIn(pull, isAsked);
+	const isAtTheDoor = (pull: Pull, item: Item) => {
+		const isAsked = item.state === "asked-to-merge" && isEachAsked(given.settings, item);
+		return (isAsked || MOVES.includes(item.state)) && waitsToBeLetIn(pull, isAsked);
 	};
 	const isMoving = (pull: Pull, item: Item) =>
 		MOVES.includes(item.state) &&
@@ -46,7 +50,7 @@ export function onTheirWay({ given, seen: { pulls, repository }, items }: Known)
 		!onlyAPersonHelpsIt(pull, item.state === "ready") &&
 		// Switched off, nobody reviews it.
 		(item.state !== "found" || given.loopsOn.includes("review"));
-	const own = pulls.filter(({ openedByFactory, base }) => openedByFactory && base === repository.defaultBranch);
+	const own = pulls.filter((pull) => isInLine(pull, repository));
 	const open = own
 		.filter(({ ours }) => ours)
 		.map((pull) => {
