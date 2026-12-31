@@ -3,7 +3,7 @@
 
 import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { textEntries } from "../shared/texts-module.ts";
+import { textCode, textEntries } from "../shared/texts-module.ts";
 import { LOOPS } from "./contract.ts";
 
 const HERE = fileURLToPath(new URL("./", import.meta.url));
@@ -19,13 +19,13 @@ export async function instructionsModule(): Promise<string> {
 		"};",
 		"",
 		"/** The instruction for the review of a change by somebody without write access; nobody edits it. */",
-		`export const STRANGER_REVIEW = ${JSON.stringify(await textOf("stranger"))};`,
+		`export const STRANGER_REVIEW = ${textCode(await textOf("stranger"))};`,
 		"",
 		"/** What a chat in the factory's project is told; nobody edits it. */",
-		`export const CHATS = ${JSON.stringify(await textOf("chats"))};`,
+		`export const CHATS = ${textCode(await textOf("chats"))};`,
 		"",
 		'/** What a factory\'s loop "Look back" is told when it is made. */',
-		`export const LOOK_BACK = ${JSON.stringify((await textOf("look-back")).trim())};`,
+		`export const LOOK_BACK = ${textCode((await textOf("look-back")).trim())};`,
 		"",
 	].join("\n");
 }
