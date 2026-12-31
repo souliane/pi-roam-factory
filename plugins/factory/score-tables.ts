@@ -22,7 +22,7 @@ import { FactoryId } from "./contract.ts";
 import type { Item } from "./engine/shapes.ts";
 import { factoryPlugin } from "./plugin.ts";
 
-/** The counts of one piece of work, an issue, a ticket or a pull request, each its own, as version 1 had them. */
+/** The counts of one piece of work, an issue, a ticket or a pull request, each its own, as version 2 had them. */
 const FIRST_COUNT = {
 	repository: str(),
 	kind: str<Item["kind"]>(),
@@ -44,7 +44,6 @@ const FIRST_COUNT = {
 	rounds: int(),
 	/** The rounds whose repair left the commit as it was: the finding was answered, not followed. */
 	idleRounds: int(),
-	reviews: int(),
 	findings: int(),
 	/** What the first review said; `null`: none yet. */
 	firstPassed: union([bool(), nul()]),
@@ -52,9 +51,6 @@ const FIRST_COUNT = {
 	cost: num(),
 	models: map(union([obj({ model: str(), effort: str<ModelChoice["thinking"]>() }), nul()])),
 };
-const FirstCount = obj(FIRST_COUNT);
-
-const { reviews: _reviews, ...SECOND_COUNT } = FIRST_COUNT;
 const {
 	waitingSince: _waitingSince,
 	waited: _waited,
@@ -63,23 +59,22 @@ const {
 	findings: _findings,
 	models: _models,
 	...COUNT
-} = SECOND_COUNT;
+} = FIRST_COUNT;
 export const Count = obj(COUNT);
 
 /** The counts of one piece of work (see `Count`). */
 export type Count = Static<typeof Count>;
 
-const FirstScores = factoryPlugin.table("scores", {
-	version: 1,
-	columns: { factory: FactoryId, name: str(), key: str(), count: json(FirstCount, { version: 1 }) },
+const FirstCount = obj(FIRST_COUNT);
+
+export const FirstScores = factoryPlugin.table("scores", {
+	version: 2,
+	columns: { factory: FactoryId, name: str(), key: str(), count: json(FirstCount, { version: 2 }) },
 	key: ["factory", "name", "key"],
 });
 
-/** Version 2: the number of reviews, which nothing read, is no longer counted. */
-const SecondScores = evolveTable(FirstScores, (t) => t.json("count", json(obj(SECOND_COUNT), { version: 2 })));
-
-/** Version 3: nor is what else nothing read. It is given what any version before stored. */
-export const Scores = evolveTable(SecondScores, (t) =>
+/** Version 3: what nothing read is no longer counted. It is given what any version before stored: the first had `reviews`, too. */
+export const Scores = evolveTable(FirstScores, (t) =>
 	t.json(
 		"count",
 		json(Count, {
@@ -88,7 +83,7 @@ export const Scores = evolveTable(SecondScores, (t) =>
 				// biome-ignore lint/nursery/noUnsafeTypeAssertion: what a version before stored
 				const { reviews, waitingSince, waited, cards, tries, findings, models, ...count } = old as Static<
 					typeof FirstCount
-				>;
+				> & { readonly reviews?: number };
 				return count;
 			},
 		}),

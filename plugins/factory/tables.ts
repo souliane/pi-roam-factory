@@ -1,6 +1,7 @@
 // The plugin's tables. Everything is keyed by its factory, and by `name` for what belongs to one repository: `owner/name`
-// in lower case, since GitHub's names have no case. Columns carry no bounds: the wire's shapes check what comes in. From
-// its version 1 on a table changes by a new version with a migration only.
+// in lower case, since GitHub's names have no case. Columns carry no bounds: the wire's shapes check what comes in. A
+// table changes by a new version with a migration only. Each begins with the one 0.0.6 stored: whoever has an older one
+// installs 0.0.6 first.
 
 import {
 	arr,
@@ -44,7 +45,7 @@ const Warning = obj({ text: str(), url: opt(str()) });
 
 /** A factory: its settings, and the repositories there are to pick from. */
 export const FirstFactories = factoryPlugin.table("factories", {
-	version: 1,
+	version: 6,
 	columns: {
 		factory: FactoryId,
 		/** Where it is: its sessions go there. */
@@ -53,7 +54,6 @@ export const FirstFactories = factoryPlugin.table("factories", {
 		person: PersonId,
 		location: json(noneOr(Location), { version: 1 }),
 		model: json(noneOr(Model), { version: 1 }),
-		agents: int(),
 		tries: int(),
 		merge: str<"ask" | "by-itself">(),
 		label: str(),
@@ -64,60 +64,42 @@ export const FirstFactories = factoryPlugin.table("factories", {
 		readAt: EpochMs,
 		readFailure: json(noneOr(Failure), { version: 1 }),
 		found: json(arr(obj({ repository: str(), public: bool(), archived: bool(), fork: bool() })), { version: 1 }),
+		/** Why everything stands still, and until when (0: it doesn't). */
+		pause: str({ default: "" }),
+		pausedUntil: int<EpochMs>({ default: NO_TIME }),
+		/** Whether chats in its project hand their work to it. */
+		chatsHandOver: bool({ default: true }),
 	},
 	key: ["factory"],
 });
 
-/** Version 2: why everything stands still, and until when (0: it doesn't). */
-export const FactoriesWithPause = evolveTable(FirstFactories, (t) =>
-	t.add("pause", str({ default: "" })).add("pausedUntil", int<EpochMs>({ default: NO_TIME })),
-);
-
-/** Version 3: whether chats in its project hand their work to it. */
-export const FactoriesWithChats = evolveTable(FactoriesWithPause, (t) =>
-	t.add("chatsHandOver", bool({ default: true })),
-);
-
-/** Version 4: whether a wish is checked before anyone builds it. */
-export const FactoriesWithCheck = evolveTable(FactoriesWithChats, (t) => t.add("check", bool({ default: false })));
-
-/** Version 5: no wish is checked any more. */
-export const FactoriesWithoutCheck = evolveTable(FactoriesWithCheck, (t) => t.drop("check"));
-
-/** Version 6: nobody sets how many agents work at once any more: the machine's room says. */
-export const FactoriesByRoom = evolveTable(FactoriesWithoutCheck, (t) => t.drop("agents"));
-
 /** Version 7: whether it was given its loop "Look back". */
-export const Factories = evolveTable(FactoriesByRoom, (t) => t.add("gaveLookBack", bool({ default: false })));
+export const Factories = evolveTable(FirstFactories, (t) => t.add("gaveLookBack", bool({ default: false })));
 
 /** A factory's row. */
 export type FactoryLine = RowOf<ColumnsOf<typeof Factories>>;
 
 /** A factory's loops. */
-export const FirstLoops = factoryPlugin.table("loops", {
-	version: 1,
+export const Loops = factoryPlugin.table("loops", {
+	version: 2,
 	columns: {
 		factory: FactoryId,
 		loop: str(),
 		/** Its place on the page. */
 		place: int(),
 		on: bool(),
-		everyMinutes: int(),
 		/** A person's own text; `""`: the shipped one. */
 		instruction: str(),
 	},
 	key: ["factory", "loop"],
 });
 
-/** Version 2: nobody sets how often a loop looks. */
-export const Loops = evolveTable(FirstLoops, (t) => t.drop("everyMinutes"));
-
 /** A loop's row. */
 export type LoopLine = RowOf<ColumnsOf<typeof Loops>>;
 
 /** A factory's repositories. */
 export const FirstRepositories = factoryPlugin.table("repositories", {
-	version: 1,
+	version: 4,
 	columns: {
 		factory: FactoryId,
 		name: str(),
@@ -132,40 +114,27 @@ export const FirstRepositories = factoryPlugin.table("repositories", {
 		failure: json(noneOr(Failure), { version: 1 }),
 		/** What to look at, by who said it: the check, or a loop. Each replaces its own only. */
 		warnings: json(map(arr(Warning)), { version: 1 }),
+		/** Until when nothing starts there since its setup failed; 0: it didn't. */
+		setupUntil: int<EpochMs>({ default: NO_TIME }),
+		/** Whether a person said to work without its setup until that works again. */
+		withoutSetup: bool({ default: false }),
+		/** Whether a review's pictures go onto its pull request, too; left out: nobody chose. */
+		picturesOnGitHub: opt(bool()),
+		/** The last failure of its setup: why, when (0: it works), and at which commit of the default branch. */
+		setupCause: str({ default: "" }),
+		setupFailedAt: int<EpochMs>({ default: NO_TIME }),
+		setupBase: str({ default: "" }),
+		/** The ticket by which an agent repairs it; `""`: none does. */
+		setupRepair: str<TicketId>({ default: none() }),
 	},
 	key: ["factory", "name"],
 });
 
 /**
- * Version 2, about its `.factory/setup`: until when nothing starts there since that failed (0: it didn't), and whether a
- * person said to work without it until it works again.
- */
-export const RepositoriesWithSetup = evolveTable(FirstRepositories, (t) =>
-	t.add("setupUntil", int<EpochMs>({ default: NO_TIME })).add("withoutSetup", bool({ default: false })),
-);
-
-/** Version 3: whether a review's pictures go onto its pull request, too; left out: nobody chose. */
-export const RepositoriesWithPictures = evolveTable(RepositoriesWithSetup, (t) =>
-	t.add("picturesOnGitHub", opt(bool())),
-);
-
-/**
- * Version 4, about the last failure of its setup: why, when (0: it works) and at which commit of the default branch; and
- * the ticket by which an agent repairs it (`""`: none does).
- */
-export const RepositoriesWithRepair = evolveTable(RepositoriesWithPictures, (t) =>
-	t
-		.add("setupCause", str({ default: "" }))
-		.add("setupFailedAt", int<EpochMs>({ default: NO_TIME }))
-		.add("setupBase", str({ default: "" }))
-		.add("setupRepair", str<TicketId>({ default: none() })),
-);
-
-/**
  * Version 5: the check alone asks whether the default branch is protected. What a loop said of it, the one warning that
  * leads to the branches' settings, goes: a loop that is off would keep it for ever.
  */
-export const Repositories = evolveTable(RepositoriesWithRepair, (t) =>
+export const Repositories = evolveTable(FirstRepositories, (t) =>
 	t.rows(({ warnings }) => ({
 		warnings: Object.fromEntries(
 			Object.entries(warnings).map(([mark, said]) => [
@@ -211,8 +180,8 @@ export const LoopRuns = factoryPlugin.table("loop-runs", {
 export type LoopRunLine = RowOf<ColumnsOf<typeof LoopRuns>>;
 
 /** The tickets written here. */
-export const FirstTickets = factoryPlugin.table("tickets", {
-	version: 1,
+export const Tickets = factoryPlugin.table("tickets", {
+	version: 3,
 	columns: {
 		factory: FactoryId,
 		ticket: TicketId,
@@ -225,18 +194,12 @@ export const FirstTickets = factoryPlugin.table("tickets", {
 	key: ["factory", "ticket"],
 });
 
-/** Version 2: whether it is built as it is, without a check. */
-export const TicketsAsTheyAre = evolveTable(FirstTickets, (t) => t.add("asItIs", bool({ default: false })));
-
-/** Version 3: there is no check any more that somebody could want to leave out. */
-export const Tickets = evolveTable(TicketsAsTheyAre, (t) => t.drop("asItIs"));
-
 /** A ticket's row. */
 export type TicketLine = RowOf<ColumnsOf<typeof Tickets>>;
 
 /** The sessions the loops asked for. A row stays after its end: a session of the factory's own may never write a ticket. */
-export const FirstSessions = factoryPlugin.table("sessions", {
-	version: 1,
+export const Sessions = factoryPlugin.table("sessions", {
+	version: 3,
 	columns: {
 		run: str(),
 		factory: FactoryId,
@@ -265,6 +228,21 @@ export const FirstSessions = factoryPlugin.table("sessions", {
 		ended: str<"" | "finished" | "failed" | "stopped">(),
 		/** What its agent reported, as JSON; `""`: nothing. */
 		report: str(),
+		/** The names it starts everything under, as JSON. */
+		env: str({ default: "{}" }),
+		/** What its removal needs when its factory is gone, as the session was made. */
+		person: str<PersonId>({ default: none() }),
+		workspace: str<WorkspaceId>({ default: none() }),
+		machine: str<MachineId>({ default: none() }),
+		/** Since when its work is done; 0: it isn't. */
+		over: int<EpochMs>({ default: NO_TIME }),
+		/** Whether it left the lists. */
+		archived: bool({ default: false }),
+		/**
+		 * Since when it has its place, which the next one on its machine waits for: since it was taken on, and again since
+		 * its session was made (0: before this).
+		 */
+		madeAt: int<EpochMs>({ default: NO_TIME }),
 	},
 	key: ["run"],
 	indexes: {
@@ -274,33 +252,12 @@ export const FirstSessions = factoryPlugin.table("sessions", {
 	},
 });
 
-/**
- * Version 2: `env`, the names it starts everything under, as JSON; what its removal needs when its factory is gone
- * (`person`, `workspace`, `machine`, as the session was made); `over`, since when its work is done (0: it isn't);
- * `archived`, whether it left the lists.
- */
-export const SessionsWithPlace = evolveTable(FirstSessions, (t) =>
-	t
-		.add("env", str({ default: "{}" }))
-		.add("person", str<PersonId>({ default: none() }))
-		.add("workspace", str<WorkspaceId>({ default: none() }))
-		.add("machine", str<MachineId>({ default: none() }))
-		.add("over", int<EpochMs>({ default: NO_TIME }))
-		.add("archived", bool({ default: false })),
-);
-
-/**
- * Version 3: since when it has its place, which the next one on its machine waits for: since it was taken on, and again
- * since its session was made (0: before this).
- */
-export const Sessions = evolveTable(SessionsWithPlace, (t) => t.add("madeAt", int<EpochMs>({ default: NO_TIME })));
-
 /** A session's row. */
 export type SessionLine = RowOf<ColumnsOf<typeof Sessions>>;
 
 /** Every step a piece of work took, until its line goes from the Board. */
-export const FirstTakenSteps = factoryPlugin.table("steps", {
-	version: 1,
+export const TakenSteps = factoryPlugin.table("steps", {
+	version: 3,
 	columns: {
 		factory: FactoryId,
 		name: str(),
@@ -316,22 +273,20 @@ export const FirstTakenSteps = factoryPlugin.table("steps", {
 		note: str(),
 		/** `""`: no agent's step. */
 		session: SessionId,
+		/** What a person wrote on the card; `""`: nothing. */
+		words: str({ default: "" }),
+		/** What a review found that GitHub didn't get; left out: nothing. */
+		found: opt(json(Texts, { version: 1 })),
 	},
 	key: ["factory", "name", "key", "at", "order"],
 });
-
-/** Version 2: what a person wrote on the card (`""`: nothing). */
-export const TakenStepsWithWords = evolveTable(FirstTakenSteps, (t) => t.add("words", str({ default: "" })));
-
-/** Version 3: what a review found that GitHub didn't get (left out: nothing). */
-export const TakenSteps = evolveTable(TakenStepsWithWords, (t) => t.add("found", opt(json(Texts, { version: 1 }))));
 
 /** A step a piece of work took. */
 export type TakenStepLine = RowOf<ColumnsOf<typeof TakenSteps>>;
 
 /** The questions the loops asked, until a tick was told the answer. */
-export const FirstQuestions = factoryPlugin.table("questions", {
-	version: 1,
+export const Questions = factoryPlugin.table("questions", {
+	version: 4,
 	columns: {
 		question: str(),
 		factory: FactoryId,
@@ -346,32 +301,24 @@ export const FirstQuestions = factoryPlugin.table("questions", {
 		links: json(arr(obj({ label: str(), url: str() })), { version: 1 }),
 		/** `""`: not answered yet. */
 		answer: str(),
+		/** What its card shows of the change: the session that built it (`""`: none), and its pictures. */
+		session: str<SessionId>({ default: none() }),
+		seen: opt(json(StoredSeen, { version: 1 })),
+		/** Its card (`""`: not raised yet), so that one about no piece of work can be taken back, too. */
+		request: str<RequestId>({ default: none() }),
+		/** What a person wrote on it; `""`: nothing. */
+		words: str({ default: "" }),
+		/**
+		 * How far the answer is: `""`, there is none, or only its words are written yet; `answered`; `late`, its card was
+		 * taken back before the engine heard of it.
+		 */
+		status: str<"" | "answered" | "late">({ default: "" }),
+		/** Whether words sent without a button decide. */
+		wordsDecide: bool({ default: false }),
 	},
 	key: ["question"],
 	indexes: { by_factory: ["factory", "question"] },
 });
-
-/** Version 2: what the card shows of the change: the session that built it (`""`: none), and its pictures. */
-export const QuestionsWithPictures = evolveTable(FirstQuestions, (t) =>
-	t.add("session", str<SessionId>({ default: none() })).add("seen", opt(json(StoredSeen, { version: 1 }))),
-);
-
-/** Version 3: its card (`""`: not raised yet), so that one about no piece of work can be taken back, too. */
-export const QuestionsWithRequest = evolveTable(QuestionsWithPictures, (t) =>
-	t.add("request", str<RequestId>({ default: none() })),
-);
-
-/**
- * Version 4: what a person wrote on the card (`""`: nothing), and how far the answer is: `""`, there is none, or only its
- * words are written yet; `answered`; `late`, its card was taken back before the engine heard of it. And whether words
- * sent without a button decide.
- */
-export const Questions = evolveTable(QuestionsWithRequest, (t) =>
-	t
-		.add("words", str({ default: "" }))
-		.add("status", str<"" | "answered" | "late">({ default: "" }))
-		.add("wordsDecide", bool({ default: false })),
-);
 
 /** A question's row. */
 export type QuestionLine = RowOf<ColumnsOf<typeof Questions>>;

@@ -10,8 +10,8 @@ import { FactoryPlace } from "../place.ts";
 import * as question from "../question.ts";
 import * as reports from "../reports.ts";
 import * as scores from "../score-tables.ts";
-import { SkillSets } from "../skill-tables.ts";
-import { StepRows } from "../step-store.ts";
+import { FirstSkillSets, SkillSets } from "../skill-tables.ts";
+import { FirstStepRows, StepRows } from "../step-store.ts";
 import { StrangerReviewKind } from "../stranger-review.ts";
 import * as tables from "../tables.ts";
 
@@ -30,8 +30,10 @@ export const shapes = () =>
 		tables,
 		items,
 		{
+			FirstSkillSets,
 			SkillSets,
 			Pictures,
+			FirstStepRows,
 			StepRows,
 			StrangerReviewKind,
 			FactoryPlace,

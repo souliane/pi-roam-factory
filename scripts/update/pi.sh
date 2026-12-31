@@ -166,7 +166,7 @@ await_running() {
 wrong_with() {
 	local missing
 	if faults <<< "$lines" > /dev/null; then
-		echo "Its data did not open."
+		echo "Its data did not open. From 0.0.5 or older another version comes first: docs/install.md says how, under Update."
 	elif ! running; then
 		echo "Pi does not run."
 	elif ! read_source || [ "$installed" != "$1" ] || [ "$state" != ready ]; then

@@ -112,6 +112,28 @@ the data folder holds, sign-ins too.
 Where a user's systemd runs Pi Roam (`systemctl --user`), the update is a unit of its own: it goes on when your shell
 ends, and running it again says first what came of it. Elsewhere it runs in your terminal, so keep that open.
 
+**From 0.0.5 or older** take [the release v0.0.6](https://github.com/souliane/pi-roam-factory/releases/tag/v0.0.6)
+first: what came later doesn't open older data. The script can't do that step, since it takes only the newest state; if
+you try, it goes back by itself. So by hand. **Copy the data folder first:** what a newer version has opened, an older one
+can't read all of any more. Without a copy from before the first try there is no way back to 0.0.5. What the plugins
+stored stays.
+
+```sh
+pi-roam stop
+# copy the data folder now, which `pi-roam paths` names
+pi-roam start
+pi-roam plugin remove git:github.com/souliane/pi-roam-factory
+pi-roam plugin install --yes git:github.com/souliane/pi-roam-factory@v0.0.6
+pi-roam restart   # it opens its data
+pi-roam plugin remove git:github.com/souliane/pi-roam-factory@v0.0.6
+pi-roam plugin install --yes git:github.com/souliane/pi-roam-factory
+pi-roam restart
+```
+
+If you tried the newest version before, the factory's page stays empty at the step with v0.0.6, too. Go on with the next
+lines all the same: after the last one everything is there. And if the page stays empty after an update, do all of this
+now: nothing of its data is lost.
+
 **From your phone,** where systemd runs Pi Roam: tell a chat to look what an update would bring, and then to do it. Its
 agent runs the command. That takes a chat with a shell on Pi Roam's machine, as the user Pi Roam runs as; one in the
 factory's project has none. The chat is cut off when Pi Roam stops. Ask it afterwards what came of it.

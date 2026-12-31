@@ -1,5 +1,5 @@
 // What is kept of the sets of skills: each at the commit a person took. Stored shapes: a change is a new version of the
-// table, and each version before stays here as it was.
+// table. The first one here is the one that 0.0.6 stored.
 
 import {
 	arr,
@@ -11,7 +11,6 @@ import {
 	nul,
 	obj,
 	type RowOf,
-	type Static,
 	str,
 	union,
 } from "@earendil-works/pi-roam/v1";
@@ -20,7 +19,7 @@ import { factoryPlugin } from "./plugin.ts";
 
 const Strings = arr(str());
 
-const FirstStoredSkill = {
+const StoredSkill = obj({
 	name: str(),
 	description: str(),
 	requires: Strings,
@@ -28,17 +27,13 @@ const FirstStoredSkill = {
 	/** What git calls its folder with all that is in it. */
 	tree: str(),
 	problem: union([str(), nul()]),
-};
-const StoredSkill = obj({
-	...FirstStoredSkill,
-	/** `null`: stored by 0.0.2, which didn't read them. */
+	/** The files that call for it. */
 	paths: union([Strings, nul()]),
 });
-type StoredSkill = Static<typeof StoredSkill>;
 
 /** The sets of a factory. */
 export const FirstSkillSets = factoryPlugin.table("skill-sets", {
-	version: 1,
+	version: 2,
 	columns: {
 		factory: FactoryId,
 		/** `owner/name` in lower case. */
@@ -48,10 +43,10 @@ export const FirstSkillSets = factoryPlugin.table("skill-sets", {
 		place: int(),
 		/** `""`: none was taken yet. */
 		commit: str(),
-		skills: json(arr(obj(FirstStoredSkill)), { version: 1 }),
+		skills: json(arr(StoredSkill), { version: 2 }),
 		/** The newest one that was looked at; `""`: it is the same. */
 		newer: str(),
-		newerSkills: json(arr(obj(FirstStoredSkill)), { version: 1 }),
+		newerSkills: json(arr(StoredSkill), { version: 2 }),
 		/** The look under way, or the last one; one that isn't it counts no more. */
 		look: str(),
 		looking: bool(),
@@ -62,19 +57,8 @@ export const FirstSkillSets = factoryPlugin.table("skill-sets", {
 	indexes: { by_place: ["factory", "place", "name"] },
 });
 
-const Skills = json(arr(StoredSkill), {
-	version: 2,
-	// biome-ignore lint/nursery/noUnsafeTypeAssertion: what version 1 stored
-	migrate: (old) => (old as Omit<StoredSkill, "paths">[]).map((skill) => ({ ...skill, paths: null })),
-});
-
-/** Version 2: the files that call for a skill. */
-export const SkillSetsWithPaths = evolveTable(FirstSkillSets, (t) =>
-	t.json("skills", Skills).json("newerSkills", Skills),
-);
-
 /** Version 3: Pi reads the skills itself, so a set is its repository and its commit. */
-export const SkillSets = evolveTable(SkillSetsWithPaths, (t) =>
+export const SkillSets = evolveTable(FirstSkillSets, (t) =>
 	t.drop("place").drop("skills").drop("newer").drop("newerSkills").drop("look").drop("looking").drop("failure"),
 );
 

@@ -1,4 +1,5 @@
-// A store that the tables' version 1 wrote opens in today's code, with all that was in it.
+// A store that 0.0.6 wrote opens in today's code, with all that was in it: also what an older version had written, and
+// nobody wrote anew since.
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -6,41 +7,29 @@ import { join } from "node:path";
 import { it } from "node:test";
 import {
 	arr,
-	bool,
 	BACKGROUND_CONTEXT as context,
 	defineFacet,
-	EpochMs,
-	evolveTable,
-	int,
-	json,
-	map,
 	method,
-	nul,
-	num,
 	obj,
 	query,
 	type SessionId,
 	str,
-	union,
 	unknown,
 } from "@earendil-works/pi-roam/v1";
+import { openNodeSqliteDatabase } from "@earendil-works/pi-roam/v1/server";
 import { onStore } from "../../shared/test/on-store.ts";
-import { FactoryId } from "../contract.ts";
 import { FirstItems, Items } from "../item-tables.ts";
 import { factoryPlugin } from "../plugin.ts";
-import { type Count, Scores } from "../score-tables.ts";
+import { type Count, FirstScores, Scores } from "../score-tables.ts";
+import { FirstSkillSets, SkillSets } from "../skill-tables.ts";
+import { FirstStepRows, StepRows } from "../step-store.ts";
 import {
 	Factories,
 	FirstFactories,
-	FirstLoops,
-	FirstQuestions,
 	FirstRepositories,
-	FirstSessions,
-	FirstTakenSteps,
 	Loops,
 	Questions,
 	Repositories,
-	RepositoriesWithRepair,
 	Sessions,
 	TakenSteps,
 } from "../tables.ts";
@@ -55,54 +44,16 @@ const Store = factoryPlugin.local("store", {
 	members: { write: method(), read: method(obj({}), arr(unknown())) },
 });
 
-const { busy: _busy, cost: _cost, turn: _turn, item: newest, ...line } = itemLine(issue());
+const { item: newest, ...line } = itemLine(issue());
 const {
-	told: _told,
-	forPerson: _forPerson,
-	repairedHead: _repairedHead,
-	redAtRepair: _redAtRepair,
-	visible: _visible,
-	isByOutsider: _isBy,
-	setupFails: _setupFails,
-	sensitive: _sensitive,
+	repairs: _repairs,
+	newestWord: _newestWord,
+	lacksRepair: _lacksRepair,
+	resumedAt: _resumedAt,
 	asks: _asks,
-	passedHead: _passedHead,
-	found: _found,
-	taught: _taught,
-	rule: _rule,
-	askedAt: _askedAt,
-	outdated: _outdated,
 	...item
 } = newest;
-const itemV1 = { ...line, item };
-const {
-	env: _env,
-	person: _p,
-	workspace: _w,
-	machine: _m,
-	over: _o,
-	archived: _a,
-	madeAt: _made,
-	...sessionV1
-} = sessionLine();
-const {
-	pause: _pause,
-	pausedUntil: _until,
-	chatsHandOver: _chats,
-	gaveLookBack: _gave,
-	...sinceTheFirst
-} = factoryLine();
-// Version 1 had the number of agents at once, which a person set.
-const factoryV1 = { ...sinceTheFirst, agents: 7 };
-
-const {
-	session: _session,
-	request: _request,
-	words: _words,
-	status: _status,
-	wordsDecide: _wordsDecide,
-	...questionV1
-} = questionLine();
+const { gaveLookBack: _gave, ...factory } = factoryLine();
 const taken = {
 	factory: THING,
 	name: SHOP,
@@ -116,19 +67,8 @@ const taken = {
 	by: "factory",
 	note: "An agent builds it.",
 } as const;
-const stepV1 = { ...taken, session: "" as SessionId };
-const { setupUntil: _setup, withoutSetup: _without, ...repositoryV3 } = repositoryLine();
-const {
-	setupCause: _cause,
-	setupFailedAt: _failed,
-	setupBase: _base,
-	setupRepair: _repair,
-	...repositoryV1
-} = repositoryV3;
-
-/** A loop as version 1 stored it: with how often it looks, which a person had set. */
-const loopV2 = { factory: THING, loop: "code", place: 0, on: true, instruction: "Build." };
-const loopV1 = { ...loopV2, everyMinutes: 60 };
+const step = { ...taken, session: "" as SessionId, words: "" };
+const loop = { factory: THING, loop: "code", place: 0, on: true, instruction: "Build." };
 
 /** A table this plugin had once, and has no more: the loops people made are a plugin of their own now. */
 const Gone = factoryPlugin.table("own-loops", { version: 2, columns: { loop: str(), name: str() }, key: ["loop"] });
@@ -151,7 +91,7 @@ const counted = {
 	cost: 0.5,
 } as const satisfies Count;
 
-/** What nothing read, and was counted all the same: `reviews` in version 1, the rest in version 2, too. */
+/** What nothing read, and was counted all the same. */
 const uncounted = {
 	waitingSince: null,
 	waited: 60_000,
@@ -159,67 +99,44 @@ const uncounted = {
 	tries: 2,
 	findings: 4,
 	models: { code: { model: "m-1", effort: "high" }, review: null },
-};
+} as const;
 
-/** Version 1 of the counts for the score, as 0.0.2 wrote them: with how many reviews there were. */
-const FIRST_COUNT = {
-	repository: str(),
-	kind: str(),
-	number: union([int(), nul()]),
-	title: str(),
-	url: union([str(), nul()]),
-	branch: union([str(), nul()]),
-	began: EpochMs,
-	whole: bool(),
-	ending: str(),
-	ended: union([EpochMs, nul()]),
-	cameBack: union([EpochMs, nul()]),
-	waitingSince: union([EpochMs, nul()]),
-	waited: int(),
-	cards: int(),
-	tries: int(),
-	rounds: int(),
-	idleRounds: int(),
-	reviews: int(),
-	findings: int(),
-	firstPassed: union([bool(), nul()]),
-	cost: num(),
-	models: map(union([obj({ model: str(), effort: str() }), nul()])),
-};
-const FirstCount = obj(FIRST_COUNT);
-const FirstScores = factoryPlugin.table("scores", {
-	version: 1,
-	columns: { factory: FactoryId, name: str(), key: str(), count: json(FirstCount, { version: 1 }) },
-	key: ["factory", "name", "key"],
-});
 const scored = { factory: THING, name: SHOP, key: `${SHOP}#8` };
-/** Version 2: without the number of reviews. */
-const { reviews: _reviews, ...SECOND_COUNT } = FIRST_COUNT;
-const SecondScores = evolveTable(FirstScores, (t) => t.json("count", json(obj(SECOND_COUNT), { version: 2 })));
+/** A set of skills and a step's settings, with what is no longer kept of them. */
+const SET = { factory: THING, name: "acme/skills", repository: "acme/skills", commit: "a".repeat(40) };
+const SKILL = {
+	name: "style",
+	description: "",
+	requires: [],
+	path: "style/SKILL.md",
+	tree: "t1",
+	problem: null,
+	paths: [],
+};
+const LOOKED = { place: 0, skills: [SKILL], newer: "", newerSkills: [], look: "", looking: false, failure: "" };
+const STEP = { factory: THING, step: "review", model: null, thinking: "low", minutes: 30 } as const;
 
 const old = defineFacet((host) => {
 	host.serve(Store, (_params, self) => {
-		const [factories, items, sessions] = [
-			self.table(FirstFactories),
-			self.table(FirstItems),
-			self.table(FirstSessions),
-		];
-		const [questions, repositories] = [self.table(FirstQuestions), self.table(FirstRepositories)];
+		const [factories, items, sessions] = [self.table(FirstFactories), self.table(FirstItems), self.table(Sessions)];
+		const [questions, repositories] = [self.table(Questions), self.table(FirstRepositories)];
 		const [gone, scores] = [self.table(Gone), self.table(FirstScores)];
-		const steps = self.table(FirstTakenSteps);
-		const loops = self.table(FirstLoops);
+		const [steps, loops] = [self.table(TakenSteps), self.table(Loops)];
+		const [sets, settings] = [self.table(FirstSkillSets), self.table(FirstStepRows)];
 		return {
 			write: (ctx) =>
 				self.tx(async (tx) => {
 					tx.put(gone, { loop: "l1", name: "Press review" });
-					tx.put(factories, factoryV1);
-					tx.put(items, itemV1);
-					tx.put(sessions, sessionV1);
-					tx.put(questions, questionV1);
-					tx.put(repositories, repositoryV1);
-					tx.put(steps, stepV1);
-					tx.put(scores, { ...scored, count: { ...counted, ...uncounted, reviews: 3 } });
-					tx.put(loops, loopV1);
+					tx.put(factories, factory);
+					tx.put(items, { ...line, item });
+					tx.put(sessions, sessionLine());
+					tx.put(questions, questionLine());
+					tx.put(repositories, repositoryLine());
+					tx.put(steps, step);
+					tx.put(scores, { ...scored, count: { ...counted, ...uncounted } });
+					tx.put(loops, loop);
+					tx.put(sets, { ...SET, ...LOOKED });
+					tx.put(settings, { ...STEP, skills: ["style"] });
 					return null;
 				}, ctx),
 			read: async () => [],
@@ -231,8 +148,8 @@ const now = defineFacet((host) => {
 	host.serve(Store, (_params, self) => {
 		const [factories, items, sessions] = [self.table(Factories), self.table(Items), self.table(Sessions)];
 		const [questions, repositories, scores] = [self.table(Questions), self.table(Repositories), self.table(Scores)];
-		const steps = self.table(TakenSteps);
-		const loops = self.table(Loops);
+		const [steps, loops] = [self.table(TakenSteps), self.table(Loops)];
+		const [sets, settings] = [self.table(SkillSets), self.table(StepRows)];
 		return {
 			write: async () => null,
 			read: (_args, ctx) =>
@@ -246,6 +163,8 @@ const now = defineFacet((host) => {
 						...(await tx.page(scores, query(Scores), 10)).items,
 						...(await tx.page(steps, query(TakenSteps), 10)).items,
 						...(await tx.page(loops, query(Loops), 10)).items,
+						...(await tx.page(sets, query(SkillSets), 10)).items,
+						...(await tx.page(settings, query(StepRows), 10)).items,
 					],
 					ctx,
 				),
@@ -253,59 +172,67 @@ const now = defineFacet((host) => {
 	});
 });
 
-it("opens what version 1 stored", async () => {
+/** Writes a store as 0.0.6 did, has `change` make it older by hand, and reads it with today's tables. */
+async function opened(change: string): Promise<readonly unknown[]> {
 	const folder = mkdtempSync(join(tmpdir(), "factory-store-"));
 	try {
 		const path = join(folder, "store.db");
 		await onStore(path, old, async (host) => (await host.get(Store, {}, context)).write(context));
-		const rows = await onStore(path, now, async (host) => (await host.get(Store, {}, context)).read({}, context));
-		assert.equal(THING, factoryV1.factory);
-		assert.deepEqual(rows, [
-			factoryLine(),
-			// What GitHub said before counts as a stranger's until it is looked at again.
-			itemLine(issue({ isByOutsider: true })),
-			sessionLine(),
-			questionLine(),
-			repositoryLine(),
-			{ ...scored, count: counted },
-			{ ...stepV1, words: "" },
-			loopV2,
-		]);
+		const store = await openNodeSqliteDatabase(path);
+		await store.exec(change);
+		await store.close();
+		return await onStore(path, now, async (host) => (await host.get(Store, {}, context)).read({}, context));
 	} finally {
 		rmSync(folder, { recursive: true, force: true });
 	}
+}
+
+it("opens what 0.0.6 stored", async () => {
+	assert.deepEqual(await opened("SELECT 1"), [
+		factoryLine(),
+		itemLine(issue()),
+		sessionLine(),
+		questionLine(),
+		repositoryLine(),
+		{ ...scored, count: counted },
+		step,
+		loop,
+		SET,
+		STEP,
+	]);
 });
 
-it("opens the counts that version 2 stored", async () => {
-	const folder = mkdtempSync(join(tmpdir(), "factory-store-"));
-	const counts = (table: typeof SecondScores | typeof Scores) =>
-		defineFacet((host) => {
-			host.serve(Store, (_params, self) => {
-				const scores = self.table(table as typeof SecondScores);
-				return {
-					write: (ctx) =>
-						self.tx(async (tx) => {
-							tx.put(scores, { ...scored, count: { ...counted, ...uncounted } });
-							return null;
-						}, ctx),
-					read: (_args, ctx) =>
-						self.tx(
-							async (tx) => [...(await tx.page(scores, query(table as typeof SecondScores), 10)).items],
-							ctx,
-						),
-				};
-			});
-		});
-	try {
-		const path = join(folder, "store.db");
-		await onStore(path, counts(SecondScores), async (host) => (await host.get(Store, {}, context)).write(context));
-		const rows = await onStore(path, counts(Scores), async (host) =>
-			(await host.get(Store, {}, context)).read({}, context),
-		);
-		assert.deepEqual(rows, [{ ...scored, count: counted }]);
-	} finally {
-		rmSync(folder, { recursive: true, force: true });
-	}
+it("reads a piece of work and its counts that a version before 0.0.6 wrote", async () => {
+	const { key, kind, number, title, url, state: _state, head, branch, tries, rounds, shown, since, note } = item;
+	const first = { key, kind, number, title, url, state: "checking", head, branch, tries, rounds, shown, since, note };
+	const count = { ...counted, ...uncounted, reviews: 3 };
+	const cell = (value: object) => `'${JSON.stringify(value).replaceAll("'", "''")}'`;
+	const table = (name: string) => `"souliane.factory.store:souliane.factory.${name}"`;
+	const every = [
+		"factories",
+		"items",
+		"loops",
+		"questions",
+		"repositories",
+		"scores",
+		"sessions",
+		"skill-sets",
+		"step-settings",
+		"steps",
+	];
+	const rows = await opened(
+		// A row keeps the version it was written with until somebody writes it anew.
+		`${every.map((name) => `UPDATE ${table(name)} SET "$v" = 1;`).join("\n")}
+		UPDATE ${table("items")} SET "item" = ${cell({ ...first, checked: "1a" })}, "item$v" = 6;
+		UPDATE ${table("scores")} SET "count" = ${cell(count)}, "count$v" = 1;`,
+	);
+	// What GitHub said before counts as a stranger's until it is looked at again, and work that was looked at waits.
+	assert.deepEqual(rows[1], itemLine(issue({ isByOutsider: true, state: "found", tries: 0, note: "" })));
+	assert.deepEqual(rows[5], { ...scored, count: counted });
+	assert.deepEqual(
+		[rows[0], ...rows.slice(2, 5), ...rows.slice(6)],
+		[factoryLine(), sessionLine(), questionLine(), repositoryLine(), step, loop, SET, STEP],
+	);
 });
 
 it("drops what a loop said of a branch's protection, which the check alone says now", async () => {
@@ -322,10 +249,10 @@ it("drops what a loop said of a branch's protection, which the check alone says 
 		machine,
 	};
 	const folder = mkdtempSync(join(tmpdir(), "factory-store-"));
-	const repositories = (table: typeof RepositoriesWithRepair | typeof Repositories) =>
+	const repositories = (table: typeof FirstRepositories | typeof Repositories) =>
 		defineFacet((host) => {
 			host.serve(Store, (_params, self) => {
-				const rows = self.table(table as typeof RepositoriesWithRepair);
+				const rows = self.table(table as typeof FirstRepositories);
 				return {
 					write: (ctx) =>
 						self.tx(async (tx) => {
@@ -334,7 +261,7 @@ it("drops what a loop said of a branch's protection, which the check alone says 
 						}, ctx),
 					read: (_args, ctx) =>
 						self.tx(
-							async (tx) => [...(await tx.page(rows, query(table as typeof RepositoriesWithRepair), 10)).items],
+							async (tx) => [...(await tx.page(rows, query(table as typeof FirstRepositories), 10)).items],
 							ctx,
 						),
 				};
@@ -342,7 +269,7 @@ it("drops what a loop said of a branch's protection, which the check alone says 
 		});
 	try {
 		const path = join(folder, "store.db");
-		const before = repositories(RepositoriesWithRepair);
+		const before = repositories(FirstRepositories);
 		await onStore(path, before, async (host) => (await host.get(Store, {}, context)).write(context));
 		const rows = await onStore(path, repositories(Repositories), async (host) =>
 			(await host.get(Store, {}, context)).read({}, context),

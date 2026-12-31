@@ -29,26 +29,22 @@ import { STEPS, type StepName, type StepSettings } from "./steps.ts";
 type Thinking = ModelChoice["thinking"];
 
 export const FirstStepRows = factoryPlugin.table("step-settings", {
-	version: 1,
+	version: 2,
 	columns: {
 		factory: FactoryId,
 		step: str<StepName>(),
 		model: json(union([obj({ provider: str<ProviderId>(), model: str<ModelId>() }), nul()]), { version: 1 }),
 		/** `""`: not set. */
 		thinking: str<"" | Thinking>(),
-		/** 0: not set, as with `tries`. */
+		/** 0: not set. */
 		minutes: int(),
-		tries: int(),
 		skills: json(union([arr(str()), nul()]), { version: 1 }),
 	},
 	key: ["factory", "step"],
 });
 
-/** Version 2: the tries are one number for all steps, a setting. */
-export const StepRowsWithSkills = evolveTable(FirstStepRows, (t) => t.drop("tries"));
-
 /** Version 3: nobody chooses skills for a step: every agent is offered all of them. */
-export const StepRows = evolveTable(StepRowsWithSkills, (t) => t.drop("skills"));
+export const StepRows = evolveTable(FirstStepRows, (t) => t.drop("skills"));
 
 type StepRow = RowOf<ColumnsOf<typeof StepRows>>;
 
