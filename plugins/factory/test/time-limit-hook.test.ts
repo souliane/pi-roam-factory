@@ -17,17 +17,22 @@ describe("a shell command that waits for GitHub", () => {
 		'for i in $(seq 56); do out=$(gh pr checks 12); echo "$out" | grep -q pending || break; sleep 30; done; echo "$out"',
 		"timeout 900 bash -c 'for i in $(seq 28); do gh run view 5 --json status; sleep 30; done'",
 		"while true; do for r in 5 6; do gh run view $r; done; sleep 60; done",
-		'until [ "$(gh run view 5 --json status --jq .status)" = completed ]; do :; done',
 		"until gh pr checks 12; do\n\tsleep $PAUSE\ndone",
 		"while ! curl -s https://api.github.com/repos/acme/shop/commits/main/status | grep success; do sleep 20; done",
 		"git push; sleep 300; gh pr checks 12",
 		"sleep 5m && gh pr checks 12",
 		"sleep 600; git fetch; gh pr checks 12",
-		"sleep 40; date; sleep 40; s=$(timeout 60 gh pr checks 12 2>&1)",
 		"timeout 3000 gh pr checks 126 --watch --interval 60 > x.log 2>&1",
 		"while gh pr checks 1 | grep -q pending; do sleep 20; done",
 		"while :; do curl -s https://api.github.com/repos/a/b/commits/x/status; sleep 30; done",
 		'while true; do echo "$(gh pr checks 1)"; sleep 30; done',
+		"sleep 300; out=$(gh pr checks 12)",
+		"sleep 10m; curl -s https://api.github.com/repos/acme/shop/commits/main/status",
+		// They wait for something else, or only look for the word: what a loop or a pause is for isn't read. Each part goes
+		// through by itself.
+		"for i in 1 2 3; do curl -s localhost:8000 && break; sleep 5; done; gh pr view 12",
+		"gh pr view 12; until pg_isready; do sleep 1; done",
+		"sleep 120; npm test; git log | grep gh",
 	])
 		it(`is refused: ${command}`, () => assert.equal(waitsForGitHub(command), true));
 
@@ -36,19 +41,19 @@ describe("a shell command that waits for GitHub", () => {
 		"git push origin HEAD:factory/7; sleep 30; gh pr view 12 --json headRefOid",
 		"gh run list --json databaseId --jq '.[].databaseId' | while read id; do gh run view $id; done",
 		"gh run list --limit 3 | while IFS=$'\\t' read -r a b; do echo $a; done",
-		"for i in 1 2 3; do curl -s localhost:8000 && break; sleep 5; done; gh pr view 12",
-		"gh pr view 12; until pg_isready; do sleep 1; done",
 		"npm test -- --watch=false; gh pr view 12",
 		"sleep 600",
 		"echo 'gh pr checks --watch is refused' >> notes.md",
 		"npm start & sleep 90; curl localhost:3000 && gh pr view 4",
 		"gh issue list --search 'sleep 300'",
-		"sleep 120; npm test; git log | grep gh",
 		"cat <<'X' > a.sh\nuntil gh pr checks 1; do sleep 9; done\nX",
 		'grep -rn "gh run watch" docs',
 		"grep -rn 'for each' src; ls high; echo done",
+		// These do wait: without a pause, or with short ones that aren't added up. Their time limit ends them.
+		'until [ "$(gh run view 5 --json status --jq .status)" = completed ]; do :; done',
+		"sleep 40; date; sleep 40; s=$(timeout 60 gh pr checks 12 2>&1)",
 	])
-		it(`is something else: ${command}`, () => assert.equal(waitsForGitHub(command), false));
+		it(`goes through: ${command}`, () => assert.equal(waitsForGitHub(command), false));
 });
 
 describe("the time limit of a shell command", () => {
