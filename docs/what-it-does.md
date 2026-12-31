@@ -177,8 +177,9 @@ for real](safety.md#what-nobody-has-tried-yet).
   processors that are free and two at least, so that a test runner starts that many workers
 - Ends an agent's command after 15 minutes, or after the time it asks for, 45 at most, and refuses one that plainly
   waits for GitHub's checks
-- Waits when the model can't be reached, and goes on by itself, an hour after it is back at the latest; only an outage
-  of more than about three hours counts as a failed try
+- Waits when the model can't be reached, after some ten minutes of further tries where it is only overloaded, and goes
+  on by itself, an hour after it is back at the latest; only an outage of more than about three hours counts as a
+  failed try
 - Starts nothing while no model is chosen, says so, and goes on by itself once there is one
 - Goes on after a restart without starting anything twice
 - Takes each session out of the list of chats as soon as its agent is done, so that only those at work or asking you

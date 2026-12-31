@@ -1,10 +1,11 @@
 // The plugin on a session's worker: the report tools, each only while its thing is held, which is only in a session
-// the factory started for that; and the tools of a factory for any other.
+// the factory started for that, and more tries of its model there; and the tools of a factory for any other.
 
 import {
 	type AnyKind,
 	agentTool,
 	type Context,
+	contribute,
 	defineFacet,
 	type FacetSelf,
 	forbidden,
@@ -16,7 +17,9 @@ import {
 	answered,
 	defineTool,
 	type HarnessPart,
+	HarnessSettings,
 	type HeldThing,
+	HeldThings,
 	thingHarness,
 	thingTools,
 } from "@earendil-works/pi-roam/v1/worker/harness";
@@ -29,6 +32,7 @@ import { chatTools } from "./chat-tools.ts";
 import { FactoryKind } from "./contract.ts";
 import { closeChats } from "./hand-over-worker.ts";
 import { namesHook } from "./names-hook.ts";
+import { factoryPlugin } from "./plugin.ts";
 import {
 	CodeKind,
 	HandedPull,
@@ -53,6 +57,15 @@ const PULL_REQUEST = agentTool(CodeKind.name, "pull-request");
 const NOTHING_TO_DO = agentTool(CodeKind.name, "nothing-to-do");
 const ANSWERS = agentTool(ShipKind.name, "answers");
 
+/** A session that holds one of these was started for a piece of the factory's work. */
+const WORK = [CodeKind, ReviewKind, SecondReviewKind, ShipKind, StrangerReviewKind];
+
+/**
+ * Pi's own three tries are over after some 14 seconds, and then the whole factory pauses. These take some ten minutes:
+ * the first after 2 seconds, each twice as long, a minute at most.
+ */
+const PATIENT = { retry: { enabled: true, maxRetries: 14, baseDelayMs: 2000, maxAgentDelayMs: 60_000 } };
+
 const REVIEW =
 	"Hands in your review of the commit you were given. Call it once, as your last step; a second call " +
 	"replaces the first. The factory posts it on GitHub: never post it yourself. `verdict` is `changes` when a " +
@@ -69,6 +82,7 @@ const REVIEW =
 
 export default defineFacet((host, self) => {
 	closeChats(host);
+	patience(host);
 	whileHeld(self, ReviewKind, (ref) => ({
 		hooks: [timeLimitHook, namesHook(() => ref.names?.value ?? {}), onlyTools(REPORT), processorsHook],
 		description: "Hands in the verdict of the review this session was started for.",
@@ -118,6 +132,17 @@ function whileHeld<Kind extends AnyKind>(
 	thingHarness(self, Kind, (things): HarnessPart => {
 		const held = things.at(-1);
 		return held === undefined ? {} : part(held.ref);
+	});
+}
+
+/** Has the sessions of the factory's work, and no other, try longer while their model gives no answer. */
+function patience(host: Parameters<typeof closeChats>[0]): void {
+	contribute(host, factoryPlugin.id("patience"), (part) => {
+		const held = part.registry(HeldThings);
+		const settings = part.derive([held], ([now]) =>
+			WORK.some(({ name }) => now?.things.get(name)?.length) ? PATIENT : {},
+		);
+		part.contribute(HarnessSettings, settings);
 	});
 }
 
