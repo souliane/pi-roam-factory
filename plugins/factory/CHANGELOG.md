@@ -1,12 +1,35 @@
 # Changelog
 
-## [Unreleased]
+## [0.0.7]
 
 ### Security
 
 - The list of your private words, and of the names the factory finds by itself, is no longer put on the machine where
   agents work. The factory has the text of a change handed over and looks through it where Pi Roam runs. In the clone of
   a public repository a file of the factory held your words until now; it is written anew without them at the next look.
+- A pull request that may bring a new package, or changes where packages come from (such as `.npmrc`), now asks you
+  before the merge, also with "By itself". The card names what is new and gives the review's reason.
+
+### Added
+
+- **Any chat of yours can ask a factory for more, and a card decides.** In whatever project the chat is, its agent can
+  ask that a factory merges by itself, works on one more repository, moves to another machine or folder, or runs a loop
+  again. The program writes the card from what it read itself, it goes to you alone, and only your yes does it: for just
+  what the card showed, for a day, and only if you may change that factory when you press. What gives the agents no more
+  is done at once, without a card, and the chat hears how it is taken back: a loop off, or "Ask me" before each merge. A
+  loop that a chat switched off it may have on again for a day; if it is still off then, a card asks.
+- Below the Board you now see for each repository how many open issues are without the factory's label, and so are no
+  work for it: "Open issues without the label in acme/shop: 12". Until now only GitHub showed that. There is nothing to
+  do.
+- One command updates these plugins, `scripts/update/update.sh`. It copies Pi Roam's data first and brings the old state
+  back by itself if the new one does not run, where before you copied the data by hand. Read it in a checkout, then run
+  it (see "Update" in the installation text).
+- A repository can name files that you are always asked about before a merge, with a line such as `ask VERSION` in
+  `.factory/look-twice`. Such a change is never merged by itself, and the card shows the changed lines. `ask **` asks
+  before every merge there. Put the lines on your default branch.
+- Every factory with a loop on gets one more, "Look back". Once a day it looks at what was put aside or went round, what
+  you did by hand from outside and which cards were for nothing, and names two causes at most. It costs one run of a
+  model on a day with something to look at. To stop it, switch it off. Deleting the factory removes it.
 
 ### Removed
 
@@ -21,6 +44,9 @@
   update takes it away. Whoever wants to keep it doesn't update: every commit before this has it, version 0.0.6 too, but
   only together with the Factory of that time. A speech server that you set up for it runs on until you stop it, and its
   token stays in `~/.config/sts-server/env`.
+- "Steps" on a line of the Board no longer says which skills an agent had.
+- factory.json no longer holds the sets or the skills of a step. A file from before is read, and what it named is listed
+  as left out.
 
 ### Changed
 
@@ -109,6 +135,64 @@
   for up to four hours. If your tests take longer in one command, say in `AGENTS.md` how to run them in parts.
 - Such an agent no longer waits for GitHub's checks: a command that plainly does so is refused. The factory waits for
   them itself, and what turns red comes back to an agent. Repairs held places for up to an hour with that.
+- While Pi Roam doesn't answer right after its start, a chat in the factory's project waits five seconds before its
+  first change of a file, and then can make it. It stayed closed longer before. The next answer closes it again.
+- A pull request gets five rounds of repairs in a row, not three, before it steps aside, so one that gets better with
+  each repair is finished sooner. Six repairs in all stay the limit: after five in a row it is tried once more by
+  itself, then a card asks. The card about a comment of yours that got no answer comes after five rounds, too. Nothing
+  to do.
+- An update by Dependabot in a private repository now asks you before an agent tries it, as in a public one. Answer the
+  card to let it be reviewed or repaired.
+- The card "Merge?" shows the review's reason behind each thing it lists, where no second agent has judged it. Where the
+  card is full, the reasons are cut short.
+- Where an issue or a ticket says how large its change may get, the agent that builds is told to keep to it. Beyond the
+  most that is named, or twice what is reckoned with, it hands in the part that helps most and names the rest under
+  "Left out" in the pull request, and the review doesn't count that as missing unless what is there needs it. It doesn't
+  come back by itself: write down what you still want. Where no size is named, nothing changes. An instruction of your
+  own for coding or reviewing keeps its text.
+- Agents get the skills of your sets as Pi offers them: each by its name and what it is for, and they open what fits. No
+  skill's text stands in what an agent is told any more, and skills can't be chosen for a step. There is nothing to do
+  at the update; your sets and their commits stay.
+- The shipped instructions for coding, reviewing and repairing tell agents to open the skills for the language and the
+  framework first. An instruction of your own keeps its text: add that sentence if you want it.
+- A set that can't be fetched no longer holds work up. Agents start without it, and the Board says so at the repository.
+- Of two skills with one name the repository's own counts, then that of the set whose name comes first, no longer the
+  set you put first.
+- The settings show for each set its commit, GitHub's comparison with what is newer, "Take the newest" and removing it.
+  They no longer list the skills or what a newer commit changes.
+- A set with a link that leads out of it, or with characters nobody can see in a Markdown file or a file's name, is left
+  out whole.
+- While `.factory/look-twice` can't be read as a list, you are asked before every merge of that repository. Before, only
+  a second agent looked, and with "By itself" the change was still merged. Fix the file as the warning in the settings
+  says.
+- An issue with the label that GitHub shows as "Blocked by" an open one now waits: no agent starts, a stranger's brings
+  no card yet, and the Board says "Waits for #12". It begins by itself once all that block it are closed. To have it
+  begin before that, take the mark away on GitHub.
+- A repair that can only get green once another piece is merged says which one and asks you nothing. An instruction of
+  your own for repairs doesn't say this: add "Can only another piece make it green? Then commit nothing, ask nobody, and
+  say in your answer which one, by its number."
+- A chat in the factory's project that is asked for a piece that needs another one first says so, and offers to write
+  the ticket after that one is merged, or to go by a GitHub issue that you mark as blocked and label.
+- In a private repository that merges by itself, you were asked to merge when a test went because your issue or ticket
+  ordered that what it tested goes or changes. Now the second agent may quote that order, and where the factory finds it
+  there, this test brings no card. The review on GitHub names it.
+- The title of an issue with no text below it no longer counts as a written text, neither for a test that goes nor for
+  an agent's question. Write the sentence into the issue's text.
+- A change of `.gitleaksignore` asks you before the merge, as one of `.gitleaks.toml` does.
+- A review now names, for each fault that blocks, every other way to the same wrong result, and the repair begins with
+  that list, so that fewer rounds are needed for one fault. A review and a repair may take longer by it.
+- A review or repair instruction of your own doesn't get these words. To have them, add to yours for reviews: “For each
+  finding that blocks, look for every other way to the same wrong result: who else calls it, the other rows of a table,
+  the other states, the other kinds of input or set-up, and whatever else the same rule has to hold back. Try each. In
+  the finding's text, behind what is wrong, write "The same elsewhere:" and list them all, those that are wrong and
+  those you found right, each with what you tried; or say that there is no other. Go on after the first fault: what the
+  next review finds in this same commit costs a whole round.” And to yours for repairs: “A list of other ways is where
+  you begin, not where you end: add those it lacks. Repair the cause, so that all of them are right, and give each a
+  test where one can fail. Before you hand in, go through the list once more, and say in your answer what came of each.
+  Of what stands in `private_findings` nothing goes into `answers`: they are posted on GitHub.”
+- In a private repository a pull request of the factory's that is being repaired no longer holds back finished work,
+  which goes out beside it. Where one of the two is merged first, the other is brought up to date once before its merge,
+  so it gets one more run of its checks and one more review.
 
 ### Fixed
 
@@ -123,7 +207,7 @@
   and only says which check it was. An instruction of your own for repairing doesn't have this.
 - A finished piece that isn't on GitHub yet no longer steps aside because others merged. In a private repository each
   repair for nothing but such a clash counted as if its review had found a mistake, so after six a card asked, with the
-  reason that comments on it were still open. Now it counts as for a pull request on GitHub: as none of the three rounds
+  reason that comments on it were still open. Now it counts as for a pull request on GitHub: as none of the rounds
   or the six repairs, and it steps aside after ten of them, saying that it clashed again and again.
 - **No card takes words any more that nobody reads.** Whoever answered "Nobody is signed in to GitHub" in words got the
   same card again, and the words were gone. Now one answer is enough, and there is no second card until GitHub has
@@ -160,6 +244,52 @@
   anything still waits for its next try.
 - An agent's answer on a line is posted also where the same few words, such as "Done.", stand there already as an answer
   to an earlier comment. It got lost, and the comment counted as unanswered.
+- In a public repository, a pull request that was set aside with nothing left but a red check goes on once that check is
+  green again, and is reviewed. It lay until the default branch moved on or six hours were over, although the Board said
+  it would go on at once.
+- A long note of the second agent no longer pushes other things off the card "Merge?". It is cut short instead.
+- A pull request that was red and that Factory brought up to date is reviewed only once the checks of its new commit are
+  done, at the latest an hour after that commit. It was reviewed beside them at once, so where the same check failed
+  again the review was for nothing and the repair waited for it.
+- A chat in a factory's project can use helpers (subagents): it starts them, writes to them, stops them and gets their
+  reports. It was refused and told to write a ticket. Neither the chat nor its helpers can write a file or run a
+  command.
+- A finished piece that no longer merges into the default branch is repaired before its review, not after it, and in a
+  private repository also while it waits. You do nothing; it needs git 2.41 or newer on the agents' machine, else all
+  stays as before.
+- Where the factory held back the commit of a repair, what the review before had found and the repair had answered was
+  dropped. The next review now judges those answers. You do nothing.
+- A question about what your product does could be settled by a heading or a list item of one word, which says nothing.
+  A quoted text now counts only with four words or more; with fewer you are asked. If a shorter rule of yours should
+  count, write it as a longer sentence.
+- In work that isn't on GitHub yet, a file that became a symlink, or stopped being one, made Factory read each file
+  behind it with another file's lines, and the last file's lines not at all. Each file is read with its own lines now.
+- The line of a draft on the Board didn't say that nothing goes on with it: with something to repair it said that it
+  waited for Shipping. It now says that it is a draft, how many finished pieces wait behind it, and what to do: mark it
+  ready for review on GitHub, or put it on hold.
+- An agent that repairs a pull request is told to open the skills while it sets up. It read that only once it came to
+  the fix, and often changed code without them. An instruction of your own for repairs keeps its text: put "Before you
+  change code, open the skills listed for its language and framework." into "Set up", right before the step that begins
+  with "Read `AGENTS.md`", and take it out of "Fix".
+- A conversation that Pi couldn't shorten paused the whole factory, as if the model couldn't be reached. Now it is a
+  failed try of that one piece, which gets a fresh session, and the other work goes on. You need to do nothing.
+- In a private repository that merges by itself, you could be asked to merge more often where the second agent had no
+  issue or ticket to quote, for example where the issue lacked the factory's label. There it is now told what it was
+  told before it could quote at all.
+- A change that silences, repeats or skips a check in more common ways, such as `nosemgrep`, `--reruns`, `.skipIf(` or a
+  new `conftest.py`, passed like any other. Its review now has to give a reason for each.
+- With "By itself", a pull request that already asks "Merge?" is now merged and its card goes, once nothing is left to
+  ask about: after you switch from "Ask me", once a stranger's comment is resolved, or when a check has run and is
+  green. What still has a reason to ask keeps its card.
+- A piece of work above one that was merged as one commit no longer counts what that one brought as its own. You got a
+  card about weaker checks in files that the default branch already had.
+- In a private repository a finished piece that was repaired to fit onto an open pull request waits until that one is
+  merged or closed. It could go out before it and take that one's unmerged work along as its own.
+- A pull request that was repaired six times and then only clashes with what others merged, or is behind, is repaired,
+  reviewed again and merged. It stepped aside and a card asked you about it, though nothing was wrong with it. A card
+  that is there already stays until you answer it.
+- A repair that had to wait, say for a free agent, could be counted as one of the six, or be set aside, while GitHub was
+  still working out whether the pull request fits. It waits for GitHub's answer now.
 
 ## [0.0.6]
 

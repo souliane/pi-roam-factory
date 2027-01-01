@@ -1,6 +1,6 @@
 {
 	"name": "pi-roam-factory",
-	"version": "0.0.6",
+	"version": "0.0.7",
 	"private": true,
 	"description": "A software factory for Pi Roam: one agent turns a GitHub issue into a pull request, another one reviews it, and it gets merged, by itself or after your yes. For Pi Roam, not the Pi command line.",
 	"license": "MIT",

@@ -49,8 +49,12 @@ pi-roam plugin install git:github.com/souliane/pi-roam-factory
 That takes the newest state of `main`: reviewed, with green tests. There is no version to wait for.
 [Install it](docs/install.md#install-the-plugin) says how to see which commit runs, and how to stay with one.
 
-Take it from GitHub only: it isn't on npm, and a package with its name there isn't ours. If it lists "requires
-souliane.loops (missing)" or "requires souliane.inbox (missing)", that is as it should be: both come along with it.
+It is on npm, too: `pi-roam plugin install npm:@souliane/pi-roam-factory`. There a new version comes only now and then, and
+[the update that goes back by itself](docs/install.md#update) is for an installation from GitHub. A package of another name
+isn't ours.
+
+If it lists "requires souliane.loops (missing)" or "requires souliane.inbox (missing)", that is as it should be: both come
+along with it.
 
 To get to Factory in a new Pi, press Ctrl K (⌘K on a Mac), choose **Switch app…**, then **Factory**, and press **Make a
 factory**. [Install it](docs/install.md) says what each needs, and [the first ten minutes](docs/first-ten-minutes.md)

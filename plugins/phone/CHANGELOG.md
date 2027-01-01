@@ -1,11 +1,14 @@
 # Changelog
 
-## [Unreleased]
+## [0.0.7]
 
 ### Changed
 
 - When a message to your phone can't go out, the status line says so on every page, and why. It goes once a message or a
   test has gone through.
+- Your phone no longer rings for a loop's result that asks you nothing, nor for a failed run or a deleted loop. These
+  wait in your Inbox and are counted as news when a message goes out for something else. A loop's card that does ask is
+  counted among the things that wait for you, as are loop cards from before the update.
 
 ## [0.0.6]
 

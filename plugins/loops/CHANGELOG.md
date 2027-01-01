@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.0.7]
 
 ### Added
 
@@ -29,6 +29,22 @@
   the loops you have, too, also where their text says "Issues: no", as the ready-made ones came. Write
   `Issues: never` to keep it as it was. It is a rule in words and no lock: where your factory merges by itself, such a
   finding can reach the default branch without a person.
+- The title of a loop's result says what you have to decide, as a question, and the suggestions answer just that;
+  before, it said what was found. Where there is nothing to decide, such as in a press review, it still says the most
+  important thing. This is a rule in words for the agent, no lock, and holds for every loop, also one whose instruction
+  you changed.
+- The ready-made loop "Tidy issues" puts the line that counts what it tidied at the end where you have to decide
+  something. A loop you have keeps its text; for the new one, press **Change** on it and put it in.
+- A ready-made loop whose text you didn't change now takes a newer one by itself, right after an update. Paragraphs you
+  added stay where they stood, and its time, model, folder, name and switch stay. Before, you had to delete it and add
+  it again.
+- "Tidy issues" from when it only proposed waits for your press, since its newer text closes and changes issues by
+  itself in private repositories. Press **Change** on it, then **Put the newer text here**, read it, and **Save**.
+- Where you changed a paragraph of a ready-made text, yours stays and the loop says that there is a newer one. **Put the
+  newer text here** under **Change** puts it in, in place of yours.
+- Loops that now take today's text by themselves do this otherwise: Forgotten branches also names the pull requests
+  whose text was left out, by number, link and author; a "Tidy issues" that already closed issues puts its count at the
+  end. Architecture review and Bug hunt change only their line about issues, and open them as before.
 
 ### Fixed
 
@@ -41,6 +57,10 @@
   requests. Now it can, still without the texts of people without write access.
 - The card of a result can't be put away in its first two seconds: when a card goes, the Inbox shows the next one by
   itself, and a press meant for the last one could put that away unread.
+- The title of a loop's card could ask you about something the loop had already opened as an issue itself. It is now
+  told to ask about the rest, and to name what it opened in a few words in brackets at the end of the title. Nothing for
+  you to do.
+- A run whose conversation Pi couldn't shorten was told to go on again and again. Now it ends as failed at once.
 
 ## [0.0.6]
 

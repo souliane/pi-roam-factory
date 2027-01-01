@@ -38,7 +38,8 @@ for some minutes without a word. If it lists "requires souliane.loops (missing)"
 that is as it should be: both come along with it. Or press **Add plugin** on the Plugins page, and paste the part from
 `git:` on.
 
-Take it from GitHub only: it isn't on npm, and a package with its name there isn't ours.
+It is on npm, too, as `npm:@souliane/pi-roam-factory`, from version 0.0.7 on. There a new version comes only now and then,
+and the [update](#update) below is for an installation from GitHub. A package of another name isn't ours.
 
 The line above takes the newest state of `main`, and so does each update you ask for; nothing updates by itself. That
 state was reviewed and has passed its checks. There is no version to wait for: a new number comes only now and then, for
